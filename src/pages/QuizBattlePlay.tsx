@@ -21,6 +21,7 @@ export default function QuizBattlePlay() {
   const { battleId } = useParams<{ battleId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [unavailable, setUnavailable] = useState(false);
   const [battle, setBattle] = useState<Battle | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
@@ -36,6 +37,7 @@ export default function QuizBattlePlay() {
         supabase.from("quiz_battles").select("*").eq("id", battleId).single(),
         supabase.from("quiz_battle_questions").select("*").eq("battle_id", battleId).order("position"),
       ]);
+      setUnavailable(!b || Array.isArray(b));
       setBattle(b as Battle);
       setQuestions((qs ?? []) as QuestionRow[]);
     })();
@@ -99,6 +101,7 @@ export default function QuizBattlePlay() {
     } catch { /* ignora */ }
   }
 
+  if (unavailable) return <main className="p-10 text-center space-y-4"><h1>Partida indisponível</h1><Button onClick={() => navigate("/quiz-battle")}>Voltar às partidas</Button></main>;
   if (!battle) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
 
   if (battle.status === "lobby") {

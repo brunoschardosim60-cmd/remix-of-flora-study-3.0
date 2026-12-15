@@ -1,0 +1,176 @@
+import { useEffect, useState } from "react";
+import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, GraduationCap, Layers, Pencil, Plus, Sparkles, Stethoscope, Target } from "lucide-react";
+import { addDays, format, startOfDay } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { medicineStorage } from "@/lib/medicineStorage";
+import { agendaSchema, dailyPlan, emptyAgenda, weekDates, weeklyMinutes, type Agenda, type Entry } from "@/lib/academicPlan";
+import { parseLocalDate, toLocalDateStr } from "@/lib/dateUtils";
+import type { medicineCompetencyProgress } from "@/lib/medicineLearning";
+import { AcademicDialogs, type Editor } from "./AcademicDialogs";
+import "./academic.css";
+
+const pretty = (date: string, pattern: string) => format(parseLocalDate(date), pattern, { locale: ptBR });
+const duration = (minutes: number) => Math.round(minutes) < 60 ? Math.round(minutes) + " min" :
+  Math.floor(Math.round(minutes) / 60) + "h" + (Math.round(minutes) % 60 ? " " + Math.round(minutes) % 60 + " min" : "");
+const shortcuts = [
+  ["atlas","Atlas em camadas",Layers], ["practice","Identificação",Target],
+  ["questions","Questões",ClipboardCheck], ["semiology","Semiologia",Stethoscope],
+  ["pathology","Patologia",BookOpen], ["systems","Sistemas",GraduationCap],
+] as const;
+type Destination = typeof shortcuts[number][0] | "review" | "plan";
+
+export function AcademicHome({ userId, level, hours, competencies, pending, go, resume, tutor, ready }: {
+  userId: string; level: string; hours: number; pending: number;
+  competencies: ReturnType<typeof medicineCompetencyProgress>; go: (page: Destination) => void;
+  resume?: { label: string; open: () => void }; tutor: (prompt: string) => void; ready: boolean;
+}) {
+  const store = medicineStorage(userId);
+  const [initial] = useState(() => agendaSchema.safeParse(store.loadMedicineState<unknown>("agenda", emptyAgenda)));
+  const [agenda, setAgenda] = useState<Agenda>(initial.success ? initial.data : emptyAgenda);
+  const [editor, setEditor] = useState<Editor>();
+  const [today, setToday] = useState(() => toLocalDateStr(new Date()));
+  const [selected, setSelected] = useState(today);
+  const [preferred, setPreferred] = useState(() => store.loadMedicineState("start", false));
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = toLocalDateStr(new Date());
+      if (next !== today) { setToday(next); setSelected(next); }
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [today]);
+  const days = weekDates(selected);
+  const current = weekDates(today);
+  const start = current[0];
+  const sessions = useQuery({
+    queryKey: ["academic-time",userId,start], staleTime: 0, retry: 1,
+    queryFn: async () => {
+      const { data, error, count } = await supabase.from("study_sessions")
+        .select("start_at,duration_ms", { count:"exact" }).eq("user_id",userId)
+        .not("end_at","is",null).gte("start_at",startOfDay(parseLocalDate(start)).toISOString())
+        .lte("start_at",new Date().toISOString());
+      if (error || (count !== null && count > data.length)) throw new Error("Histórico incompleto");
+      return weeklyMinutes(weekDates(start),data);
+    },
+  });
+  const total = sessions.data?.reduce((sum,m) => sum+m,0) ?? 0;
+  const plan = dailyPlan(agenda,today,hours,total,pending);
+  const { courses, entries, upcoming, catchUp } = plan;
+  const items = entries.filter(e => e.date === selected);
+  const course = (e: Entry) => courses.find(c => c.id === e.course)!.name;
+  const active = competencies.filter(c => c.activities > 0).sort((a,b) => a.score - b.score);
+  const weak = active.find(c => c.score < 100);
+  const exam = upcoming[0];
+  const study = entries.find(e => e.date === today && !e.done && e.type === "Estudo");
+  const action = pending ? { title: "Retome seus erros", description: pending + (pending === 1 ? " item para revisar" : " itens para revisar") + (weak ? " · Comece por " + weak.label : ""), label: "Abrir revisão", open: () => go("review") }
+    : study ? { title: study.title, description: course(study) + " · " + study.time + " · " + duration(study.minutes), label:"Estudar com a Flora", open:() => setEditor({kind:"tutor",topic:course(study) + " · " + study.title}) }
+    : exam ? { title: "Prepare-se para " + course(exam), description: exam.title + " · " + pretty(exam.date,"dd/MM"), label:"Revisar com a Flora", open:() => setEditor({kind:"tutor",topic:course(exam) + " · " + exam.title}) }
+    : resume ? {title:resume.label,description:"Continue de onde parou em " + level.toLowerCase() + ".",label:"Retomar estudo", open:resume.open}
+    : {title:"Explore o atlas",description:"Localize uma estrutura e teste se consegue identificá-la sem as legendas.",label:"Abrir atlas",open:() => go("atlas")};
+
+  function commit(next: Agenda) {
+    const current = store.loadMedicineState<unknown>("agenda", emptyAgenda);
+    if (!agendaSchema.safeParse(next).success || JSON.stringify(current) !== JSON.stringify(agenda)
+      || !store.saveMedicineState("agenda",next)) {
+      toast.error("Agenda não salva. Confira o armazenamento e recarregue se outra aba estiver aberta.");
+      return false;
+    }
+    setAgenda(next);
+    const changed = next.entries.find(e => !agenda.entries.includes(e));
+    if (changed && next.entries.length >= agenda.entries.length) setSelected(changed.date);
+    return true;
+  }
+  const update = (item: Entry) => commit({...agenda, entries: agenda.entries.map(e => e.id === item.id ? item : e)});
+  const add = () => setEditor(courses.length ? { kind:"entry" } : { kind:"course" });
+  return <div className="academic">
+    <header className="ac-heading">
+      <div><span className="ac-caption">{pretty(today,"EEEE, d 'de' MMMM")}</span><h1>Central acadêmica</h1></div>
+      <div><select aria-label="Semestre atual" value={agenda.semester} onChange={e => commit({...agenda,semester:Number(e.target.value)})}>
+        {Array.from({length:12},(_,i) => <option key={i} value={i+1}>{i+1}º semestre</option>)}
+      </select><button className="ac-primary" onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button></div>
+    </header>
+    {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
+    {!ready && <p role="status">O progresso da nuvem ainda não foi confirmado. As sugestões usam o histórico local.</p>}
+    <div className="ac-columns">
+      <div className="ac-stack">
+        <section className="ac-next">
+          <div><span className="ac-caption">Próximo passo</span><h2>{action.title}</h2><p>{action.description}</p>
+          <button className="ac-primary" onClick={action.open}>{action.label}<ArrowRight/></button></div>
+        </section>
+        {resume && action.open !== resume.open && <button className="ac-resume" onClick={resume.open}>Continuar em {resume.label}<ArrowRight/></button>}
+        <section className="ac-sheet">
+          <div className="ac-row"><h2>Agenda</h2><div className="ac-controls">
+            <button aria-label="Semana anterior" onClick={() => setSelected(toLocalDateStr(addDays(parseLocalDate(selected),-7)))}><ChevronLeft/></button>
+            <button onClick={() => setSelected(today)}>Hoje</button>
+            <button aria-label="Próxima semana" onClick={() => setSelected(toLocalDateStr(addDays(parseLocalDate(selected),7)))}><ChevronRight/></button>
+          </div></div>
+          <div className="ac-week">{days.map(d => <button key={d} aria-pressed={selected === d} aria-label={pretty(d,"EEEE dd/MM/yyyy")} onClick={() => setSelected(d)}>
+            {pretty(d,"EEE").slice(0,3)}<b>{pretty(d,"dd")}</b><i className={entries.some(e => e.date === d && !e.done) ? "marked" : ""}/></button>)}</div>
+          <div className="ac-row"><span className="ac-caption">{pretty(selected,"d 'de' MMMM 'de' yyyy")}</span><button onClick={add}><Plus/>{courses.length ? "Agendar" : "Criar disciplina"}</button></div>
+          {!items.length && <p className="ac-empty">{courses.length ? "Dia livre. Agende uma aula, prova ou bloco de estudo." : "Adicione a primeira disciplina para organizar aulas, provas e estudos."}</p>}
+          {items.map(e => <div className="ac-item" key={e.id}>
+            <button aria-label={(e.done ? "Reabrir " : "Concluir ") + e.title} aria-pressed={e.done} onClick={() => update({...e,done:!e.done})}>{e.done ? <Check/> : <Circle/>}</button>
+            <time>{e.time}</time><button className="ac-detail" onClick={() => setEditor({kind:"entry",item:e})}><strong>{e.title}</strong>
+              <small>{[e.type,course(e),e.module,duration(e.minutes)].filter(Boolean).join(" · ")}</small></button>
+            <button aria-label={"Editar " + e.title} onClick={() => setEditor({kind:"entry",item:e})}><Pencil/></button>
+          </div>)}
+          {selected === today && plan.backlog.length > 0 && <div className="ac-replan">
+            <strong>Reorganizar estudos</strong>
+            {catchUp && sessions.isSuccess && ready ? <><p>{catchUp.title} cabe na estimativa de {plan.budget} min livres hoje. Escolha um horário antes de salvar.</p>
+              <button onClick={() => setEditor({kind:"entry",item:{...catchUp,date:today}})}>Reagendar <ArrowRight/></button></> :
+              <button onClick={() => setSelected(plan.backlog[0].date)}>Ver estudo anterior <ArrowRight/></button>}
+          </div>}
+        </section>
+        <section className="ac-sheet">
+          <div className="ac-row"><h2>Disciplinas</h2><button onClick={() => setEditor({kind:"course"})}><Plus/>Adicionar</button></div>
+          {!courses.length && <p className="ac-empty">Sua grade pode mudar a cada semestre. Use os nomes da sua instituição.</p>}
+          {courses.map(c => {
+            const list = entries.filter(e => e.course === c.id);
+            return <details key={c.id}><summary>{c.name}<small>{list.filter(e => e.done).length} de {list.length} concluídas</small></summary>
+              <div className="ac-controls"><button onClick={() => setEditor({kind:"course",item:c})}><Pencil/>Editar</button>
+                <button onClick={() => setEditor({kind:"entry",course:c.id})}><Plus/>Atividade</button>
+                <button onClick={() => setEditor({kind:"tutor",topic:c.name})}><Sparkles/>Tutoria</button></div>
+              {list.map(e => <button className="ac-link" key={e.id} onClick={() => setEditor({kind:"entry",item:e})}>{pretty(e.date,"dd/MM")} · {e.module && e.module + " · "}{e.title}{e.done && <Check/>}</button>)}
+            </details>;
+          })}
+          <div className="ac-local"><span>Neste navegador · por conta</span><button onClick={() => setEditor({kind:"backup"})}><Download/>Cópia da agenda</button></div>
+        </section>
+      </div>
+      <div className="ac-stack">
+        <section className="ac-sheet">
+          <div className="ac-row"><h2>Esta semana</h2><button onClick={() => go("plan")}>Meta<Pencil/></button></div>
+          {sessions.isError ? <button className="ac-link" onClick={() => void sessions.refetch()}>Horas indisponíveis · tentar de novo</button> : sessions.data ? <>
+            <div className="ac-total"><strong>{duration(total)}</strong> de {hours}h</div>
+            <div className="ac-bars">{current.map((d,i) => <div key={d} title={pretty(d,"dd/MM") + " · " + duration(sessions.data[i])}>
+              <span className="sr-only">{duration(sessions.data[i])}</span>
+              <div><i style={{height: sessions.data[i] ? Math.max(4,sessions.data[i]/Math.max(...sessions.data,1)*100)+"%" : 0}}/></div>
+              {pretty(d,"EEEEE")}</div>)}</div>
+            <p>Tempo registrado em sessões encerradas de toda a plataforma.</p>
+          </> : <p role="status">Consultando sessões…</p>}
+        </section>
+        <section className="ac-sheet">
+          <div className="ac-row"><h2>Próximas provas</h2><CalendarDays/></div>
+          {!exam && <p className="ac-empty">Nenhuma prova agendada neste semestre.</p>}
+          {upcoming.slice(0,3).map(e => <button key={e.id} className="ac-exam" onClick={() => setEditor({kind:"entry",item:e})}>
+            <time>{pretty(e.date,"dd/MM")}</time><span>{course(e)}<small>{e.title} · {e.time}</small></span><ChevronRight/></button>)}
+        </section>
+        <section className="ac-sheet">
+          <div className="ac-row"><h2>Desempenho</h2><button onClick={() => go("review")}>Revisar<ArrowRight/></button></div>
+          {!active.length && <p className="ac-empty">Responda uma questão ou identifique uma estrutura para iniciar seu histórico.</p>}
+          {active.map(c => <div className="ac-score" key={c.competency}><span>{c.label}<small>{c.activities} atividade(s)</small></span><b>{c.score}%</b></div>)}
+          {!!active.length && <p>Média de acertos por atividade praticada. Resultados de todos os níveis.</p>}
+          <button className="ac-tutor" onClick={() => setEditor({kind:"tutor",topic:weak?.label})}><Sparkles/>Tutoria com a Flora<ChevronRight/></button>
+        </section>
+      </div>
+    </div>
+    <h2>Ferramentas de estudo</h2>
+    <div className="ac-shortcuts">{shortcuts.map(([id,name,Icon]) => <button key={id} onClick={() => go(id)}><Icon/>{name}</button>)}</div>
+    <label className="ac-preference"><input type="checkbox" checked={preferred} onChange={() => {
+      if (store.saveMedicineState("start",!preferred)) setPreferred(!preferred);
+      else toast.error("Preferência não salva.");
+    }}/> Abrir a central médica ao entrar neste navegador</label>
+    {editor && <AcademicDialogs editor={editor} agenda={agenda} close={() => setEditor(undefined)} commit={commit} date={selected} tutor={tutor} level={level} weak={weak?.label}/>}
+  </div>;
+}

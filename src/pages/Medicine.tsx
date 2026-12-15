@@ -1,3 +1,4 @@
+import { AcademicHome } from "@/components/medicine/AcademicHome";
 import { medicineStorage } from "@/lib/medicineStorage";
 import type { Json } from "@/integrations/supabase/types";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -30,7 +31,6 @@ import {
   emptyMedicineLearningState,
   medicineCompetencyProgress,
   mergeMedicineLearningStates,
-  medicineOverallProgress,
   medicineReviewCategoryLabels,
   parseMedicineLearningState,
   pendingMedicineReviews,
@@ -70,7 +70,7 @@ type MedicalNotebookContext = {
 };
 
 const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> = [
-  { id: "home", label: "Visão geral", Icon: Activity },
+  { id: "home", label: "Central acadêmica", Icon: Activity },
   { id: "atlas", label: "Atlas", Icon: Search },
   { id: "atlas3d", label: "Corpo 3D", Icon: Rotate3D },
   { id: "histology", label: "Histologia e Sentidos", Icon: Microscope },
@@ -114,7 +114,6 @@ const SECTION_PATHS: Record<MedicineSection, string> = {
 const SECTION_FROM_PATH = Object.fromEntries(Object.entries(SECTION_PATHS).map(([section, path]) => [path, section])) as Record<string, MedicineSection>;
 
 const SECTION_IMAGE_WARMUPS: Partial<Record<MedicineSection, string[]>> = {
-  home: ["/medicine/medicine-hero-v2.png"],
   atlas: ["/medicine/atlas/organs-anterior-v2.png", "/medicine/atlas/organs-female-anterior-v3.png"],
   atlas3d: ["/medicine/medicine-hero-v2.png"],
   histology: ["/medicine/histology/openstax/eye-external.jpg", "/medicine/histology/commons/retina-low.jpg"],
@@ -142,7 +141,8 @@ function warmMedicineSection(section: MedicineSection) {
 }
 
 const NAV_GROUPS: Array<{ id: string; label: string; Icon: typeof Activity; defaultSection: MedicineSection; items: MedicineSection[] }> = [
-  { id: "overview", label: "Visão geral", Icon: Activity, defaultSection: "home", items: ["home"] },
+  { id: "overview", label: "Central acadêmica", Icon: Activity, defaultSection: "home", items: ["home"] },
+  { id: "plan", label: "Plano semanal", Icon: Timer, defaultSection: "plan", items: ["plan"] },
   { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "histology", "systems", "development", "pathology"] },
   { id: "practice", label: "Praticar", Icon: Target, defaultSection: "practice", items: ["practice", "questions", "review"] },
   { id: "clinical", label: "Prática clínica", Icon: Stethoscope, defaultSection: "semiology", items: ["semiology", "anamnesis", "clinic"] },
@@ -266,13 +266,14 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     return [...focused].sort((a, b) => Math.abs(levelOrder.indexOf(a.level) - targetRank) - Math.abs(levelOrder.indexOf(b.level) - targetRank));
   }, [level, questionSystemFocus]);
   const practicePool = useMemo(() => practiceStructuresForLevel(level), [level]);
-  const progress = medicineOverallProgress(learningState);
+  const last = NAV.find(item => item.id === resumeSection && item.id !== "home");
   const competencyProgress = useMemo(() => medicineCompetencyProgress(learningState), [learningState]);
   const pendingReviews = useMemo(() => pendingMedicineReviews(learningState), [learningState]);
   const reviewQuestions = useMemo(() => filteredQuestions.filter((item) => wrongIds.includes(item.id)), [filteredQuestions, wrongIds]);
   const activeReview = reviewOnly && reviewQuestions.length > 0;
   const sessionQuestions = activeReview ? reviewQuestions : filteredQuestions.length > 0 ? filteredQuestions : medicalQuestions;
-  const currentQuestion = sessionQuestions[questionIndex % sessionQuestions.length];
+  const [pinned, setPinned] = useState<typeof medicalQuestions[number] | null>(null);
+  const currentQuestion = pinned ?? sessionQuestions[questionIndex % sessionQuestions.length];
   const activeClinicalCase = medicalClinicalCases.find((item) => item.id === activeCaseId) ?? medicalClinicalCase;
 
   useEffect(() => {
@@ -293,7 +294,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   useEffect(() => {
     saveMedicineState("atlas_layer", activeLayer);
     if (selectedStructure) saveMedicineState("atlas_structure", selectedStructure.id);
-  }, [activeLayer, selectedStructure]);
+  }, [activeLayer, selectedStructure, saveMedicineState]);
 
   useEffect(() => {
     if (!mobileNav) return;
@@ -308,6 +309,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     setQuestionIndex(0);
     setAnswer(null);
     setReviewOnly(false);
+    setPinned(null);
     setPracticeInput("");
     setPracticeResult(null);
     const randomStructure = randomPracticeStructure(practicePool);
@@ -378,7 +380,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
       saveMedicineState("case_steps", next);
       return next;
     });
-  }, [activeClinicalCase.id, caseStep]);
+  }, [activeClinicalCase.id, caseStep, saveMedicineState]);
 
   useEffect(() => {
     if (!wrongIds.length) return;
@@ -403,7 +405,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
       if (next !== current) saveMedicineState("learning", next);
       return next;
     });
-  }, [wrongIds]);
+  }, [wrongIds, saveMedicineState]);
 
   const recordLearning = (input: { id: string; label: string; category: MedicineReviewCategory; competency: MedicineCompetency; sourceSection: MedicineSection; correct: boolean }) => {
     setLearningState((current) => {
@@ -424,6 +426,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
       setPracticeInput("");
       setPracticeResult(null);
     }
+    if (next !== "questions") { setPinned(null); setAnswer(null); }
     setSection(next);
     if (next !== "home") { setResumeSection(next); saveMedicineState("last_section", next); }
     setOpenNavGroup(navGroupForSection(next));
@@ -452,6 +455,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     setFavoriteIds(next); saveMedicineState("favorites", next);
   };
   const submitAnswer = (option: number) => {
+    setPinned(currentQuestion);
     setAnswer(option);
     const correct = option === currentQuestion.answer;
     const nextAnswered = { ...answered, [currentQuestion.id]: correct };
@@ -501,7 +505,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   return (
     <div className={`med-app ${focusMode ? "med-focus" : ""}`}>
       <header className="med-header">
-        <button className="med-back" onClick={() => navigate("/")} aria-label="Voltar ao StudyFlow"><ArrowLeft /></button>
+        <button className="med-back" onClick={() => navigate("/?inicio=geral")} aria-label="Voltar ao StudyFlow"><ArrowLeft /></button>
         <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Academia de saúde</small></div></button>
         <div className="med-header-context"><span>Ambiente educacional</span><strong>{NAV.find((item) => item.id === section)?.label}</strong></div>
         <div className="med-header-actions">
@@ -544,7 +548,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           {!sectionMediaReady && <div className="med-media-loading" role="status" aria-live="polite"><span><Sparkles /></span><div><strong>Preparando imagens em alta definição</strong><small>Os arquivos originais estão sendo carregados sem compressão nem redução de qualidade.</small></div></div>}
           {integratedContext && section !== "atlas3d" && <IntegratedJourneyContextBar context={integratedContext} onReturnTo3D={returnIntegratedJourneyTo3D} onOpenStep={openIntegratedStep} />}
           <Suspense fallback={<div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
-          {section === "home" && <MedicineHome level={level} progress={progress} competencies={competencyProgress} wrongCount={pendingReviews.length} resumeSection={resumeSection} onGo={go} />}
+          {section === "home" && <AcademicHome userId={userId} level={level} hours={studyHours} competencies={competencyProgress}
+            pending={pendingReviews.length} go={go} resume={last ? { label: last.label, open: () => go(last.id) } : undefined}
+            tutor={openFlora} ready={cloudReady && !cloudSyncError} />}
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={(structureId) => { setInitial3DStructureId(structureId); go("atlas3d"); }} />{selectedStructure && <div className="med-atlas-actions"><button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button><button onClick={() => go("questions")}><ListChecks /> Questões relacionadas</button><button onClick={() => go("pathology")}><Microscope /> Comparar alterações</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}; relações: ${selectedStructure.relations}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
           {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio level={level} initialStructureId={integratedContext?.structure.source3DId ?? initial3DStructureId} journeyContext={integratedContext} journeyVisitedStepIds={integratedVisitedIds} onOpenJourneyStep={openIntegratedStep} /></Suspense>}
           {section === "histology" && <Suspense fallback={<div className="med-3d-route-loading"><Microscope /><strong>Preparando o laboratório visual…</strong><span>Carregando as imagens licenciadas sem reduzir a resolução.</span></div>}><HistologyMicroscope level={level} initialJourney={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.journeyId : undefined} initialDepth={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.depth : undefined} initialSpecimenId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.specimenId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "histologia", competency: "fisiologia", sourceSection: "histology" })} onOpenNotebook={(context) => sendToNotebook({ section: "histology", ...context })} /></Suspense>}
@@ -564,8 +570,18 @@ function MedicineWorkspace({ userId }: { userId: string }) {
             setWrongIds(next); saveMedicineState("wrong", next);
             recordLearning({ id: reviewId, label: practiceStructure.name, category: "anatomia", competency: "anatomia", sourceSection: "practice", correct });
           }} onNext={() => { const randomStructure = randomPracticeStructure(practicePool, practiceStructure.id); if (randomStructure) setPracticeStructure(randomStructure); setPracticeInput(""); setPracticeResult(null); }} />}
-          {section === "questions" && <QuestionsSection level={level} focusSystem={questionSystemFocus} question={currentQuestion} index={questionIndex % sessionQuestions.length} total={sessionQuestions.length} answer={answer} wrongCount={reviewQuestions.length} reviewOnly={activeReview} onToggleReview={() => { if (!reviewQuestions.length) { toast.info("Quando você errar uma questão deste nível, ela aparecerá aqui para revisão."); return; } setReviewOnly((value) => !value); setQuestionIndex(0); setAnswer(null); }} onAnswer={submitAnswer} onNext={() => { setQuestionIndex((value) => value + 1); setAnswer(null); }} />}
-          {section === "review" && <ReviewCenterSection items={pendingReviews} competencies={competencyProgress} onOpen={(next) => go(next)} />}
+          {section === "questions" && <QuestionsSection level={level} focusSystem={questionSystemFocus} question={currentQuestion} index={questionIndex % sessionQuestions.length} total={sessionQuestions.length} answer={answer} wrongCount={reviewQuestions.length} reviewOnly={activeReview} onToggleReview={() => { if (!reviewQuestions.length) { toast.info("Quando você errar uma questão deste nível, ela aparecerá aqui para revisão."); return; } setPinned(null); setReviewOnly((value) => !value); setQuestionIndex(0); setAnswer(null); }} onAnswer={submitAnswer} onNext={() => { setPinned(null); setQuestionIndex((value) => activeReview && !reviewQuestions.includes(currentQuestion) ? value % reviewQuestions.length : value + 1); setAnswer(null); }} />}
+          {section === "review" && <ReviewCenterSection items={pendingReviews} competencies={competencyProgress} onOpen={(next, id) => {
+            go(next);
+            if (next === "questions" && id) {
+              const item = medicalQuestions.find(q => "question:" + q.id === id);
+              if (item) { setPinned(item); setAnswer(null); }
+            }
+            if (next === "practice" && id) {
+              const item = anatomyStructures.find(q => "structure:" + q.id === id);
+              if (item) { setPracticeStructure(item); setPracticeResult(null); setPracticeInput(""); }
+            }
+          }} />}
           {section === "semiology" && <SemiologyAcademy level={level} initialModuleId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "semiology" ? activeIntegratedStep.target.moduleId : undefined} onNavigate={go} onLearningEvent={(event) => recordLearning({ ...event, category: "semiologia", competency: "semiologia", sourceSection: "semiology" })} />}
           {section === "anamnesis" && <AnamnesisSimulator level={level} initialCaseId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "anamnesis" ? activeIntegratedStep.target.caseId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "anamnese", competency: "raciocinio-clinico", sourceSection: "anamnesis" })} />}
           {section === "clinic" && <ClinicalSection level={level} clinicalCase={activeClinicalCase} cases={medicalClinicalCases} sensitiveContentEnabled={sensitiveContentEnabled} step={caseStep} reflection={caseReflection} answer={caseAnswer} onSelectCase={selectClinicalCase} onToggleSensitive={() => setSensitiveContentEnabled((value) => !value)} onReflection={setCaseReflection} onAnswer={setCaseAnswer} onNext={() => {
@@ -590,23 +606,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   );
 }
 
-function MedicineHome({ level, progress, competencies, wrongCount, resumeSection, onGo }: { level: MedicineLevel; progress: number; competencies: ReturnType<typeof medicineCompetencyProgress>; wrongCount: number; resumeSection: MedicineSection; onGo: (id: MedicineSection) => void }) {
-  const profile = medicineLevelProfiles[level];
-  return <div className="med-home">
-    <section className="med-hero"><img src="/medicine/medicine-hero-v2.png" alt="Modelo anatômico educacional translúcido com coração, cérebro, vasos e nervos" decoding="async" /><div className="med-hero-overlay"/><div className="med-hero-content"><span className="med-kicker"><ShieldCheck /> Conteúdo educacional com fontes</span><div className="med-home-level"><span>{level}</span><strong>{profile.title}</strong></div><h1>Entenda o corpo.<br/><em>Construa raciocínio.</em></h1><p>{profile.homeDescription}</p><div className="med-hero-actions"><button onClick={() => onGo("atlas")}><Play /> Explorar o corpo</button>{resumeSection !== "home" && <button onClick={() => onGo(resumeSection)}>Continuar em {NAV.find((item) => item.id === resumeSection)?.label} <ArrowRight /></button>}<button onClick={() => onGo("plan")}>Montar meu plano <ArrowRight /></button></div><small>Foco deste nível: {profile.focus}</small></div></section>
-    <section className="med-command-grid">
-      <button className="primary" onClick={() => onGo("atlas")}><span><Search /></span><div><small>EXPLORAR</small><h3>Atlas por camadas</h3><p>Pele, músculos, esqueleto, vasos, nervos e órgãos.</p></div><ChevronRight /></button>
-      <button onClick={() => onGo("practice")}><span><Target /></span><div><small>PRATICAR</small><h3>Identificação ativa</h3><p>Nomeie estruturas e transforme erros em revisão.</p></div><ChevronRight /></button>
-      <button onClick={() => onGo("semiology")}><span><Stethoscope /></span><div><small>COMEÇAR MEDICINA</small><h3>Semiologia guiada</h3><p>Conversa, exame, sinais vitais, raciocínio e SOAP.</p></div><ChevronRight /></button>
-      <button onClick={() => onGo("pathology")}><span><Microscope /></span><div><small>COMPARAR</small><h3>Anatomia e patologia</h3><p>Veja o saudável, explore a alteração e teste o mecanismo.</p></div><ChevronRight /></button>
-    </section>
-    <section className="med-progress-row"><div><span className="med-eyebrow">Seu percurso</span><h2>Aprendizado longitudinal</h2></div><button className="med-progress-card" onClick={() => onGo("review")}><div className="ring" style={{ "--progress": `${progress * 3.6}deg` } as CSSProperties}><strong>{progress}%</strong></div><div><strong>Domínio geral em {level}</strong><span>{wrongCount ? `${wrongCount} item(ns) aguardando revisão` : "Nenhum erro pendente"}</span></div></button><button className="med-progress-card" onClick={() => onGo("plan")}><Brain /><div><strong>{profile.title}</strong><span>{profile.cycle.slice(0, 4).join(" → ")}</span></div></button></section>
-    <section className="med-competency-overview"><header><div><span className="med-eyebrow">COMPETÊNCIAS</span><h2>O que forma seu domínio</h2></div><button onClick={() => onGo("review")}>Abrir revisão <ArrowRight /></button></header><div>{competencies.map((item) => <article key={item.competency}><span><strong>{item.label}</strong><b>{item.score}%</b></span><div><i style={{ width: `${item.score}%` }} /></div><small>{item.activities ? `${item.activities} atividade(s) registrada(s)` : "Ainda sem atividade registrada"}</small></article>)}</div></section>
-    <section className="med-systems-preview"><div className="med-section-heading"><div><span className="med-eyebrow">Anatomia e fisiologia</span><h2>Sistemas do corpo</h2></div><button onClick={() => onGo("systems")}>Ver todos <ArrowRight /></button></div><div className="med-system-mini-grid">{medicalSystems.slice(0, 4).map((system) => <button key={system.id} onClick={() => onGo("systems")} style={{ "--system": system.color } as CSSProperties}><span>{system.name.slice(0, 2).toUpperCase()}</span><strong>{system.name}</strong><small>{system.description}</small></button>)}</div></section>
-  </div>;
-}
-
-function ReviewCenterSection({ items, competencies, onOpen }: { items: ReturnType<typeof pendingMedicineReviews>; competencies: ReturnType<typeof medicineCompetencyProgress>; onOpen: (section: MedicineSection) => void }) {
+function ReviewCenterSection({ items, competencies, onOpen }: { items: ReturnType<typeof pendingMedicineReviews>; competencies: ReturnType<typeof medicineCompetencyProgress>; onOpen: (section: MedicineSection, id?: string) => void }) {
   const grouped = (Object.keys(medicineReviewCategoryLabels) as MedicineReviewCategory[]).map((category) => ({
     category,
     label: medicineReviewCategoryLabels[category],
@@ -615,8 +615,8 @@ function ReviewCenterSection({ items, competencies, onOpen }: { items: ReturnTyp
 
   return <div className="med-page med-review-center">
     <PageHeading eyebrow="Revisão longitudinal" title="Central de revisão" description="Todos os erros da academia entram aqui: anatomia, questões, instrumentos, semiologia, anamnese, clínica e cirurgia." />
-    <section className="med-review-summary"><div><ListChecks /><span><strong>{items.length}</strong><small>itens pendentes</small></span></div>{competencies.map((item) => <article key={item.competency}><span>{item.label}</span><strong>{item.score}%</strong><div><i style={{ width: `${item.score}%` }} /></div></article>)}</section>
-    {!items.length ? <section className="med-review-empty"><Check /><h2>Nenhuma revisão pendente</h2><p>Continue praticando. Um erro em qualquer módulo aparecerá aqui automaticamente.</p><button onClick={() => onOpen("practice")}>Praticar identificação <ArrowRight /></button></section> : <div className="med-review-groups">{grouped.map((group) => <section key={group.category}><header><div><span>{group.label}</span><strong>{group.items.length}</strong></div><button onClick={() => onOpen(group.items[0].sourceSection as MedicineSection)}>Abrir módulo <ArrowRight /></button></header><div>{group.items.map((item) => <article key={item.id}><span><AlertTriangle /></span><div><strong>{item.label}</strong><small>{item.attempts} tentativa(s) · último estudo em {new Date(item.lastAttemptAt).toLocaleDateString("pt-BR")}</small></div><button onClick={() => onOpen(item.sourceSection as MedicineSection)}>Revisar <ChevronRight /></button></article>)}</div></section>)}</div>}
+    <section className="med-review-summary"><div><ListChecks /><span><strong>{items.length}</strong><small>itens pendentes</small></span></div>{competencies.map((item) => <article key={item.competency}><span>{item.label}</span><strong>{item.activities ? item.score + "%" : "—"}</strong><div><i style={{ width: `${item.score}%` }} /></div></article>)}</section>
+    {!items.length ? <section className="med-review-empty"><Check /><h2>Nenhuma revisão pendente</h2><p>Continue praticando. Um erro em qualquer módulo aparecerá aqui automaticamente.</p><button onClick={() => onOpen("practice")}>Praticar identificação <ArrowRight /></button></section> : <div className="med-review-groups">{grouped.map((group) => <section key={group.category}><header><div><span>{group.label}</span><strong>{group.items.length}</strong></div><button onClick={() => onOpen(group.items[0].sourceSection as MedicineSection)}>Abrir módulo <ArrowRight /></button></header><div>{group.items.map((item) => <article key={item.id}><span><AlertTriangle /></span><div><strong>{item.label}</strong><small>{item.attempts} tentativa(s) · último estudo em {new Date(item.lastAttemptAt).toLocaleDateString("pt-BR")}</small></div><button onClick={() => onOpen(item.sourceSection as MedicineSection, item.id)}>Revisar <ChevronRight /></button></article>)}</div></section>)}</div>}
   </div>;
 }
 
@@ -1134,7 +1134,7 @@ function PracticeSection({ level, structure, input, result, onInput, onSubmit, o
 function QuestionsSection({ level, focusSystem, question, index, total, answer, wrongCount, reviewOnly, onToggleReview, onAnswer, onNext }: { level: MedicineLevel; focusSystem?: string | null; question: typeof medicalQuestions[number]; index: number; total: number; answer: number | null; wrongCount: number; reviewOnly: boolean; onToggleReview: () => void; onAnswer: (value: number) => void; onNext: () => void }) {
   return <div className="med-page"><PageHeading eyebrow={`Banco médico · ${level}`} title="Questões com explicação e fonte" description={medicineLevelProfiles[level].questionDescription} />
     {focusSystem && <div className="med-integrated-context"><HeartPulse /><span><small>TRILHA DO CORAÇÃO</small><strong>Questões focadas em {focusSystem}</strong><p>O resultado continua alimentando sua Central de revisão.</p></span></div>}
-    <div className="med-question-layout"><aside><div><strong>{wrongCount}</strong><span>para revisar</span></div><div><strong>{index + 1}/{total}</strong><span>sessão atual</span></div><button className={reviewOnly ? "active" : ""} onClick={onToggleReview}>{reviewOnly ? "Ver sessão normal" : "Revisar meus erros"}</button></aside><article className="med-question-card"><div className="med-question-meta"><span>{question.level}</span><span>{question.system}</span><span>{question.type}</span></div><h2>{question.prompt}</h2><div className="med-options">{question.options.map((option, optionIndex) => { const state = answer === null ? "" : optionIndex === question.answer ? "correct" : optionIndex === answer ? "wrong" : "muted"; return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>; })}</div>{answer !== null && <div className="med-explanation"><Sparkles/><div><strong>Explicação</strong><p>{question.explanation}</p><a href={medicalSources[question.sourceId].url} target="_blank" rel="noreferrer">Fonte usada <ExternalLink /></a></div></div>}<footer><span>Questão {index + 1}</span><button disabled={answer === null} onClick={onNext}>Próxima <ArrowRight /></button></footer></article></div>
+    <div className="med-question-layout"><aside><div><strong>{wrongCount}</strong><span>para revisar</span></div><div><strong>{index + 1}/{total}</strong><span>sessão atual</span></div><button className={reviewOnly ? "active" : ""} onClick={onToggleReview}>{reviewOnly ? "Ver sessão normal" : "Revisar meus erros"}</button></aside><article className="med-question-card"><div className="med-question-meta"><span>{question.level}</span><span>{question.system}</span><span>{question.type}</span><span>Acervo Flora · autoria não verificada</span></div><h2>{question.prompt}</h2><div className="med-options">{question.options.map((option, optionIndex) => { const state = answer === null ? "" : optionIndex === question.answer ? "correct" : optionIndex === answer ? "wrong" : "muted"; return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>; })}</div>{answer !== null && <div className="med-explanation"><Sparkles/><div><strong>Explicação</strong><p>{question.explanation}</p><a href={medicalSources[question.sourceId].url} target="_blank" rel="noreferrer">Fonte usada <ExternalLink /></a></div></div>}<footer><span>Questão {index + 1}</span><button disabled={answer === null} onClick={onNext}>Próxima <ArrowRight /></button></footer></article></div>
   </div>;
 }
 

@@ -1,0 +1,127 @@
+.academic,.academic-modal {
+  --paper:#fff; --ink:#183a33; --soft:#526963; --line:#dce5df; --wash:#eff5f1;
+  --accent:#22604f; --rose:#90465d; --blush:#f9edf0; --btn:#205647; --on:#fff;
+  color:var(--ink); font-size:14px; line-height:1.5;
+}
+:is(.dark,.black) :is(.academic,.academic-modal) {
+  --paper:#172622; --ink:#f3f4ed; --soft:#bccfc9; --line:#354943; --wash:#233b34;
+  --accent:#a8dec9; --rose:#ffbdce; --blush:#422d37; --btn:#addeca; --on:#123529;
+  color-scheme:dark;
+}
+.med-app .academic { max-width:1370px; padding:32px clamp(18px,3vw,52px) 54px; margin:auto; overflow-wrap:anywhere }
+.academic svg { width:17px; height:17px; flex-shrink:0 }
+.academic button,.academic select,.academic-form button {
+  display:inline-flex; gap:8px; align-items:center; justify-content:center; min-height:36px;
+  color:var(--accent); font-size:13px; font-weight:650; transition:background .15s,color .15s; border-radius:8px;
+}
+.academic button:hover { background:var(--wash) }
+.academic :is(button,input,select,summary):focus-visible,.academic-form :focus-visible {
+  outline:3px solid var(--rose); outline-offset:3px;
+}
+.academic :is(h1,h2) { font-family:Georgia,serif; line-height:1.12; font-weight:500; letter-spacing:-.035em; color:var(--ink) }
+.academic h1 { font-size:clamp(32px,3.2vw,46px); margin-top:5px }
+.academic h2 { font-size:24px }
+.academic p,.academic small { color:var(--soft); font-size:13px; line-height:1.6 }
+.academic small { display:block; font-weight:450; font-size:12px }
+.ac-caption { font-size:11px; color:var(--rose); text-transform:uppercase; letter-spacing:.115em; font-weight:750 }
+.ac-heading,.ac-heading>div:last-child,.ac-row,.ac-controls,.ac-local,.ac-score,.ac-item,.ac-preference {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.ac-heading { margin-bottom:24px; flex-wrap:wrap }
+.ac-heading select,.academic-form :is(input,select) {
+  background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:8px;
+  padding:0 12px; height:42px; min-width:0;
+}
+.academic .ac-primary,.academic-form button { background:var(--btn); color:var(--on); padding:0 16px; min-height:42px }
+.academic .ac-primary:hover,.academic-form button:hover { background:color-mix(in srgb,var(--btn),black 14%) }
+.ac-columns { display:grid; grid-template-columns:minmax(0,1.72fr) minmax(295px,1fr); gap:22px; margin:0 0 30px }
+.ac-stack { display:flex; flex-direction:column; gap:18px; min-width:0 }
+.ac-sheet,.ac-next { background:var(--paper); padding:20px 23px; border:1px solid var(--line); border-radius:14px }
+.ac-next { position:relative; isolation:isolate; overflow:hidden; padding:28px 30px; background:#ebf1eb; border-color:#d7e2d9 }
+.ac-next::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#ebf1eb 18%,transparent 76%),url(/medicine/medicine-hero-v2.png) 72% 40%/cover }
+.ac-next>div { width:64% }
+.ac-next h2 { margin:8px 0; font-size:clamp(28px,2.45vw,38px); color:#133f35 }
+.ac-next .ac-caption { color:#376451 }
+.ac-next p { color:#334f47; line-height:1.5; font-size:14px; margin-bottom:18px }
+.ac-next .ac-primary { background:#205647; color:white }
+:is(.black,.dark) .ac-next { background:#152522; border-color:var(--line) }
+:is(.black,.dark) .ac-next::before { opacity:.38; mask-image:linear-gradient(90deg,transparent 16%,black) }
+:is(.black,.dark) .ac-next :is(h2,p,.ac-caption) { color:var(--ink) }
+.ac-row>button,.ac-controls button,.ac-local button,.ac-item>button:not(.ac-detail) { padding:0 6px }
+.ac-controls { gap:3px; justify-content:start; flex-wrap:wrap }
+.ac-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:14px 0; padding-bottom:16px; border-bottom:1px solid var(--line) }
+.ac-week button { padding:7px 0; flex-direction:column; font-weight:500; gap:1px; color:var(--soft); font-size:12px; text-transform:capitalize }
+.ac-week b { font-size:18px; font-weight:600 }
+.ac-week i { width:5px; height:5px; border-radius:50% }
+.ac-week i.marked { background:currentColor }
+.ac-week button[aria-pressed=true] { color:var(--on); background:var(--btn) }
+.ac-empty { padding:12px 0 4px }
+.ac-item,.ac-score,.ac-exam,.ac-sheet details,.ac-local { padding:12px 0; border-top:1px solid var(--line); margin-top:9px }
+.ac-item time,.ac-total,.ac-score b { font-variant-numeric:tabular-nums }
+.ac-item .ac-detail,.ac-sheet .ac-link,.ac-sheet .ac-exam,.ac-sheet .ac-tutor { text-align:left; flex:1; min-width:0; justify-content:start; color:var(--ink) }
+.ac-item .ac-detail { display:block }
+.ac-item [aria-pressed=true] ~ .ac-detail strong { text-decoration:line-through; color:var(--soft) }
+.ac-replan,.ac-tutor { margin-top:14px; padding:12px; border-radius:9px; background:var(--wash) }
+.academic .ac-exam,.academic .ac-tutor,.academic .ac-link { width:100%; border-radius:0; gap:12px }
+.academic .ac-tutor { border-radius:8px; color:var(--rose); background:var(--blush) }
+.academic .ac-tutor:hover { box-shadow:inset 0 0 0 1px currentColor }
+.ac-exam svg,.ac-tutor svg { margin-left:auto }
+.ac-exam time { background:var(--blush); color:var(--rose); padding:7px; border-radius:6px }
+.ac-local,.ac-preference { padding-bottom:0; flex-wrap:wrap; font-size:12px; color:var(--soft) }
+.ac-preference { justify-content:start; margin-top:24px }
+.ac-sheet summary { cursor:pointer; font-weight:650 }
+.ac-sheet summary small { display:inline; margin-left:10px }
+.ac-total { margin:10px 0; color:var(--soft) }
+.ac-total strong { color:var(--ink); font-size:28px; font-weight:600; letter-spacing:-.03em }
+.ac-bars { display:flex; gap:9px; margin-bottom:12px; text-align:center; font-size:11px; color:var(--soft) }
+.ac-bars>div { flex:1 }
+.ac-bars>div>div { display:flex; align-items:end; height:54px; border-radius:5px; background:var(--wash); margin-bottom:4px }
+.ac-bars i { width:100%; background:var(--accent); border-radius:5px }
+.ac-shortcuts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:15px }
+.ac-shortcuts button { padding:14px; border:1px solid var(--line); background:var(--paper); justify-content:start }
+.academic-modal { background:var(--paper); max-height:90dvh; overflow:auto; width:min(94vw,480px); border-radius:14px; z-index:100 }
+.academic-form,.academic-form label { display:grid; gap:14px; min-width:0 }
+.academic-form label { font-weight:600; gap:5px; font-size:13px }
+.academic-form>div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.academic-form :is(input,select) { width:100%; font-size:16px; font-weight:400 }
+.academic-form input[type=file] { padding:8px }
+.academic-form a { text-decoration:underline; color:var(--accent) }
+.academic-form button:disabled { opacity:.55 }
+.academic-form [role=alert] { color:var(--rose) }
+@media(max-width:1100px) {
+  .ac-columns { grid-template-columns:minmax(0,1fr) minmax(260px,.72fr); gap:14px }
+  .ac-sheet,.ac-next { padding:17px }
+  .ac-next>div { width:74% }
+  .ac-next::before { background-position:60% 40% }
+}
+@media(max-width:950px) {
+  .ac-columns { grid-template-columns:1fr }
+  .ac-heading { gap:16px }
+  .ac-shortcuts { grid-template-columns:repeat(2,1fr) }
+}
+@media(max-width:540px) {
+  .med-app .academic { padding:22px 14px 44px }
+  .ac-heading>div:last-child { width:100%; gap:6px; flex-wrap:wrap }
+  .ac-heading select,.ac-heading button { padding:0 8px; flex:auto; font-size:13px }
+  .ac-next::before { background-position:56% 42% }
+  .ac-next>div { width:70% }
+  .ac-next p { font-size:13px }
+  .ac-next .ac-primary { padding:0 9px }
+  .ac-sheet { padding:15px }
+  .ac-week { gap:2px }
+  .ac-row,.ac-item { gap:4px }
+  .ac-caption { font-size:10px; letter-spacing:.07em }
+  .ac-shortcuts button { padding:10px; font-size:12px }
+  .ac-local { gap:2px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .med-app *, .academic-modal { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important }
+}
+
+:is(.dark,.black) .med-app :is(.med-nav-hub,.med-nav-children button,.med-safety-mini span,.med-sidebar-label) { color:#c0d4cb }
+:is(.dark,.black) .med-app :is(.med-nav-hub:hover,.med-nav-group.active>.med-nav-hub,.med-nav-children button.active,.med-source-status,.med-safety-mini) { color:#d8f4e9; background:#223d35 }
+:is(.dark,.black) .med-app .med-safety-mini strong { color:#ebf8f3 }
+@media(max-width:360px) {
+  .med-app .med-level-chip { max-width:120px }
+  .med-app .med-level-chip select { width:103px }
+}

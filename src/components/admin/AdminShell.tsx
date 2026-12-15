@@ -42,6 +42,7 @@ export function AdminShell() {
     setLoadingUsers(true);
     try {
       const next = await listAdminUsers();
+      if (!Array.isArray(next)) throw new Error("Resposta inválida do painel.");
       setUsers(next);
     } catch (error) {
       reportError("Erro ao carregar usuarios do admin:", error, { devOnly: true });
