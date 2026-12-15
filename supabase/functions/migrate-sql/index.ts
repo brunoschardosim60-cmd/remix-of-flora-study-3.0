@@ -1,44 +1,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
+// Server-to-server compatibility only. Never accept credentials in a browser payload.
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { status: 200, headers: corsHeaders });
-  }
-
+  const reply = (status: number, body: unknown) =>
+    Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+  if (req.method !== "POST" || req.headers.has("Origin")) return reply(403, { error: "Forbidden" });
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!key || req.headers.get("Authorization") !== "Bearer " + key) return reply(403, { error: "Forbidden" });
   try {
-    const body = await req.json();
-    const { key, sql_query } = body ?? {};
-    if (!key || !sql_query) {
-      return new Response(JSON.stringify({ error: "Missing key or sql_query" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, key);
-    const { data, error } = await supabase.rpc("exec_sql", { sql_query });
-
-    if (error) {
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    const { sql_query } = await req.json();
+    if (typeof sql_query !== "string" || !sql_query.trim()) return reply(400, { error: "Invalid request" });
+    const client = createClient(Deno.env.get("SUPABASE_URL")!, key);
+    const { data, error } = await client.rpc("exec_sql", { sql_query });
+    return error ? reply(400, { error: "Migration failed" }) : reply(200, data);
+  } catch {
+    return reply(400, { error: "Invalid request" });
   }
 });

@@ -1397,7 +1397,7 @@ Responda SOMENTE com JSON: {"resumo":"...","flashcards":[{"frente":"...","verso"
         try {
           const imgRes = await fetch(`${supabaseUrl}/functions/v1/flora-images`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${supabaseAnonKey}`, apikey: supabaseAnonKey },
+            headers: { "Content-Type": "application/json", Authorization: authHeader, apikey: supabaseAnonKey },
             body: JSON.stringify({ action: "search", query: prompt, tier }),
           });
           const j = await imgRes.json().catch(() => ({}));
@@ -1424,7 +1424,7 @@ Responda SOMENTE com JSON: {"resumo":"...","flashcards":[{"frente":"...","verso"
         try {
           const imgRes = await fetch(`${supabaseUrl}/functions/v1/flora-images`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${supabaseAnonKey}`, apikey: supabaseAnonKey },
+            headers: { "Content-Type": "application/json", Authorization: authHeader, apikey: supabaseAnonKey },
             body: JSON.stringify({ action: "search", query: `${notebookTitle} ${materia || ""}`.trim() }),
           });
           if (imgRes.ok) {

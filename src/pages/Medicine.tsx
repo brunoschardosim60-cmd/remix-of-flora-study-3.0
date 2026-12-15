@@ -1,3 +1,4 @@
+import { medicineStorage } from "@/lib/medicineStorage";
 import type { Json } from "@/integrations/supabase/types";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -182,26 +183,6 @@ function randomPracticeStructure(pool: AnatomyStructure[], currentId?: string) {
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function loadMedicineState<T>(key: string, fallback: T): T {
-  try { const value = localStorage.getItem(`flora.medicine.${key}`); return value ? JSON.parse(value) as T : fallback; } catch { return fallback; }
-}
-
-function saveMedicineState(key: string, value: unknown) {
-  try { localStorage.setItem(`flora.medicine.${key}`, JSON.stringify(value)); } catch { /* progresso local opcional */ }
-}
-
-function loadAtlasLayer(): BodyLayer {
-  const stored = loadMedicineState<string>("atlas_layer", "organs");
-  return bodyLayers.some((layer) => layer.id === stored) ? stored as BodyLayer : "organs";
-}
-
-function loadAtlasStructure() {
-  const storedId = loadMedicineState<string>("atlas_structure", "heart");
-  return anatomyStructures.find((item) => item.id === storedId)
-    ?? anatomyStructures.find((item) => item.id === "heart")
-    ?? anatomyStructures[0];
-}
-
 function escapeNotebookText(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[character] ?? character);
 }
@@ -211,6 +192,23 @@ function normalizeAnswer(value: string) {
 }
 
 export default function Medicine() {
+  const { user } = useAuth();
+  return user ? <MedicineWorkspace key={user.id} userId={user.id} /> : null;
+}
+
+function MedicineWorkspace({ userId }: { userId: string }) {
+  const { loadMedicineState, saveMedicineState } = useMemo(() => medicineStorage(userId), [userId]);
+  function loadAtlasLayer(): BodyLayer {
+    const stored = loadMedicineState<string>("atlas_layer", "organs");
+    return bodyLayers.some((layer) => layer.id === stored) ? stored as BodyLayer : "organs";
+  }
+
+  function loadAtlasStructure() {
+    const storedId = loadMedicineState<string>("atlas_structure", "heart");
+    return anatomyStructures.find((item) => item.id === storedId)
+      ?? anatomyStructures.find((item) => item.id === "heart")
+      ?? anatomyStructures[0];
+  }
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -232,13 +230,14 @@ export default function Medicine() {
   const [practiceResult, setPracticeResult] = useState<"correct" | "wrong" | null>(null);
   const [practiceStructure, setPracticeStructure] = useState(() => anatomyStructures.find((item) => item.id === "heart")!);
   const [activeCaseId, setActiveCaseId] = useState(() => loadMedicineState("case_id", medicalClinicalCase.id));
-  const [caseStep, setCaseStep] = useState(0);
+  const [caseStep, setCaseStep] = useState(() => loadMedicineState<Record<string, number>>("case_steps", {})[activeCaseId] ?? 0);
   const [caseProgress, setCaseProgress] = useState<Record<string, number>>(() => loadMedicineState("case_steps", {}));
   const [caseReflection, setCaseReflection] = useState("");
   const [caseAnswer, setCaseAnswer] = useState<number | null>(null);
   const [sensitiveContentEnabled, setSensitiveContentEnabled] = useState(false);
-  const [studyHours, setStudyHours] = useState(8);
-  const [studyGoal, setStudyGoal] = useState("Dominar anatomia e fisiologia");
+  const [plan] = useState(() => loadMedicineState("plan", { studyHours: 8, studyGoal: "Dominar anatomia e fisiologia" }));
+  const [studyHours, setStudyHours] = useState(plan.studyHours);
+  const [studyGoal, setStudyGoal] = useState(plan.studyGoal);
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState(false);
   const [resumeSection, setResumeSection] = useState<MedicineSection>(() => loadMedicineState("last_section", "home"));
@@ -316,10 +315,14 @@ export default function Medicine() {
   }, [level, practicePool]);
 
   useEffect(() => {
-    if (!user) return;
     let active = true;
-    supabase.from("medicine_progress").select("*").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+    supabase.from("medicine_progress").select("*").eq("user_id", userId).maybeSingle().then(({ data, error }) => {
       if (!active) return;
+      // An unavailable row must never be treated as an empty profile.
+      if (error) {
+        setCloudSyncError(true);
+        return;
+      }
       if (data) {
         if (levelOrder.includes(data.level as MedicineLevel)) setLevel(data.level as MedicineLevel);
         setStudyHours(data.study_hours);
@@ -346,7 +349,7 @@ export default function Medicine() {
       setCloudReady(true);
     });
     return () => { active = false; };
-  }, [user]);
+  }, [userId, loadMedicineState, saveMedicineState]);
 
   useEffect(() => {
     if (!user || !cloudReady) return;
@@ -506,7 +509,7 @@ export default function Medicine() {
           {section !== "notebook" && <button className="med-send-notebook" onPointerEnter={() => void warmMedicineSection("notebook")} onFocus={() => void warmMedicineSection("notebook")} onClick={() => navigate("/notebooks")} title="Abrir meus cadernos"><NotebookPen /><span>Abrir Caderno</span></button>}
           <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora</span></button>
           <div className="med-level-chip" title={levelProfile.focus}><span>Nível</span><select aria-label="Nível de estudo" value={level} onChange={(event) => updateLevel(event.target.value as MedicineLevel)}>{levelOrder.map((item) => <option key={item}>{item}</option>)}</select></div>
-          <button className={`med-source-status ${cloudSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={cloudSyncError ? "O progresso continua salvo neste dispositivo e será reenviado na próxima alteração." : undefined}><ShieldCheck /> {cloudSyncError ? "Sincronização pendente" : cloudReady ? "Progresso protegido" : "Conteúdo rastreável"}</button>
+          <button className={`med-source-status ${cloudSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={cloudSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {cloudSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
           <button className="med-menu-button" onClick={() => setMobileNav((value) => !value)} aria-label={mobileNav ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileNav} aria-controls="medicine-navigation">{mobileNav ? <X /> : <Menu />}</button>
         </div>
       </header>
@@ -553,6 +556,7 @@ export default function Medicine() {
           {section === "practice" && <PracticeSection level={level} structure={practiceStructure} input={practiceInput} result={practiceResult} onInput={setPracticeInput} onSubmit={() => {
             const normalized = normalizeAnswer(practiceInput);
             const acceptedNames = [...practiceStructure.synonyms, practiceStructure.name, practiceStructure.latin ?? ""].map(normalizeAnswer);
+            if (!normalized || practiceResult !== null) return;
             const correct = acceptedNames.includes(normalized);
             setPracticeResult(correct ? "correct" : "wrong");
             const reviewId = `structure:${practiceStructure.id}`;
@@ -575,7 +579,7 @@ export default function Medicine() {
             setCaseReflection("");
             if (finishing) toast.success("Caso clínico concluído", { description: "A síntese final foi liberada para revisão." });
           }} onRestart={() => { setCaseStep(0); setCaseAnswer(null); setCaseReflection(""); toast.success("Caso reiniciado."); }} />}
-          {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() }); toast.success("Plano médico salvo neste dispositivo."); }} />}
+          {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
           {section === "notebook" && <NotebookSection navigate={navigate} />}
           {section === "sources" && <SourcesSection />}
           </Suspense>
@@ -1237,12 +1241,13 @@ function ClinicalSection({ level, clinicalCase, cases, sensitiveContentEnabled, 
 function StudyPlanSection({ level, hours, goal, onHours, onGoal, onStart }: { level: MedicineLevel; hours: number; goal: string; onHours: (value: number) => void; onGoal: (value: string) => void; onStart: () => void }) {
   const profile = medicineLevelProfiles[level];
   const cycle = profile.cycle;
-  return <div className="med-page"><PageHeading eyebrow={`Plano adaptativo · ${level}`} title="Seu ciclo médico" description={`${profile.title}: ${profile.focus}. A distribuição é educacional e não substitui o currículo da instituição.`} /><div className="med-plan-grid"><section><label>Objetivo principal<input value={goal} onChange={(event) => onGoal(event.target.value)} /></label><label>Horas disponíveis por semana<div className="med-range"><input type="range" min="2" max="40" value={hours} onChange={(event) => onHours(Number(event.target.value))}/><strong>{hours}h</strong></div></label><label>Nível atual<div className="med-static-field">{level} · {profile.title}</div></label><button onClick={onStart}>Salvar meu plano <Check /></button></section><article><span className="med-eyebrow">CICLO RECOMENDADO PARA {level}</span><h2>{cycle.length} {cycle.length === 1 ? "bloco" : "blocos"} por semana</h2><div className="med-cycle">{cycle.map((item, index) => <div key={item}><span>{index + 1}</span><div><strong>{item}</strong><small>{Math.max(20, Math.round((hours * 60) / cycle.length))} min sugeridos</small></div></div>)}</div></article></div>
+  return <div className="med-page"><PageHeading eyebrow={`Plano adaptativo · ${level}`} title="Seu ciclo médico" description={`${profile.title}: ${profile.focus}. A distribuição é educacional e não substitui o currículo da instituição.`} /><div className="med-plan-grid"><section><label>Objetivo principal<input maxLength={240} value={goal} onChange={(event) => onGoal(event.target.value)} /></label><label>Horas disponíveis por semana<div className="med-range"><input type="range" min="2" max="40" value={hours} onChange={(event) => onHours(Number(event.target.value))}/><strong>{hours}h</strong></div></label><label>Nível atual<div className="med-static-field">{level} · {profile.title}</div></label><button onClick={onStart}>Salvar meu plano <Check /></button></section><article><span className="med-eyebrow">CICLO RECOMENDADO PARA {level}</span><h2>{cycle.length} {cycle.length === 1 ? "bloco" : "blocos"} por semana</h2><div className="med-cycle">{cycle.map((item, index) => <div key={item}><span>{index + 1}</span><div><strong>{item}</strong><small>{Math.max(20, Math.round((hours * 60) / cycle.length))} min sugeridos</small></div></div>)}</div></article></div>
   </div>;
 }
 
 function NotebookSection({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
   const { user } = useAuth();
+  const { loadMedicineState, saveMedicineState } = medicineStorage(user?.id ?? "");
   const [creatingId, setCreatingId] = useState<string | null>(null);
   const [incomingContext, setIncomingContext] = useState(() => loadMedicineState<MedicalNotebookContext | null>("notebook_context", null));
   const createFromTemplate = async (template: MedicalNotebookTemplate) => {

@@ -352,9 +352,13 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
+  const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) return json({ error: "Sessão necessária" }, 401);
   const supabase = createClient(SUPA_URL, SUPA_ANON);
 
   try {
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) return json({ error: "Sessão inválida" }, 401);
     const body = await req.json();
     const action: string = body.action || "generate";
 

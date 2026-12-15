@@ -12,7 +12,7 @@ import { initNotifications } from "@/lib/notifications";
 import { GlobalFocusMiniPlayer } from "@/components/GlobalFocusMiniPlayer";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { QuotaLimitModal } from "@/components/QuotaLimitModal";
-import Index from "./pages/Index";
+const Index = lazy(() => import("./pages/Index"));
 // Notebooks e NotebookEditor são pesados (canvas, drawing, rich editor) — lazy
 const Notebooks = lazy(() => import("./pages/Notebooks"));
 const NotebookEditor = lazy(() => import("./pages/NotebookEditor"));
@@ -250,7 +250,7 @@ const App = () => (
                 <Route path="/cronograma" element={<Navigate to="/" replace />} />
                 <Route path="/cronograma/semanal" element={<Navigate to="/" replace />} />
                 <Route path="/pricing" element={<Suspense fallback={<RouteFallback />}><Pricing /></Suspense>} />
-                <Route path="/painel-migracao" element={<Suspense fallback={<RouteFallback />}><PainelMigracao /></Suspense>} />
+                <Route path="/painel-migracao" element={<AdminRoute><PainelMigracao /></AdminRoute>} />
                 <Route path="/u/:username" element={<Suspense fallback={<RouteFallback />}><PublicProfile /></Suspense>} />
                 
                 <Route path="*" element={<NotFound />} />

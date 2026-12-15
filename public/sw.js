@@ -1,4 +1,4 @@
-// StudyFlow Service Worker — v5
+// StudyFlow Service Worker — v6
 // • Notificações de revisões agendadas (mantido)
 // • Cache offline para questões, revisões e flashcards (novo)
 //
@@ -9,7 +9,7 @@
 //     com a última cópia conhecida e atualiza em segundo plano quando online.
 //   - Demais requests → não interceptados.
 
-const DATA_CACHE = "studyflow-data-v5";
+const DATA_CACHE = "studyflow-data-v6";
 const REVISION_NOTIFICATION_TAG = "studyflow-revision";
 const REVISION_MIN_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let _lastRevisionNotificationAt = 0;
@@ -34,7 +34,7 @@ self.addEventListener("activate", (event) => {
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((n) => n !== DATA_CACHE)
+          .filter((n) => /^studyflow-data-v\d+$/.test(n) && n !== DATA_CACHE)
           .map((n) => caches.delete(n)),
       );
     } catch (_) { /* ignore */ }
@@ -60,14 +60,20 @@ self.addEventListener("fetch", (event) => {
   if (!isSupabaseReadRequest(url)) return;
 
   event.respondWith((async () => {
+    // Cache keys must never contain bearer tokens or share a response across sessions.
+    const auth = req.headers.get("Authorization");
+    if (!auth || !self.crypto.subtle) return fetch(req);
+    const digest = await self.crypto.subtle.digest("SHA-256", new TextEncoder().encode(auth));
+    const scoped = new URL(url);
+    scoped.searchParams.set("__session", Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join(""));
     const cache = await caches.open(DATA_CACHE);
-    const cached = await cache.match(req);
+    const cached = await cache.match(scoped.href);
 
     const networkPromise = fetch(req)
       .then((resp) => {
         // Só cacheia respostas OK e que não vieram de erro CORS opaco.
         if (resp && resp.status === 200 && resp.type !== "opaque") {
-          cache.put(req, resp.clone()).catch(() => { /* quota cheia → ignora */ });
+          cache.put(scoped.href, resp.clone()).catch(() => { /* quota cheia → ignora */ });
         }
         return resp;
       })

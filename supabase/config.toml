@@ -4,7 +4,7 @@ project_id = "wkygfmviwelfjqfzyxti"
 verify_jwt = false
 
 [functions.migrate-sql]
-verify_jwt = false
+verify_jwt = true
 
 [functions.painel-migracao]
-verify_jwt = false
+verify_jwt = true

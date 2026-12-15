@@ -1,3 +1,5 @@
+import { useAuth } from "@/hooks/useAuth";
+import { medicineStorage } from "@/lib/medicineStorage";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   Activity, ArrowRight, BookOpenCheck, Check, CheckCircle2, ChevronRight, ClipboardList,
@@ -33,15 +35,6 @@ const levelMessage: Record<MedicineLevel, string> = {
   Residência: "Revise comunicação, segurança e decisões sob incerteza.",
 };
 
-function loadCompleted() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem("flora.medicine.semiology.completed") ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
 function sourceTitle(id: string) {
   return medicalSources[id]?.title ?? id;
 }
@@ -53,7 +46,12 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
   onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
 }) {
   const [tab, setTab] = useState<AcademyTab>("trail");
-  const [completed, setCompleted] = useState<string[]>(loadCompleted);
+  const { user } = useAuth();
+  const store = medicineStorage(user?.id ?? "");
+  const [completed, setCompleted] = useState<string[]>(() => {
+    const ids = store.loadMedicineState<unknown>("semiology.completed", []);
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  });
   const [activeId, setActiveId] = useState(() => semiologyModules.find((module) => module.id === initialModuleId)?.id
     ?? semiologyModules.find((module) => !completed.includes(module.id))?.id
     ?? semiologyModules[0].id);
@@ -80,7 +78,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
   const persistCompletion = (next: string[]) => {
     const unique = Array.from(new Set(next));
     setCompleted(unique);
-    try { localStorage.setItem("flora.medicine.semiology.completed", JSON.stringify(unique)); } catch { /* progresso local opcional */ }
+    store.saveMedicineState("semiology.completed", unique);
   };
 
   const answerModule = (module: SemiologyModule, option: number) => {
