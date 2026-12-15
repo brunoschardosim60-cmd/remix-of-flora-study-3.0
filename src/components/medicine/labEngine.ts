@@ -1,4 +1,7 @@
 import {
+  BufferGeometry,
+  Line,
+  LineBasicMaterial,
   DirectionalLight,
   HemisphereLight,
   InstancedMesh,
@@ -13,6 +16,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { incise, restPoint } from "./labIncision";
+import { heartShift, beats, phaseAt, pose, prepareMotion } from "./labMotion";
+import { circulation } from "./labFlow";
 import { maxWindows } from "./labTissue";
 import { type LabGroup, atomScale } from "./labModels";
 import type { Atom, Specimen } from "./labData";
@@ -27,6 +33,12 @@ export type Settings = {
   light: number;
   filled: boolean;
   radius: number;
+  blade: boolean;
+  grip: boolean;
+  pull: number;
+  playing: boolean;
+  speed: number;
+  flow: boolean;
 };
 export function disposeModel(model: LabGroup) {
   model.items.forEach(({ mesh }) => {
@@ -41,7 +53,10 @@ export function labEngine(
   s: Specimen,
   pick: (id: number | null, atom?: Atom) => void,
   failed: () => void,
-  countChange: (value: number) => void,
+  countChange: (value: number, lines: number) => void,
+  progress: (phase: number, title: string) => void,
+  notice: (message: string) => void,
+  adjust: (n: number) => void,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -76,26 +91,91 @@ export function labEngine(
   const origin = new Vector3(),
     look = new Vector3();
   let radius = 0;
-  const history: number[] = [];
+  let grip = false;
+  let gripVector: Vector2 | undefined;
+  let blade = false,
+    playing = false,
+    speed = 1,
+    flow = false,
+    pull = 0.62,
+    phase = 0,
+    lastTime = 0;
+  const animated = beats(s);
+  let anchor: Vector3 | undefined;
+  const drift = new Vector3();
+  prepareMotion(model, s);
+  const blood = s === "heart" ? circulation(model) : null;
+  if (blood) {
+    scene.add(blood.root);
+    blood.root.visible = false;
+  }
+  const line = new Line(
+    new BufferGeometry(),
+    new LineBasicMaterial({ color: 0xffdec0, depthTest: false, transparent: true }),
+  );
+  line.frustumCulled = false;
+  line.renderOrder = 10;
+  line.visible = false;
+  scene.add(line);
+  let stroke: { part: number; points: Vector3[]; display: Vector3[]; toward: Vector3 } | undefined;
+  const history: { id: number; before?: BufferGeometry }[] = [];
+  function count() {
+    countChange(history.length, history.filter((h) => h.before).length);
+  }
+  function geometry(id: number, next: BufferGeometry) {
+    const mesh = items[id].mesh;
+    mesh.geometry = next;
+    mesh.morphTargetInfluences = undefined;
+    mesh.updateMorphTargets();
+    const m = mesh.material as MeshStandardMaterial;
+    m.vertexColors = !!next.attributes.color;
+    m.needsUpdate = true;
+  }
   function undo(all = false) {
     do {
-      const id = history.pop();
-      if (id === undefined) break;
-      const w = items[id].windows;
-      if (w) w.count.value--;
+      const h = history.pop();
+      if (!h) break;
+      if (h.before) {
+        items[h.id].mesh.geometry.dispose();
+        geometry(h.id, h.before);
+      } else {
+        const w = items[h.id].windows;
+        if (w) w.count.value--;
+      }
     } while (all);
-    countChange(history.length);
+    count();
+    notice("");
     draw();
   }
   const clip = items.map(() => new Plane());
   const axes = [new Vector3(0, 0, -1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)];
-  const draw = () => {
-    if (!frame)
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        renderer.render(scene, camera);
-      });
-  };
+  function draw() {
+    if (!frame) frame = requestAnimationFrame(render);
+  }
+  function render(now: number) {
+    frame = 0;
+    if (playing && !stroke && lastTime) {
+      const duration = s === "heart" ? (1000 * 60) / 72 : 4000;
+      phase = (phase + (Math.min(160, now - lastTime) * speed) / duration) % 1;
+    }
+    lastTime = now;
+    const state = phaseAt(phase);
+    if (anchor) {
+      const offset = heartShift(anchor, phase);
+      camera.position.sub(drift).add(offset);
+      drift.copy(offset);
+    }
+    for (const p of items) pose(p, s, state, pull);
+    if (animated) progress(phase, s === "heart" ? state.heart : state.lung);
+    if (flow) blood?.tick(phase, inside ? camera.position : undefined);
+    renderer.render(scene, camera);
+    if (playing && !stroke) draw();
+  }
+  function seek(t: number) {
+    phase = t;
+    lastTime = 0;
+    draw();
+  }
   function relight() {
     lamp.decay = inside ? 0.72 : 1.3;
     lamp.intensity = intensity * (inside ? 0.51 : 0.86);
@@ -105,6 +185,18 @@ export function labEngine(
   }
   function update(opt: Settings) {
     radius = opt.radius;
+    blade = opt.blade;
+    grip = opt.grip;
+    if (!blade && stroke) cancelStroke();
+    controls.enabled = !inside && !blade;
+    playing = animated && opt.playing;
+    speed = opt.speed;
+    pull = opt.pull / 100;
+    const nextFlow = !!blood && opt.flow;
+    const reframe = nextFlow !== flow;
+    flow = nextFlow;
+    if (blood) blood.root.visible = flow;
+    if (reframe && !inside) focus();
     intensity = opt.light / 100;
     relight();
     if (filled !== opt.filled) {
@@ -117,6 +209,13 @@ export function labEngine(
       const { mesh, id } = p;
       mesh.visible = opt.solo ? id === opt.selected : !opt.hidden.includes(id);
       const material = mesh.material as MeshStandardMaterial;
+      const translucent = flow && !inside;
+      if (material.transparent !== translucent) {
+        material.transparent = translucent;
+        material.depthWrite = !translucent;
+        material.needsUpdate = true;
+      }
+      material.opacity = translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1;
       material.emissive.set(id === opt.selected && !opt.solo ? 0x5b311a : 0x000000);
       mesh.position
         .copy(p.center)
@@ -153,7 +252,12 @@ export function labEngine(
       ? (p.size * 0.55) / Math.min(camera.aspect * f, f)
       : (Math.max(extent.y, extent.x / camera.aspect) * 0.6) / f + extent.z * 0.24;
     controls.target.copy(target);
-    camera.position.copy(target).addScaledVector(direction, distance);
+    camera.position
+      .copy(target)
+      .addScaledVector(
+        direction,
+        distance * (!p && flow ? 1.3 : !p && animated && camera.aspect > 1 ? (s === "lung" ? 1.16 : 1.09) : 1),
+      );
     controls.update();
     draw();
   }
@@ -209,6 +313,8 @@ export function labEngine(
     };
     const part = id === null ? items.find((p) => p.raw === entry[s] && p.mesh.visible) : items[id];
     camera.position.copy(part?.center ?? middle);
+    anchor = s === "heart" ? camera.position.clone() : undefined;
+    drift.set(0, 0, 0);
     camera.rotation.order = "YXZ";
     const destinations: Record<string, string> = {
       VH_F_left_ventricle: "VH_F_mitral_valve",
@@ -230,11 +336,12 @@ export function labEngine(
   function exit() {
     if (!inside) return;
     inside = false;
+    anchor = undefined;
     camera.fov = 36;
     camera.updateProjectionMatrix();
     camera.position.copy(origin);
     controls.target.copy(look);
-    controls.enabled = true;
+    controls.enabled = !blade;
     controls.update();
     relight();
     draw();
@@ -242,10 +349,45 @@ export function labEngine(
   let drag: { id: number; x: number; y: number; moved: boolean } | undefined;
   function down(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) {
+      if (stroke) cancelStroke();
       drag = undefined;
       return;
     }
-    if (inside) canvas.setPointerCapture(e.pointerId);
+    if (inside || blade) canvas.setPointerCapture(e.pointerId);
+    if (blade) {
+      notice("");
+      if (!grip && history.length >= maxWindows) return;
+      const h = hitAt(e);
+      if (!h) return;
+      const part = items[h.object.userData.partId];
+      if (!part.windows) return;
+      if (grip) {
+        gripVector = undefined;
+        const offsets = part.mesh.geometry.morphAttributes.position?.at(-1);
+        if (part.mesh.geometry.userData.retract && offsets && h.face && h.barycoord) {
+          const direction = new Vector3();
+          for (const [i, key] of (["a", "b", "c"] as const).entries()) {
+            direction.addScaledVector(
+              new Vector3().fromBufferAttribute(offsets, h.face[key]),
+              h.barycoord.getComponent(i),
+            );
+          }
+          const v = h.point.clone().add(direction).project(camera).sub(h.point.clone().project(camera));
+          const screen = new Vector2(v.x * canvas.clientWidth * 0.5, -v.y * canvas.clientHeight * 0.5);
+          if (screen.length() > 2) gripVector = screen;
+        }
+        if (!gripVector) {
+          notice("Segure uma borda do corte e arraste para fora ou para dentro.");
+          return;
+        }
+      } else
+        stroke = {
+          part: part.id,
+          points: [restPoint(part, h)],
+          display: [h.point],
+          toward: camera.position.clone().sub(h.point).normalize(),
+        };
+    }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
   }
   function rotate(e: PointerEvent) {
@@ -254,15 +396,46 @@ export function labEngine(
       dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: true };
+    if (grip && gripVector) {
+      pull = Math.min(1, Math.max(0, pull + (dx * gripVector.x + dy * gripVector.y) / gripVector.lengthSq()));
+      adjust(Math.round(pull * 100));
+      draw();
+      return;
+    }
+    if (stroke) {
+      const steps = Math.min(16, Math.ceil(Math.hypot(dx, dy) / 16));
+      for (let i = 1; i < steps; i++)
+        trace({ clientX: e.clientX - dx * (1 - i / steps), clientY: e.clientY - dy * (1 - i / steps) });
+      trace(e);
+      return;
+    }
     if (!inside) return;
     camera.rotation.y -= dx * 0.005;
     camera.rotation.x = Math.max(-1.55, Math.min(1.55, camera.rotation.x - dy * 0.005));
     draw();
   }
-  function up(e: PointerEvent) {
-    const pointer = drag;
+  function cancelStroke() {
+    stroke = undefined;
+    line.visible = false;
     drag = undefined;
-    if (!pointer || pointer.id !== e.pointerId || pointer.moved) return;
+    lastTime = 0;
+    draw();
+  }
+  function trace(e: Pick<PointerEvent, "clientX" | "clientY">) {
+    if (!stroke || stroke.points.length >= 120) return;
+    const hit = hitAt(e, stroke.part);
+    if (!hit) return;
+    const rest = restPoint(items[stroke.part], hit);
+    const dist = rest.distanceTo(stroke.points[stroke.points.length - 1]);
+    if (dist < 0.012 || dist > 0.37) return;
+    stroke.points.push(rest);
+    stroke.display.push(hit.point);
+    line.geometry.dispose();
+    line.geometry = new BufferGeometry().setFromPoints(stroke.display);
+    line.visible = true;
+    draw();
+  }
+  function hitAt(e: Pick<PointerEvent, "clientX" | "clientY">, id?: number) {
     const rect = canvas.getBoundingClientRect();
     const ray = new Raycaster();
     camera.updateMatrixWorld();
@@ -271,9 +444,9 @@ export function labEngine(
       camera,
     );
     scene.updateMatrixWorld();
-    const hit = ray
+    return ray
       .intersectObjects(
-        items.filter((p) => p.mesh.visible).map((p) => p.mesh),
+        items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
         false,
       )
       .find((h) => {
@@ -285,7 +458,7 @@ export function labEngine(
         )
           return false;
         if (windows) {
-          const pos = mesh.worldToLocal(h.point.clone());
+          const pos = restPoint(items[h.object.userData.partId], h);
           for (let i = 0; i < windows.count.value; i++) {
             const { x, y, z, w } = windows.centers.value[i];
             if (pos.distanceToSquared(new Vector3(x, y, z)) < w * w) return false;
@@ -293,6 +466,26 @@ export function labEngine(
         }
         return true;
       });
+  }
+  function up(e: PointerEvent) {
+    const pointer = drag;
+    if (!pointer || pointer.id !== e.pointerId) return;
+    drag = undefined;
+    if (stroke) {
+      trace(e);
+      const id = stroke.part;
+      const before = items[id].mesh.geometry;
+      const next = incise(before, stroke);
+      if (next) {
+        history.push({ id, before });
+        geometry(id, next);
+        count();
+      } else notice("Trace uma linha mais longa sobre uma única superfície.");
+      cancelStroke();
+      return;
+    }
+    if (pointer.moved || blade) return;
+    const hit = hitAt(e);
     if (!hit) {
       pick(null);
       return;
@@ -300,18 +493,18 @@ export function labEngine(
     const item = items[hit.object.userData.partId];
     if (radius && item.windows) {
       if (history.length >= maxWindows) return;
-      const pos = item.mesh.worldToLocal(hit.point.clone());
+      const pos = restPoint(item, hit);
       const w = item.windows;
       w.centers.value[w.count.value++].set(pos.x, pos.y, pos.z, radius / 100);
-      history.push(item.id);
-      countChange(history.length);
+      history.push({ id: item.id });
+      count();
       draw();
       return;
     }
     pick(item.id, hit.instanceId === undefined ? undefined : item.atoms?.[hit.instanceId]);
   }
   function wheel(e: WheelEvent) {
-    if (!inside) return;
+    if (!inside && !blade) return;
     e.preventDefault();
     move(-Math.max(-2, Math.min(2, e.deltaY * 0.012)));
   }
@@ -329,11 +522,20 @@ export function labEngine(
   canvas.addEventListener("pointerdown", down, options);
   canvas.addEventListener("pointermove", rotate, options);
   canvas.addEventListener("pointerup", up, options);
+  canvas.addEventListener("pointercancel", cancelStroke, options);
+  canvas.addEventListener(
+    "lostpointercapture",
+    () => {
+      if (stroke) cancelStroke();
+    },
+    options,
+  );
   canvas.addEventListener("wheel", wheel, { ...options, passive: false });
   canvas.addEventListener("webglcontextlost", failed, options);
   window.addEventListener("keydown", keydown, options);
   return {
     update,
+    seek,
     undo,
     enter,
     exit,
@@ -345,6 +547,10 @@ export function labEngine(
       controls.removeEventListener("change", draw);
       controls.dispose();
       cancelAnimationFrame(frame);
+      line.geometry.dispose();
+      line.material.dispose();
+      blood?.dispose();
+      history.forEach((h) => h.before?.dispose());
       disposeModel(model);
       renderer.dispose();
     },

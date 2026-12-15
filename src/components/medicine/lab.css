@@ -545,3 +545,199 @@
     left: 6px;
   }
 }
+
+.fl-stage[data-blade="true"] canvas,
+.fl-stage[data-blade="true"] canvas:active {
+  cursor:
+    url("/medicine/lab-blade.svg") 3 38,
+    crosshair;
+}
+.fl-motion,
+.fl-flow {
+  position: absolute;
+  background: #0a191fef;
+  box-shadow: 0 8px 24px #0003;
+  border: 1px solid #acd9d32e;
+  border-radius: 13px;
+}
+.fl-motion {
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(460px, 90%);
+  padding: 9px 13px;
+}
+.fl-motion button {
+  border-radius: 50%;
+  background: #94e7c921;
+  color: var(--mint);
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+.fl-clock {
+  flex: 1;
+  min-width: 0;
+}
+.fl-clock > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mint);
+}
+.fl-clock small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.fl-clock input {
+  width: 100%;
+  display: block;
+  accent-color: var(--mint);
+  height: 17px;
+  margin-top: 4px;
+}
+.fl-motion select {
+  min-height: 34px;
+  font-size: 12px;
+  padding: 0 4px;
+}
+.fl-flow {
+  top: 68px;
+  left: 20px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.fl-flow i {
+  width: 9px;
+  height: 9px;
+  background: #ff513c;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 3px;
+}
+.fl-flow i + i {
+  background: #ae1b40;
+  margin-left: 12px;
+}
+.fl-stage[data-motion="true"] .fl-card {
+  bottom: 117px;
+}
+.fl-view button[aria-pressed="true"] {
+  background: #193e38;
+}
+.fl-scalpel {
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  flex-wrap: wrap;
+}
+.fl-scalpel input {
+  width: 94px;
+}
+.fl-stage .fl-view {
+  gap: 6px;
+}
+@media (max-width: 590px) {
+  .fl-motion {
+    gap: 7px;
+    width: calc(100% - 16px);
+    padding: 6px 8px;
+    bottom: 49px;
+  }
+  .fl-clock small {
+    font-size: 10px;
+  }
+  .fl-clock > div {
+    font-size: 11px;
+  }
+  .fl-flow {
+    left: 10px;
+    top: 56px;
+    font-size: 11px;
+  }
+  .fl-scalpel button {
+    font-size: 11px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .fl-scalpel input {
+    width: 72px;
+  }
+  .fl-scalpel label {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .fl-lab .fl-view button {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .fl-lab .fl-view svg {
+    width: 15px;
+  }
+  .fl-stage[data-motion="true"] .fl-card {
+    bottom: 110px;
+  }
+}
+@media (max-width: 420px) {
+  .fl-clock small {
+    display: none;
+  }
+  .fl-clock > div {
+    gap: 0;
+  }
+}
+@media (max-width: 355px) {
+  .fl-clock small,
+  .fl-view .fl-enter svg,
+  .fl-scalpel button svg {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  .fl-motion {
+    bottom: 4px;
+    left: auto;
+    right: 4px;
+    transform: none;
+    width: 330px;
+    padding: 3px;
+    gap: 4px;
+  }
+  .fl-clock small {
+    display: none;
+  }
+  .fl-stage[data-motion="true"] .fl-card {
+    bottom: 4px;
+  }
+  .fl-flow {
+    top: 50px;
+    left: 4px;
+  }
+  .fl-hint {
+    display: none;
+  }
+}
+
+.fl-stage[data-grip="true"] canvas {
+  cursor: grab;
+}
+.fl-stage[data-grip="true"] canvas:active {
+  cursor: grabbing;
+}
+@media (max-width: 400px) {
+  .fl-stage[data-grip="true"] .fl-enter svg,
+  .fl-stage[data-grip="true"] .fl-view button:nth-child(2) svg {
+    display: none;
+  }
+  .fl-stage[data-grip="true"] .fl-view button {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+}

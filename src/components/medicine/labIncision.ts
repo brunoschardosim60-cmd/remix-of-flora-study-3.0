@@ -1,0 +1,151 @@
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Float32BufferAttribute,
+  MathUtils,
+  Vector3,
+  type Intersection,
+} from "three";
+import type { LabPart } from "./labModels";
+
+// Map a hit on the animated triangles back to its reference coordinates.
+export function restPoint(part: LabPart, hit: Intersection) {
+  const { face, barycoord } = hit;
+  if (!face || !barycoord) return part.mesh.worldToLocal(hit.point.clone());
+  const pos = part.mesh.geometry.attributes.position;
+  const p = new Vector3(),
+    v = new Vector3();
+  for (const k of ["a", "b", "c"] as const) {
+    p.addScaledVector(v.fromBufferAttribute(pos, face[k]), barycoord[k === "a" ? "x" : k === "b" ? "y" : "z"]);
+  }
+  return p;
+}
+
+export type Stroke = { points: Vector3[]; toward: Vector3 };
+type Offset = { sign: number; delta: Vector3 };
+
+// Duplicate the two sides of each crossed edge. Reuse the interpolation
+// weights for all physiological morph targets so the wound moves with the organ.
+export function incise(g: BufferGeometry, stroke: Stroke) {
+  const { points, toward } = stroke;
+  const bounds = new Box3().setFromPoints(points).expandByScalar(0.28);
+  let length = 0;
+  const segments = points.slice(1).map((end, i) => {
+    const from = points[i],
+      dir = end.clone().sub(from),
+      len = dir.length(),
+      start = length;
+    length += len;
+    const side = dir.clone().cross(toward).normalize();
+    return { from, dir: dir.normalize(), len, start, side };
+  });
+  if (length < 0.045) return null;
+  const amp = Math.min(0.195, length * 0.34);
+  const temp = new Vector3();
+  function field(p: Vector3): Offset {
+    let closest = Infinity,
+      sign = 1,
+      station = 0,
+      side = toward;
+    for (const seg of segments) {
+      const x = MathUtils.clamp(temp.subVectors(p, seg.from).dot(seg.dir), 0, seg.len);
+      temp.addScaledVector(seg.dir, -x);
+      const dist = temp.lengthSq();
+      if (dist >= closest) continue;
+      closest = dist;
+      station = seg.start + x;
+      sign = temp.dot(seg.side);
+      side = seg.side;
+    }
+    const inward = Math.sqrt(Math.max(0, closest - sign * sign));
+    const taper = Math.sin(Math.PI * Math.min(1, station / length)) ** 0.72;
+    const weight =
+      amp *
+      taper *
+      (1 - MathUtils.smoothstep(Math.abs(sign), 0, 0.27)) *
+      (1 - MathUtils.smoothstep(inward, 0.036, 0.128));
+    return { sign, delta: side.clone().multiplyScalar(weight) };
+  }
+  const position = g.attributes.position,
+    normal = g.attributes.normal;
+  const colors = g.attributes.color;
+  const morphs = g.morphAttributes.position ?? [];
+  const previous = g.userData.retract ? morphs[morphs.length - 1] : null;
+  const fields = new Map<number, Offset>();
+  const pos = Array.from(position.array),
+    norm = Array.from(normal.array);
+  const shade = colors ? Array.from(colors.array) : new Array<number>(pos.length).fill(1);
+  const targets = morphs.slice(0, morphs.length - (previous ? 1 : 0)).map((m) => Array.from(m.array));
+  const pull = previous ? Array.from(previous.array) : new Array<number>(pos.length).fill(0);
+  const indices: number[] = [];
+  const point = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    if (!bounds.containsPoint(point)) continue;
+    const f = field(point);
+    fields.set(i, f);
+    const s = f.sign < 0 ? -1 : 1;
+    pull[i * 3] += s * f.delta.x;
+    pull[i * 3 + 1] += s * f.delta.y;
+    pull[i * 3 + 2] += s * f.delta.z;
+  }
+  const edgeCache = new Map<string, number>();
+  function seam(a: number, b: number, side: number) {
+    const key = Math.min(a, b) + "/" + Math.max(a, b) + "/" + side;
+    if (edgeCache.has(key)) return edgeCache.get(key)!;
+    const fa = fields.get(a)!,
+      fb = fields.get(b)!;
+    const t = fa.sign / (fa.sign - fb.sign);
+    const idx = pos.length / 3;
+    const val = (arr: ArrayLike<number>, k: number) => MathUtils.lerp(arr[a * 3 + k], arr[b * 3 + k], t);
+    const loc = new Vector3(val(pos, 0), val(pos, 1), val(pos, 2));
+    const { delta } = field(loc);
+    const roll = Math.min(1, delta.length() / 0.04);
+    for (let k = 0; k < 3; k++) {
+      pos.push(loc.getComponent(k));
+      norm.push(val(norm, k) - side * delta.getComponent(k) * 3);
+      shade.push(val(shade, k) * (1 - roll * (k === 0 ? 0.24 : 0.68)));
+      pull.push((previous ? val(previous.array, k) : 0) + side * delta.getComponent(k));
+      for (const target of targets) target.push(val(target, k));
+    }
+    edgeCache.set(key, idx);
+    return idx;
+  }
+  const index = g.index;
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    const a = index ? index.getX(i) : i,
+      b = index ? index.getX(i + 1) : i + 1,
+      c = index ? index.getX(i + 2) : i + 2;
+    if (!fields.has(a) || !fields.has(b) || !fields.has(c)) {
+      indices.push(a, b, c);
+      continue;
+    }
+    const tri = [a, b, c];
+    const signs = tri.map((n) => (fields.get(n)!.sign < 0 ? -1 : 1));
+    if (signs.every((s) => s === signs[0]) || tri.every((n) => fields.get(n)!.delta.lengthSq() < 1e-10)) {
+      indices.push(a, b, c);
+      continue;
+    }
+    for (const side of [-1, 1]) {
+      const poly: number[] = [];
+      for (let j = 0; j < 3; j++) {
+        const k = (j + 1) % 3;
+        if (signs[j] === side) poly.push(tri[j]);
+        if (signs[j] !== signs[k]) poly.push(seam(tri[j], tri[k], side));
+      }
+      for (let k = 2; k < poly.length; k++) indices.push(poly[0], poly[k - 1], poly[k]);
+    }
+  }
+  if (!edgeCache.size) return null;
+  const next = new BufferGeometry();
+  next.setIndex(indices);
+  next.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  next.setAttribute("normal", new Float32BufferAttribute(norm, 3));
+  next.setAttribute("color", new Float32BufferAttribute(shade, 3));
+  next.morphTargetsRelative = true;
+  next.morphAttributes.position = [...targets, pull].map((arr) => new BufferAttribute(new Float32Array(arr), 3));
+  next.userData.retract = true;
+  next.computeBoundingSphere();
+  return next;
+}

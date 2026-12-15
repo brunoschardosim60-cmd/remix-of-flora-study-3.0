@@ -18,6 +18,10 @@ import {
   RotateCcw,
   Scan,
   Scissors,
+  Play,
+  Pause,
+  Droplets,
+  CircleDashed,
   Undo2,
   Search,
   Sun,
@@ -35,6 +39,7 @@ import {
   type PartInfo,
   type Specimen,
 } from "./labData";
+import { beats } from "./labMotion";
 import { maxWindows } from "./labTissue";
 import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
@@ -52,6 +57,12 @@ function defaults(s: Specimen): Settings {
     light: 100,
     filled: true,
     radius: 0,
+    blade: false,
+    grip: false,
+    pull: 60,
+    flow: false,
+    speed: 1,
+    playing: beats(s) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   };
 }
 const normalize = (s: string) =>
@@ -80,6 +91,12 @@ export function LabViewer({
   const [atom, setAtom] = useState<Atom>();
   const [open, setOpen] = useState(false);
   const [cuts, setCuts] = useState(0);
+  const [lines, setLines] = useState(0);
+  const [notice, setNotice] = useState("");
+  const timeline = useRef<HTMLInputElement>(null),
+    phaseLabel = useRef<HTMLSpanElement>(null);
+  const moving = beats(s);
+  const tools = opt.blade || !!opt.radius;
   const [query, setQuery] = useState("");
   const [label, , description] = specimens[s];
   const [credit, url] = sourceFor(s);
@@ -113,7 +130,25 @@ export function LabViewer({
           return;
         }
         try {
-          engine.current = labEngine(canvas.current!, model, s, select, error, setCuts);
+          engine.current = labEngine(
+            canvas.current!,
+            model,
+            s,
+            select,
+            error,
+            (n, lines) => {
+              setCuts(n);
+              setLines(lines);
+              if (!lines) patch({ grip: false });
+            },
+            (t, name) => {
+              if (timeline.current) timeline.current.value = String(Math.round(t * 1000));
+              if (phaseLabel.current && phaseLabel.current.textContent !== name)
+                phaseLabel.current.textContent = name;
+            },
+            setNotice,
+            (pull) => patch({ pull }),
+          );
           setParts(model.items.map(({ name, id, raw, color }) => ({ name, id, raw, color })));
         } catch {
           disposeModel(model);
@@ -135,7 +170,7 @@ export function LabViewer({
     setInside(false);
   }
   function enter() {
-    patch({ cut: 0, spread: 0, radius: 0 });
+    patch({ cut: 0, spread: 0, radius: 0, blade: false, grip: false });
     setInside(true);
     engine.current?.enter(opt.selected);
     setOpen(false);
@@ -143,6 +178,7 @@ export function LabViewer({
   function reset() {
     leave();
     engine.current?.undo(true);
+    engine.current?.seek(0);
     setOpt(defaults(s));
     setQuery("");
     setAtom(undefined);
@@ -157,12 +193,12 @@ export function LabViewer({
       patch({ selected: null });
       setAtom(undefined);
     }
-    patch({ solo: false, hidden: next });
+    patch({ solo: false, hidden: next, flow: false });
   }
   function isolate() {
     leave();
-    patch({ solo: !opt.solo, cut: 0, spread: 0, hidden: [] });
-    engine.current?.update({ ...opt, spread: 0, cut: 0 });
+    patch({ solo: !opt.solo, cut: 0, spread: 0, hidden: [], flow: false });
+    engine.current?.update({ ...opt, spread: 0, cut: 0, flow: false });
     engine.current?.focus(opt.solo ? null : opt.selected);
   }
   const matches = parts.filter((p) => normalize(p.name + " " + p.raw).includes(normalize(query)));
@@ -266,7 +302,7 @@ export function LabViewer({
           </div>
         </div>
       </aside>
-      <main className="fl-stage">
+      <main className="fl-stage" data-motion={moving} data-blade={opt.blade && !opt.grip} data-grip={opt.grip}>
         <canvas
           key={retry}
           ref={canvas}
@@ -302,13 +338,34 @@ export function LabViewer({
               </button>
               {!inside && group === collections[0] && (
                 <button
-                  aria-pressed={!!opt.radius}
+                  aria-pressed={tools}
                   onClick={() => {
-                    patch({ radius: opt.radius ? 0 : 18 });
+                    setNotice("");
+                    patch({ radius: 0, blade: !tools, grip: false, flow: false });
                   }}
                 >
                   <Scissors />
-                  {opt.radius ? "Concluir" : "Dissecar"}
+                  {tools ? "Concluir" : "Bisturi"}
+                </button>
+              )}
+              {opt.blade && lines > 0 && (
+                <button
+                  aria-pressed={opt.grip}
+                  onClick={() => {
+                    setNotice("");
+                    patch({ grip: !opt.grip });
+                  }}
+                >
+                  {opt.grip ? "Voltar ao bisturi" : "Afastador"}
+                </button>
+              )}
+              {s === "heart" && !tools && (
+                <button
+                  aria-pressed={opt.flow}
+                  onClick={() => patch({ flow: !opt.flow, cut: 0, spread: 0, solo: false, hidden: [] })}
+                >
+                  <Droplets />
+                  Fluxo
                 </button>
               )}
               {isMolecule(s) && (
@@ -318,8 +375,76 @@ export function LabViewer({
                 </button>
               )}
             </div>
-            {!inside && (opt.radius > 0 || cuts > 0) && (
+            {moving && (
+              <div className="fl-motion">
+                <button
+                  aria-label={opt.playing ? "Pausar ciclo" : "Reproduzir ciclo"}
+                  onClick={() => patch({ playing: !opt.playing })}
+                >
+                  {opt.playing ? <Pause /> : <Play />}
+                </button>
+                <div className="fl-clock">
+                  <div>
+                    <span ref={phaseLabel} />
+                    <small>{s === "heart" ? "72 bpm" : "15 resp/min"} · simulação</small>
+                  </div>
+                  <input
+                    ref={timeline}
+                    aria-label="Fase do ciclo"
+                    type="range"
+                    min="0"
+                    max="1000"
+                    defaultValue="0"
+                    onChange={(e) => {
+                      patch({ playing: false });
+                      engine.current?.seek(Number(e.target.value) / 1000);
+                    }}
+                  />
+                </div>
+                <select
+                  aria-label="Velocidade do ciclo"
+                  value={opt.speed}
+                  onChange={(e) => patch({ speed: Number(e.target.value) })}
+                >
+                  <option value="0.25">0,25×</option>
+                  <option value="0.5">0,5×</option>
+                  <option value="1">1×</option>
+                  <option value="1.5">1,5×</option>
+                </select>
+              </div>
+            )}
+            {opt.flow && (
+              <div className="fl-flow">
+                Trajetos ilustrativos · Hemácias ampliadas
+                <br />
+                <i /> Mais oxigênio <i /> Menos oxigênio
+              </div>
+            )}
+            {!inside && !opt.flow && (tools || cuts > 0) && (
               <div className="fl-scalpel">
+                {tools && (
+                  <button
+                    aria-label={opt.blade ? "Usar janela circular" : "Voltar ao bisturi"}
+                    onClick={() => {
+                      setNotice("");
+                      patch({ blade: !opt.blade, grip: false, radius: opt.blade ? 18 : 0 });
+                    }}
+                  >
+                    {opt.blade ? <CircleDashed /> : <Scissors />}
+                    {opt.blade ? "Janela" : "Bisturi"}
+                  </button>
+                )}
+                {lines > 0 && opt.radius === 0 && (
+                  <label>
+                    Afastar
+                    <input
+                      aria-label="Afastar bordas"
+                      type="range"
+                      value={opt.pull}
+                      onChange={(e) => patch({ pull: Number(e.target.value) })}
+                    />
+                  </label>
+                )}
                 {opt.radius > 0 && (
                   <label>
                     Raio
@@ -365,7 +490,7 @@ export function LabViewer({
               </button>
             </div>
             {inside && <div className="fl-reticle" aria-hidden="true" />}
-            {current && (
+            {current && !tools && (
               <div className="fl-card">
                 <div>
                   <strong>{selectedName}</strong>
@@ -404,10 +529,15 @@ export function LabViewer({
               </div>
             )}
             <div className="fl-hint">
-              {opt.radius
-                ? cuts === maxWindows
-                  ? "Limite de aberturas atingido. Desfaça uma para continuar."
-                  : "Toque para abrir só a camada atingida · Arraste para girar · Concluir para identificar"
+              {tools
+                ? opt.grip
+                  ? notice || "Segure a borda do corte e arraste para afastar ou aproximar os tecidos."
+                  : cuts === maxWindows
+                    ? "Limite de aberturas atingido. Desfaça uma para continuar."
+                    : notice ||
+                      (opt.blade
+                        ? "Arraste sobre o tecido para cortar · Use Afastar para abrir as bordas"
+                        : "Toque na camada para abrir uma janela · Arraste para girar")
                 : inside
                   ? "Arraste para olhar · WASD ou roda para mover · A câmera atravessa superfícies"
                   : "Arraste para girar · Roda ou pinça para ampliar · Toque para identificar"}
@@ -444,7 +574,7 @@ export function LabViewer({
                 aria-label="Corte"
                 max="99"
                 value={opt.cut}
-                onChange={(e) => patch({ cut: Number(e.target.value) })}
+                onChange={(e) => patch({ cut: Number(e.target.value), flow: false })}
               />
             </label>
             <label>
@@ -455,7 +585,7 @@ export function LabViewer({
                 type="range"
                 aria-label="Separação"
                 value={opt.spread}
-                onChange={(e) => patch({ spread: Number(e.target.value) })}
+                onChange={(e) => patch({ spread: Number(e.target.value), flow: false })}
               />
             </label>
           </>
