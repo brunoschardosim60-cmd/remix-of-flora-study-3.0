@@ -1,0 +1,16 @@
+# Plano de evolução
+
+| Ordem | Entrega | Critério de saída |
+|---|---|---|
+| P0 · contenção | Responsável pelo Supabase deve verificar se a versão vulnerável foi implantada, restringir as funções de migração e preservar registros. Revisar acessos, substituir segredos potencialmente expostos, revisar a conta administrativa e invalidar sessões afetadas. | Inventário de exposição e registro das trocas. Sem credencial em respostas ou artefatos públicos. Avaliação do incidente pelo responsável por privacidade. |
+| P0 · homologação | Restaurar backup em ambiente isolado. Conferir permissões de perfis, relatórios, anexos, dados de estudo e armazenamento com duas contas, administrador e visitante. Aplicar a nova migração, publicar funções em conjunto e depois o cliente. | Testes negativos por papel, restauração medida, compatibilidade de JWT e funções antigas desativadas ou restritas. |
+| P1 · uso diário | Central, grade de 12 semestres, agenda, tutoria e retomada implementadas localmente. Testar com alunas dos ciclos básico, clínico e internato. | Cada participante consegue cadastrar uma prova, retomar um erro e explicar o cálculo semanal sem instruções. |
+| P1 · dados | Sincronizar agenda com versão por registro, fila offline, exclusão recuperável e resolução explícita de conflitos. Mapear os estudos antigos por confirmação de titularidade. | Repetir criação e edição em dois dispositivos, queda de rede e recuperação sem perda ou duplicação. |
+| P1 · engenharia | Atualizar Zod, Vitest e cadeia matemática separadamente. Consolidar gerenciador de pacotes. Corrigir lint por pasta. | Build reproduzível, sem alertas críticos, sem regressões em PDF, editor, fórmulas e visualização 3D. |
+| P2 · formação | Seguir o [roadmap médico](ROADMAP_MEDICINA.md), com validação editorial por especialidade. | Conteúdo rastreável e revisão humana registrada antes do uso institucional. |
+
+## Operação e reversão
+
+A branch de desenvolvimento é local. Não executar migrações na instância real sem comparar o histórico aplicado. A migração histórica neutralizada não redefine contas existentes. A nova regra de privilégios pode exigir ajuste para fluxos administrativos legítimos. Testar primeiro em cópia restaurada. Para reverter a interface, manter os controles de segurança e os dados locais e restaurar apenas o componente afetado. Nunca reativar o antigo exportador de credenciais.
+
+Antes da publicação, definir política de retenção, exportação, exclusão, acesso ao histórico, destino dos anexos enviados à IA e resposta a incidentes. O produto ainda não tem validação de conformidade com a LGPD. Não há serviço novo pago nesta etapa.

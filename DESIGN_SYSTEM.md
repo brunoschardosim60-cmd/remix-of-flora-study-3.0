@@ -1,0 +1,25 @@
+# Flora Medicina · Sistema visual
+
+## Hierarquia
+
+A primeira tela responde a três perguntas. O que estudar agora? O que está marcado? Como estou nesta semana? O próximo passo recebe a única imagem de destaque. A fotografia anatômica existente é decorativa e não serve como evidência clínica. O restante usa texto, ícones Lucide, calendário e barras com valores identificáveis.
+
+| Papel | Claro | Escuro |
+|---|---|---|
+| Superfície | #FFFFFF | #172622 |
+| Texto | #183A33 | #F3F4ED |
+| Texto secundário | #526963 | #BCCFC9 |
+| Ação | #205647 | #ADDECA |
+| Data e tutoria | #90465D | #FFBDCE |
+| Divisor | #DCE5DF | #354943 |
+
+Georgia em títulos, tipografia sem serifa do aplicativo em controles e números tabulares para horários. Título principal entre 32 e 46 px. Seções de 24 px, corpo de 14 px, legenda de 12 a 13 px. Intervalos de 4, 8, 12, 16 e 24 px. Cantos de 8 px em controles e 14 px em superfícies. Evitar cartões dentro de cartões e animações contínuas.
+
+## Componentes
+
+- AcademicHome usa duas colunas e passa para uma em até 950 px. A agenda mantém sete dias e usa abreviações. O atalho para adicionar depende da existência de disciplinas.
+- AcademicDialogs utiliza o diálogo Radix, campos rotulados, foco visível, mensagens de erro, validação e confirmação para restaurar cópias.
+- O gráfico considera a semana local de segunda a domingo. A soma escrita acompanha as barras. Não exibir porcentagem de desempenho para competência sem tentativas.
+- Testar teclado, zoom a 200%, tema escuro, tema preto e preferência de movimento reduzido. A revisão com leitor de tela permanece pendente.
+
+Os tokens em src/components/medicine/academic.css têm escopo local. Login, onboarding e páginas legadas ainda usam outros estilos. A próxima migração deve unificar navegação e estados sem sobrescrever os controles dos laboratórios.

@@ -1,0 +1,26 @@
+# Roadmap de Medicina
+
+## Referências e decisões
+
+| Referência consultada | Aplicação ao Flora |
+|---|---|
+| [AMBOSS](https://support.amboss.com/hc/en-us/articles/360034825692-Platform-overview) e [UWorld](https://medical.uworld.com/usmle/features/) | Relacionar banco, explicações e consulta. Preservar o item após a resposta e retomar o erro específico. |
+| [Osmosis](https://www.osmosis.org/plans) e [Lecturio](https://cdn.lecturio.com/assets/Lecturios-Medical-School-Survival-Guide_US-Edition_05-2024.pdf) | Aproximar calendário, recordação ativa e revisão. Replanejar sem multiplicar tarefas antigas. |
+| [Complete Anatomy](https://www.elsevier.com/products/complete-anatomy) e [Kenhub](https://www.kenhub.com/en/get/anatomy-quizzes) | Usar isolamento e relações espaciais para estudo e identificação sem pistas. |
+| [Anki](https://docs.ankiweb.net/deck-options.html) | Separar dificuldade, intervalo e retenção. Tratar migração de algoritmo como mudança de dados. |
+| [Medscape](https://help.medscape.com/hc/en-us/articles/360001560571-All-Medscape-Drugs-Diseases-editorial-content-is-independent-from-advertising) | Distinguir autoria, revisão editorial, atualização e fontes em cada verbete. |
+| [Notion](https://www.notion.com/en-gb/help/relations-and-rollups) | Relacionar disciplina, módulo, tópico e evidência sem duplicar documentos. |
+
+## Sequência de implementação
+
+**1. Da entrada ao internato.** Manter os 12 períodos flexíveis. Tornar a escolha de Medicina parte do onboarding. Criar relação estável entre módulo, assunto, objetivos, material, caderno, cartão, questão e referência. A progressão deve considerar competências observadas, sem presumir que toda faculdade tem o mesmo currículo.
+
+**2. Caderno e memória.** Homologar leitura e escrita de PDF em paralelo, versões recuperáveis, pesquisa global e anexos privados. Permitir converter seleção em cartão com retorno à página original. Armazenar eventos individuais de revisão, avaliar FSRS em paralelo com SM-2, comparar previsões e carga de trabalho antes de migrar. Incluir lacunas, oclusão de imagens autorizadas, comparação e importação com prévia. Medir retenção somente com tentativas posteriores ao estudo.
+
+**3. Avaliação e residência.** Cada questão deve carregar origem, licença, versão, responsável e justificativas por alternativa. Separar IA, autoral e oficial. Exigir conferência antes de publicar. Incorporar filtros, favoritos, imagens, respostas discursivas, blocos cronometrados e revisão pós-prova por objetivo. Evitar previsões de aprovação sem calibração.
+
+**4. Clínica e OSCE.** Usar apenas pacientes fictícios. Preservar fatos internos por caso, revelar achados conforme perguntas e separar o diagnóstico do material inicial. Registrar anamnese, exame, investigação, diferenciais e justificativas. Avaliar com rubrica aprovada por docentes. Antes de OSCE, validar concordância entre avaliadores, omissões e limites da simulação.
+
+**5. Atlas.** O repositório já tem arquivos GLB, modelos HRA e Z-Anatomy, imagens e laboratórios. Revisar inventário por arquivo, estrutura, lateralidade, versão, licença, atribuição e permissão para derivados. Avaliar [Z-Anatomy](https://github.com/Z-Anatomy) e [Human Reference Atlas](https://humanatlas.io/) para modelos e [OpenStax](https://openstax.org/books/anatomy-and-physiology-2e/pages/references) para materiais didáticos. Checar licença da edição e exceções de terceiros antes de redistribuição comercial. Não foi incorporado nenhum novo ativo. Testar seleção, rotação, zoom, isolamento, transparência, camadas e alternativa 2D nos sistemas esquelético, muscular, nervoso, cardiovascular, respiratório, digestório, urinário e reprodutor. Exigir conferência de histologia e escala.
+
+**6. Biblioteca e tutoria.** Catalogar doenças, sintomas, medicamentos, exames laboratoriais, imagem, procedimentos, terminologia, protocolos, artigos e diretrizes. Registrar URL, jurisdição, data de publicação, última consulta, revisão e responsável. Começar por índices externos do [Ministério da Saúde](https://www.gov.br/saude/pt-br), [Anvisa](https://www.gov.br/anvisa/pt-br), [OMS](https://www.who.int/), [PubMed](https://pubmed.ncbi.nlm.nih.gov/) e [SciELO](https://scielo.org/). Incluir sociedades por especialidade. Só disponibilizar resumos de IA como rascunhos identificados. Bloquear atribuição de fonte inexistente e testar abstinência diante de evidência insuficiente.

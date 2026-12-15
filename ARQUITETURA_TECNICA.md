@@ -1,0 +1,24 @@
+# Arquitetura técnica
+
+## Caminho dos dados
+
+React, TypeScript e Vite compõem o cliente. App.tsx resolve sessão e rotas. A área geral agora é carregada sob demanda. A opção de iniciar em Medicina é individual e local. O botão de retorno abre a área geral com ?inicio=geral. As rotas antigas continuam disponíveis.
+
+MedicineWorkspace é remontado ao mudar a conta. O repositório medicineStorage cria chaves por usuário para progresso, camada do atlas, caso, semiologia, preferências e agenda. As chaves antigas sem titular ficam intactas e não são associadas automaticamente. O isolamento por prefixo evita mistura pela interface, mas não cifra o conteúdo. Num dispositivo compartilhado, pessoas com acesso ao navegador podem ler dados locais.
+
+AcademicHome consulta study_sessions via TanStack Query, filtrando o usuário e as sessões encerradas desde segunda-feira local. Uma sessão que atravessa a meia-noite pertence ao dia de início. O total representa a plataforma inteira. Uma consulta incompleta produz aviso. A meta vem de medicine_progress.study_hours, com padrão inicial de 8 horas editável no Plano semanal. O desempenho é a média simples das taxas por atividade, agrupada por competência, em todos os níveis.
+
+AcademicDialogs trata edição e restauração. O esquema de academicPlan valida UUID, referência de disciplina, data, horário, duração, quantidade e semestre. Limites locais de 300 disciplinas, 5 mil atividades e 4 MB para importação. A gravação compara o estado lido com a última versão local para reduzir sobrescritas entre abas. Não há transação atômica. Uma cópia JSON substitui a agenda somente após confirmação e não inclui outros dados.
+
+## Regras de decisão
+
+1. Destacar erros pendentes. Na ausência deles, escolher estudo do dia, prova próxima, última seção ou atlas.
+2. Para atrasos, repartir os minutos que faltam para a meta pelos dias restantes da semana. Descontar atividades em aberto do dia e reservar até 20 minutos para erros.
+3. Sugerir um estudo atrasado que caiba nessa estimativa. Priorizar prova nos próximos dias e dificuldade declarada. A estudante escolhe o novo horário. O algoritmo ainda não verifica colisões nem mede disponibilidade por turno.
+4. Os sete modos da Flora preparam texto editável com semestre, nível e dificuldade observada quando houver. O envio depende da estudante. Não foi implementado um verificador automático de evidências.
+
+## Servidor e limites de confiança
+
+A nova migração 20261215010100_flora_access.sql acrescenta proteção do campo administrativo e uma consulta de inventário com autorização no banco. A função do painel valida a sessão, consulta o papel e solicita apenas metadados. O cliente valida a resposta. A migração SQL fica restrita a serviço e continua privilegiada. Recomenda-se retirar esse caminho da infraestrutura pública após a transição. O mecanismo de imagens exige usuário e o motor encaminha a sessão. A compatibilidade com o gateway real está pendente.
+
+O progresso médico ainda usa uma linha por usuário e gravações agrupadas com atraso de 650 ms. Falha na leitura bloqueia a escrita automática. Há risco de concorrência entre dispositivos e de perder a última atualização ao fechar a janela antes da gravação. Para sincronizar a nova agenda, criar entidades por usuário com revisão crescente, RLS por proprietário, identificador de operação, registro de exclusões e fila local. Testar reconciliação antes da migração. A agenda atual não depende de mudança no banco.
