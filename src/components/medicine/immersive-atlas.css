@@ -125,3 +125,5 @@
   .ia-layer {padding:0}
   .ia-panel p {margin:0 0 6px}
 }
+
+@media(max-width:380px){.ia-top .ia-brand span{display:none}.ia-top .ia-brand{margin-right:auto}}

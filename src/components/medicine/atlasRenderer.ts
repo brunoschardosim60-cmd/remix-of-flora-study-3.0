@@ -1,3 +1,4 @@
+import { biologicalMaterial } from "./labTissue";
 import {
   AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
   Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
@@ -36,29 +37,9 @@ function pigment(layer: LayerId, name: string) {
 
 // Procedural surface finish only. The GLBs supply the shapes and anatomical boundaries.
 function tissue(layer: LayerId, color: string) {
-  const muscle = color === "#ac3930";
-  const material = new MeshStandardMaterial({
-    color, roughness:layer === "skeletal" ? .68 : layer === "surface" ? .61 : .46,
-    metalness:0, side:DoubleSide, clipShadows:true,
-  });
-  material.customProgramCacheKey = () => muscle ? "muscle-grain" : "fine-grain";
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = "varying vec3 atlasP;\n" + shader.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\natlasP = position;");
-    shader.fragmentShader = "varying vec3 atlasP;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
-      #include <color_fragment>
-      vec3 cells = fract(floor(atlasP * 1500.) * vec3(.1031,.11369,.13787));
-      cells += dot(cells, cells.yzx + 19.19);
-      float grain = fract((cells.x + cells.y) * cells.z) - .5;
-      diffuseColor.rgb *= 1. + grain * .085;
-      ${muscle ? `
-        float strand = atlasP.x * 2950. + 66. * sin(22. * atlasP.y + atlasP.z * 8.);
-        float falloff = 1. - smoothstep(.4, 4., fwidth(strand));
-        diffuseColor.rgb *= 1. + falloff * (.09 * sin(strand) + .05 * sin(strand * 2.15));
-      ` : ""}
-    `);
-  };
-  return material;
+  return biologicalMaterial(color,layer==="surface"?"skin":layer==="skeletal"?"bone":
+    layer==="muscular"?(color==="#ac3930"?"muscle":"valve"):layer==="vascular"?"vessel":
+    layer==="nervous"?"brain":color==="#b57575"?"lung":"viscera",7);
 }
 
 export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {

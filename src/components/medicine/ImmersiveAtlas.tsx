@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, Check, ChevronRight, CircleHelp, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal } from "lucide-react";
+import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
 import { challenges, emptyStack, layers, matches, peel, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 import "./immersive-atlas.css";
@@ -121,6 +121,7 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <button aria-pressed={panel==="layers"} aria-label="Camadas" onClick={()=>choosePanel("layers")}><Layers/><span>Camadas</span></button>
           <button aria-pressed={panel==="search"} aria-label="Buscar estrutura" onClick={()=>choosePanel("search")}><Search/><span>Buscar</span></button>
           <button aria-pressed={panel==="organs"} aria-label="Estudar órgãos" onClick={()=>choosePanel("organs")}><BookOpen/><span>Órgãos</span></button>
+          <button aria-label="Laboratório" onClick={()=>navigate("?lab=heart")}><Microscope/><span>Laboratório</span></button>
         </>}
         <button aria-pressed={!!task} aria-label={task ? "Sair do teste":"Teste prático"} onClick={()=>{if(task)reset();else{setScore(0);setAttempts(0);startQuiz(0);}}}><CircleHelp/><span>{task?"Sair do teste":"Teste prático"}</span></button>
       </nav>
@@ -149,6 +150,8 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <div className="ia-results">{found.map(p=><button key={p.id} onClick={()=>isolate(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
         </>}
         {panel==="organs" && <>
+          <button className="ia-organ" onClick={()=>navigate("?lab=heart")}>Explorar por dentro<ChevronRight/></button>
+          <button className="ia-organ" onClick={()=>navigate("?lab=bacillus")}>Bactérias e moléculas<ChevronRight/></button>
           <p>Abra o modelo detalhado no estúdio para estudar o órgão isolado e em corte.</p>
           {organs.map(([name,id])=><button className="ia-organ" key={id} onClick={()=>studio(id)}>{name}<ChevronRight/></button>)}
           <button className="ia-organ" onClick={()=>navigate("/medicina/anatomia/patologia")}>Comparar patologias<ChevronRight/></button>

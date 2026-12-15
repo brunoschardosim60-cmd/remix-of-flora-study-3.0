@@ -199,11 +199,17 @@ const mixedLayerOpacity: Record<MixableAnatomyLayer, number> = {
   nervous: 1,
   organs: 1,
 };
+import { useSearchParams } from "react-router-dom";
+import { LabViewer } from "./LabViewer";
+import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
 
 export function Anatomy3DStudio(props: Anatomy3DStudioProps) {
   const [immersive, setImmersive] = useState(!props.initialStructureId && !props.journeyContext);
   const [organ, setOrgan] = useState<string>();
+  const [params,setParams]=useSearchParams();
+  const sample=params.get("lab");
+  if (immersive && validSpecimen(sample)) return <LabViewer key={sample} specimen={sample} translate={translateAnatomyName} change={next=>setParams(next?{lab:next}:{},{replace:true})}/>;
   if (immersive) return <ImmersiveAtlas translate={translateAnatomyName} studio={id => {setOrgan(id); setImmersive(false);}} />;
   return <StudyStudio {...props} initialStructureId={organ ?? props.initialStructureId} onImmerse={()=>setImmersive(true)} />;
 }
