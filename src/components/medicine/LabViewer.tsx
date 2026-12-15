@@ -59,6 +59,8 @@ function defaults(s: Specimen): Settings {
     radius: 0,
     blade: false,
     grip: false,
+    keep: false,
+    bleed: true,
     pull: 60,
     flow: false,
     speed: 1,
@@ -147,7 +149,6 @@ export function LabViewer({
                 phaseLabel.current.textContent = name;
             },
             setNotice,
-            (pull) => patch({ pull }),
           );
           setParts(model.items.map(({ name, id, raw, color }) => ({ name, id, raw, color })));
         } catch {
@@ -356,7 +357,7 @@ export function LabViewer({
                     patch({ grip: !opt.grip });
                   }}
                 >
-                  {opt.grip ? "Voltar ao bisturi" : "Afastador"}
+                  {opt.grip ? "Voltar ao bisturi" : "Pinça"}
                 </button>
               )}
               {s === "heart" && !tools && (
@@ -422,7 +423,7 @@ export function LabViewer({
             )}
             {!inside && !opt.flow && (tools || cuts > 0) && (
               <div className="fl-scalpel">
-                {tools && (
+                {tools && !opt.grip && (
                   <button
                     aria-label={opt.blade ? "Usar janela circular" : "Voltar ao bisturi"}
                     onClick={() => {
@@ -432,6 +433,22 @@ export function LabViewer({
                   >
                     {opt.blade ? <CircleDashed /> : <Scissors />}
                     {opt.blade ? "Janela" : "Bisturi"}
+                  </button>
+                )}
+                {opt.grip && (
+                  <button aria-pressed={opt.keep} onClick={() => patch({ keep: !opt.keep })}>
+                    {opt.keep ? "Soltar" : "Manter tração"}
+                  </button>
+                )}
+                {(opt.blade || lines > 0) && (
+                  <button
+                    aria-pressed={opt.bleed}
+                    aria-label="Sangramento"
+                    title="Sangramento ilustrativo"
+                    onClick={() => patch({ bleed: !opt.bleed })}
+                  >
+                    <Droplets />
+                    Sangue
                   </button>
                 )}
                 {lines > 0 && opt.radius === 0 && (
@@ -531,12 +548,15 @@ export function LabViewer({
             <div className="fl-hint">
               {tools
                 ? opt.grip
-                  ? notice || "Segure a borda do corte e arraste para afastar ou aproximar os tecidos."
+                  ? notice ||
+                    (opt.keep
+                      ? "Puxe a borda e solte o mouse para manter a tração. Use Soltar para relaxar."
+                      : "Puxe uma borda com a pinça · Solte para ver o tecido voltar")
                   : cuts === maxWindows
                     ? "Limite de aberturas atingido. Desfaça uma para continuar."
                     : notice ||
                       (opt.blade
-                        ? "Arraste sobre o tecido para cortar · Use Afastar para abrir as bordas"
+                        ? "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
                         : "Toque na camada para abrir uma janela · Arraste para girar")
                 : inside
                   ? "Arraste para olhar · WASD ou roda para mover · A câmera atravessa superfícies"

@@ -45,7 +45,11 @@ float grain3(vec3 p){
 `;
 export const maxWindows = 24;
 export function cuttingSurface() {
-  return { centers: { value: Array.from({ length: maxWindows }, () => new Vector4()) }, count: { value: 0 } };
+  return {
+    wet: { value: 1 },
+    centers: { value: Array.from({ length: maxWindows }, () => new Vector4()) },
+    count: { value: 0 },
+  };
 }
 export function biologicalMaterial(
   color: string,
@@ -58,6 +62,7 @@ export function biologicalMaterial(
   mat.customProgramCacheKey = () => (windows ? "flora-tissue-cut" : "flora-tissue-v4");
   mat.onBeforeCompile = (shader) => {
     if (windows) {
+      shader.uniforms.wetMargin = windows.wet;
       shader.uniforms.opening = windows.centers;
       shader.uniforms.openCount = windows.count;
     }
@@ -65,7 +70,11 @@ export function biologicalMaterial(
     shader.vertexShader =
       "varying vec3 samplePoint;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nsamplePoint=position;");
-    const local = windows ? "uniform int openCount; uniform vec4 opening[" + maxWindows + "];\n" : "";
+    const local = windows
+      ? "uniform float wetMargin;\n#define FLORA_WOUND\nuniform int openCount; uniform vec4 opening[" +
+        maxWindows +
+        "];\n"
+      : "";
     shader.fragmentShader =
       local +
       noise +
@@ -93,13 +102,21 @@ export function biologicalMaterial(
       float relief=(tissueB*.38+tissueC*.82*fine+strand*.26+micro*.46);
       float tone=(1.85*tissueA+1.15*tissueB+.7*relief)*tissueParams.y;
       diffuseColor.rgb *= max(vec3(.35),1.+tone*vec3(.85,1.24,1.37));
+      float stain=0.;
+      #ifdef USE_COLOR
+      #ifdef FLORA_WOUND
+        float boundary=clamp((1.-vColor.g)*1.55,0.,1.);
+        stain=wetMargin*smoothstep(.08,.74,boundary+.28*tissueB+.18*tissueC)*smoothstep(0.,.24,boundary);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.0017,.0065)*(.82+tissueB*.42+tissueC*.18),stain);
+      #endif
+      #endif
     `,
         )
         .replace(
           "#include <roughnessmap_fragment>",
           `
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor + .115*tissueB+.09*relief,.26,.9);
+      roughnessFactor=mix(clamp(roughnessFactor + .115*tissueB+.09*relief,.26,.9),.205+.055*tissueC,stain);
     `,
         )
         .replace(

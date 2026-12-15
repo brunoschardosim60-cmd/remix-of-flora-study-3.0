@@ -79,12 +79,16 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   const targets = morphs.slice(0, morphs.length - (previous ? 1 : 0)).map((m) => Array.from(m.array));
   const pull = previous ? Array.from(previous.array) : new Array<number>(pos.length).fill(0);
   const indices: number[] = [];
+  const edges: [number, number][] = [];
   const point = new Vector3();
   for (let i = 0; i < position.count; i++) {
     point.fromBufferAttribute(position, i);
     if (!bounds.containsPoint(point)) continue;
     const f = field(point);
     fields.set(i, f);
+    const margin = (1 - MathUtils.smoothstep(Math.abs(f.sign), 0, 0.063)) * Math.min(1, f.delta.length() / 0.06);
+    shade[i * 3 + 1] *= 1 - 0.38 * margin;
+    shade[i * 3 + 2] *= 1 - 0.32 * margin;
     const s = f.sign < 0 ? -1 : 1;
     pull[i * 3] += s * f.delta.x;
     pull[i * 3 + 1] += s * f.delta.y;
@@ -134,6 +138,13 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
         if (signs[j] === side) poly.push(tri[j]);
         if (signs[j] !== signs[k]) poly.push(seam(tri[j], tri[k], side));
       }
+      const rim = poly.filter((n) => n >= position.count);
+      if (
+        rim.length === 2 &&
+        new Vector3().fromArray(pos, rim[0] * 3).distanceToSquared(new Vector3().fromArray(pos, rim[1] * 3)) >
+          1e-10
+      )
+        edges.push([rim[0], rim[1]]);
       for (let k = 2; k < poly.length; k++) indices.push(poly[0], poly[k - 1], poly[k]);
     }
   }
@@ -146,6 +157,8 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   next.morphTargetsRelative = true;
   next.morphAttributes.position = [...targets, pull].map((arr) => new BufferAttribute(new Float32Array(arr), 3));
   next.userData.retract = true;
+  next.userData.edges = edges;
+  next.userData.depthAxis = toward.clone().negate();
   next.computeBoundingSphere();
   return next;
 }
