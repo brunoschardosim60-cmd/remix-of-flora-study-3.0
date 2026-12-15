@@ -14,3 +14,5 @@
 A branch de desenvolvimento é local. Não executar migrações na instância real sem comparar o histórico aplicado. A migração histórica neutralizada não redefine contas existentes. A nova regra de privilégios pode exigir ajuste para fluxos administrativos legítimos. Testar primeiro em cópia restaurada. Para reverter a interface, manter os controles de segurança e os dados locais e restaurar apenas o componente afetado. Nunca reativar o antigo exportador de credenciais.
 
 Antes da publicação, definir política de retenção, exportação, exclusão, acesso ao histórico, destino dos anexos enviados à IA e resposta a incidentes. O produto ainda não tem validação de conformidade com a LGPD. Não há serviço novo pago nesta etapa.
+
+O primeiro incremento do atlas imersivo está na branch. Revisar as estruturas com docentes e medir fluidez em dispositivos reais antes de ampliar os modelos.

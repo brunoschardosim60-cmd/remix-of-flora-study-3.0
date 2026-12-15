@@ -23,3 +23,7 @@ Georgia em títulos, tipografia sem serifa do aplicativo em controles e números
 - Testar teclado, zoom a 200%, tema escuro, tema preto e preferência de movimento reduzido. A revisão com leitor de tela permanece pendente.
 
 Os tokens em src/components/medicine/academic.css têm escopo local. Login, onboarding e páginas legadas ainda usam outros estilos. A próxima migração deve unificar navegação e estados sem sobrescrever os controles dos laboratórios.
+
+## Ambiente de exploração
+
+A vista imersiva ocupa a janela. Fundo petróleo, comandos em verde-menta e cores próprias de cada sistema preservam o contraste do modelo. Os rótulos e ícones de visibilidade acompanham a cor. O eixo inferior revela camadas, a barra superior muda a região e a lateral controla a câmera. No celular, os painéis abrem sob demanda para preservar a área manipulável.

@@ -199,7 +199,16 @@ const mixedLayerOpacity: Record<MixableAnatomyLayer, number> = {
   nervous: 1,
   organs: 1,
 };
-export function Anatomy3DStudio({ level, initialStructureId, journeyContext, journeyVisitedStepIds = [], onOpenJourneyStep }: Anatomy3DStudioProps) {
+import { ImmersiveAtlas } from "./ImmersiveAtlas";
+
+export function Anatomy3DStudio(props: Anatomy3DStudioProps) {
+  const [immersive, setImmersive] = useState(!props.initialStructureId && !props.journeyContext);
+  const [organ, setOrgan] = useState<string>();
+  if (immersive) return <ImmersiveAtlas translate={translateAnatomyName} studio={id => {setOrgan(id); setImmersive(false);}} />;
+  return <StudyStudio {...props} initialStructureId={organ ?? props.initialStructureId} onImmerse={()=>setImmersive(true)} />;
+}
+
+function StudyStudio({ onImmerse, level, initialStructureId, journeyContext, journeyVisitedStepIds = [], onOpenJourneyStep }: Anatomy3DStudioProps & {onImmerse:()=>void}) {
   const contextRestoreId = journeyContext?.structure.restore3DStructureId;
   const initialStructure = anatomy3DStructures.find((item) => item.id === initialStructureId)
     ?? anatomy3DStructures.find((item) => item.id === contextRestoreId);
@@ -652,6 +661,7 @@ export function Anatomy3DStudio({ level, initialStructureId, journeyContext, jou
           <p>Gire livremente, aproxime, isole sistemas e toque em uma estrutura para trazê-la ao centro.</p>
         </div>
         <div className="med-3d-heading-badges">
+          <button onClick={onImmerse}><Layers3/> Vista imersiva</button>
           <span><Rotate3D /> Rotação real</span>
           <span><MousePointer2 /> Estruturas clicáveis</span>
           <button aria-pressed={fullscreenActive} onClick={() => void toggleFullscreen()}><Maximize2 /> {fullscreenActive ? "Sair da tela cheia" : "Tela cheia"}</button>

@@ -72,7 +72,7 @@ type MedicalNotebookContext = {
 const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> = [
   { id: "home", label: "Central acadêmica", Icon: Activity },
   { id: "atlas", label: "Atlas", Icon: Search },
-  { id: "atlas3d", label: "Corpo 3D", Icon: Rotate3D },
+  { id: "atlas3d", label: "Atlas 3D imersivo", Icon: Rotate3D },
   { id: "histology", label: "Histologia e Sentidos", Icon: Microscope },
   { id: "instruments", label: "Instrumentos", Icon: Wrench },
   { id: "surgery", label: "Cirurgia virtual", Icon: Scissors },
@@ -115,7 +115,7 @@ const SECTION_FROM_PATH = Object.fromEntries(Object.entries(SECTION_PATHS).map((
 
 const SECTION_IMAGE_WARMUPS: Partial<Record<MedicineSection, string[]>> = {
   atlas: ["/medicine/atlas/organs-anterior-v2.png", "/medicine/atlas/organs-female-anterior-v3.png"],
-  atlas3d: ["/medicine/medicine-hero-v2.png"],
+  atlas3d: [],
   histology: ["/medicine/histology/openstax/eye-external.jpg", "/medicine/histology/commons/retina-low.jpg"],
   instruments: ["/medicine/instruments/stethoscope-v1.png", "/medicine/instruments/sphygmomanometer-v1.png"],
   surgery: ["/medicine/surgery/acute-abdomen-surface-v1.png", "/medicine/surgery/acute-abdomen-anatomy-v1.png"],

@@ -36,3 +36,14 @@ Para repetir o teste de navegador, execute npm run preview -- --host 127.0.0.1 -
 Esta etapa não homologa produção. A agenda é local, o replanejamento é uma sugestão e os modos de tutoria preparam instruções editáveis. Login externo, respostas reais da IA, permissões da instalação publicada, restauração de backup completo, WebGL em dispositivos reais e revisão científica não foram validados. As funções atualizadas precisam ser publicadas de forma coordenada. O redesenho do restante do aplicativo, FSRS, OSCE, biblioteca editorial e simulados médicos completos permanecem no plano.
 
 [Auditoria](AUDITORIA_PROJETO.md) · [Plano](PLANO_EVOLUCAO.md) · [Design](DESIGN_SYSTEM.md) · [Arquitetura](ARQUITETURA_TECNICA.md) · [Roadmap](ROADMAP_MEDICINA.md)
+
+## Segunda etapa · Atlas 3D imersivo
+
+O endereço /medicina/anatomia/3d abre diretamente o explorador. A tela de estudo anterior continua em Estúdio, inclusive para links diretos de órgãos e trilhas existentes. Use Vista imersiva para retornar.
+
+- A cena permite combinar seis sistemas, mover um recorte lateral progressivo da pele às vísceras, alternar coberturas de tecido, buscar nas malhas carregadas, identificar pelo clique, isolar, ocultar e desfazer ocultações.
+- O teste prático tem cinco alvos ósseos. Conta a primeira tentativa de cada questão respondida durante a sessão. Não grava no perfil e não atribui domínio acadêmico.
+- A comparação de patologias usa o módulo anterior. Não há pares de malhas 3D normal/patológica. A cobertura é a do acervo existente. Traduções, estruturas, proporções e nomenclatura precisam de revisão docente. A superfície tem acabamento didático. O recorte não reconstrói superfícies internas nem equivale a uma tomografia.
+- [Vista inicial](docs/evidence/atlas-imersivo/atlas-start.jpg) · [Tórax e vísceras](docs/evidence/atlas-imersivo/atlas-cut.jpg) · [Estrutura isolada](docs/evidence/atlas-imersivo/atlas-solo.jpg) · [Celular](docs/evidence/atlas-imersivo/atlas-mobile.jpg) · [Identificação](docs/evidence/atlas-imersivo/atlas-quiz.jpg).
+- Validação local com WebGL 2 em Chromium por software, largura de 1360 e 390 px. Seleção do peitoral, isolamento, deslocamento do recorte, identificação correta da clavícula e avanço para o fêmur. Build, TypeScript, lint dos arquivos novos e 291 testes em 47 arquivos passaram. Desempenho de GPU e toque em aparelho físico não medidos.
+- Modelos Z-Anatomy / Gauthier Kervyn e colaboradores, base BodyParts3D / DBCLS. [Créditos e alterações do acervo](public/medicine/models/ATTRIBUTION.md). As vistas adaptadas dos modelos mantêm a licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Aplicados materiais, iluminação e recortes em tempo real.

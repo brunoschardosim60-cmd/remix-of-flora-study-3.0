@@ -33,3 +33,6 @@ O editor já inclui desenho, mídia, fórmulas e PDF. Falta demonstrar recupera�
 Na base, "Progresso protegido", "domínio" de um nível sem filtro e a classificação de simulado como oficial sem comprovação de proveniência geram confiança excessiva. Não foi demonstrada a fabricação de registros pessoais. Nenhum dado de teste foi inserido no produto.
 
 Referência para revisar permissões e funções privilegiadas no ambiente real em [Supabase, Securing your API](https://supabase.com/docs/guides/api/securing-your-api).
+
+### Verificação complementar do atlas
+As malhas segmentadas compartilham referencial, permitindo o recorte progressivo. A fáscia peitoral impedia ver o músculo na apresentação inicial. O novo controle permite ativar as coberturas separadamente. Permanecem limitações de tradução, superfície, cobertura do acervo e validação em aparelhos físicos.
