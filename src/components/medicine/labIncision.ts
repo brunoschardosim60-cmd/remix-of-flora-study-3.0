@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   MathUtils,
+  Mesh,
   Vector3,
   type Intersection,
 } from "three";
@@ -13,7 +14,7 @@ import type { LabPart } from "./labModels";
 export function restPoint(part: LabPart, hit: Intersection) {
   const { face, barycoord } = hit;
   if (!face || !barycoord) return part.mesh.worldToLocal(hit.point.clone());
-  const pos = part.mesh.geometry.attributes.position;
+  const pos = (hit.object instanceof Mesh ? hit.object : part.mesh).geometry.attributes.position;
   const p = new Vector3(),
     v = new Vector3();
   for (const k of ["a", "b", "c"] as const) {
@@ -29,7 +30,17 @@ export type CutNode = { i: number; station: number; delta: Vector3 };
 // Duplicate the two sides of each crossed edge. Reuse the interpolation
 // weights for all physiological morph targets so the wound moves with the organ.
 export function incise(g: BufferGeometry, stroke: Stroke) {
-  const { points, toward } = stroke;
+  const { toward } = stroke;
+  const points = stroke.points.map((p, i, all) =>
+    !i || i === all.length - 1
+      ? p
+      : p
+          .clone()
+          .multiplyScalar(0.5)
+          .addScaledVector(all[i - 1], 0.25)
+          .addScaledVector(all[i + 1], 0.25),
+  );
+  if (points.length < 2) return null;
   const bounds = new Box3().setFromPoints(points).expandByScalar(0.28);
   let length = 0;
   const segments = points.slice(1).map((end, i) => {
@@ -42,30 +53,46 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     return { from, dir: dir.normalize(), len, start, side };
   });
   if (length < 0.045) return null;
-  const amp = Math.min(0.195, length * 0.34);
+  const amp = Math.min(0.174, length * 0.32);
+  // Blend the normals on either side of a bend to keep the two lips continuous.
+  const sides = points.map((_, i) =>
+    segments[Math.max(0, i - 1)].side
+      .clone()
+      .add(segments[Math.min(i, segments.length - 1)].side)
+      .normalize(),
+  );
+  const blend = new Vector3();
   const temp = new Vector3();
   function field(p: Vector3): Offset {
     let closest = Infinity,
       sign = 1,
       station = 0,
-      side = toward;
-    for (const seg of segments) {
+      nearest = 0,
+      mix = 0;
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
       const x = MathUtils.clamp(temp.subVectors(p, seg.from).dot(seg.dir), 0, seg.len);
       temp.addScaledVector(seg.dir, -x);
       const dist = temp.lengthSq();
       if (dist >= closest) continue;
       closest = dist;
       station = seg.start + x;
-      sign = temp.dot(seg.side);
-      side = seg.side;
+      nearest = i;
+      mix = x / (seg.len || 1);
     }
+    const seg = segments[nearest];
+    const side = blend.lerpVectors(sides[nearest], sides[nearest + 1], mix).normalize();
+    sign = temp
+      .subVectors(p, seg.from)
+      .addScaledVector(seg.dir, -seg.len * mix)
+      .dot(side);
     const inward = Math.sqrt(Math.max(0, closest - sign * sign));
     const taper = Math.sin(Math.PI * Math.min(1, station / length)) ** 0.72;
     const weight =
       amp *
       taper *
       (1 - MathUtils.smoothstep(Math.abs(sign), 0, 0.27)) *
-      (1 - MathUtils.smoothstep(inward, 0.036, 0.128));
+      (1 - MathUtils.smoothstep(inward, 0.026, 0.086));
     return { station, sign, delta: side.clone().multiplyScalar(weight) };
   }
   const position = g.attributes.position,
@@ -73,6 +100,11 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   const colors = g.attributes.color;
   const morphs = g.morphAttributes.position ?? [];
   const previous = g.userData.retract ? morphs[morphs.length - 1] : null;
+  // Spend a bounded displacement budget per vertex, even on repeated passes.
+  const budget: number[] = g.userData.budget?.slice() ?? new Array(position.count).fill(0);
+  const severed = new Set<string>(g.userData.severed);
+  const parents: [number, number, number, number][] = [];
+  const damp = (used: number) => 1 - MathUtils.smoothstep(used, 0.015, 0.153);
   const nodes: CutNode[] = [];
   const pairs: [number, number][] = [];
   const fields = new Map<number, Offset>();
@@ -88,6 +120,7 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     point.fromBufferAttribute(position, i);
     if (!bounds.containsPoint(point)) continue;
     const f = field(point);
+    f.delta.multiplyScalar(damp(budget[i]));
     fields.set(i, f);
     const margin = (1 - MathUtils.smoothstep(Math.abs(f.sign), 0, 0.063)) * Math.min(1, f.delta.length() / 0.06);
     shade[i * 3 + 1] *= 1 - 0.38 * margin;
@@ -107,9 +140,14 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
       fb = fields.get(b)!;
     const t = fa.sign / (fa.sign - fb.sign);
     const idx = pos.length / 3;
+    parents.push([idx, a, b, t]);
+    severed.add(Math.min(a, b) + "/" + Math.max(a, b));
     const val = (arr: ArrayLike<number>, k: number) => MathUtils.lerp(arr[a * 3 + k], arr[b * 3 + k], t);
     const loc = new Vector3(val(pos, 0), val(pos, 1), val(pos, 2));
     const { delta, station } = field(loc);
+    const used = MathUtils.lerp(budget[a], budget[b], t);
+    delta.multiplyScalar(damp(used));
+    budget.push(used + delta.length());
     nodes.push({ i: idx, station, delta: delta.clone().multiplyScalar(side) });
     const partner = edgeCache.get(Math.min(a, b) + "/" + Math.max(a, b) + "/" + -side);
     if (partner !== undefined && delta.lengthSq() > 1e-8) pairs.push([idx, partner]);
@@ -139,6 +177,20 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
       indices.push(a, b, c);
       continue;
     }
+    // Reject false sign changes away from the traced line (folds or a tight U-turn).
+    const crossings = tri.filter((_, j) => signs[j] !== signs[(j + 1) % 3]);
+    if (
+      crossings.some((n) => {
+        const m = tri[(tri.indexOf(n) + 1) % 3],
+          u = fields.get(n)!,
+          v = fields.get(m)!;
+        const d = point.fromBufferAttribute(position, n).distanceTo(temp.fromBufferAttribute(position, m));
+        return Math.abs(u.sign - v.sign) > d * 1.75 + 0.003 || Math.abs(u.station - v.station) > d * 3 + 0.025;
+      })
+    ) {
+      indices.push(a, b, c);
+      continue;
+    }
     for (const side of [-1, 1]) {
       const poly: number[] = [];
       for (let j = 0; j < 3; j++) {
@@ -156,7 +208,8 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
       for (let k = 2; k < poly.length; k++) indices.push(poly[0], poly[k - 1], poly[k]);
     }
   }
-  if (!edgeCache.size) return null;
+  if (!pairs.length || !edges.length) return null;
+  for (const node of nodes) if (node.i < position.count) budget[node.i] += node.delta.length();
   const next = new BufferGeometry();
   next.setIndex(indices);
   next.setAttribute("position", new Float32BufferAttribute(pos, 3));
@@ -165,7 +218,9 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   next.morphTargetsRelative = true;
   next.morphAttributes.position = [...targets, pull].map((arr) => new BufferAttribute(new Float32Array(arr), 3));
   next.setAttribute("seamShift", new BufferAttribute(new Float32Array(pos.length), 3));
-  next.userData.cut = { nodes, pairs, length };
+  next.userData.cut = { nodes, pairs, length, parents };
+  next.userData.budget = budget;
+  next.userData.severed = severed;
   next.userData.retract = true;
   next.userData.edges = edges;
   next.userData.depthAxis = toward.clone().negate();

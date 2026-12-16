@@ -12,14 +12,26 @@ import {
 } from "three";
 import type { CutNode } from "./labIncision";
 
-export type CutData = { nodes: CutNode[]; pairs: [number, number][]; length: number };
-type Stitch = { left: CutNode; right: CutNode; station: number; time: number; order: number };
+export type CutData = {
+  nodes: CutNode[];
+  pairs: [number, number][];
+  length: number;
+  parents: [number, number, number, number][];
+};
+export type Stitch = {
+  left: CutNode;
+  right: CutNode;
+  station: number;
+  time: number;
+  order: number;
+  tension?: number;
+};
 
 // Each pair has a common rest position and opposite displacement from the cut.
 // Place guides along the original arc, choosing the outermost pair at each stop.
 export function stitches(mesh: Mesh) {
   const g = mesh.geometry;
-  const { nodes, pairs, length } = g.userData.cut as CutData;
+  const { nodes, pairs, length, parents } = g.userData.cut as CutData;
   const depth: Vector3 = g.userData.depthAxis;
   const byIndex = new Map(nodes.map((n) => [n.i, n]));
   const count = MathUtils.clamp(Math.round(length / 0.126), 1, 14);
@@ -95,6 +107,7 @@ export function stitches(mesh: Mesh) {
     mesh.getVertexPosition(s.right.i, b);
     return mid.lerpVectors(a, b, 0.5).addScaledVector(outward, 0.012);
   }
+  const margin = Math.min(0.047, gap * 0.45);
   function display(guides: boolean) {
     marker.count = thread.count = 0;
     const planes = (mesh.material as MeshStandardMaterial).clippingPlanes;
@@ -102,14 +115,17 @@ export function stitches(mesh: Mesh) {
     for (const slot of slots) {
       center(slot);
       if (!slot.order && guides) {
-        dummy.position.copy(mid);
+        dummy.position
+          .copy(a)
+          .addScaledVector(dir.copy(slot.left.delta).normalize(), margin)
+          .addScaledVector(outward, 0.009);
         dummy.scale.setScalar(Math.min(0.018, gap * 0.2));
         dummy.updateMatrix();
         marker.setMatrixAt(marker.count++, dummy.matrix);
       }
-      if (slot.time <= 0) continue;
+      if (slot.time <= 0 || slot.tension !== undefined) continue;
       dir.copy(slot.left.delta).normalize();
-      const margin = Math.min(0.047, gap * 0.45);
+
       start.copy(a).addScaledVector(dir, margin).addScaledVector(outward, 0.008);
       end.copy(b).addScaledVector(dir, -margin).addScaledVector(outward, 0.008);
       prev.copy(start);
@@ -141,12 +157,24 @@ export function stitches(mesh: Mesh) {
   function deform(dt: number) {
     let moving = false;
     for (const s of slots) {
+      if (s.tension !== undefined) {
+        s.time = s.tension;
+        continue;
+      }
       const target = s.order ? 1 : 0;
       if (s.time === target) continue;
       s.time = MathUtils.clamp(s.time + (target ? 1 : -1) * dt * 2.35, 0, 1);
       moving = true;
     }
     const attr = mesh.geometry.attributes.seamShift;
+    // Interpolate previous sutures into vertices introduced by this cut.
+    for (const [i, a, b, t] of parents)
+      attr.setXYZ(
+        i,
+        MathUtils.lerp(attr.getX(a), attr.getX(b), t),
+        MathUtils.lerp(attr.getY(a), attr.getY(b), t),
+        MathUtils.lerp(attr.getZ(a), attr.getZ(b), t),
+      );
     const pull = mesh.morphTargetInfluences?.at(-1) ?? 0;
     for (const { i, station, delta } of nodes) {
       const t = closedAt(station);
@@ -164,6 +192,8 @@ export function stitches(mesh: Mesh) {
   return {
     mesh,
     slots,
+    outward,
+    margin,
     center,
     deform,
     display,

@@ -813,3 +813,62 @@
     font-size: 11px;
   }
 }
+
+.fl-needle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fl-needle i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 2px solid #a3ffe2;
+  box-shadow:
+    0 0 0 1px #192321b0,
+    0 2px 9px #001b;
+  background: #a3ffe222;
+}
+.fl-needle .fl-exit {
+  border-color: #ffd487;
+  background: #ffc56c44;
+}
+.fl-needle .fl-handle {
+  width: 16px;
+  height: 16px;
+  background: #b2eeff5c;
+  border-color: white;
+  z-index: 1;
+}
+.fl-needle .fl-loop {
+  width: 88px;
+  height: 88px;
+  background: conic-gradient(from 90deg, #8bffdb var(--turn), #fff6 0);
+  border: none;
+  mask: radial-gradient(transparent 60%, black 61%);
+  box-shadow: none;
+}
+.fl-stage[data-care="thread"] .fl-bleed-controls:last-child {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 3px 5px;
+}
+.fl-step {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.fl-guide {
+  flex-basis: 100%;
+  padding: 1px 0 6px;
+  color: #dbe7ec;
+}
+@media (max-width: 400px) {
+  .fl-stage[data-care="thread"] .fl-bleed-controls:last-child button {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+}

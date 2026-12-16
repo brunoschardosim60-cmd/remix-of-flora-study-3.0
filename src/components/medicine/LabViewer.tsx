@@ -1,3 +1,4 @@
+import type { NeedleStage } from "./labNeedle";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -97,6 +98,18 @@ export function LabViewer({
   const [cuts, setCuts] = useState(0);
   const [lines, setLines] = useState(0);
   const [points, setPoints] = useState({ done: 0, total: 0 });
+  const overlay = useRef<HTMLDivElement>(null);
+  const [gesture, setGesture] = useState<{ stage: NeedleStage; pct: number; pending: boolean }>({
+    stage: "pass",
+    pct: 0,
+    pending: false,
+  });
+  const instruction =
+    gesture.stage === "pass"
+      ? "Arraste a agulha do verde ao dourado"
+      : gesture.stage === "pull"
+        ? "Puxe o círculo para longe do corte"
+        : "Contorne o anel com o dedo ou o mouse";
   const extra = opt.blade && opt.aid !== "none";
   const previousRate = useRef(80);
   const [notice, setNotice] = useState("");
@@ -155,6 +168,8 @@ export function LabViewer({
             },
             setNotice,
             (done, total) => setPoints({ done, total }),
+            overlay.current!,
+            (stage, pct, pending) => setGesture({ stage, pct, pending }),
           );
           setParts(model.items.map(({ name, id, raw, color }) => ({ name, id, raw, color })));
         } catch {
@@ -323,6 +338,12 @@ export function LabViewer({
           style={{ cursor: opt.radius ? "crosshair" : undefined }}
           aria-label={"Modelo 3D de " + label}
         />
+        <div ref={overlay} className="fl-needle" aria-hidden="true" hidden>
+          <i className="fl-entry" />
+          <i className="fl-exit" />
+          <i className="fl-handle" />
+          <i className="fl-loop" />
+        </div>
         {!ready ? (
           <div className="fl-status" role="status">
             {failed ? (
@@ -483,16 +504,24 @@ export function LabViewer({
                     <span>
                       {points.done}/{points.total} pontos
                     </span>
-                    <button disabled={points.done >= points.total} onClick={() => engine.current?.stitch()}>
-                      Próximo ponto
-                    </button>
+                    <strong className="fl-step">
+                      {points.done === points.total
+                        ? "Concluído"
+                        : { pass: "1 · Agulha", pull: "2 · Tensão", knot: "3 · Nó" }[gesture.stage] +
+                          " " +
+                          gesture.pct +
+                          "%"}
+                    </strong>
                     <button
                       aria-label="Desfazer ponto"
-                      disabled={!points.done}
+                      disabled={!points.done && !gesture.pending}
                       onClick={() => engine.current?.undoStitch()}
                     >
-                      <Undo2 /> Ponto
+                      <Undo2 /> {gesture.pending ? "Cancelar" : "Ponto"}
                     </button>
+                    <div className="fl-guide" role="status">
+                      {points.done === points.total ? "Todos os pontos foram fechados" : instruction}
+                    </div>
                   </div>
                 )}
                 {tools && !opt.grip && !extra && (
@@ -625,7 +654,13 @@ export function LabViewer({
                   ? notice ||
                     (opt.aid === "suction"
                       ? "Segure e passe o aspirador sobre o sangue · Estancar interrompe o novo fluxo"
-                      : "Toque nas marcas verdes para juntar as bordas · Cada toque dá um ponto")
+                      : points.done === points.total
+                        ? "Sutura concluída"
+                        : gesture.stage === "pass"
+                          ? "Escolha uma das marcas verdes ou use o par destacado"
+                          : gesture.stage === "pull"
+                            ? "A tensão aproxima as bordas · Solte e retome pelo círculo"
+                            : "Complete uma volta para fixar o ponto")
                   : opt.grip
                     ? notice ||
                       (opt.keep

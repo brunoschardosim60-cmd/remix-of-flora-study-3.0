@@ -6,7 +6,6 @@ import {
   CatmullRomCurve3,
   Float32BufferAttribute,
   Color,
-  Group,
   InstancedMesh,
   MathUtils,
   Mesh,
@@ -71,7 +70,7 @@ export function pathsFor(mesh: Mesh, edges: Edge[]) {
       starts.push(origin);
       paths.push(indices);
     }
-    if (paths.length >= 5) break;
+    if (paths.length >= 3) break;
   }
   return paths;
 }
@@ -149,7 +148,7 @@ function rivulet(mesh: Mesh, points: Vector3[]) {
       const content = MathUtils.lerp(volume[j], volume[Math.min(j + 1, volume.length - 1)], i / 3 - j);
       const width = masked(j)
         ? 0
-        : Math.min(0.021, 0.04 * Math.sqrt(content)) * (1 + 0.095 * Math.cos(0.28 * i - age * 6));
+        : Math.min(0.011, 0.023 * Math.sqrt(content)) * (1 + 0.095 * Math.cos(0.28 * i - age * 6));
       for (let k = 0; k < sides; k++) {
         const t = (2 * Math.PI * k) / sides;
         p.copy(center)
@@ -172,19 +171,11 @@ function rivulet(mesh: Mesh, points: Vector3[]) {
   };
 }
 export function bleeding() {
-  const root = new Group(),
-    preview = film(128);
-  root.add(preview.drops);
-  function trace(points: Vector3[]) {
-    preview.drops.count = 0;
-    for (let i = 1; i < points.length; i++) preview.deposit(points[i - 1], points[i], 0.0075, red);
-    preview.flush();
-  }
-  function wound(part: LabPart) {
+  function wound(part: LabPart, preview = false) {
     const { mesh } = part;
     const edges: Edge[] = mesh.geometry.userData.edges;
     const ties = stitches(mesh);
-    const paths = pathsFor(mesh, edges).map((ids) => {
+    const paths = (preview ? [] : pathsFor(mesh, edges)).map((ids) => {
       const points = ids.map(() => new Vector3());
       return { ids, points, run: channel(ids.length), stream: rivulet(mesh, points) };
     });
@@ -208,7 +199,23 @@ export function bleeding() {
     function vertex(i: number, v: Vector3) {
       return mesh.getVertexPosition(i, v);
     }
-    function tick(dt: number, visible: boolean, pulse: number, rate: number, nozzle?: Suction) {
+    const refA = new Vector3(),
+      refB = new Vector3();
+    function detached(i: number, j: number, a: Vector3, b: Vector3) {
+      const g = mesh.geometry;
+      if (g.userData.severed?.has(Math.min(i, j) + "/" + Math.max(i, j))) return true;
+      const attr = g.attributes.position;
+      const span = refA.fromBufferAttribute(attr, i).distanceTo(refB.fromBufferAttribute(attr, j));
+      return a.distanceTo(b) > Math.min(0.119, span * 2.15 + 0.011);
+    }
+    function tick(
+      dt: number,
+      visible: boolean,
+      pulse: number,
+      rate: number,
+      nozzle?: Suction,
+      origins: Vector3[] = [],
+    ) {
       drops.visible = visible;
       wall.visible = (mesh.material as MeshStandardMaterial).opacity === 1;
       side.clippingPlanes = (mesh.material as MeshStandardMaterial).clippingPlanes;
@@ -229,12 +236,13 @@ export function bleeding() {
         return false;
       }
       for (const [slot, [i, j]] of edges.entries()) {
-        if (masked(i) || masked(j)) {
+        vertex(i, a);
+        vertex(j, b);
+        if (masked(i) || masked(j) || detached(i, j, a, b)) {
           for (let k = 0; k < 4; k++) wallPoints.setXYZ(slot * 4 + k, 0, 0, 0);
           continue;
         }
-        vertex(i, a);
-        vertex(j, b);
+
         wallPoints.setXYZ(slot * 4, a.x, a.y, a.z);
         wallPoints.setXYZ(slot * 4 + 1, b.x, b.y, b.z);
         tmp.copy(a).addScaledVector(depth, 0.033 + 0.005 * Math.sin(i));
@@ -263,7 +271,17 @@ export function bleeding() {
       for (const { ids, points, run, stream } of paths) {
         stream.band.visible = visible;
         ids.forEach((id, i) => vertex(id, points[i]));
-        const inflow = strength * (1 - ties.atVertex(ids[0]));
+        // A later incision can sever an old route. Never interpolate over that gap.
+        if (ids.some((id, n) => masked(id) || (n > 0 && detached(ids[n - 1], id, points[n - 1], points[n])))) {
+          stream.band.visible = false;
+          run.volume.fill(0);
+          run.falling.length = 0;
+          continue;
+        }
+        const inlet = points[0];
+        const free = origins.length < 7 && !origins.some((p) => p.distanceToSquared(inlet) < 0.0225);
+        const inflow = free ? strength * (1 - ties.atVertex(ids[0])) : 0;
+        if (inflow > 0) origins.push(inlet);
         removed += run.step(dt, inflow, points, mesh.position, nozzle);
         const end = points.length - 1;
         if (inflow > 0 || run.falling.length || run.volume.some((x, i) => i < end && x > 0.015)) active = true;
@@ -276,7 +294,7 @@ export function bleeding() {
           a.copy(points[n]);
           b.copy(points[n + 1]);
           tip.lerpVectors(a, b, smooth(amount, 0, 0.04));
-          const width = Math.min(0.022, 0.036 * Math.sqrt(amount));
+          const width = Math.min(0.012, 0.023 * Math.sqrt(amount));
           if (amount > 0.055 && run.volume[n + 1] < 0.022) deposit(tip, tip, width, light, 1.09);
           if (nozzle && suctionAt(a, mesh.position, nozzle) > 0.28) {
             tmp.copy(nozzle.point).sub(mesh.position);
@@ -285,9 +303,9 @@ export function bleeding() {
         }
         const basin = run.volume[end];
         if (basin > 0.002 && !masked(ids[end]))
-          deposit(points[end], points[end], 0.042 * Math.sqrt(basin), light, 1 + basin);
+          deposit(points[end], points[end], 0.025 * Math.sqrt(basin), light, 1 + basin);
         for (const drop of run.falling)
-          deposit(drop.point, drop.point, drop.size, light, 1 + Math.min(0.85, drop.velocity * 0.66));
+          deposit(drop.point, drop.point, drop.size, light, 1 + Math.min(0.4, drop.velocity * 0.36));
       }
       flush();
       return active || age < 1.5 || !!nozzle;
@@ -306,5 +324,5 @@ export function bleeding() {
       },
     };
   }
-  return { root, trace, wound, dispose: preview.dispose };
+  return { wound };
 }

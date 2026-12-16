@@ -1,9 +1,9 @@
+import { needle, type NeedleStage } from "./labNeedle";
 import { aspirator } from "./labNozzle";
 import { clearShifts, prepareStitchPicking } from "./labStitches";
 import {
   BufferGeometry,
-  Line,
-  LineBasicMaterial,
+  Mesh,
   DirectionalLight,
   HemisphereLight,
   InstancedMesh,
@@ -65,6 +65,8 @@ export function labEngine(
   progress: (phase: number, title: string) => void,
   notice: (message: string) => void,
   tally: (done: number, total: number) => void,
+  overlay: HTMLDivElement,
+  report: (stage: NeedleStage, pct: number, pending: boolean) => void,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -109,7 +111,7 @@ export function labEngine(
   let aid: Settings["aid"] = "none",
     source = 0.8,
     serial = 0;
-  scene.add(clamp.root, fluid.root, nozzle.root);
+  scene.add(clamp.root, nozzle.root);
   for (const p of items) if (p.windows) prepareStitchPicking(p.mesh);
   let recoil: { id: number; age: number } | undefined;
   let blade = false,
@@ -128,15 +130,17 @@ export function labEngine(
     scene.add(blood.root);
     blood.root.visible = false;
   }
-  const line = new Line(
-    new BufferGeometry(),
-    new LineBasicMaterial({ color: 0x620516, depthTest: true, transparent: true }),
-  );
-  line.frustumCulled = false;
-  line.renderOrder = 10;
-  line.visible = false;
-  scene.add(line);
-  let stroke: { part: number; points: Vector3[]; display: Vector3[]; toward: Vector3 } | undefined;
+  let stroke:
+    | {
+        part: number;
+        points: Vector3[];
+        toward: Vector3;
+        reference: Mesh;
+        dirty: boolean;
+        ended: boolean;
+        preview?: ReturnType<typeof fluid.wound>;
+      }
+    | undefined;
   const history: { id: number; before?: BufferGeometry; wound?: ReturnType<typeof fluid.wound> }[] = [];
   function slots() {
     return history.flatMap((h) =>
@@ -147,49 +151,21 @@ export function labEngine(
     const all = slots();
     tally(all.filter((o) => o.slot.order).length, all.length);
   }
-  function stitch(x?: number, y?: number) {
-    const rect = canvas.getBoundingClientRect();
-    const all = slots().filter(({ slot, ties }) => !slot.order && ties.mesh.visible);
-    let selected: (typeof all)[number] | undefined;
-    let distance = Infinity;
-    const projected = new Vector3();
-    for (const pair of all) {
-      const { slot, ties } = pair;
-      for (const at of [-1, slot.left.i, slot.right.i]) {
-        if (at === -1) projected.copy(ties.center(slot));
-        else ties.mesh.getVertexPosition(at, projected);
-        projected.add(ties.mesh.position);
-        const mat = ties.mesh.material as MeshStandardMaterial;
-        if (mat.clippingPlanes?.some((plane) => plane.distanceToPoint(projected) < 0)) continue;
-        projected.project(camera);
-        if (projected.z > 1 || projected.z < -1) continue;
-        const d =
-          x === undefined
-            ? 0
-            : Math.hypot(
-                ((projected.x + 1) * rect.width) / 2 + rect.left - x,
-                ((1 - projected.y) * rect.height) / 2 + rect.top - y!,
-              );
-        if (d < distance) {
-          distance = d;
-          selected = pair;
-        }
-      }
-    }
-    if (!selected || distance > 56) {
-      notice(
-        all.length
-          ? "Toque em uma das marcas verdes ao longo do corte."
-          : "Não há pontos disponíveis nesta vista.",
-      );
+  const sewing = needle(camera, canvas, overlay, report, (slot) => {
+    slot.order = ++serial;
+    record();
+    notice("Nó concluído · Escolha outra marca verde para continuar.");
+    draw();
+  });
+  scene.add(sewing.root);
+  function undoStitch() {
+    if (sewing.pending()) {
+      sewing.reset();
+      notice("");
+      draw();
       return;
     }
-    selected.slot.order = ++serial;
-    record();
-    notice("");
-    draw();
-  }
-  function undoStitch() {
+
     const last = slots().sort((a, b) => b.slot.order - a.slot.order)[0];
     if (last) last.slot.order = 0;
     record();
@@ -210,6 +186,7 @@ export function labEngine(
     m.needsUpdate = true;
   }
   function undo(all = false) {
+    sewing.reset();
     clamp.clear();
     recoil = undefined;
     cancelStroke();
@@ -236,6 +213,7 @@ export function labEngine(
   }
   function render(now: number) {
     frame = 0;
+    advanceCut();
     if (playing && !stroke && lastTime) {
       const duration = s === "heart" ? (1000 * 60) / 72 : 4000;
       phase = (phase + (Math.min(160, now - lastTime) * speed) / duration) % 1;
@@ -254,16 +232,21 @@ export function labEngine(
     if (recoil) {
       recoil.age += dt;
       const t = recoil.age;
-      elastic = 1 - Math.exp(-7.5 * t) * (Math.cos(13 * t) + 0.53 * Math.sin(13 * t));
+      elastic = 1 + 0.055 * Math.exp(-7.5 * t) * Math.sin(13 * t);
       if (t > 0.83) recoil = undefined;
     }
     for (const p of items) pose(p, s, state, pull * (p.id === recoil?.id ? elastic : 1));
     let animating = clamp.tick(dt) || !!recoil;
     for (const p of items) if (p.mesh.geometry.attributes.seamShift) clearShifts(p.mesh.geometry);
     for (const h of history) if (h.wound?.ties.deform(dt)) animating = true;
+    const origins: Vector3[] = [];
+    if (stroke?.preview) {
+      stroke.preview.ties.deform(dt);
+      stroke.preview.tick(dt, bleed && !flow, state.ventricular, source);
+    }
     for (const h of history) {
       if (!h.wound) continue;
-      h.wound.ties.display(aid === "thread");
+      h.wound.ties.display(aid === "thread" && !sewing.pending());
       const active = items[h.id].mesh.visible;
       if (
         h.wound.tick(
@@ -272,6 +255,7 @@ export function labEngine(
           s === "heart" ? state.ventricular : 0,
           source,
           active ? nozzle.get() : undefined,
+          active ? origins : [],
         ) &&
         active &&
         bleed &&
@@ -281,6 +265,10 @@ export function labEngine(
     }
     if (animated) progress(phase, s === "heart" ? state.heart : state.lung);
     if (flow) blood?.tick(phase, inside ? camera.position : undefined);
+    if (aid === "thread") {
+      camera.updateMatrixWorld();
+      sewing.draw(slots());
+    }
     renderer.render(scene, camera);
     if ((playing && !stroke) || animating) draw();
   }
@@ -297,6 +285,7 @@ export function labEngine(
     rim.intensity = intensity * (inside ? 0.13 : 2.6);
   }
   function update(opt: Settings) {
+    if (aid === "thread" && (!opt.blade || opt.aid !== "thread")) sewing.reset();
     aid = opt.blade ? opt.aid : "none";
     source = opt.source / 100;
     if (aid !== "suction") nozzle.stop();
@@ -307,9 +296,7 @@ export function labEngine(
     grip = opt.grip;
     keep = opt.keep;
     bleed = opt.bleed;
-    fluid.root.visible = bleed;
-    line.material.color.set(bleed ? 0x620516 : 0xffdec0);
-    if (!blade && stroke) cancelStroke();
+    if ((!blade || grip || aid !== "none") && stroke) cancelStroke();
     controls.enabled = !inside && !blade;
     playing = animated && opt.playing;
     speed = opt.speed;
@@ -481,7 +468,12 @@ export function labEngine(
       notice("");
       if (aid !== "none") {
         if (aid === "thread") {
-          stitch(e.clientX, e.clientY);
+          const rect = canvas.getBoundingClientRect();
+          if (sewing.down(slots(), e.clientX - rect.left, e.clientY - rect.top)) {
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+          } else
+            notice(sewing.pending() ? "Retome o gesto pelo círculo destacado." : "Comece por uma marca verde.");
+          draw();
           return;
         }
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -501,18 +493,32 @@ export function labEngine(
           return;
         }
         draw();
-      } else
+      } else {
+        const reference = new Mesh(part.mesh.geometry, part.mesh.material);
+        reference.matrixWorld.copy(part.mesh.matrixWorld);
+        reference.userData.partId = part.id;
+        reference.morphTargetInfluences = part.mesh.morphTargetInfluences?.slice();
+        prepareStitchPicking(reference);
         stroke = {
           part: part.id,
           points: [restPoint(part, h)],
-          display: [h.point],
+          reference,
+          dirty: false,
+          ended: false,
           toward: camera.position.clone().sub(h.point).normalize(),
         };
+      }
     }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
   }
   function rotate(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) return;
+    if (aid === "thread") {
+      const r = canvas.getBoundingClientRect();
+      sewing.move(e.clientX - r.left, e.clientY - r.top);
+      draw();
+      return;
+    }
     if (aid === "suction") {
       nozzle.position(e.clientX, e.clientY, hitAt(e)?.point);
       draw();
@@ -540,29 +546,68 @@ export function labEngine(
     draw();
   }
   function cancelStroke() {
+    sewing.release();
     nozzle.stop();
+    if (stroke?.preview) {
+      stroke.preview.dispose();
+      items[stroke.part].mesh.geometry.dispose();
+      geometry(stroke.part, stroke.reference.geometry);
+    }
     stroke = undefined;
-    line.visible = false;
-    fluid.trace([]);
     clamp.release();
     drag = undefined;
     lastTime = 0;
     draw();
   }
   function trace(e: Pick<PointerEvent, "clientX" | "clientY">) {
-    if (!stroke || stroke.points.length >= 120) return;
+    if (!stroke || stroke.ended) return;
     const hit = hitAt(e, stroke.part);
-    if (!hit) return;
+    const { points } = stroke;
+    if (!hit) {
+      stroke.ended = true;
+      return;
+    }
     const rest = restPoint(items[stroke.part], hit);
-    const dist = rest.distanceTo(stroke.points[stroke.points.length - 1]);
-    if (dist < 0.012 || dist > 0.37) return;
+    const last = points[points.length - 1],
+      dist = last.distanceTo(rest);
+    if (dist < 0.011) return;
+    // Do not bridge a hole or cut through an unrelated rear surface.
+    if (
+      dist > 0.155 ||
+      points.some((p, i) => i < points.length - 4 && p.distanceToSquared(rest) < 0.0009) ||
+      (points.length > 1 &&
+        rest
+          .clone()
+          .sub(last)
+          .normalize()
+          .dot(
+            last
+              .clone()
+              .sub(points[points.length - 2])
+              .normalize(),
+          ) < -0.65)
+    ) {
+      stroke.ended = true;
+      return;
+    }
+    if (points.length >= 128) stroke.points = points.filter((_, i) => i % 2 === 0 || i === points.length - 1);
     stroke.points.push(rest);
-    stroke.display.push(hit.point);
-    line.geometry.dispose();
-    line.geometry = new BufferGeometry().setFromPoints(stroke.display);
-    line.visible = true;
-    fluid.trace(stroke.display);
+    stroke.dirty = true;
     draw();
+  }
+  function advanceCut() {
+    if (!stroke?.dirty) return;
+    stroke.dirty = false;
+    // All frames of one gesture use the same immutable surface for both
+    // raycasting and subdivision. Only the final frame enters history.
+    const next = incise(stroke.reference.geometry, stroke);
+    if (!next) return;
+    if (stroke.preview) {
+      stroke.preview.dispose();
+      items[stroke.part].mesh.geometry.dispose();
+    }
+    geometry(stroke.part, next);
+    stroke.preview = fluid.wound(items[stroke.part], true);
   }
   function hitAt(e: Pick<PointerEvent, "clientX" | "clientY">, id?: number) {
     const rect = canvas.getBoundingClientRect();
@@ -575,7 +620,9 @@ export function labEngine(
     scene.updateMatrixWorld();
     return ray
       .intersectObjects(
-        items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
+        stroke && id === stroke.part
+          ? [stroke.reference]
+          : items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
         false,
       )
       .find((h) => {
@@ -599,6 +646,13 @@ export function labEngine(
   function up(e: PointerEvent) {
     const pointer = drag;
     if (!pointer || pointer.id !== e.pointerId) return;
+    if (aid === "thread") {
+      rotate(e);
+      sewing.release();
+      drag = undefined;
+      draw();
+      return;
+    }
     drag = undefined;
     if (aid === "suction") {
       nozzle.stop();
@@ -613,10 +667,11 @@ export function labEngine(
     if (stroke) {
       trace(e);
       const id = stroke.part;
-      const before = items[id].mesh.geometry;
-      const next = incise(before, stroke);
-      if (next) {
-        geometry(id, next);
+      advanceCut();
+      const before = stroke.reference.geometry;
+      if (stroke.preview) {
+        stroke.preview.dispose();
+        stroke.preview = undefined;
         recoil = { id, age: 0 };
         history.push({ id, before, wound: fluid.wound(items[id]) });
         count();
@@ -675,7 +730,7 @@ export function labEngine(
   window.addEventListener("keydown", keydown, options);
   return {
     update,
-    stitch,
+
     undoStitch,
     seek,
     undo,
@@ -689,12 +744,15 @@ export function labEngine(
       controls.removeEventListener("change", draw);
       controls.dispose();
       cancelAnimationFrame(frame);
-      line.geometry.dispose();
-      line.material.dispose();
+      if (stroke?.preview) {
+        stroke.preview.dispose();
+        stroke.reference.geometry.dispose();
+      }
       blood?.dispose();
+      sewing.dispose();
       nozzle.dispose();
       clamp.dispose();
-      fluid.dispose();
+
       history.forEach((h) => {
         h.before?.dispose();
         h.wound?.dispose();

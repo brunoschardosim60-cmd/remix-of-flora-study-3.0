@@ -35,7 +35,7 @@ export function channel(size: number) {
           volume[i] -= transfer;
           volume[i + 1] += transfer;
         } else if (volume[i] > 0.51) {
-          if (falling.length < 6) falling.push({ point: points[i].clone(), velocity: 0.025, size: 0.018 });
+          if (falling.length < 6) falling.push({ point: points[i].clone(), velocity: 0.025, size: 0.012 });
           volume[i] -= 0.39;
         }
       }
