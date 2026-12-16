@@ -36,3 +36,6 @@ Referência para revisar permissões e funções privilegiadas no ambiente real 
 
 ### Verificação complementar do atlas
 As malhas segmentadas compartilham referencial, permitindo o recorte progressivo. A fáscia peitoral impedia ver o músculo na apresentação inicial. O novo controle permite ativar as coberturas separadamente. Permanecem limitações de tradução, superfície, cobertura do acervo e validação em aparelhos físicos.
+
+## 16/12 · Revisão interativa
+O teste de cortes cruzados reproduziu deslocamento cumulativo e filetes atravessando a abertura. As rotas agora verificam arestas partidas e distância entre extremos. A agenda também recusava dados equivalentes quando os campos estavam em outra ordem. A comparação atual valida e normaliza os dois estados. A revisão visual e a rubrica objetiva dependem de validação docente. Ver [comparação e roteiro](RELATORIO_IMPLEMENTACAO.md).

@@ -84,7 +84,38 @@ No laboratório, arraste **Bisturi** sobre o modelo. O painel da incisão passa 
 
 - **Sangramento** regula a alimentação dos filetes em todos os cortes da cena. **Estancar** interrompe a entrada e mantém o líquido já presente. **Retomar** restaura a intensidade. **Sangue** alterna apenas a exibição.
 - **Aspirar** remove o líquido dentro do círculo do aspirador enquanto o botão do mouse ou o toque é mantido. Com a fonte ativa, o sangue volta a se acumular. A animação calcula transferências entre trechos da superfície conforme a inclinação, cria acúmulos locais e desprende gotas que caem.
-- **Pontos** mostra marcas verdes ao longo do corte. Tocar numa marca aproxima as duas bordas naquela região. **Próximo ponto** escolhe a próxima posição disponível. Os fios permanecem vinculados aos vértices durante o batimento. É possível desfazer o último ponto separadamente da incisão.
+- **Pontos** usa agulha, tração e nó manuais desde a revisão de 16/12. A sequência abaixo substitui o fechamento automático da primeira versão.
 - A intensidade é uma escala gráfica, sem unidade clínica. A simulação utiliza percursos aproximados na superfície, uma fonte ajustável e posições de ponto geradas automaticamente. As gotas livres não simulam colisões com outros órgãos. A geometria fechada preserva a linha da incisão. O modelo não reproduz coagulação, pressão vascular, cicatrização ou técnicas de sutura.
 
 [Escoamento](docs/evidence/flora-lab/atlas-drip.jpg) · [Aspiração](docs/evidence/flora-lab/atlas-vacuum.jpg) · [Primeiro ponto](docs/evidence/flora-lab/atlas-first.jpg) · [Incisão fechada](docs/evidence/flora-lab/atlas-sewn.jpg) · [Tela estreita](docs/evidence/flora-lab/atlas-mobile-stitch.jpg). Modelos do [Human Reference Atlas com adaptações visuais](public/medicine/models/ATTRIBUTION.md).
+
+## 16/12/2026 · Sutura manual e central médica
+
+### Incisão em tempo real
+
+Na rota /medicina/anatomia/3d?lab=heart, escolha Bisturi. Enquanto o ponteiro se move, a malha abre sobre a superfície inicial do gesto. Ao soltar, o simulador registra uma única incisão. O gesto termina quando perde contato, retorna sobre o próprio traço ou alcança uma descontinuidade. Em uma sequência de onze arrastes na mesma vista, a versão anterior registrou nove incisões e a nova registrou sete. A abertura acompanha a parte atingida enquanto o ciclo se move após o gesto.
+
+[Durante o arraste](docs/evidence/medicina-16/after-live.jpg) · [Antes dos ajustes](docs/evidence/medicina-16/before-multi.jpg) · [Após os ajustes](docs/evidence/medicina-16/after-multi.jpg)
+
+Em Pontos, arraste a agulha da marca verde até a dourada. Em seguida, puxe o círculo para longe e veja as bordas se aproximarem. Contorne o anel para fixar o ponto. O contador avança ao concluir a volta. Cancelar solta o ponto em andamento. Desfazer ponto retira o último nó. Os alvos são determinados pela malha. Os gestos são uma interação didática. Não há cálculo de penetração, atrito, resistência real do fio ou lesão vascular.
+
+[Marcas](docs/evidence/medicina-16/man-ready.jpg) · [Agulha](docs/evidence/medicina-16/man-pass.jpg) · [Tensão parcial](docs/evidence/medicina-16/man-half.jpg) · [Nó](docs/evidence/medicina-16/man-circle.jpg) · [Ponto fechado](docs/evidence/medicina-16/man-done.jpg) · [Toque emulado com batimento](docs/evidence/medicina-16/touch-circle.jpg)
+
+### Acesso por área
+
+| Área | Rota | Entrega e limites |
+|---|---|---|
+| [Central](docs/evidence/medicina-16/night-home.jpg) | /medicina | Menu e temas da área médica, grade clicável, sugestões de sete dias para estudos atrasados. A disponibilidade usa uma janela diária comum. |
+| [Instrumentos](docs/evidence/medicina-16/new-lens.jpg) | /medicina/procedimentos/instrumentos | Lupa de 2,5× nas imagens do catálogo existente, com movimento por ponteiro. |
+| [Hospital](docs/evidence/medicina-16/night-case.jpg) | /medicina/clinica/osce | Estações com casos fictícios do acervo, dados por etapa, tempo limite, justificativa e comparação final. Só as alternativas têm nota. As justificativas duram a sessão. |
+| [Revisão](docs/evidence/medicina-16/cards.jpg) | /medicina/praticar/cartoes | FSRS para anatomia, patologia e instrumentos. Oclusão por coordenadas nas duas primeiras coleções. A autoavaliação é separada da pontuação de prova. |
+| [Simulado](docs/evidence/medicina-16/new-score.jpg) | /medicina/praticar/simulado | Banco atual, filtro por sistema, sorteio, relógio, respostas comentadas e erros integrados à revisão. A prova aberta é descartada ao sair. |
+| [Mesa de estudo](docs/evidence/medicina-16/new-desk.jpg) | /medicina/mesa | Uma página local por perfil com PDF ao lado, editor, imagens, desenho, fórmulas e tabelas. Até oito versões, sujeitas ao espaço do navegador. Reabra o PDF em nova sessão. |
+| Flora IA | /medicina/mesa | Onze modos de preparação de pedido. Inclusão opcional de até 5.000 caracteres extraídos da página atual e 4.500 das anotações. Sem OCR. O conteúdo é apresentado para conferência. A prévia local bloqueia requisições externas. |
+| [Biblioteca](docs/evidence/medicina-16/new-library.jpg) | /medicina/biblioteca | Busca local de patologias, achados, exames, referências e acesso a portais externos. A consulta farmacológica continua no [Bulário da Anvisa](https://www.gov.br/anvisa/pt-br/sistemas/bulario-eletronico). Para protocolos, consultar o [Ministério da Saúde](https://www.gov.br/saude/pt-br/assuntos/pcdt). |
+
+### Verificação local
+
+Build de produção, TypeScript, lint dos arquivos alterados e 310 testes em 53 arquivos. O build ainda alerta para pacotes grandes. Chromium com WebGL por software, mouse a 1360 px e toque emulado a 390 px. Verificados fechamento e retirada do ponto, casos cruzados, cartões após recarga, erros do simulado, estação de seis etapas, segunda página de PDF sintético, rascunho no chat, persistência da edição e restauração de versão, tema escuro, troca de semestre e reagendamento. As telas novas foram verificadas a 390 px e o menu a 320 px. As imagens contêm apenas dados de teste.
+
+O trabalho é local. Continuam pendentes a revisão docente de conteúdo e coordenadas, validação em dispositivos físicos, modelos 3D pareados de patologias, IA conectada, sincronização dos novos módulos e adoção do desenho fora da área médica. O acesso de visitante é exclusivo do servidor local de prévia. O controle de acesso da aplicação foi preservado.

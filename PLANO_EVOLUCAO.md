@@ -16,3 +16,6 @@ A branch de desenvolvimento é local. Não executar migrações na instância re
 Antes da publicação, definir política de retenção, exportação, exclusão, acesso ao histórico, destino dos anexos enviados à IA e resposta a incidentes. O produto ainda não tem validação de conformidade com a LGPD. Não há serviço novo pago nesta etapa.
 
 O primeiro incremento do atlas imersivo está na branch. Revisar as estruturas com docentes e medir fluidez em dispositivos reais antes de ampliar os modelos.
+
+## 16/12 · Etapa local
+A revisão visual com FSRS, o simulado, a estação objetiva, a biblioteca, a mesa com PDF e a sutura manual estão disponíveis na área médica. A próxima etapa deve validar rubricas e alvos anatômicos, medir a interação 3D em aparelhos físicos, incorporar recuperação de tentativas interrompidas e oferecer exportação e sincronização dos novos históricos. Manter a agenda existente e o baralho geral independentes até uma migração testada.

@@ -26,3 +26,8 @@ O progresso médico ainda usa uma linha por usuário e gravações agrupadas com
 ## Atlas imersivo
 
 ImmersiveAtlas coordena a interface, atlasLayers define os estados de visibilidade e atlasRenderer controla WebGL 2, OrbitControls e a leitura dos GLBs com decodificação Draco local. A cena usa o referencial comum das cinco exportações Z-Anatomy HD v2. Músculos e ossos compartilham um arquivo. Pele e sistema nervoso são solicitados quando ativados. O renderizador usa quadros sob demanda, exceto durante giro ou transição, e desativa sombras em renderizadores por software identificáveis. A seleção filtra interseções ocultas pelo plano de recorte. Não há novo serviço nem gravação remota.
+
+## 16/12 · Módulos médicos
+As rotas MedicalCards, PracticeLab, MedicalLibrary e StudyDesk são carregadas sob demanda. O pacote ts-fsrs 6.0.1 requer Node 24 e usa o registro fsrs-medical-v1. PracticeLab salva até 40 resultados em cada um dos registros exams-v1 e stations-v1 e encaminha tentativas à central de revisão. O prazo é absoluto. Tiptap com extensão de tabela 3.35.2 armazena JSON em desk-v1. O PDF só permanece em memória durante a sessão. As chaves são prefixadas com a conta via medicineStorage. Sem migração do banco.
+
+O laboratório mantém uma superfície de referência por gesto. A malha provisória é substituída no próximo quadro com movimento e descartada ao cancelar. O histórico mantém uma operação por traço. A interpolação de deslocamentos preserva contribuições de suturas anteriores. labNeedle usa projeção da posição animada, tração contínua e acúmulo angular em ambos os sentidos. A cena libera a geometria, o material e as instâncias ao encerrar.

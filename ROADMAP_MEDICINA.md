@@ -27,3 +27,6 @@
 
 ### Atualização do atlas
 A primeira vista imersiva já permite explorar e remover camadas, identificar estruturas e praticar com cinco alvos. A próxima validação deve cobrir lateridade, traduções, qualidade da superfície ocular, desempenho móvel e pares tridimensionais saudáveis e patológicos de procedência compatível.
+
+### 16/12 · Próxima validação
+Estão em teste local uma estação cronometrada de múltipla escolha, revisão visual com FSRS, caderno com PDF, simulado e busca bibliográfica. A etapa clínica requer rubricas docentes para justificativas, diferenciais e comunicação. A biblioteca precisa de controle editorial por registro e verificação de links. No atlas, medir custo por quadro em malhas densas, estabilidade de incisões adjacentes e acessibilidade dos gestos. [Estado atual](RELATORIO_IMPLEMENTACAO.md).

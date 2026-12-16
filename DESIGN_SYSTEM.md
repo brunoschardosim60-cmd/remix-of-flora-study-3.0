@@ -27,3 +27,6 @@ Os tokens em src/components/medicine/academic.css têm escopo local. Login, onbo
 ## Ambiente de exploração
 
 A vista imersiva ocupa a janela. Fundo petróleo, comandos em verde-menta e cores próprias de cada sistema preservam o contraste do modelo. Os rótulos e ícones de visibilidade acompanham a cor. O eixo inferior revela camadas, a barra superior muda a região e a lateral controla a câmera. No celular, os painéis abrem sob demanda para preservar a área manipulável.
+
+## Medicina · 16/12
+A navegação usa rosa para o grupo ativo e verde para o destino. A opção de tema fica no menu lateral. A central oferece quatro acessos rápidos. As telas de estudo usam uma área principal e uma lateral de histórico ou contexto. Em telas estreitas a leitura segue em uma coluna. Na sutura a etapa e a porcentagem acompanham os indicadores de cor e forma. [Tema escuro](docs/evidence/medicina-16/night-home.jpg) · [Celular](docs/evidence/medicina-16/small-home.jpg).
