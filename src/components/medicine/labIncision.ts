@@ -23,7 +23,8 @@ export function restPoint(part: LabPart, hit: Intersection) {
 }
 
 export type Stroke = { points: Vector3[]; toward: Vector3 };
-type Offset = { sign: number; delta: Vector3 };
+type Offset = { sign: number; delta: Vector3; station: number };
+export type CutNode = { i: number; station: number; delta: Vector3 };
 
 // Duplicate the two sides of each crossed edge. Reuse the interpolation
 // weights for all physiological morph targets so the wound moves with the organ.
@@ -65,13 +66,15 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
       taper *
       (1 - MathUtils.smoothstep(Math.abs(sign), 0, 0.27)) *
       (1 - MathUtils.smoothstep(inward, 0.036, 0.128));
-    return { sign, delta: side.clone().multiplyScalar(weight) };
+    return { station, sign, delta: side.clone().multiplyScalar(weight) };
   }
   const position = g.attributes.position,
     normal = g.attributes.normal;
   const colors = g.attributes.color;
   const morphs = g.morphAttributes.position ?? [];
   const previous = g.userData.retract ? morphs[morphs.length - 1] : null;
+  const nodes: CutNode[] = [];
+  const pairs: [number, number][] = [];
   const fields = new Map<number, Offset>();
   const pos = Array.from(position.array),
     norm = Array.from(normal.array);
@@ -90,6 +93,8 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     shade[i * 3 + 1] *= 1 - 0.38 * margin;
     shade[i * 3 + 2] *= 1 - 0.32 * margin;
     const s = f.sign < 0 ? -1 : 1;
+    if (f.delta.lengthSq() > 1e-10)
+      nodes.push({ i, station: f.station, delta: f.delta.clone().multiplyScalar(s) });
     pull[i * 3] += s * f.delta.x;
     pull[i * 3 + 1] += s * f.delta.y;
     pull[i * 3 + 2] += s * f.delta.z;
@@ -104,7 +109,10 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     const idx = pos.length / 3;
     const val = (arr: ArrayLike<number>, k: number) => MathUtils.lerp(arr[a * 3 + k], arr[b * 3 + k], t);
     const loc = new Vector3(val(pos, 0), val(pos, 1), val(pos, 2));
-    const { delta } = field(loc);
+    const { delta, station } = field(loc);
+    nodes.push({ i: idx, station, delta: delta.clone().multiplyScalar(side) });
+    const partner = edgeCache.get(Math.min(a, b) + "/" + Math.max(a, b) + "/" + -side);
+    if (partner !== undefined && delta.lengthSq() > 1e-8) pairs.push([idx, partner]);
     const roll = Math.min(1, delta.length() / 0.04);
     for (let k = 0; k < 3; k++) {
       pos.push(loc.getComponent(k));
@@ -156,6 +164,8 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   next.setAttribute("color", new Float32BufferAttribute(shade, 3));
   next.morphTargetsRelative = true;
   next.morphAttributes.position = [...targets, pull].map((arr) => new BufferAttribute(new Float32Array(arr), 3));
+  next.setAttribute("seamShift", new BufferAttribute(new Float32Array(pos.length), 3));
+  next.userData.cut = { nodes, pairs, length };
   next.userData.retract = true;
   next.userData.edges = edges;
   next.userData.depthAxis = toward.clone().negate();

@@ -1,6 +1,9 @@
+import { stitches } from "./labStitches";
+import { channel, suctionAt, type Suction } from "./labRunoff";
 import { biologicalMaterial } from "./labTissue";
 import {
   BufferGeometry,
+  CatmullRomCurve3,
   Float32BufferAttribute,
   Color,
   Group,
@@ -36,7 +39,7 @@ export function pathsFor(mesh: Mesh, edges: Edge[]) {
   center.divideScalar(nodes.length);
   let reach = 0;
   for (const i of nodes) reach = Math.max(reach, p.fromBufferAttribute(attr, i).distanceTo(center));
-  const graph = surfaceGraph(g, center, reach + 0.48);
+  const graph = surfaceGraph(g, center, reach + 0.84);
   const starts: Vector3[] = [];
   const paths: number[][] = [];
   for (const start of nodes.sort((a, b) => attr.getY(a) - attr.getY(b))) {
@@ -45,7 +48,7 @@ export function pathsFor(mesh: Mesh, edges: Edge[]) {
     const indices = [start];
     const origin = p.clone();
     let length = 0;
-    while (length < 0.18 + (0.18 * ((start * 13) % 29)) / 29 && indices.length < 40) {
+    while (length < 0.34 + (0.34 * ((start * 13) % 29)) / 29 && indices.length < 40) {
       let best = -1,
         score = 0,
         dist = 0;
@@ -104,6 +107,70 @@ function film(capacity: number) {
   }
   return { drops, deposit, flush, dispose };
 }
+// A continuous glossy surface, with cross-section driven by local fluid content.
+function rivulet(mesh: Mesh, points: Vector3[]) {
+  const geometry = new BufferGeometry();
+  const steps = (points.length - 1) * 3,
+    sides = 10;
+  const attr = new Float32BufferAttribute(new Float32Array((steps + 1) * sides * 3), 3);
+  const indices: number[] = [];
+  for (let r = 0; r < steps; r++)
+    for (let j = 0; j < sides; j++) {
+      const a = r * sides + j,
+        b = r * sides + ((j + 1) % sides);
+      indices.push(a, b, a + sides, b, b + sides, a + sides);
+    }
+  geometry.setIndex(indices);
+  geometry.setAttribute("position", attr);
+  const material = new MeshStandardMaterial({ color: "#850613", roughness: 0.24, metalness: 0.025, side: 2 });
+  const band = new Mesh(geometry, material);
+  band.frustumCulled = false;
+  mesh.add(band);
+  const curve = new CatmullRomCurve3(points);
+  const tangent = new Vector3(),
+    u = new Vector3(),
+    v = new Vector3(),
+    center = new Vector3(),
+    p = new Vector3();
+  const samples = Array.from({ length: steps + 1 }, () => new Vector3());
+  function update(volume: Float32Array, age: number, masked: (i: number) => boolean) {
+    band.visible = volume.some((x) => x > 0.002);
+    if (!band.visible) return;
+    material.clippingPlanes = (mesh.material as MeshStandardMaterial).clippingPlanes;
+    samples.forEach((q, i) => curve.getPoint(i / steps, q));
+    u.set(0, 0, 1);
+    for (let i = 0; i <= steps; i++) {
+      center.copy(samples[i]);
+      tangent.subVectors(samples[Math.min(steps, i + 1)], samples[Math.max(0, i - 1)]).normalize();
+      if (Math.abs(u.dot(tangent)) > 0.98) u.set(1, 0, 0);
+      v.crossVectors(tangent, u).normalize();
+      u.crossVectors(v, tangent).normalize();
+      const j = Math.floor(i / 3);
+      const content = MathUtils.lerp(volume[j], volume[Math.min(j + 1, volume.length - 1)], i / 3 - j);
+      const width = masked(j)
+        ? 0
+        : Math.min(0.021, 0.04 * Math.sqrt(content)) * (1 + 0.095 * Math.cos(0.28 * i - age * 6));
+      for (let k = 0; k < sides; k++) {
+        const t = (2 * Math.PI * k) / sides;
+        p.copy(center)
+          .addScaledVector(u, width * Math.cos(t))
+          .addScaledVector(v, width * Math.sin(t));
+        attr.setXYZ(i * sides + k, p.x, p.y, p.z);
+      }
+    }
+    attr.needsUpdate = true;
+    geometry.computeVertexNormals();
+  }
+  return {
+    band,
+    update,
+    dispose() {
+      band.removeFromParent();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
 export function bleeding() {
   const root = new Group(),
     preview = film(128);
@@ -116,8 +183,14 @@ export function bleeding() {
   function wound(part: LabPart) {
     const { mesh } = part;
     const edges: Edge[] = mesh.geometry.userData.edges;
-    const paths = pathsFor(mesh, edges);
-    const { drops, deposit, flush, dispose } = film(edges.length * 2 + 240);
+    const ties = stitches(mesh);
+    const paths = pathsFor(mesh, edges).map((ids) => {
+      const points = ids.map(() => new Vector3());
+      return { ids, points, run: channel(ids.length), stream: rivulet(mesh, points) };
+    });
+    const fill = new Float32Array(edges.length).fill(0.12);
+    let removed = 0;
+    const { drops, deposit, flush, dispose } = film(edges.length * 2 + 330);
     const depth: Vector3 = mesh.geometry.userData.depthAxis;
     const wallGeometry = new BufferGeometry();
     const wallPoints = new Float32BufferAttribute(new Float32Array(edges.length * 12), 3);
@@ -135,14 +208,16 @@ export function bleeding() {
     function vertex(i: number, v: Vector3) {
       return mesh.getVertexPosition(i, v);
     }
-    function tick(dt: number, visible: boolean, pulse: number) {
+    function tick(dt: number, visible: boolean, pulse: number, rate: number, nozzle?: Suction) {
       drops.visible = visible;
       wall.visible = (mesh.material as MeshStandardMaterial).opacity === 1;
       side.clippingPlanes = (mesh.material as MeshStandardMaterial).clippingPlanes;
       age += dt;
       drops.count = 0;
       drops.material.clippingPlanes = (mesh.material as MeshStandardMaterial).clippingPlanes;
-      const wet = 0.48 + 0.52 * smooth(age, 0, 1.2);
+      removed = 0;
+      let active = false;
+      const strength = rate * (0.68 + 0.27 * pulse + 0.16 * Math.sin(age * 5.8));
       const windows = part.windows;
       function masked(i: number) {
         if (!windows?.count.value) return false;
@@ -166,45 +241,64 @@ export function bleeding() {
         wallPoints.setXYZ(slot * 4 + 2, tmp.x, tmp.y, tmp.z);
         tmp.copy(b).addScaledVector(depth, 0.033 + 0.005 * Math.sin(j));
         wallPoints.setXYZ(slot * 4 + 3, tmp.x, tmp.y, tmp.z);
+        const seal = ties.atVertex(i);
+        const vacuum = suctionAt(tmp.lerpVectors(a, b, 0.5), mesh.position, nozzle);
+        const last = fill[slot];
+        const fed = Math.min(1, last + dt * strength * (1 - seal) * 1.8);
+        fill[slot] = Math.max(0, fed - dt * (vacuum * 7 + 0.055 + seal * 0.48));
+        removed += Math.min(fed, dt * vacuum * 7);
+        if (Math.abs(last - fill[slot]) > 0.0001) active = true;
+        const wet = Math.sqrt(fill[slot]);
         if (!visible) continue;
         const noise = (Math.sin(i * 43.92) + 1) * 0.5;
         const width = (0.0022 + 0.004 * noise) * wet * (1 + 0.12 * pulse);
         deposit(a, b, width, deep);
         if (noise > 0.935) {
           const size = 0.004 + 0.006 * smooth(age, 0, 0.9 + noise);
-          deposit(a, a, size * (1 + 0.1 * pulse), red, 1.12);
+          deposit(a, a, size * wet * (1 + 0.1 * pulse), red, 1.12);
         }
       }
       wallPoints.needsUpdate = true;
       wallGeometry.computeVertexNormals();
-      if (!visible) return false;
-      for (const [k, path] of paths.entries()) {
-        let remaining = Math.max(0, age - 0.24 - k * 0.16) * (0.087 + 0.022 * (k % 3));
-        let running = 0;
-        vertex(path[0], tip);
-        for (let n = 1; n < path.length && remaining > 0; n++) {
-          if (masked(path[n]) || masked(path[n - 1])) break;
-          vertex(path[n - 1], a);
-          vertex(path[n], b);
-          const length = a.distanceTo(b);
-          const portion = Math.min(1, remaining / Math.max(0.00001, length));
-          tip.lerpVectors(a, b, portion);
-          const width = (0.008 + 0.002 * Math.sin(running * 39 + k)) * (1 + 0.12 * pulse);
-          deposit(a, tip, width, red);
-          remaining -= length;
-          running += length * portion;
+      for (const { ids, points, run, stream } of paths) {
+        stream.band.visible = visible;
+        ids.forEach((id, i) => vertex(id, points[i]));
+        const inflow = strength * (1 - ties.atVertex(ids[0]));
+        removed += run.step(dt, inflow, points, mesh.position, nozzle);
+        const end = points.length - 1;
+        if (inflow > 0 || run.falling.length || run.volume.some((x, i) => i < end && x > 0.015)) active = true;
+        if (!visible) continue;
+        stream.update(run.volume, age, (j) => masked(ids[j]));
+        for (let n = 0; n < end; n++) {
+          if (masked(ids[n]) || masked(ids[n + 1])) continue;
+          const amount = run.volume[n];
+          if (amount < 0.002) continue;
+          a.copy(points[n]);
+          b.copy(points[n + 1]);
+          tip.lerpVectors(a, b, smooth(amount, 0, 0.04));
+          const width = Math.min(0.022, 0.036 * Math.sqrt(amount));
+          if (amount > 0.055 && run.volume[n + 1] < 0.022) deposit(tip, tip, width, light, 1.09);
+          if (nozzle && suctionAt(a, mesh.position, nozzle) > 0.28) {
+            tmp.copy(nozzle.point).sub(mesh.position);
+            deposit(a, tmp, width * 0.55, red);
+          }
         }
-        if (running > 0.001) {
-          const grow = 0.011 + 0.006 * smooth(running, 0, 0.15);
-          deposit(tip, tip, grow, light, 1.12 + Math.min(0.33, remaining * 0.8));
-        }
+        const basin = run.volume[end];
+        if (basin > 0.002 && !masked(ids[end]))
+          deposit(points[end], points[end], 0.042 * Math.sqrt(basin), light, 1 + basin);
+        for (const drop of run.falling)
+          deposit(drop.point, drop.point, drop.size, light, 1 + Math.min(0.85, drop.velocity * 0.66));
       }
       flush();
-      return age < 7;
+      return active || age < 1.5 || !!nozzle;
     }
     return {
       tick,
+      ties,
+      removed: () => removed,
       dispose() {
+        for (const { stream } of paths) stream.dispose();
+        ties.dispose();
         wall.removeFromParent();
         side.dispose();
         wallGeometry.dispose();

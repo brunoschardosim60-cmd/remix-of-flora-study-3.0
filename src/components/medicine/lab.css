@@ -741,3 +741,75 @@
     padding: 0 5px;
   }
 }
+
+.fl-bleed-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+  font-size: 12px;
+}
+.fl-bleed-controls b {
+  min-width: 34px;
+  font-weight: 550;
+  text-align: right;
+  color: var(--mint);
+}
+.fl-bleed-controls button:first-child {
+  color: #ffc7bc;
+}
+.fl-bleed-controls button:first-child[aria-pressed="true"] {
+  color: var(--mint);
+}
+.fl-stage:not([data-care="none"]) canvas {
+  cursor: crosshair;
+}
+.fl-stage[data-care="suction"] canvas:active {
+  cursor: none;
+}
+.fl-stage[data-edit="true"] .fl-scalpel {
+  max-width: min(425px, calc(100% - 30px));
+}
+.fl-stage[data-edit="true"] .fl-bleed-controls {
+  flex-basis: 100%;
+}
+.fl-stage[data-edit="true"] .fl-bleed-controls:first-child:not(:last-child) {
+  border-bottom: 1px solid var(--stroke);
+}
+@media (max-width: 650px) {
+  .fl-stage[data-edit="true"] .fl-view .fl-enter {
+    display: none;
+  }
+  .fl-stage[data-edit="true"] .fl-view button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .fl-stage[data-edit="true"] .fl-view button svg {
+    display: none;
+  }
+  .fl-stage[data-edit="true"] .fl-scalpel {
+    max-width: calc(100% - 20px);
+  }
+  .fl-bleed-controls {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .fl-bleed-controls label {
+    flex: 1;
+  }
+  .fl-bleed-controls input {
+    min-width: 50px;
+    max-width: 115px;
+    flex: 1;
+  }
+}
+@media (max-height: 540px) {
+  .fl-stage[data-edit="true"] .fl-scalpel {
+    max-width: 310px;
+  }
+  .fl-stage[data-edit="true"] .fl-scalpel button {
+    padding: 0 5px;
+    min-height: 29px;
+    font-size: 11px;
+  }
+}

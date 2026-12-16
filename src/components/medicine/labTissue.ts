@@ -70,6 +70,13 @@ export function biologicalMaterial(
     shader.vertexShader =
       "varying vec3 samplePoint;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nsamplePoint=position;");
+    if (windows)
+      shader.vertexShader =
+        "#ifdef USE_COLOR\nattribute vec3 seamShift;\n#endif\n" +
+        shader.vertexShader.replace(
+          "#include <morphtarget_vertex>",
+          "#include <morphtarget_vertex>\n#ifdef USE_COLOR\ntransformed+=seamShift;\n#endif",
+        );
     const local = windows
       ? "uniform float wetMargin;\n#define FLORA_WOUND\nuniform int openCount; uniform vec4 opening[" +
         maxWindows +

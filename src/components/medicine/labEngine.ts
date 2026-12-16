@@ -1,3 +1,5 @@
+import { aspirator } from "./labNozzle";
+import { clearShifts, prepareStitchPicking } from "./labStitches";
 import {
   BufferGeometry,
   Line,
@@ -37,6 +39,8 @@ export type Settings = {
   radius: number;
   blade: boolean;
   grip: boolean;
+  aid: "none" | "suction" | "thread";
+  source: number;
   keep: boolean;
   bleed: boolean;
   pull: number;
@@ -60,6 +64,7 @@ export function labEngine(
   countChange: (value: number, lines: number) => void,
   progress: (phase: number, title: string) => void,
   notice: (message: string) => void,
+  tally: (done: number, total: number) => void,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -100,7 +105,12 @@ export function labEngine(
     clock = 0;
   const clamp = forceps(camera, canvas),
     fluid = bleeding();
-  scene.add(clamp.root, fluid.root);
+  const nozzle = aspirator(camera, canvas);
+  let aid: Settings["aid"] = "none",
+    source = 0.8,
+    serial = 0;
+  scene.add(clamp.root, fluid.root, nozzle.root);
+  for (const p of items) if (p.windows) prepareStitchPicking(p.mesh);
   let recoil: { id: number; age: number } | undefined;
   let blade = false,
     playing = false,
@@ -128,7 +138,66 @@ export function labEngine(
   scene.add(line);
   let stroke: { part: number; points: Vector3[]; display: Vector3[]; toward: Vector3 } | undefined;
   const history: { id: number; before?: BufferGeometry; wound?: ReturnType<typeof fluid.wound> }[] = [];
+  function slots() {
+    return history.flatMap((h) =>
+      h.wound ? h.wound.ties.slots.map((slot) => ({ slot, ties: h.wound!.ties })) : [],
+    );
+  }
+  function record() {
+    const all = slots();
+    tally(all.filter((o) => o.slot.order).length, all.length);
+  }
+  function stitch(x?: number, y?: number) {
+    const rect = canvas.getBoundingClientRect();
+    const all = slots().filter(({ slot, ties }) => !slot.order && ties.mesh.visible);
+    let selected: (typeof all)[number] | undefined;
+    let distance = Infinity;
+    const projected = new Vector3();
+    for (const pair of all) {
+      const { slot, ties } = pair;
+      for (const at of [-1, slot.left.i, slot.right.i]) {
+        if (at === -1) projected.copy(ties.center(slot));
+        else ties.mesh.getVertexPosition(at, projected);
+        projected.add(ties.mesh.position);
+        const mat = ties.mesh.material as MeshStandardMaterial;
+        if (mat.clippingPlanes?.some((plane) => plane.distanceToPoint(projected) < 0)) continue;
+        projected.project(camera);
+        if (projected.z > 1 || projected.z < -1) continue;
+        const d =
+          x === undefined
+            ? 0
+            : Math.hypot(
+                ((projected.x + 1) * rect.width) / 2 + rect.left - x,
+                ((1 - projected.y) * rect.height) / 2 + rect.top - y!,
+              );
+        if (d < distance) {
+          distance = d;
+          selected = pair;
+        }
+      }
+    }
+    if (!selected || distance > 56) {
+      notice(
+        all.length
+          ? "Toque em uma das marcas verdes ao longo do corte."
+          : "Não há pontos disponíveis nesta vista.",
+      );
+      return;
+    }
+    selected.slot.order = ++serial;
+    record();
+    notice("");
+    draw();
+  }
+  function undoStitch() {
+    const last = slots().sort((a, b) => b.slot.order - a.slot.order)[0];
+    if (last) last.slot.order = 0;
+    record();
+    notice("");
+    draw();
+  }
   function count() {
+    record();
     countChange(history.length, history.filter((h) => h.before).length);
   }
   function geometry(id: number, next: BufferGeometry) {
@@ -190,8 +259,26 @@ export function labEngine(
     }
     for (const p of items) pose(p, s, state, pull * (p.id === recoil?.id ? elastic : 1));
     let animating = clamp.tick(dt) || !!recoil;
-    for (const h of history)
-      if (h.wound?.tick(elapsed, bleed && !flow, s === "heart" ? state.ventricular : 0)) animating = true;
+    for (const p of items) if (p.mesh.geometry.attributes.seamShift) clearShifts(p.mesh.geometry);
+    for (const h of history) if (h.wound?.ties.deform(dt)) animating = true;
+    for (const h of history) {
+      if (!h.wound) continue;
+      h.wound.ties.display(aid === "thread");
+      const active = items[h.id].mesh.visible;
+      if (
+        h.wound.tick(
+          elapsed,
+          bleed && !flow,
+          s === "heart" ? state.ventricular : 0,
+          source,
+          active ? nozzle.get() : undefined,
+        ) &&
+        active &&
+        bleed &&
+        !flow
+      )
+        animating = true;
+    }
     if (animated) progress(phase, s === "heart" ? state.heart : state.lung);
     if (flow) blood?.tick(phase, inside ? camera.position : undefined);
     renderer.render(scene, camera);
@@ -210,6 +297,9 @@ export function labEngine(
     rim.intensity = intensity * (inside ? 0.13 : 2.6);
   }
   function update(opt: Settings) {
+    aid = opt.blade ? opt.aid : "none";
+    source = opt.source / 100;
+    if (aid !== "suction") nozzle.stop();
     radius = opt.radius;
     blade = opt.blade;
     if (grip && !opt.grip) clamp.clear();
@@ -382,13 +472,23 @@ export function labEngine(
   let drag: { id: number; x: number; y: number; moved: boolean } | undefined;
   function down(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) {
-      if (stroke) cancelStroke();
+      if (stroke || nozzle.get()) cancelStroke();
       drag = undefined;
       return;
     }
     if (inside || blade) canvas.setPointerCapture(e.pointerId);
     if (blade) {
       notice("");
+      if (aid !== "none") {
+        if (aid === "thread") {
+          stitch(e.clientX, e.clientY);
+          return;
+        }
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        nozzle.position(e.clientX, e.clientY, hitAt(e)?.point);
+        draw();
+        return;
+      }
       if (!grip && history.length >= maxWindows) return;
       const h = hitAt(e);
       if (!h) return;
@@ -413,6 +513,11 @@ export function labEngine(
   }
   function rotate(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) return;
+    if (aid === "suction") {
+      nozzle.position(e.clientX, e.clientY, hitAt(e)?.point);
+      draw();
+      return;
+    }
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
@@ -435,6 +540,7 @@ export function labEngine(
     draw();
   }
   function cancelStroke() {
+    nozzle.stop();
     stroke = undefined;
     line.visible = false;
     fluid.trace([]);
@@ -494,6 +600,11 @@ export function labEngine(
     const pointer = drag;
     if (!pointer || pointer.id !== e.pointerId) return;
     drag = undefined;
+    if (aid === "suction") {
+      nozzle.stop();
+      draw();
+      return;
+    }
     if (grip) {
       clamp.release(keep);
       draw();
@@ -564,6 +675,8 @@ export function labEngine(
   window.addEventListener("keydown", keydown, options);
   return {
     update,
+    stitch,
+    undoStitch,
     seek,
     undo,
     enter,
@@ -579,6 +692,7 @@ export function labEngine(
       line.geometry.dispose();
       line.material.dispose();
       blood?.dispose();
+      nozzle.dispose();
       clamp.dispose();
       fluid.dispose();
       history.forEach((h) => {

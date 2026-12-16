@@ -77,3 +77,14 @@ Na rota /medicina/anatomia/3d, abra Laboratório. O parâmetro lab aceita heart,
 A profundidade da margem, a elasticidade e as gotas são aproximações visuais. O efeito depende da geometria local e não mede perda de sangue, lesão vascular ou forças reais. A incisão interrompe temporariamente a animação do ciclo enquanto se traça a linha. O modelo retoma a reprodução ao soltar. Ao desfazer uma incisão, o laboratório remove os efeitos vinculados a ela.
 
 Capturas do Chromium com WebGL 2 por software, nas larguras de 1360 e 390 px, usando as [superfícies HRA com adaptações visuais](public/medicine/models/ATTRIBUTION.md). [Incisão](docs/evidence/flora-lab/atlas-wetcut.jpg) · [Tração mantida](docs/evidence/flora-lab/atlas-clamped2.jpg) · [Após soltar](docs/evidence/flora-lab/atlas-released.jpg) · [Pulmões](docs/evidence/flora-lab/atlas-blood-lung.jpg) · [Tela estreita](docs/evidence/flora-lab/atlas-wet-mobile.jpg).
+
+## Flora Lab — escoamento, aspiração e fechamento da incisão
+
+No laboratório, arraste **Bisturi** sobre o modelo. O painel da incisão passa a oferecer os controles abaixo.
+
+- **Sangramento** regula a alimentação dos filetes em todos os cortes da cena. **Estancar** interrompe a entrada e mantém o líquido já presente. **Retomar** restaura a intensidade. **Sangue** alterna apenas a exibição.
+- **Aspirar** remove o líquido dentro do círculo do aspirador enquanto o botão do mouse ou o toque é mantido. Com a fonte ativa, o sangue volta a se acumular. A animação calcula transferências entre trechos da superfície conforme a inclinação, cria acúmulos locais e desprende gotas que caem.
+- **Pontos** mostra marcas verdes ao longo do corte. Tocar numa marca aproxima as duas bordas naquela região. **Próximo ponto** escolhe a próxima posição disponível. Os fios permanecem vinculados aos vértices durante o batimento. É possível desfazer o último ponto separadamente da incisão.
+- A intensidade é uma escala gráfica, sem unidade clínica. A simulação utiliza percursos aproximados na superfície, uma fonte ajustável e posições de ponto geradas automaticamente. As gotas livres não simulam colisões com outros órgãos. A geometria fechada preserva a linha da incisão. O modelo não reproduz coagulação, pressão vascular, cicatrização ou técnicas de sutura.
+
+[Escoamento](docs/evidence/flora-lab/atlas-drip.jpg) · [Aspiração](docs/evidence/flora-lab/atlas-vacuum.jpg) · [Primeiro ponto](docs/evidence/flora-lab/atlas-first.jpg) · [Incisão fechada](docs/evidence/flora-lab/atlas-sewn.jpg) · [Tela estreita](docs/evidence/flora-lab/atlas-mobile-stitch.jpg). Modelos do [Human Reference Atlas com adaptações visuais](public/medicine/models/ATTRIBUTION.md).
