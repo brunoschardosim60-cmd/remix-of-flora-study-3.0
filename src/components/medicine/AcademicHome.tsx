@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { medicineStorage } from "@/lib/medicineStorage";
-import { agendaSchema, dailyPlan, emptyAgenda, weekDates, weeklyMinutes, type Agenda, type Entry } from "@/lib/academicPlan";
+import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, weeklyMinutes, type Agenda, type Entry } from "@/lib/academicPlan";
 import { parseLocalDate, toLocalDateStr } from "@/lib/dateUtils";
 import type { medicineCompetencyProgress } from "@/lib/medicineLearning";
 import { AcademicDialogs, type Editor } from "./AcademicDialogs";
@@ -16,6 +16,7 @@ const pretty = (date: string, pattern: string) => format(parseLocalDate(date), p
 const duration = (minutes: number) => Math.round(minutes) < 60 ? Math.round(minutes) + " min" :
   Math.floor(Math.round(minutes) / 60) + "h" + (Math.round(minutes) % 60 ? " " + Math.round(minutes) % 60 + " min" : "");
 const shortcuts = [
+  ["cards","Revisão visual",Layers],["exam","Simulado",ClipboardCheck],["osce","Estação OSCE",Stethoscope],["desk","Caderno e Flora IA",Sparkles],["library","Biblioteca médica",BookOpen],["instruments","Instrumentos",Target],
   ["atlas3d","Atlas 3D imersivo",Layers], ["atlas","Atlas em camadas",Layers], ["practice","Identificação",Target],
   ["questions","Questões",ClipboardCheck], ["semiology","Semiologia",Stethoscope],
   ["pathology","Patologia",BookOpen], ["systems","Sistemas",GraduationCap],
@@ -33,6 +34,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const [editor, setEditor] = useState<Editor>();
   const [today, setToday] = useState(() => toLocalDateStr(new Date()));
   const [selected, setSelected] = useState(today);
+  const [windowStart,setWindowStart]=useState(8),[windowEnd,setWindowEnd]=useState(20);
   const [preferred, setPreferred] = useState(() => store.loadMedicineState("start", false));
   useEffect(() => {
     const timer = setInterval(() => {
@@ -57,7 +59,9 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   });
   const total = sessions.data?.reduce((sum,m) => sum+m,0) ?? 0;
   const plan = dailyPlan(agenda,today,hours,total,pending);
-  const { courses, entries, upcoming, catchUp } = plan;
+  const { courses, entries, upcoming } = plan;
+  const dueCount=Object.values(store.loadMedicineState<Record<string,{due:string}>>("fsrs-medical-v1",{})).filter(c=>new Date(c.due).getTime()<=Date.now()).length;
+  const moves=plan.backlog.length?redistribute(agenda,new Date(),windowStart*60,windowEnd*60,hours,total,pending+dueCount):[];
   const items = entries.filter(e => e.date === selected);
   const course = (e: Entry) => courses.find(c => c.id === e.course)!.name;
   const active = competencies.filter(c => c.activities > 0).sort((a,b) => a.score - b.score);
@@ -71,13 +75,14 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     : {title:"Explore o atlas",description:"Localize uma estrutura e teste se consegue identificá-la sem as legendas.",label:"Abrir atlas 3D",open:() => go("atlas3d")};
 
   function commit(next: Agenda) {
-    const current = store.loadMedicineState<unknown>("agenda", emptyAgenda);
-    if (!agendaSchema.safeParse(next).success || JSON.stringify(current) !== JSON.stringify(agenda)
-      || !store.saveMedicineState("agenda",next)) {
+    const current = agendaSchema.safeParse(store.loadMedicineState<unknown>("agenda", emptyAgenda));
+    const proposed = agendaSchema.safeParse(next);
+    if (!current.success || !proposed.success || JSON.stringify(current.data) !== JSON.stringify(agenda)
+      || !store.saveMedicineState("agenda",proposed.data)) {
       toast.error("Agenda não salva. Confira o armazenamento e recarregue se outra aba estiver aberta.");
       return false;
     }
-    setAgenda(next);
+    setAgenda(proposed.data);
     const changed = next.entries.find(e => !agenda.entries.includes(e));
     if (changed && next.entries.length >= agenda.entries.length) setSelected(changed.date);
     return true;
@@ -93,6 +98,9 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     </header>
     {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
     {!ready && <p role="status">O progresso da nuvem ainda não foi confirmado. As sugestões usam o histórico local.</p>}
+    <nav className="ms-quick" aria-label="Acesso rápido">
+      {shortcuts.slice(0,4).map(([id,name,Icon])=><button key={id} onClick={()=>go(id)}><Icon/>{name}{id==="cards"&&dueCount>0&&<b>({dueCount})</b>}<ArrowRight/></button>)}
+    </nav>
     <div className="ac-columns">
       <div className="ac-stack">
         <section className="ac-next">
@@ -116,15 +124,20 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
               <small>{[e.type,course(e),e.module,duration(e.minutes)].filter(Boolean).join(" · ")}</small></button>
             <button aria-label={"Editar " + e.title} onClick={() => setEditor({kind:"entry",item:e})}><Pencil/></button>
           </div>)}
-          {selected === today && plan.backlog.length > 0 && <div className="ac-replan">
-            <strong>Reorganizar estudos</strong>
-            {catchUp && sessions.isSuccess && ready ? <><p>{catchUp.title} cabe na estimativa de {plan.budget} min livres hoje. Escolha um horário antes de salvar.</p>
-              <button onClick={() => setEditor({kind:"entry",item:{...catchUp,date:today}})}>Reagendar <ArrowRight/></button></> :
-              <button onClick={() => setSelected(plan.backlog[0].date)}>Ver estudo anterior <ArrowRight/></button>}
-          </div>}
+          {plan.backlog.length>0&&<details className="ac-replan">
+            <summary>Reorganizar estudos · {plan.backlog.length} em atraso</summary>
+            <p>Próximos sete dias, com prioridade para provas próximas e disciplinas difíceis. Considere sua disponibilidade diária.</p>
+            <div className="ms-row">{[windowStart,windowEnd].map((value,i)=><label key={i}>{i?"Até":"Das"} <select value={value} onChange={e=>(i?setWindowEnd:setWindowStart)(+e.target.value)}>{Array.from({length:24},(_,j)=>j+i).map(n=><option key={n} value={n}>{n}h</option>)}</select></label>)}</div>
+            {moves.map(m=><p key={m.id}><b>{pretty(m.date,"dd/MM")} · {m.time}</b> {m.title} · {duration(m.minutes)}</p>)}
+            {plan.backlog.length>moves.length&&<p>{plan.backlog.length-moves.length} sem horário disponível. Nenhuma prova ou aula será movida.</p>}
+            {moves.length>0&&<button onClick={()=>commit({...agenda,entries:agenda.entries.map(e=>moves.find(m=>m.id===e.id)??e)})}>Aplicar {moves.length} mudança(s)<ArrowRight/></button>}
+            <button onClick={()=>setSelected(plan.backlog[0].date)}>Ver estudo anterior <ArrowRight/></button>
+          </details>}
         </section>
         <section className="ac-sheet">
           <div className="ac-row"><h2>Disciplinas</h2><button onClick={() => setEditor({kind:"course"})}><Plus/>Adicionar</button></div>
+          <details><summary>Grade dos 12 semestres</summary><div className="ms-terms">
+          {Array.from({length:12},(_,i)=>i+1).map(n=><button key={n} aria-pressed={agenda.semester===n} onClick={()=>commit({...agenda,semester:n})}>{n}º<small>{agenda.courses.filter(c=>c.semester===n).length} disc.</small></button>)}</div></details>
           {!courses.length && <p className="ac-empty">Sua grade pode mudar a cada semestre. Use os nomes da sua instituição.</p>}
           {courses.map(c => {
             const list = entries.filter(e => e.course === c.id);
@@ -166,7 +179,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
       </div>
     </div>
     <h2>Ferramentas de estudo</h2>
-    <div className="ac-shortcuts">{shortcuts.map(([id,name,Icon]) => <button key={id} onClick={() => go(id)}><Icon/>{name}</button>)}</div>
+    <div className="ac-shortcuts">{shortcuts.slice(4).map(([id,name,Icon]) => <button key={id} onClick={() => go(id)}><Icon/>{name}</button>)}</div>
     <label className="ac-preference"><input type="checkbox" checked={preferred} onChange={() => {
       if (store.saveMedicineState("start",!preferred)) setPreferred(!preferred);
       else toast.error("Preferência não salva.");

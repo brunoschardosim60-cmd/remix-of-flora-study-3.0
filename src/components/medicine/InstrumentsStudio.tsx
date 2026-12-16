@@ -61,6 +61,7 @@ export function InstrumentsStudio({ level, onLearningEvent, onOpenSurgery }: {
   const [mode, setMode] = useState<"catalog" | "quiz">("catalog");
   const [category, setCategory] = useState<MedicalInstrumentCategory | "Todos">("Todos");
   const [query, setQuery] = useState("");
+  const [magnify,setMagnify]=useState(false);
   const [selectedId, setSelectedId] = useState(medicalInstruments[0].id);
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizAnswer, setQuizAnswer] = useState<string | null>(null);
@@ -143,7 +144,7 @@ export function InstrumentsStudio({ level, onLearningEvent, onOpenSurgery }: {
         }) : <div className="med-instrument-empty"><Search/><strong>Nenhum instrumento encontrado</strong><button onClick={() => { setQuery(""); setCategory("Todos"); }}>Limpar filtros</button></div>}</section>
 
         <article className="med-instrument-detail" style={{ "--instrument": selectedCategory.color } as CSSProperties}>
-          <div className="med-instrument-detail-visual"><InstrumentGlyph instrument={selected}/><span>{selected.image ? "IMAGEM EDUCACIONAL EM ALTA DEFINIÇÃO · CONFIRA VARIAÇÕES NA FONTE" : "REPRESENTAÇÃO VETORIAL · IMAGEM DETALHADA EM PREPARAÇÃO"}</span></div>
+          <div className="med-instrument-detail-visual" data-zoom={magnify&&!!selected.image} onPointerMove={e=>{if(!magnify)return;const el=e.currentTarget,rect=el.getBoundingClientRect();el.style.setProperty("--glass-x",100*(e.clientX-rect.left)/rect.width+"%");el.style.setProperty("--glass-y",100*(e.clientY-rect.top)/rect.height+"%")}}><InstrumentGlyph instrument={selected}/>{selected.image&&<button className="ms-lens" aria-pressed={magnify} onClick={()=>setMagnify(!magnify)}>{magnify?"Sair da lupa":"Lupa 2,5×"}</button>}<span>{selected.image ? "IMAGEM EDUCACIONAL EM ALTA DEFINIÇÃO · CONFIRA VARIAÇÕES NA FONTE" : "REPRESENTAÇÃO VETORIAL · IMAGEM DETALHADA EM PREPARAÇÃO"}</span></div>
           <div className="med-instrument-detail-copy"><span className="med-eyebrow">{selected.category} · {selected.level}</span><h2>{selected.name}</h2><p>{selected.function}</p>
             <section><h3>Como reconhecer</h3>{selected.recognition.map((clue) => <div key={clue}><CircleDot/><span>{clue}</span></div>)}</section>
             <aside><ShieldCheck/><div><strong>Cuidado essencial</strong><p>{selected.safety}</p></div></aside>

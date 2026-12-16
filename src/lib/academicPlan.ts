@@ -59,6 +59,10 @@ export function dailyPlan(agenda: Agenda, today: string, hours: number, studied:
 }
 
 export const tutorModes = {
+  "Questões comentadas": "Prepare perguntas e separe o gabarito comentado para depois da minha tentativa.",
+  "Resumo": "Resuma as ideias centrais em tópicos e diferencie o texto fornecido de contexto adicional.",
+  "Mapa mental": "Organize um mapa hierárquico com um tema central, ramos e conexões nomeadas.",
+  "Flashcards": "Crie cartões de pergunta e resposta, um conceito por cartão, com a fonte de cada afirmação.",
   "Professora particular": "Ensine em etapas e confira minha compreensão a cada etapa.",
   "Revisão para prova": "Faça uma revisão de alto rendimento com questões comentadas e aponte lacunas.",
   "Método socrático": "Faça uma pergunta por vez. Espere minha tentativa antes de oferecer pistas.",
@@ -73,4 +77,47 @@ export function tutorPrompt(mode: keyof typeof tutorModes, topic: string, level:
     tutorModes[mode], weak ? "Competência com menor desempenho registrado: " + weak + "." : "",
     "Separe evidências verificáveis, hipóteses e incertezas. Não invente fontes. Indique o que precisa de conferência.",
     "Uso educacional. Use apenas casos fictícios, sem orientar decisões clínicas individuais."].filter(Boolean).join(" ");
+}
+
+// Preview only. Busy intervals include entries from other semesters and
+// overnight commitments. The same entry can be moved at most once.
+export function redistribute(agenda:Agenda,start:Date,from:number,to:number,hours:number,studied:number,reviews:number){
+  const today=toLocalDateStr(start);
+  const {courses,backlog,upcoming}=dailyPlan(agenda,today,hours,studied,reviews);
+  const minutes=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  const asTime=(m:number)=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  const moves:Entry[]=[];
+  const exam=(e:Entry)=>upcoming.find(x=>x.course===e.course);
+  const priority=(e:Entry)=>["Leve","Média","Alta"].indexOf(courses.find(c=>c.id===e.course)!.difficulty);
+  const queue=backlog.slice().sort((a,b)=>(exam(a)?.date??"z").localeCompare(exam(b)?.date??"z")||priority(b)-priority(a)||a.date.localeCompare(b.date));
+  let remaining=Math.max(0,hours*60-studied);
+  for(let d=0;d<7&&queue.length;d++){
+    const day=addDays(start,d),date=toLocalDateStr(day),yesterday=toLocalDateStr(addDays(day,-1));
+    const dayIndex=weekDates(date).indexOf(date);
+    if(dayIndex===0&&d>0)remaining=hours*60;
+    const busy=agenda.entries.filter(e=>e.date===date||e.date===yesterday).map(e=>{
+      const begin=minutes(e.time)-(e.date===yesterday?1440:0);
+      return {begin,end:begin+e.minutes,e};
+    }).filter(x=>x.end>0).sort((a,b)=>a.begin-b.begin);
+    const allocated=busy.filter(x=>!x.e.done&&x.e.type==="Estudo").reduce((a,x)=>a+x.end-Math.max(0,x.begin),0);
+    const reserve=d===0?Math.min(25,reviews*5):0;
+    let budget=Math.floor(remaining/(7-dayIndex))-allocated-reserve;
+    remaining=Math.max(0,remaining-allocated-reserve);
+    let cursor=Math.max(from,d===0?Math.ceil((start.getHours()*60+start.getMinutes()+1)/5)*5:0)+reserve;
+    for(const interval of [...busy,{begin:to,end:to}]){
+      const end=Math.min(interval.begin,to);
+      while(cursor<end&&budget>0){
+        const k=queue.findIndex(e=>{
+          const deadline=exam(e);
+          return e.minutes<=budget&&cursor+e.minutes<=end&&(!deadline||date<deadline.date||(date===deadline.date&&cursor+e.minutes<=minutes(deadline.time)));
+        });
+        if(k<0)break;
+        const [e]=queue.splice(k,1);
+        moves.push({...e,date,time:asTime(cursor)});
+        cursor+=e.minutes;budget-=e.minutes;remaining-=e.minutes;
+      }
+      cursor=Math.max(interval.end,cursor);
+    }
+  }
+  return moves;
 }

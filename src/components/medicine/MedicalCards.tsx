@@ -1,0 +1,212 @@
+import { useEffect, useState } from "react";
+import type { CardInput } from "ts-fsrs";
+import {reviewCard} from "./medicalFsrs";
+import { toast } from "sonner";
+import { Eye, Layers } from "lucide-react";
+import { medicalPathologies } from "@/lib/medicalPathology";
+import {
+  medicalSources,
+  anatomyStructures,
+  atlasImageForStructure,
+  preferredAnatomyView,
+  anatomyPositionFor,
+} from "@/lib/medicineData";
+import { medicalInstruments } from "@/lib/medicalInstruments";
+import { medicineStorage } from "@/lib/medicineStorage";
+
+
+const grades = ["Errei", "Difícil", "Bom", "Fácil"];
+type Deck = Record<string, CardInput>;
+type Flash = {
+  id: string;
+  image: string;
+  question: string;
+  answer: string;
+  explain: string;
+  link?: string;
+  spot?: { x: number; y: number };
+};
+const decks: Record<string, Flash[]> = {
+  Anatomia: anatomyStructures
+    .filter((a) => a.layer === "organs")
+    .map((a) => ({
+      id: "atlas-" + a.id,
+      image: atlasImageForStructure(a),
+      question: "Qual estrutura está coberta?",
+      answer: a.name,
+      explain: a.function,
+      link: medicalSources[a.sourceId]?.url,
+      spot: anatomyPositionFor(a, preferredAnatomyView(a)) ?? a,
+    })),
+  Patologia: medicalPathologies.flatMap((p) =>
+    p.hotspots.map((h) => ({
+      id: p.id + "-" + h.id,
+      image: p.image,
+      question: "Qual alteração está nesta região?",
+      answer: h.label,
+      explain: h.description,
+      spot: h,
+      link: p.source.url,
+    })),
+  ),
+  Instrumentos: medicalInstruments
+    .filter((i) => i.image)
+    .map((i) => ({
+      id: "instrument-" + i.id,
+      image: i.image!,
+      question: "Qual é o instrumento e sua finalidade?",
+      answer: i.name,
+      explain: i.function + " " + i.recognition.join(". "),
+      link: medicalSources[i.sourceId]?.url,
+    })),
+};
+
+const time = (v: CardInput) => new Date(v.due).getTime();
+const key = "fsrs-medical-v1";
+export function MedicalCards({ userId }: { userId: string }) {
+  const store = medicineStorage(userId);
+  const [deck, setDeck] = useState("Anatomia");
+  const [cards, setCards] = useState(() => store.loadMedicineState<Deck>(key, {}));
+  const [revealed, setRevealed] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const [saved, setSaved] = useState("");
+  const due = (c: Flash) => (cards[c.id] ? time(cards[c.id]) : Infinity);
+  const queue = decks[deck].filter((c) => !cards[c.id] || due(c) <= now).sort((a, b) => due(a) - due(b));
+  const current = queue[0];
+  const seen = decks[deck].filter((c) => cards[c.id]);
+  const next = Math.min(...seen.map(due));
+  useEffect(() => {
+    if (!current && Number.isFinite(next)) {
+      const t = setTimeout(() => setNow(Date.now()), Math.min(86400000, Math.max(100, next - Date.now() + 50)));
+      return () => clearTimeout(t);
+    }
+  }, [current, next]);
+  function grade(n: 1 | 2 | 3 | 4) {
+    const latest = store.loadMedicineState<Deck>(key, {});
+    if (JSON.stringify(latest[current.id]) !== JSON.stringify(cards[current.id])) {
+      setCards(latest);
+      setRevealed(false);
+      toast.info("Revisão atualizada em outra aba.");
+      return;
+    }
+    const reviewed = reviewCard(cards[current.id], n, new Date());
+    const update = { ...latest, [current.id]: reviewed };
+    if (!store.saveMedicineState(key, update)) {
+      toast.error("Sem espaço para salvar a revisão.");
+      return;
+    }
+    setCards(update);
+    setRevealed(false);
+    setNow(Date.now());
+    setSaved(
+      current.answer + " · " + reviewed.due.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }),
+    );
+  }
+  return (
+    <div className="academic med-study">
+      <header className="ac-heading">
+        <div>
+          <span className="ac-caption">Memorização · FSRS</span>
+          <h1>Revisão visual</h1>
+        </div>
+        <div>
+          <select
+            aria-label="Baralho"
+            value={deck}
+            onChange={(e) => {
+              setDeck(e.target.value);
+              setRevealed(false);
+              setSaved("");
+              setNow(Date.now());
+            }}
+          >
+            {Object.keys(decks).map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+      </header>
+      <div className="ms-grid">
+        <section className="ac-sheet ms-form">
+          {current ? (
+            <>
+              <div className="ms-row">
+                <span className="ac-caption">{current.spot ? "Oclusão de imagem" : "Reconhecimento"}</span>
+                <small>{cards[current.id] ? "Revisão" : "Novo cartão"}</small>
+              </div>
+              <h2>{current.question}</h2>
+              <div className="ms-image">
+                <div>
+                  <img
+                    key={current.image}
+                    src={current.image}
+                    alt={revealed ? current.answer : "Prancha de estudo"}
+                  />
+                  {current.spot && (
+                    <span
+                      data-revealed={revealed}
+                      style={{ left: current.spot.x + "%", top: current.spot.y + "%" }}
+                    >
+                      {revealed ? "" : "?"}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {!revealed ? (
+                <button className="ac-primary" onClick={() => setRevealed(true)}>
+                  <Eye />
+                  Revelar resposta
+                </button>
+              ) : (
+                <>
+                  <h2>{current.answer}</h2>
+                  <p>{current.explain}</p>
+                  {current.link && (
+                    <a target="_blank" rel="noreferrer" href={current.link}>
+                      Consultar referência
+                    </a>
+                  )}
+                  <div className="ms-row">
+                    {([1, 2, 3, 4] as const).map((n) => (
+                      <button className="ms-grade" key={n} onClick={() => grade(n)}>
+                        {grades[n - 1]}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <h2>Revisões em dia</h2>
+              {Number.isFinite(next) && <p>Próxima revisão em {new Date(next).toLocaleString("pt-BR")}</p>}
+            </>
+          )}
+        </section>
+        <aside className="ac-sheet ms-form">
+          <span className="ac-caption">
+            <Layers /> {deck}
+          </span>
+          <h2>{queue.length} disponíveis</h2>
+          <p>
+            {decks[deck].length - seen.length} novos · {queue.filter((c) => cards[c.id]).length} para revisar
+          </p>
+          <progress max={decks[deck].length} value={seen.length} />
+          <p>
+            {seen.length} de {decks[deck].length} cartões vistos
+          </p>
+          <p>
+            Relembre antes de revelar a resposta. Sua avaliação determina o próximo intervalo. O histórico fica
+            neste navegador.
+          </p>
+          {saved && (
+            <div role="status">
+              <b>Reagendado</b>
+              <p>{saved}</p>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

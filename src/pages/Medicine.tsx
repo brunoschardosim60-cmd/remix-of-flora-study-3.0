@@ -1,3 +1,5 @@
+import {useTheme} from "next-themes";
+import {Moon,Sun} from "lucide-react";
 import { AcademicHome } from "@/components/medicine/AcademicHome";
 import { medicineStorage } from "@/lib/medicineStorage";
 import type { Json } from "@/integrations/supabase/types";
@@ -47,6 +49,12 @@ import "@/components/medicine/anamnesis-simulator.css";
 import "@/components/medicine/semiology-academy.css";
 import "@/components/medicine/pathology-lab.css";
 import "@/components/medicine/medicine-enhancements.css";
+import "@/components/medicine/study.css";
+const MedicalCards=lazy(()=>import("@/components/medicine/MedicalCards").then(m=>({default:m.MedicalCards})));
+const PracticeLab=lazy(()=>import("@/components/medicine/PracticeLab").then(m=>({default:m.PracticeLab})));
+const MedicalLibrary=lazy(()=>import("@/components/medicine/MedicalLibrary").then(m=>({default:m.MedicalLibrary})));
+const Desk=lazy(()=>import("@/components/medicine/StudyDesk").then(m=>({default:m.StudyDesk})));
+
 
 const Anatomy3DStudio = lazy(() => import("@/components/medicine/Anatomy3DStudio").then((module) => ({ default: module.Anatomy3DStudio })));
 const AnamnesisSimulator = lazy(() => import("@/components/medicine/AnamnesisSimulator").then((module) => ({ default: module.AnamnesisSimulator })));
@@ -57,7 +65,7 @@ const MedicalPathologyLab = lazy(() => import("@/components/medicine/MedicalPath
 const HistologyMicroscope = lazy(() => import("@/components/medicine/HistologyMicroscope").then((module) => ({ default: module.HistologyMicroscope })));
 const FloraChatPanel = lazy(() => import("@/components/FloraChatPanel").then((module) => ({ default: module.FloraChatPanel })));
 
-type MedicineSection = "home" | "atlas" | "atlas3d" | "histology" | "instruments" | "surgery" | "systems" | "pathology" | "development" | "practice" | "questions" | "review" | "semiology" | "anamnesis" | "clinic" | "plan" | "notebook" | "sources";
+type MedicineSection = "desk" | "cards" | "exam" | "osce" | "library" | "home" | "atlas" | "atlas3d" | "histology" | "instruments" | "surgery" | "systems" | "pathology" | "development" | "practice" | "questions" | "review" | "semiology" | "anamnesis" | "clinic" | "plan" | "notebook" | "sources";
 
 type MedicalNotebookContext = {
   section: MedicineSection;
@@ -70,6 +78,11 @@ type MedicalNotebookContext = {
 };
 
 const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> = [
+  { id:"desk", label:"Mesa de estudo", Icon: NotebookPen },
+  { id:"osce", label:"Estação OSCE", Icon: Timer },
+  { id:"exam", label:"Simulado cronometrado", Icon: ClipboardCheck },
+  { id:"cards", label:"Revisão visual · FSRS", Icon: Layers },
+  { id:"library", label:"Biblioteca médica", Icon: BookOpen },
   { id: "home", label: "Central acadêmica", Icon: Activity },
   { id: "atlas", label: "Atlas", Icon: Search },
   { id: "atlas3d", label: "Atlas 3D imersivo", Icon: Rotate3D },
@@ -91,6 +104,11 @@ const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> 
 ];
 
 const SECTION_PATHS: Record<MedicineSection, string> = {
+  desk:"/medicina/mesa",
+  library:"/medicina/biblioteca",
+  osce:"/medicina/clinica/osce",
+  cards:"/medicina/praticar/cartoes",
+  exam:"/medicina/praticar/simulado",
   home: "/medicina",
   atlas: "/medicina/anatomia/atlas",
   atlas3d: "/medicina/anatomia/3d",
@@ -144,11 +162,11 @@ const NAV_GROUPS: Array<{ id: string; label: string; Icon: typeof Activity; defa
   { id: "overview", label: "Central acadêmica", Icon: Activity, defaultSection: "home", items: ["home"] },
   { id: "plan", label: "Plano semanal", Icon: Timer, defaultSection: "plan", items: ["plan"] },
   { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "histology", "systems", "development", "pathology"] },
-  { id: "practice", label: "Praticar", Icon: Target, defaultSection: "practice", items: ["practice", "questions", "review"] },
-  { id: "clinical", label: "Prática clínica", Icon: Stethoscope, defaultSection: "semiology", items: ["semiology", "anamnesis", "clinic"] },
-  { id: "procedures", label: "Procedimentos", Icon: Wrench, defaultSection: "instruments", items: ["instruments", "surgery"] },
-  { id: "notebook", label: "Caderno médico", Icon: NotebookPen, defaultSection: "notebook", items: ["notebook"] },
-  { id: "sources", label: "Fontes e segurança", Icon: ShieldCheck, defaultSection: "sources", items: ["sources"] },
+  { id: "practice", label: "Revisão e residência", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
+  { id: "clinical", label: "Hospital virtual", Icon: Stethoscope, defaultSection: "osce", items: ["osce", "anamnesis", "semiology", "clinic"] },
+  { id: "procedures", label: "Instrumentos e cirurgia", Icon: Wrench, defaultSection: "instruments", items: ["instruments", "surgery"] },
+  { id: "notebook", label: "Caderno e Flora IA", Icon: NotebookPen, defaultSection: "desk", items: ["desk", "notebook"] },
+  { id: "sources", label: "Biblioteca médica", Icon: BookOpen, defaultSection: "library", items: ["library","sources"] },
 ];
 
 function sectionForPath(pathname: string): MedicineSection {
@@ -215,6 +233,8 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const [section, setSection] = useState<MedicineSection>(() => sectionForPath(location.pathname));
   const [mobileNav, setMobileNav] = useState(false);
   const [openNavGroup, setOpenNavGroup] = useState(() => navGroupForSection(section));
+  const {resolvedTheme,setTheme}=useTheme();
+  const night=resolvedTheme==="dark"||resolvedTheme==="black";
   const [focusMode, setFocusMode] = useState(false);
   const [level, setLevel] = useState<MedicineLevel>(() => loadMedicineState("level", "Ciclo básico"));
   const [activeLayer, setActiveLayer] = useState<BodyLayer>(loadAtlasLayer);
@@ -505,12 +525,12 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   return (
     <div className={`med-app ${focusMode ? "med-focus" : ""}`}>
       <header className="med-header">
-        <button className="med-back" onClick={() => navigate("/?inicio=geral")} aria-label="Voltar ao StudyFlow"><ArrowLeft /></button>
+        <button className="med-back" onClick={() => navigate("/?inicio=geral")} aria-label="Voltar ao Flora Study"><ArrowLeft /></button>
         <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Academia de saúde</small></div></button>
         <div className="med-header-context"><span>Ambiente educacional</span><strong>{NAV.find((item) => item.id === section)?.label}</strong></div>
         <div className="med-header-actions">
           <button className={`med-focus-toggle ${focusMode ? "active" : ""}`} onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Sair do modo foco" : "Entrar no modo foco"}><PanelLeftClose /></button>
-          {section !== "notebook" && <button className="med-send-notebook" onPointerEnter={() => void warmMedicineSection("notebook")} onFocus={() => void warmMedicineSection("notebook")} onClick={() => navigate("/notebooks")} title="Abrir meus cadernos"><NotebookPen /><span>Abrir Caderno</span></button>}
+          {section !== "notebook" && <button className="med-send-notebook" onPointerEnter={() => void warmMedicineSection("notebook")} onFocus={() => void warmMedicineSection("notebook")} onClick={() => go("desk")} title="Abrir mesa de estudo"><NotebookPen /><span>Abrir Caderno</span></button>}
           <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora</span></button>
           <div className="med-level-chip" title={levelProfile.focus}><span>Nível</span><select aria-label="Nível de estudo" value={level} onChange={(event) => updateLevel(event.target.value as MedicineLevel)}>{levelOrder.map((item) => <option key={item}>{item}</option>)}</select></div>
           <button className={`med-source-status ${cloudSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={cloudSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {cloudSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
@@ -521,7 +541,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
       <div className="med-shell">
         {mobileNav && <button className="med-nav-backdrop" aria-label="Fechar navegação" onClick={() => setMobileNav(false)} />}
         <aside id="medicine-navigation" className={`med-sidebar ${mobileNav ? "open" : ""}`} aria-label="Navegação da academia médica">
-          <div className="med-sidebar-label">ACADEMIA MÉDICA</div>
+          <div className="med-sidebar-label">ACADEMIA MÉDICA <button className="ms-theme" aria-label={night?"Usar tema claro":"Usar tema escuro"} onClick={()=>setTheme(night?"light":"dark")}>{night?<Sun/>:<Moon/>}</button></div>
           <nav className="med-nav-groups">
             {NAV_GROUPS.map((group) => {
               const active = group.items.includes(section);
@@ -573,6 +593,10 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           {section === "questions" && <QuestionsSection level={level} focusSystem={questionSystemFocus} question={currentQuestion} index={questionIndex % sessionQuestions.length} total={sessionQuestions.length} answer={answer} wrongCount={reviewQuestions.length} reviewOnly={activeReview} onToggleReview={() => { if (!reviewQuestions.length) { toast.info("Quando você errar uma questão deste nível, ela aparecerá aqui para revisão."); return; } setPinned(null); setReviewOnly((value) => !value); setQuestionIndex(0); setAnswer(null); }} onAnswer={submitAnswer} onNext={() => { setPinned(null); setQuestionIndex((value) => activeReview && !reviewQuestions.includes(currentQuestion) ? value % reviewQuestions.length : value + 1); setAnswer(null); }} />}
           {section === "review" && <ReviewCenterSection items={pendingReviews} competencies={competencyProgress} onOpen={(next, id) => {
             go(next);
+            if(next==="clinic"&&id){
+              const c=medicalClinicalCases.find(c=>id.startsWith("clinical:"+c.id+":"));
+              if(c)selectClinicalCase(c.id);
+            }
             if (next === "questions" && id) {
               const item = medicalQuestions.find(q => "question:" + q.id === id);
               if (item) { setPinned(item); setAnswer(null); }
@@ -598,6 +622,19 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
           {section === "notebook" && <NotebookSection navigate={navigate} />}
           {section === "sources" && <SourcesSection />}
+          {section === "desk" && <Desk userId={userId} tutor={openFlora} level={level} weak={competencyProgress.filter(c=>c.activities>0&&c.score<100).sort((a,b)=>a.score-b.score)[0]?.label} />}
+          {section === "library" && <MedicalLibrary/>}
+          {section === "cards" && <MedicalCards userId={userId}/>}
+          {(section === "exam" || section === "osce") && <PracticeLab key={section} userId={userId} station={section==="osce"} review={()=>go("review")}
+            record={(id,label,correct)=>{
+              if(section==="exam"){
+                const questionId=id.slice("question:".length);
+                setAnswered(old=>{const next={...old,[questionId]:correct};saveMedicineState("answered",next);return next;});
+                setWrongIds(old=>{const next=correct?old.filter(x=>x!==questionId):Array.from(new Set([...old,questionId]));saveMedicineState("wrong",next);return next;});
+              }
+              recordLearning({id,label,correct,...(section==="osce"?{category:"clinica",competency:"raciocinio-clinico",sourceSection:"clinic"}:{category:"questoes",competency:"fisiologia",sourceSection:"questions"})});
+            }} />}
+
           </Suspense>
         </main>
       </div>

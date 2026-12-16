@@ -27,7 +27,7 @@ describe("Central médica", () => {
     expect(days[0]).toBe("2026-12-28");
     expect(weeklyMinutes(days,[{start_at:"2026-12-28T23:59:00",duration_ms:90000}])[0]).toBe(1.5);
   });
-  it("gera instruções educacionais distintas para sete modos", () => {
+  it("gera instruções educacionais distintas para cada modo", () => {
     for (const m of Object.keys(tutorModes) as (keyof typeof tutorModes)[]) {
       const prompt = tutorPrompt(m,"Tema","Internato",12);
       expect(prompt).toContain(tutorModes[m]);
