@@ -1,3 +1,4 @@
+import {UpcomingStudy} from "@/components/dashboard/UpcomingStudy";
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays, LayoutGrid } from "lucide-react";
@@ -165,7 +166,7 @@ export default function Index() {
     onSessionEnd: (session) => {
       handleSessionEnd(session);
       // Dispara prompt do check-in leve (o dialog decide se abre baseado em cooldown/estado).
-      try { window.dispatchEvent(new CustomEvent("flora-checkin-prompt")); } catch {}
+      window.dispatchEvent(new CustomEvent("flora-checkin-prompt"));
     },
     activeTopicId: activeTopic?.id ?? null,
     activeSubject: activeTopic?.materia ?? null,
@@ -228,7 +229,7 @@ export default function Index() {
 
 
   const tabs = [
-    { id: "revisao" as Tab, label: "Cronograma de Revisao", icon: CalendarDays },
+    { id: "revisao" as Tab, label: "Cronograma de revisão", icon: CalendarDays },
     { id: "semanal" as Tab, label: "Cronograma Semanal", icon: LayoutGrid },
   ];
 
@@ -292,6 +293,7 @@ export default function Index() {
         </div>
 
 
+        {user&&<UpcomingStudy userId={user.id}/>}
         {/* Flora: confirmações pendentes */}
         {user && <FloraConfirmationBanner />}
 

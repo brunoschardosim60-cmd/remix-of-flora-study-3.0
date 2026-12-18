@@ -15,6 +15,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { QuotaLimitModal } from "@/components/QuotaLimitModal";
 const Index = lazy(() => import("./pages/Index"));
 // Notebooks e NotebookEditor são pesados (canvas, drawing, rich editor) — lazy
+const SharedDesk = lazy(()=>import("./pages/SharedDesk"));
 const Notebooks = lazy(() => import("./pages/Notebooks"));
 const NotebookEditor = lazy(() => import("./pages/NotebookEditor"));
 
@@ -222,6 +223,9 @@ const App = () => (
                 <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
                 <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
                 <Route path="/notebooks" element={<ProtectedRoute><Notebooks /></ProtectedRoute>} />
+                <Route path="/medicina/caderno" element={<Navigate to="/notebooks?origem=medicina" replace/>}/>
+                <Route path="/medicina/mesa" element={<Navigate to="/notebooks/mesa?origem=medicina" replace/>}/>
+                <Route path="/notebooks/mesa" element={<ProtectedRoute><SharedDesk/></ProtectedRoute>}/>
                 <Route path="/notebooks/:id" element={<ProtectedRoute><NotebookEditor /></ProtectedRoute>} />
                 <Route path="/redacao" element={<ProtectedRoute><Redacao /></ProtectedRoute>} />
                 <Route path="/redacao/temas" element={<ProtectedRoute><RedacaoTemas /></ProtectedRoute>} />

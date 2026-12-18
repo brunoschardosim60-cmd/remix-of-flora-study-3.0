@@ -1,3 +1,6 @@
+import { FloraMenu } from "@/components/FloraMenu";
+import {medicineStorage} from "@/lib/medicineStorage";
+import type {MedicalNotebookContext} from "@/lib/medicalContextPage";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,6 +70,10 @@ function imageFromHtml(html: string) {
 export default function Notebooks() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const store=medicineStorage(user?.id??"");
+  const fromMedicine=new URLSearchParams(window.location.search).get("origem")==="medicina";
+  const [context,setContext]=useState(()=>fromMedicine?store.loadMedicineState<MedicalNotebookContext|null>("notebook_context",null):null);
+  const clearContext=()=>{store.saveMedicineState("notebook_context",null);setContext(null)};
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [previews, setPreviews] = useState<Record<string, NotebookPreview>>({});
   const [subjectFolders, setSubjectFolders] = useState<string[]>([]);
@@ -199,6 +206,7 @@ export default function Notebooks() {
     setNewFolder("");
     setNewColor(COVER_COLORS[0]);
     setShowNew(true);
+    requestAnimationFrame(()=>document.querySelector(".notebooks-create-panel")?.scrollIntoView({block:"center"}));
   };
 
   const openMedicalTemplate = (template: MedicalNotebookTemplate) => {
@@ -214,6 +222,14 @@ export default function Notebooks() {
   const createNotebook = async () => {
     if (!newTitle.trim() || !user) return;
     setCreating(true);
+    let extra:ReturnType<typeof import("@/lib/medicalContextPage").contextPages>=[];
+    try {
+      if(context)extra=(await import("@/lib/medicalContextPage")).contextPages(context);
+    } catch {
+      setCreating(false);
+      toast.error("Não foi possível carregar o material de Medicina. Tente novamente.");
+      return;
+    }
     const { data, error } = await supabase.from("notebooks").insert({
       title: newTitle.trim(),
       subject: newSubject || null,
@@ -230,15 +246,15 @@ export default function Notebooks() {
       return;
     }
 
-    if (selectedTemplate) {
+    if (selectedTemplate || extra.length) {
       const { error: pageError } = await supabase.from("notebook_pages").insert(
-        selectedTemplate.pages.map((page, index) => ({
+        [...extra,...(selectedTemplate?.pages??[])].map((page, index) => ({
           notebook_id: data.id,
           user_id: user.id,
           page_number: index + 1,
           content: prepareMedicalNotebookHtml(page.html),
           template: page.paper ?? "blank",
-          tags: ["medicina", selectedTemplate.id, page.title.toLocaleLowerCase("pt-BR")],
+          tags: ["medicina", selectedTemplate?.id??"selecao", page.title.toLocaleLowerCase("pt-BR")],
         })),
       );
       if (pageError) {
@@ -249,7 +265,8 @@ export default function Notebooks() {
       }
     }
 
-    toast.success(selectedTemplate ? `${selectedTemplate.pages.length} páginas médicas preparadas.` : "Caderno criado!");
+    if(context)clearContext();
+    toast.success(selectedTemplate ? `${selectedTemplate.pages.length+extra.length} páginas médicas preparadas.` : "Caderno criado!");
     resetCreation();
     setCreating(false);
     navigate(`/notebooks/${data.id}`);
@@ -303,9 +320,9 @@ export default function Notebooks() {
 
   return <div className="notebooks-studio">
     <header className="notebooks-topbar">
-      <button className="notebooks-back" onClick={() => navigate("/")} title="Voltar" aria-label="Voltar"><ArrowLeft /></button>
-      <div className="notebooks-brand"><span><NotebookPen /></span><div><small>FLORA NOTES</small><strong>Caderno médico</strong></div></div>
-      <div className="notebooks-top-actions">
+      <button className="notebooks-back" onClick={() => navigate(fromMedicine?"/medicina":"/?inicio=geral")} title="Voltar" aria-label="Voltar"><ArrowLeft /></button>
+      <div className="notebooks-brand"><span><NotebookPen /></span><div><small>FLORA NOTES</small><strong>Meus cadernos</strong></div></div>
+      <div className="notebooks-top-actions"><FloraMenu compact/>
         <label className="notebooks-search">{searching ? <Loader2 className="animate-spin" /> : <Search />}<input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar nas suas notas…" /></label>
         <button className="notebooks-new-button" onClick={openBlankNotebook}><Plus /><span>Nova nota</span></button>
       </div>
@@ -315,12 +332,17 @@ export default function Notebooks() {
       <section className="notebooks-overview">
         <div className="notebooks-overview-copy">
           <span className="notebooks-eyebrow">SEU ESPAÇO DE ESTUDO</span>
-          <h1>Todas as notas</h1>
-          <p>Escreva, desenhe, marque PDFs e organize o raciocínio médico no mesmo lugar.</p>
+          <h1>Meus cadernos</h1>
+          <p>Escreva, desenhe, marque PDFs e organize suas matérias.</p>
         </div>
         <div className="notebooks-stats"><span><b>{notebooks.length}</b> notas</span><span><b>{allFolders.length}</b> pastas</span><span><b>{favoriteCount}</b> favoritas</span></div>
       </section>
 
+      <div className="flex flex-wrap items-center gap-3 my-4">
+        <Button variant="outline" onClick={()=>navigate(fromMedicine?"/notebooks/mesa?origem=medicina":"/notebooks/mesa")}><BookOpen/>Mesa de estudo com PDF</Button>
+        {context&&<><strong>Seleção de Medicina · {context.label}</strong><Button onClick={()=>{openBlankNotebook();setNewTitle(context.label);setNewSubject("Medicina");setNewFolder("Medicina")}}>Criar com esta seleção</Button><Button variant="ghost" onClick={clearContext}>Remover seleção</Button></>}
+      </div>
+      <details open={fromMedicine} className="my-4"><summary className="cursor-pointer font-medium">Modelos de Medicina</summary>
       <section className="notebooks-medical-start">
         <header><div><span className="notebooks-eyebrow">MODELOS MÉDICOS</span><h2>Comece com uma estrutura pronta</h2><p>Páginas editáveis com conteúdo visual, perguntas e espaço para anotações.</p></div><button type="button" onClick={openBlankNotebook}><Plus /> Em branco</button></header>
         <div className="notebooks-template-strip">
@@ -334,6 +356,7 @@ export default function Notebooks() {
         </div>
       </section>
 
+      </details>
       {showNew && <section className="notebooks-create-panel">
         <header><span>{selectedTemplate ? <Stethoscope /> : <Plus />}</span><div><h3>{selectedTemplate ? `Criar “${selectedTemplate.name}”` : "Nova nota"}</h3><p>{selectedTemplate ? `${selectedTemplate.pages.length} páginas médicas serão montadas automaticamente.` : "Comece em branco e escolha o papel dentro do editor."}</p></div></header>
         <div className="notebooks-create-grid">

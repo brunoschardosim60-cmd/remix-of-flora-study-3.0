@@ -1,5 +1,6 @@
+import {useSearchParams} from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, GraduationCap, Layers, Pencil, Plus, Sparkles, Stethoscope, Target } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, Layers, Pencil, Plus, Sparkles, Stethoscope } from "lucide-react";
 import { addDays, format, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useQuery } from "@tanstack/react-query";
@@ -16,10 +17,7 @@ const pretty = (date: string, pattern: string) => format(parseLocalDate(date), p
 const duration = (minutes: number) => Math.round(minutes) < 60 ? Math.round(minutes) + " min" :
   Math.floor(Math.round(minutes) / 60) + "h" + (Math.round(minutes) % 60 ? " " + Math.round(minutes) % 60 + " min" : "");
 const shortcuts = [
-  ["cards","Revisão visual",Layers],["exam","Simulado",ClipboardCheck],["osce","Estação OSCE",Stethoscope],["desk","Caderno e Flora IA",Sparkles],["library","Biblioteca médica",BookOpen],["instruments","Instrumentos",Target],
-  ["atlas3d","Atlas 3D imersivo",Layers], ["atlas","Atlas em camadas",Layers], ["practice","Identificação",Target],
-  ["questions","Questões",ClipboardCheck], ["semiology","Semiologia",Stethoscope],
-  ["pathology","Patologia",BookOpen], ["systems","Sistemas",GraduationCap],
+  ["atlas3d","Atlas 3D",Layers],["cards","Revisão visual",BookOpen],["exam","Simulado",ClipboardCheck],["osce","Estação OSCE",Stethoscope],
 ] as const;
 type Destination = typeof shortcuts[number][0] | "review" | "plan";
 
@@ -34,6 +32,16 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const [editor, setEditor] = useState<Editor>();
   const [today, setToday] = useState(() => toLocalDateStr(new Date()));
   const [selected, setSelected] = useState(today);
+  const [params,setParams]=useSearchParams();
+  useEffect(()=>{
+    const id=params.get("atividade");
+    if(!id)return;
+    const item=agenda.entries.find(e=>e.id===id&&agenda.courses.some(c=>c.id===e.course&&c.semester===agenda.semester));
+    if(item){setSelected(item.date);setEditor({kind:"entry",item})}
+    else toast.info("Atividade indisponível neste semestre.");
+    const next=new URLSearchParams(params);
+    next.delete("atividade");setParams(next,{replace:true});
+  },[agenda,params,setParams]);
   const [windowStart,setWindowStart]=useState(8),[windowEnd,setWindowEnd]=useState(20);
   const [preferred, setPreferred] = useState(() => store.loadMedicineState("start", false));
   useEffect(() => {
@@ -99,7 +107,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
     {!ready && <p role="status">O progresso da nuvem ainda não foi confirmado. As sugestões usam o histórico local.</p>}
     <nav className="ms-quick" aria-label="Acesso rápido">
-      {shortcuts.slice(0,4).map(([id,name,Icon])=><button key={id} onClick={()=>go(id)}><Icon/>{name}{id==="cards"&&dueCount>0&&<b>({dueCount})</b>}<ArrowRight/></button>)}
+      {shortcuts.map(([id,name,Icon])=><button key={id} onClick={()=>go(id)}><Icon/>{name}{id==="cards"&&dueCount>0&&<b>({dueCount})</b>}<ArrowRight/></button>)}
     </nav>
     <div className="ac-columns">
       <div className="ac-stack">
@@ -178,8 +186,6 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         </section>
       </div>
     </div>
-    <h2>Ferramentas de estudo</h2>
-    <div className="ac-shortcuts">{shortcuts.slice(4).map(([id,name,Icon]) => <button key={id} onClick={() => go(id)}><Icon/>{name}</button>)}</div>
     <label className="ac-preference"><input type="checkbox" checked={preferred} onChange={() => {
       if (store.saveMedicineState("start",!preferred)) setPreferred(!preferred);
       else toast.error("Preferência não salva.");

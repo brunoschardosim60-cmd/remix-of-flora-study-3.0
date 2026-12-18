@@ -15,7 +15,15 @@ type Item = {
   details?: string[];
   reflection?: string;
 };
-type Result = { title: string; when: number; right: number; total: number; elapsed: number; missed: string[] };
+type Result = {
+  title: string;
+  when: number;
+  right: number;
+  total: number;
+  elapsed: number;
+  missed: string[];
+  missedIds?: string[];
+};
 type Run = {
   items: Item[];
   title: string;
@@ -53,7 +61,16 @@ export function PracticeLab({
   const pool = medicalQuestions.filter((q) => !system || system === q.system);
   const size = station ? patient.steps.length : Math.min(count, pool.length);
   const duration = station ? patient.durationMinutes * 60 : seconds * size;
-  function begin() {
+  function begin(retry?: Result) {
+    const retryPool = retry
+      ? medicalQuestions.filter((q) =>
+          retry.missedIds ? retry.missedIds.includes(q.id) : retry.missed.includes(q.prompt),
+        )
+      : pool;
+    if (retry && !retryPool.length) {
+      toast.info("Essas questões já saíram do banco.");
+      return;
+    }
     const items: Item[] = station
       ? patient.steps.map((q) => ({
           id: "clinical:" + patient.id + ":" + q.id,
@@ -66,23 +83,24 @@ export function PracticeLab({
           details: [...q.release, ...(q.data ?? []).map((d) => d.label + " · " + d.value)],
           reflection: q.reflectionPrompt,
         }))
-      : pool.map((q) => ({ ...q, id: "question:" + q.id, label: q.system }));
+      : retryPool.map((q) => ({ ...q, id: "question:" + q.id, label: q.system }));
     if (!station)
       for (let i = items.length - 1; i > 0; i--) {
         const k = Math.floor(Math.random() * (i + 1));
         [items[i], items[k]] = [items[k], items[i]];
       }
     const start = Date.now();
+    const length = retry ? retryPool.length : size;
     submitted.current = false;
     setResult(undefined);
     setNow(start);
     setRun({
-      items: items.slice(0, size),
-      title: station ? patient.title : system || "Todos os sistemas",
+      items: items.slice(0, length),
+      title: retry ? "Revisão de erros" : station ? patient.title : system || "Todos os sistemas",
       start,
-      deadline: start + duration * 1000,
-      answers: Array(size).fill(-1),
-      notes: Array(size).fill(""),
+      deadline: start + (retry ? length * seconds : duration) * 1000,
+      answers: Array(length).fill(-1),
+      notes: Array(length).fill(""),
       index: 0,
     });
   }
@@ -100,9 +118,12 @@ export function PracticeLab({
     const summary = {
       when,
       title: run.title,
-      right: size - missed.length,
-      total: size,
-      elapsed: Math.min(duration, Math.round((when - run.start) / 1000)),
+      right: run.items.length - missed.length,
+      total: run.items.length,
+      missedIds: station
+        ? undefined
+        : run.items.filter((q, i) => run.answers[i] !== q.answer).map((q) => q.id.slice("question:".length)),
+      elapsed: Math.min((run.deadline - run.start) / 1000, Math.round((when - run.start) / 1000)),
       missed,
     };
     const next = [summary, ...store.loadMedicineState<Result[]>(key, [])].slice(0, 40);
@@ -205,7 +226,7 @@ export function PracticeLab({
                 : "Revise suas respostas antes de finalizar. O gabarito comentado aparece ao fim do tempo ou na entrega."}{" "}
               Itens em branco contam como erro. Sair da página descarta a tentativa em andamento.
             </p>
-            <button className="ac-primary" onClick={begin}>
+            <button className="ac-primary" onClick={() => begin()}>
               {station ? "Iniciar estação" : "Iniciar simulado"}
               <ChevronRight />
             </button>
@@ -222,6 +243,9 @@ export function PracticeLab({
                   </small>
                 </summary>
                 {r.missed.length ? r.missed.map((m, i) => <p key={i}>{m}</p>) : <p>Todos os itens corretos</p>}
+                {!station && r.missed.length > 0 && (
+                  <button onClick={() => begin(r)}>Refazer erros desta prova</button>
+                )}
               </details>
             ))}
             <button onClick={review}>
@@ -267,7 +291,7 @@ export function PracticeLab({
           <div className="ms-grid">
             <section className="ac-sheet ms-form">
               <span className="ac-caption">
-                {run.index + 1} de {size} · {item.label}
+                {run.index + 1} de {run.items.length} · {item.label}
               </span>
               {item.details?.map((text, i) => (
                 <p key={i}>{text}</p>
@@ -307,7 +331,7 @@ export function PracticeLab({
                     Anterior
                   </button>
                 )}
-                {run.index === size - 1 ? (
+                {run.index === run.items.length - 1 ? (
                   <button className="ac-primary" onClick={finish}>
                     Finalizar
                     <Check />
@@ -354,7 +378,7 @@ export function PracticeLab({
                 </>
               )}
               <p>
-                {run.answers.filter((a) => a >= 0).length} de {size} respondidas
+                {run.answers.filter((a) => a >= 0).length} de {run.items.length} respondidas
               </p>
             </aside>
           </div>

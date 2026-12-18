@@ -119,3 +119,11 @@ Em Pontos, arraste a agulha da marca verde até a dourada. Em seguida, puxe o c�
 Build de produção, TypeScript, lint dos arquivos alterados e 310 testes em 53 arquivos. O build ainda alerta para pacotes grandes. Chromium com WebGL por software, mouse a 1360 px e toque emulado a 390 px. Verificados fechamento e retirada do ponto, casos cruzados, cartões após recarga, erros do simulado, estação de seis etapas, segunda página de PDF sintético, rascunho no chat, persistência da edição e restauração de versão, tema escuro, troca de semestre e reagendamento. As telas novas foram verificadas a 390 px e o menu a 320 px. As imagens contêm apenas dados de teste.
 
 O trabalho é local. Continuam pendentes a revisão docente de conteúdo e coordenadas, validação em dispositivos físicos, modelos 3D pareados de patologias, IA conectada, sincronização dos novos módulos e adoção do desenho fora da área médica. O acesso de visitante é exclusivo do servidor local de prévia. O controle de acesso da aplicação foi preservado.
+
+## Navegação compartilhada e revisão de erros
+
+O painel geral, Medicina, Cadernos e Mesa de estudo abrem a mesma busca de ferramentas pelo botão de grade ou Ctrl+K. O painel exibe a próxima atividade em andamento ou futura do semestre ativo. O atalho abre a atividade para edição na agenda original. A lateral de Medicina usa grupos expansíveis e mantém acessos ao painel e aos cadernos.
+
+A criação de cadernos foi unificada em /notebooks. O envio do atlas pode criar uma primeira página com o material escolhido, com ou sem modelo. A mesa de PDF fica em /notebooks/mesa. Os dois endereços médicos anteriores redirecionam para a ferramenta geral e preservam o contexto médico. O rascunho da mesa continua local e separado dos cadernos sincronizados.
+
+Em Simulado, o histórico permite refazer só os itens errados ou em branco. A nova tentativa guarda um resultado separado. No navegador de teste, uma prova com dois erros gerou duas questões de revisão. O percurso do atlas até o formulário de criação foi conferido com a seleção Coração. A gravação remota de um caderno depende de sessão conectada e ficou fora do teste local.

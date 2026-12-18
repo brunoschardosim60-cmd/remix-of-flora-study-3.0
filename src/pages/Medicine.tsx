@@ -1,3 +1,4 @@
+import { FloraMenu } from "@/components/FloraMenu";
 import {useTheme} from "next-themes";
 import {Moon,Sun} from "lucide-react";
 import { AcademicHome } from "@/components/medicine/AcademicHome";
@@ -20,8 +21,6 @@ import {
   medicineLevelProfiles, medicalSources, medicalSystems, type AnatomyStructure, type BodyLayer, type MedicineLevel,
   preferredAnatomyView,
 } from "@/lib/medicineData";
-import { medicalNotebookTemplates, type MedicalNotebookTemplate } from "@/lib/medicalNotebookTemplates";
-import { prepareMedicalNotebookHtml } from "@/lib/notebookMedicalAssets";
 import { isMedicalImageReady, preloadMedicalImages } from "@/lib/medicineMedia";
 import {
   createIntegratedMedicineContext,
@@ -53,7 +52,6 @@ import "@/components/medicine/study.css";
 const MedicalCards=lazy(()=>import("@/components/medicine/MedicalCards").then(m=>({default:m.MedicalCards})));
 const PracticeLab=lazy(()=>import("@/components/medicine/PracticeLab").then(m=>({default:m.PracticeLab})));
 const MedicalLibrary=lazy(()=>import("@/components/medicine/MedicalLibrary").then(m=>({default:m.MedicalLibrary})));
-const Desk=lazy(()=>import("@/components/medicine/StudyDesk").then(m=>({default:m.StudyDesk})));
 
 
 const Anatomy3DStudio = lazy(() => import("@/components/medicine/Anatomy3DStudio").then((module) => ({ default: module.Anatomy3DStudio })));
@@ -83,7 +81,7 @@ const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> 
   { id:"exam", label:"Simulado cronometrado", Icon: ClipboardCheck },
   { id:"cards", label:"Revisão visual · FSRS", Icon: Layers },
   { id:"library", label:"Biblioteca médica", Icon: BookOpen },
-  { id: "home", label: "Central acadêmica", Icon: Activity },
+  { id: "home", label: "Agenda e desempenho", Icon: Activity },
   { id: "atlas", label: "Atlas", Icon: Search },
   { id: "atlas3d", label: "Atlas 3D imersivo", Icon: Rotate3D },
   { id: "histology", label: "Histologia e Sentidos", Icon: Microscope },
@@ -98,13 +96,13 @@ const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> 
   { id: "semiology", label: "Semiologia", Icon: Stethoscope },
   { id: "anamnesis", label: "Anamnese", Icon: FileHeart },
   { id: "clinic", label: "Clínica", Icon: Stethoscope },
-  { id: "plan", label: "Plano", Icon: Timer },
+  { id: "plan", label: "Plano semanal", Icon: Timer },
   { id: "notebook", label: "Caderno médico", Icon: NotebookPen },
   { id: "sources", label: "Fontes e segurança", Icon: ShieldCheck },
 ];
 
 const SECTION_PATHS: Record<MedicineSection, string> = {
-  desk:"/medicina/mesa",
+  desk:"/notebooks/mesa?origem=medicina",
   library:"/medicina/biblioteca",
   osce:"/medicina/clinica/osce",
   cards:"/medicina/praticar/cartoes",
@@ -125,7 +123,7 @@ const SECTION_PATHS: Record<MedicineSection, string> = {
   instruments: "/medicina/procedimentos/instrumentos",
   surgery: "/medicina/procedimentos/cirurgia",
   plan: "/medicina/plano",
-  notebook: "/medicina/caderno",
+  notebook: "/notebooks",
   sources: "/medicina/fontes",
 };
 
@@ -159,13 +157,11 @@ function warmMedicineSection(section: MedicineSection) {
 }
 
 const NAV_GROUPS: Array<{ id: string; label: string; Icon: typeof Activity; defaultSection: MedicineSection; items: MedicineSection[] }> = [
-  { id: "overview", label: "Central acadêmica", Icon: Activity, defaultSection: "home", items: ["home"] },
-  { id: "plan", label: "Plano semanal", Icon: Timer, defaultSection: "plan", items: ["plan"] },
+  { id: "overview", label: "Central acadêmica", Icon: Activity, defaultSection: "home", items: ["home", "plan"] },
   { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "histology", "systems", "development", "pathology"] },
   { id: "practice", label: "Revisão e residência", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
   { id: "clinical", label: "Hospital virtual", Icon: Stethoscope, defaultSection: "osce", items: ["osce", "anamnesis", "semiology", "clinic"] },
   { id: "procedures", label: "Instrumentos e cirurgia", Icon: Wrench, defaultSection: "instruments", items: ["instruments", "surgery"] },
-  { id: "notebook", label: "Caderno e Flora IA", Icon: NotebookPen, defaultSection: "desk", items: ["desk", "notebook"] },
   { id: "sources", label: "Biblioteca médica", Icon: BookOpen, defaultSection: "library", items: ["library","sources"] },
 ];
 
@@ -199,10 +195,6 @@ function randomPracticeStructure(pool: AnatomyStructure[], currentId?: string) {
   const alternatives = pool.filter((structure) => structure.id !== currentId);
   const candidates = alternatives.length ? alternatives : pool;
   return candidates[Math.floor(Math.random() * candidates.length)];
-}
-
-function escapeNotebookText(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[character] ?? character);
 }
 
 function normalizeAnswer(value: string) {
@@ -436,6 +428,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   };
 
   const go = (next: MedicineSection, options: { preserveIntegratedContext?: boolean } = {}) => {
+    if(next==="desk"||next==="notebook"){navigate(SECTION_PATHS[next]);return;}
     void warmMedicineSection(next);
     if (!options.preserveIntegratedContext) {
       setIntegratedContext(null);
@@ -455,8 +448,8 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const sendToNotebook = (context: MedicalNotebookContext) => {
-    saveMedicineState("notebook_context", context);
-    go("notebook");
+    if(!saveMedicineState("notebook_context", {...context,origin:NAV.find(item=>item.id===context.section)?.label})){toast.error("Não foi possível guardar a seleção.");return;}
+    navigate("/notebooks?origem=medicina");
   };
   const updateLevel = (next: MedicineLevel) => {
     if (next === level) return;
@@ -526,11 +519,11 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     <div className={`med-app ${focusMode ? "med-focus" : ""}`}>
       <header className="med-header">
         <button className="med-back" onClick={() => navigate("/?inicio=geral")} aria-label="Voltar ao Flora Study"><ArrowLeft /></button>
-        <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Academia de saúde</small></div></button>
+        <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Flora Study</small></div></button>
         <div className="med-header-context"><span>Ambiente educacional</span><strong>{NAV.find((item) => item.id === section)?.label}</strong></div>
         <div className="med-header-actions">
           <button className={`med-focus-toggle ${focusMode ? "active" : ""}`} onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Sair do modo foco" : "Entrar no modo foco"}><PanelLeftClose /></button>
-          {section !== "notebook" && <button className="med-send-notebook" onPointerEnter={() => void warmMedicineSection("notebook")} onFocus={() => void warmMedicineSection("notebook")} onClick={() => go("desk")} title="Abrir mesa de estudo"><NotebookPen /><span>Abrir Caderno</span></button>}
+          <FloraMenu compact/>
           <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora</span></button>
           <div className="med-level-chip" title={levelProfile.focus}><span>Nível</span><select aria-label="Nível de estudo" value={level} onChange={(event) => updateLevel(event.target.value as MedicineLevel)}>{levelOrder.map((item) => <option key={item}>{item}</option>)}</select></div>
           <button className={`med-source-status ${cloudSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={cloudSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {cloudSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
@@ -541,7 +534,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
       <div className="med-shell">
         {mobileNav && <button className="med-nav-backdrop" aria-label="Fechar navegação" onClick={() => setMobileNav(false)} />}
         <aside id="medicine-navigation" className={`med-sidebar ${mobileNav ? "open" : ""}`} aria-label="Navegação da academia médica">
-          <div className="med-sidebar-label">ACADEMIA MÉDICA <button className="ms-theme" aria-label={night?"Usar tema claro":"Usar tema escuro"} onClick={()=>setTheme(night?"light":"dark")}>{night?<Sun/>:<Moon/>}</button></div>
+          <div className="med-sidebar-label">MEDICINA <button className="ms-theme" aria-label={night?"Usar tema claro":"Usar tema escuro"} onClick={()=>setTheme(night?"light":"dark")}>{night?<Sun/>:<Moon/>}</button></div>
           <nav className="med-nav-groups">
             {NAV_GROUPS.map((group) => {
               const active = group.items.includes(section);
@@ -549,8 +542,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
               return <div className={`med-nav-group ${active ? "active" : ""}`} key={group.id}>
                 <button className="med-nav-hub" onPointerEnter={() => void warmMedicineSection(group.defaultSection)} onFocus={() => void warmMedicineSection(group.defaultSection)} onClick={() => {
                   if (group.items.length === 1) { go(group.defaultSection); return; }
-                  if (!active) go(group.defaultSection);
-                  else setOpenNavGroup((current) => current === group.id ? "" : group.id);
+                  setOpenNavGroup((current) => current === group.id ? "" : group.id);
                 }} aria-expanded={group.items.length > 1 ? expanded : undefined} aria-current={group.items.length === 1 && active ? "page" : undefined}>
                   <group.Icon /><span>{group.label}</span>{group.id === "practice" && pendingReviews.length > 0 && <b>{pendingReviews.length}</b>}{group.items.length > 1 && <ChevronRight className={expanded ? "expanded" : ""} />}
                 </button>
@@ -561,6 +553,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
               </div>;
             })}
           </nav>
+          <nav className="flora-shared" aria-label="Flora Study"><strong>FLORA STUDY</strong><button onClick={()=>navigate("/?inicio=geral")}><Activity/>Painel geral</button><button onClick={()=>go("notebook")}><NotebookPen/>Meus cadernos</button><button onClick={()=>go("desk")}><BookOpen/>Mesa de estudo</button></nav>
           <div className="med-safety-mini"><ShieldCheck /><div><strong>Uso educacional</strong><span>Não substitui supervisão, avaliação ou atendimento profissional.</span></div></div>
         </aside>
 
@@ -620,9 +613,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
             if (finishing) toast.success("Caso clínico concluído", { description: "A síntese final foi liberada para revisão." });
           }} onRestart={() => { setCaseStep(0); setCaseAnswer(null); setCaseReflection(""); toast.success("Caso reiniciado."); }} />}
           {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
-          {section === "notebook" && <NotebookSection navigate={navigate} />}
           {section === "sources" && <SourcesSection />}
-          {section === "desk" && <Desk userId={userId} tutor={openFlora} level={level} weak={competencyProgress.filter(c=>c.activities>0&&c.score<100).sort((a,b)=>a.score-b.score)[0]?.label} />}
           {section === "library" && <MedicalLibrary/>}
           {section === "cards" && <MedicalCards userId={userId}/>}
           {(section === "exam" || section === "osce") && <PracticeLab key={section} userId={userId} station={section==="osce"} review={()=>go("review")}
@@ -1279,97 +1270,6 @@ function StudyPlanSection({ level, hours, goal, onHours, onGoal, onStart }: { le
   const profile = medicineLevelProfiles[level];
   const cycle = profile.cycle;
   return <div className="med-page"><PageHeading eyebrow={`Plano adaptativo · ${level}`} title="Seu ciclo médico" description={`${profile.title}: ${profile.focus}. A distribuição é educacional e não substitui o currículo da instituição.`} /><div className="med-plan-grid"><section><label>Objetivo principal<input maxLength={240} value={goal} onChange={(event) => onGoal(event.target.value)} /></label><label>Horas disponíveis por semana<div className="med-range"><input type="range" min="2" max="40" value={hours} onChange={(event) => onHours(Number(event.target.value))}/><strong>{hours}h</strong></div></label><label>Nível atual<div className="med-static-field">{level} · {profile.title}</div></label><button onClick={onStart}>Salvar meu plano <Check /></button></section><article><span className="med-eyebrow">CICLO RECOMENDADO PARA {level}</span><h2>{cycle.length} {cycle.length === 1 ? "bloco" : "blocos"} por semana</h2><div className="med-cycle">{cycle.map((item, index) => <div key={item}><span>{index + 1}</span><div><strong>{item}</strong><small>{Math.max(20, Math.round((hours * 60) / cycle.length))} min sugeridos</small></div></div>)}</div></article></div>
-  </div>;
-}
-
-function NotebookSection({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
-  const { user } = useAuth();
-  const { loadMedicineState, saveMedicineState } = medicineStorage(user?.id ?? "");
-  const [creatingId, setCreatingId] = useState<string | null>(null);
-  const [incomingContext, setIncomingContext] = useState(() => loadMedicineState<MedicalNotebookContext | null>("notebook_context", null));
-  const createFromTemplate = async (template: MedicalNotebookTemplate) => {
-    if (!user || creatingId) return;
-    setCreatingId(template.id);
-    const { data: notebook, error: notebookError } = await supabase.from("notebooks").insert({
-      user_id: user.id,
-      title: template.name,
-      subject: "Medicina",
-      folder: "Medicina",
-      cover_color: "#7fa99a",
-      is_favorite: false,
-    }).select().single();
-    if (notebookError || !notebook) {
-      setCreatingId(null);
-      toast.error("Não foi possível criar o caderno médico.");
-      return;
-    }
-    const contextStructure = incomingContext?.structureId ? anatomyStructures.find((item) => item.id === incomingContext.structureId) : undefined;
-    const contextSource = contextStructure
-      ? medicalSources[contextStructure.sourceId]
-      : incomingContext?.sourceId ? medicalSources[incomingContext.sourceId] : undefined;
-    const contextImage = incomingContext?.image?.startsWith("/medicine/") ? incomingContext.image : undefined;
-    const contextPage = incomingContext ? [{
-      title: incomingContext.label,
-      purpose: "Conteúdo selecionado na academia médica",
-      paper: "blank" as const,
-      html: contextStructure ? `
-        <h1>${escapeNotebookText(contextStructure.name)}</h1>
-        ${contextStructure.latin ? `<p><em>${escapeNotebookText(contextStructure.latin)}</em></p>` : ""}
-        <p><strong>Região:</strong> ${escapeNotebookText(contextStructure.region)} · <strong>Sistema:</strong> ${escapeNotebookText(contextStructure.system)}</p>
-        <img src="${atlasImageForStructure(contextStructure)}" alt="Localização anatômica de ${escapeNotebookText(contextStructure.name)}" />
-        <h2>Visão geral</h2><p>${escapeNotebookText(contextStructure.summary)}</p>
-        <h2>Função</h2><p>${escapeNotebookText(contextStructure.function)}</p>
-        <h2>Relações anatômicas</h2><p>${escapeNotebookText(contextStructure.relations)}</p>
-        <h2>Estruturas próximas</h2><ul>${contextStructure.nearby.map((item) => `<li>${escapeNotebookText(item)}</li>`).join("")}</ul>
-        ${contextSource ? `<blockquote><strong>Fonte para conferência:</strong> ${escapeNotebookText(contextSource.title)} — ${escapeNotebookText(contextSource.organization)}</blockquote>` : ""}
-        <h2>Minhas anotações</h2><p><br><br><br></p>
-      ` : `
-        <h1>${escapeNotebookText(incomingContext.label)}</h1>
-        <p><strong>Origem:</strong> ${escapeNotebookText(NAV.find((item) => item.id === incomingContext.section)?.label ?? incomingContext.section)}</p>
-        ${contextImage ? `<img src="${escapeNotebookText(contextImage)}" alt="${escapeNotebookText(incomingContext.imageAlt ?? incomingContext.label)}" />` : ""}
-        ${incomingContext.summary ? `<h2>Visão geral</h2><p>${escapeNotebookText(incomingContext.summary)}</p>` : ""}
-        ${contextSource ? `<blockquote><strong>Fonte para conferência:</strong> ${escapeNotebookText(contextSource.title)} — ${escapeNotebookText(contextSource.organization)}</blockquote>` : ""}
-        <h2>Relações importantes</h2><p><br><br></p>
-        <h2>Minhas anotações</h2><p><br><br><br></p>
-      `,
-    }] : [];
-    const pagesToCreate = [...contextPage, ...template.pages];
-    const { error: pageError } = await supabase.from("notebook_pages").insert(
-      pagesToCreate.map((page, index) => ({
-        notebook_id: notebook.id,
-        user_id: user.id,
-        page_number: index + 1,
-        content: prepareMedicalNotebookHtml(page.html),
-        template: page.paper ?? "blank",
-        tags: ["medicina", template.id, page.title.toLocaleLowerCase("pt-BR")],
-      })),
-    );
-    if (pageError) {
-      await supabase.from("notebooks").delete().eq("id", notebook.id);
-      setCreatingId(null);
-      toast.error("O template não pôde ser preparado. Nenhum caderno incompleto foi mantido.");
-      return;
-    }
-    saveMedicineState("notebook_context", null);
-    setIncomingContext(null);
-    toast.success(`${pagesToCreate.length} páginas médicas preparadas no seu Caderno.`);
-    navigate(`/notebooks/${notebook.id}`);
-  };
-  return <div className="med-page">
-    <PageHeading eyebrow="Caderno médico" title="Aprenda desenhando relações" description="Cadernos multipágina com figuras sem fundo, explicações, fluxos e exercícios. Exporte para Samsung Notes, PDF, PNG, HTML ou Markdown. Não inclua dados identificáveis de pacientes reais." />
-    <div className="med-notebook-banner">
-      <NotebookPen />
-      <div><strong>Flora Canvas para medicina</strong><span>Escrita e desenho no mesmo papel, imagens anatômicas, setas, PDFs, questões e revisão ativa.</span></div>
-      <button onClick={() => navigate("/notebooks")}>Abrir meus cadernos <ArrowRight /></button>
-    </div>
-    {incomingContext && <section className="med-notebook-context"><div><span className="med-eyebrow">CONTEÚDO SELECIONADO</span><h2>{incomingContext.label}</h2><p>Este conteúdo foi trazido de {NAV.find((item) => item.id === incomingContext.section)?.label ?? "outra área da academia"}. Escolha um template abaixo para montar uma página estruturada ou abra seus cadernos para inserir no papel atual.</p></div><button onClick={() => { saveMedicineState("notebook_context", null); setIncomingContext(null); }}><X /> Remover seleção</button></section>}
-    <div className="med-template-grid med-template-grid-rich">
-      {medicalNotebookTemplates.map((template) => <article key={template.id} style={{ "--template-accent": template.accent } as CSSProperties}>
-        <div className="med-template-preview"><img src={template.coverImage} alt="" loading="lazy" /><span><FileHeart /> {template.eyebrow}</span></div>
-        <div className="med-template-copy"><h3>{template.name}</h3><p>{template.description}</p><div className="med-template-pages">{template.pages.slice(0, 3).map((page, index) => <span key={page.title}><b>{String(index + 1).padStart(2, "0")}</b>{page.title}</span>)}{template.pages.length > 3 && <small>+ {template.pages.length - 3} página{template.pages.length - 3 > 1 ? "s" : ""}</small>}</div></div>
-        <button disabled={creatingId !== null} onClick={() => void createFromTemplate(template)}>{creatingId === template.id ? "Preparando páginas…" : "Criar no Caderno"} {creatingId !== template.id && <ArrowRight />}</button>
-      </article>)}
-    </div>
   </div>;
 }
 

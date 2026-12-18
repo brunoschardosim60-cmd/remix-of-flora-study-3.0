@@ -432,3 +432,13 @@
 :is(.dark,.black) .med-app .med-header-actions .med-flora-button{color:#ffdce3;background:#422c37;border-color:#513641}
 :is(.dark,.black) .med-app .med-safety-mini{border-color:#354943}
 @media(max-width:350px){.med-app .med-header-actions{gap:5px}.med-app .med-header-actions .med-level-chip{max-width:108px}}
+
+.flora-shared{display:grid;gap:3px;border-top:1px solid var(--med-line);margin-top:14px;padding-top:12px}
+.flora-shared strong{letter-spacing:.13em;font-size:10px;padding:4px 12px;color:var(--med-muted)}
+.flora-shared button{display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;border-radius:8px;text-align:left}
+.flora-shared button:hover{background:#638f801a}
+.flora-shared svg,.med-app .flora-app-menu svg{width:16px;height:16px}
+.med-app .flora-app-menu{border-color:var(--med-line);color:inherit}
+.med-app .med-sidebar{overflow-y:auto}
+.med-app .med-sidebar>*{flex-shrink:0}
+@media(max-width:540px){.med-app .med-header-actions{gap:4px}.med-app .flora-app-menu{padding:6px}}
