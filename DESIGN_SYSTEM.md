@@ -30,3 +30,7 @@ A vista imersiva ocupa a janela. Fundo petróleo, comandos em verde-menta e core
 
 ## Medicina · 16/12
 A navegação usa rosa para o grupo ativo e verde para o destino. A opção de tema fica no menu lateral. A central oferece quatro acessos rápidos. As telas de estudo usam uma área principal e uma lateral de histórico ou contexto. Em telas estreitas a leitura segue em uma coluna. Na sutura a etapa e a porcentagem acompanham os indicadores de cor e forma. [Tema escuro](docs/evidence/medicina-16/night-home.jpg) · [Celular](docs/evidence/medicina-16/small-home.jpg).
+
+## Evolução por camadas · 18 de dezembro de 2026
+
+Em telas a partir de 1280 px, a navegação geral usa a barra lateral com os mesmos grupos da busca de ferramentas. Em telas menores, os atalhos e a busca continuam acessíveis no cabeçalho. O painel prioriza próxima sessão, metas e cronômetro. Relatórios detalhados ficam em uma região expansível. A área 3D preserva superfície escura e controles próprios para contraste com as malhas.

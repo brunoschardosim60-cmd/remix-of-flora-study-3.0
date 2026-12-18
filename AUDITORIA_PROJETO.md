@@ -39,3 +39,7 @@ As malhas segmentadas compartilham referencial, permitindo o recorte progressivo
 
 ## 16/12 · Revisão interativa
 O teste de cortes cruzados reproduziu deslocamento cumulativo e filetes atravessando a abertura. As rotas agora verificam arestas partidas e distância entre extremos. A agenda também recusava dados equivalentes quando os campos estavam em outra ordem. A comparação atual valida e normaliza os dois estados. A revisão visual e a rubrica objetiva dependem de validação docente. Ver [comparação e roteiro](RELATORIO_IMPLEMENTACAO.md).
+
+## Evolução por camadas · 18 de dezembro de 2026
+
+A navegação geral dependia da abertura do menu e o painel exibia muitos relatórios simultâneos. O simulado perdia o progresso na recarga, os erros não geravam revisão espaçada e o isolamento do modelo descartava a seleção de estruturas ocultas. Estas situações foram tratadas. Persistem limitações de armazenamento no dispositivo, tamanho de pacotes e cobertura anatômica.

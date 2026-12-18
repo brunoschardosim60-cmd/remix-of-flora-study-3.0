@@ -127,3 +127,9 @@ O painel geral, Medicina, Cadernos e Mesa de estudo abrem a mesma busca de ferra
 A criação de cadernos foi unificada em /notebooks. O envio do atlas pode criar uma primeira página com o material escolhido, com ou sem modelo. A mesa de PDF fica em /notebooks/mesa. Os dois endereços médicos anteriores redirecionam para a ferramenta geral e preservam o contexto médico. O rascunho da mesa continua local e separado dos cadernos sincronizados.
 
 Em Simulado, o histórico permite refazer só os itens errados ou em branco. A nova tentativa guarda um resultado separado. No navegador de teste, uma prova com dois erros gerou duas questões de revisão. O percurso do atlas até o formulário de criação foi conferido com a seleção Coração. A gravação remota de um caderno depende de sessão conectada e ficou fora do teste local.
+
+## Evolução por camadas · 18 de dezembro de 2026
+
+O painel passou a destacar a próxima sessão e a manter as ferramentas gerais visíveis. A mesa de estudo transforma trechos em cartões. Simulado e OSCE recuperam respostas, anotações e prazo na mesma aba. O resultado permite preparar uma prova oral com a Flora. A biblioteca guarda favoritos e prepara perguntas de leitura. O laboratório permite repor a última estrutura ocultada, preservar camadas ao isolar e praticar identificação na malha.
+
+Foram conferidos no navegador o painel em computador e celular, os temas claro e escuro, a retomada das duas modalidades, a revisão de erros com FSRS, a seleção de texto para cartão, a persistência de favoritos e a seleção no coração 3D. A suíte de 310 testes passou e três testes adicionais passaram para recuperação, expiração e rascunho inválido. O build foi concluído com alerta de pacotes grandes. A prévia de visitante não valida respostas remotas da IA nem sincronização. Não houve publicação em produção.

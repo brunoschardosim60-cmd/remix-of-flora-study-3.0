@@ -30,3 +30,7 @@ A primeira vista imersiva já permite explorar e remover camadas, identificar es
 
 ### 16/12 · Próxima validação
 Estão em teste local uma estação cronometrada de múltipla escolha, revisão visual com FSRS, caderno com PDF, simulado e busca bibliográfica. A etapa clínica requer rubricas docentes para justificativas, diferenciais e comunicação. A biblioteca precisa de controle editorial por registro e verificação de links. No atlas, medir custo por quadro em malhas densas, estabilidade de incisões adjacentes e acessibilidade dos gestos. [Estado atual](RELATORIO_IMPLEMENTACAO.md).
+
+## Evolução por camadas · 18 de dezembro de 2026
+
+A prática no modelo sorteia até três nomes das estruturas habilitadas. A pontuação é da sessão e usa a seleção real na malha. Uma estrutura interna pode exigir corte ou separação. Para ampliar a fidelidade, revisar as malhas e sua nomenclatura com especialista, aferir visibilidade dos alvos e testar deformações e oclusão em sequências longas de cortes. A simulação continua sendo ilustrativa e não avalia competência cirúrgica.

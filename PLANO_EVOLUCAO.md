@@ -19,3 +19,7 @@ O primeiro incremento do atlas imersivo está na branch. Revisar as estruturas c
 
 ## 16/12 · Etapa local
 A revisão visual com FSRS, o simulado, a estação objetiva, a biblioteca, a mesa com PDF e a sutura manual estão disponíveis na área médica. A próxima etapa deve validar rubricas e alvos anatômicos, medir a interação 3D em aparelhos físicos, incorporar recuperação de tentativas interrompidas e oferecer exportação e sincronização dos novos históricos. Manter a agenda existente e o baralho geral independentes até uma migração testada.
+
+## Evolução por camadas · 18 de dezembro de 2026
+
+Concluídas as etapas de navegação compartilhada, retomada de tentativas, cartões pessoais, favoritos e prática direta no modelo. Próximas prioridades em ordem de dependência são validar permissões com contas de teste, definir resolução de conflitos na sincronização de cartões, revisar o acervo com docentes e medir a simulação 3D em celulares reais.
