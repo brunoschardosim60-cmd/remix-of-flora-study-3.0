@@ -184,10 +184,27 @@ export function bleeding() {
     const { drops, deposit, flush, dispose } = film(edges.length * 2 + 330);
     const depth: Vector3 = mesh.geometry.userData.depthAxis;
     const wallGeometry = new BufferGeometry();
-    const wallPoints = new Float32BufferAttribute(new Float32Array(edges.length * 12), 3);
+    const wallPoints = new Float32BufferAttribute(new Float32Array(edges.length * 18), 3);
     wallGeometry.setAttribute("position", wallPoints);
-    wallGeometry.setIndex(edges.flatMap((_, i) => [4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 2, 4 * i + 1, 4 * i + 3]));
+    // A rounded wet lip fading into a darker inner wall. Shared endpoint
+    // coordinates keep adjacent strips aligned while the organ moves.
+    const tint = new Float32BufferAttribute(new Float32Array(edges.length * 18), 3);
+    wallGeometry.setAttribute("color", tint);
+    wallGeometry.setIndex(
+      edges.flatMap(([a, b], i) => {
+        const start = 6 * i;
+        for (let j = 0; j < 2; j++) {
+          const grain = 0.9 + 0.1 * Math.sin((j ? b : a) * 1.7);
+          tint.setXYZ(start + j, 1.35 * grain, 1.12 * grain, 1.05 * grain);
+          tint.setXYZ(start + 2 + j, 0.91 * grain, 0.5 * grain, 0.52 * grain);
+          tint.setXYZ(start + 4 + j, 0.32 * grain, 0.13 * grain, 0.16 * grain);
+        }
+        return [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5].map((n) => n + start);
+      }),
+    );
     const side = biologicalMaterial("#8b3431", "muscle", 3);
+    side.vertexColors = true;
+    side.roughness = 0.32;
     const wall = new Mesh(wallGeometry, side);
     wall.frustumCulled = false;
     mesh.add(drops, wall);
@@ -239,17 +256,22 @@ export function bleeding() {
         vertex(i, a);
         vertex(j, b);
         if (masked(i) || masked(j) || detached(i, j, a, b)) {
-          for (let k = 0; k < 4; k++) wallPoints.setXYZ(slot * 4 + k, 0, 0, 0);
+          for (let k = 0; k < 6; k++) wallPoints.setXYZ(slot * 6 + k, 0, 0, 0);
           continue;
         }
 
-        wallPoints.setXYZ(slot * 4, a.x, a.y, a.z);
-        wallPoints.setXYZ(slot * 4 + 1, b.x, b.y, b.z);
-        tmp.copy(a).addScaledVector(depth, 0.033 + 0.005 * Math.sin(i));
-        wallPoints.setXYZ(slot * 4 + 2, tmp.x, tmp.y, tmp.z);
-        tmp.copy(b).addScaledVector(depth, 0.033 + 0.005 * Math.sin(j));
-        wallPoints.setXYZ(slot * 4 + 3, tmp.x, tmp.y, tmp.z);
-        const seal = ties.atVertex(i);
+        const seal = (ties.atVertex(i) + ties.atVertex(j)) * 0.5;
+        for (let n = 0; n < 2; n++) {
+          const v = n ? b : a,
+            idx = n ? j : i;
+          const at = slot * 6 + n;
+          const thickness = (0.047 + 0.004 * Math.sin(idx)) * (1 - 0.94 * ties.atVertex(idx));
+          wallPoints.setXYZ(at, v.x, v.y, v.z);
+          tmp.copy(v).addScaledVector(depth, thickness * 0.2);
+          wallPoints.setXYZ(at + 2, tmp.x, tmp.y, tmp.z);
+          tmp.copy(v).addScaledVector(depth, thickness);
+          wallPoints.setXYZ(at + 4, tmp.x, tmp.y, tmp.z);
+        }
         const vacuum = suctionAt(tmp.lerpVectors(a, b, 0.5), mesh.position, nozzle);
         const last = fill[slot];
         const fed = Math.min(1, last + dt * strength * (1 - seal) * 1.8);
@@ -272,7 +294,9 @@ export function bleeding() {
         stream.band.visible = visible;
         ids.forEach((id, i) => vertex(id, points[i]));
         // A later incision can sever an old route. Never interpolate over that gap.
-        if (ids.some((id, n) => masked(id) || (n > 0 && detached(ids[n - 1], id, points[n - 1], points[n])))) {
+        if (
+          ids.some((id, n) => masked(id) || (n > 0 && detached(ids[n - 1], id, points[n - 1], points[n])))
+        ) {
           stream.band.visible = false;
           run.volume.fill(0);
           run.falling.length = 0;
@@ -284,7 +308,8 @@ export function bleeding() {
         if (inflow > 0) origins.push(inlet);
         removed += run.step(dt, inflow, points, mesh.position, nozzle);
         const end = points.length - 1;
-        if (inflow > 0 || run.falling.length || run.volume.some((x, i) => i < end && x > 0.015)) active = true;
+        if (inflow > 0 || run.falling.length || run.volume.some((x, i) => i < end && x > 0.015))
+          active = true;
         if (!visible) continue;
         stream.update(run.volume, age, (j) => masked(ids[j]));
         for (let n = 0; n < end; n++) {

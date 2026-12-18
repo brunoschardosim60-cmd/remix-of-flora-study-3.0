@@ -114,10 +114,13 @@ export function needle(
     let best: Site | undefined,
       dist = p ? 38 : Infinity;
     for (const candidate of sites) {
-      if (!locate(candidate)) continue;
+      if (!locate(candidate) || a.distanceToSquared(b) < 4) continue;
       const d = p
         ? a.distanceTo(p)
-        : Math.hypot((a.x + b.x) / 2 - canvas.clientWidth * 0.5, (a.y + b.y) / 2 - canvas.clientHeight * 0.47);
+        : Math.hypot(
+            (a.x + b.x) / 2 - canvas.clientWidth * 0.5,
+            (a.y + b.y) / 2 - canvas.clientHeight * 0.47,
+          );
       if (d < dist) {
         dist = d;
         best = candidate;
@@ -157,6 +160,7 @@ export function needle(
       dragAxis.subVectors(b, a);
     } else if (stage === "pull") {
       if (p.distanceTo(grip) > 46) return false;
+      grabOrigin.copy(grip);
     } else {
       const r = p.distanceTo(pivot);
       if (r < 16 || r > 76) return false;
@@ -174,7 +178,7 @@ export function needle(
     if (stage === "pass") {
       const span = Math.max(1, dragAxis.length());
       const advance = offset.dot(dragAxis) / span;
-      progress = MathUtils.clamp(initial + advance / Math.max(12, span), 0, 1);
+      progress = MathUtils.clamp(initial + advance / span, 0, 1);
       const miss = Math.abs(offset.cross(dragAxis)) / span;
       if (progress >= 0.92 && miss <= 40) {
         stage = "pull";
@@ -184,10 +188,13 @@ export function needle(
       } else progress = Math.min(0.91, progress);
     } else if (stage === "pull") {
       const reach = Math.min(106, canvas.clientWidth * 0.22);
-      if (initial === 0 && offset.lengthSq() > 0) dragAxis.copy(offset).normalize();
+      if (offset.lengthSq() > 0 && initial === 0) dragAxis.copy(offset).normalize();
       progress = MathUtils.clamp(initial + offset.dot(dragAxis) / reach, 0, 1);
       site.slot.tension = progress;
       grip.copy(grabOrigin).add(offset);
+      // Keep the thread reachable after releasing outside the viewport.
+      grip.x = MathUtils.clamp(grip.x, 18, canvas.clientWidth - 18);
+      grip.y = MathUtils.clamp(grip.y, 18, canvas.clientHeight - 18);
       tail.subVectors(grip, b);
       if (progress >= 1) {
         stage = "knot";
@@ -264,7 +271,11 @@ export function needle(
       eye.copy(p);
       arc(
         eye,
-        threadEnd.copy(start).addScaledVector(side, 0.215).addScaledVector(dir, 0.085).addScaledVector(out, 0.074),
+        threadEnd
+          .copy(start)
+          .addScaledVector(side, 0.215)
+          .addScaledVector(dir, 0.085)
+          .addScaledVector(out, 0.074),
         0.017,
         0.04,
       );
@@ -284,7 +295,11 @@ export function needle(
         arc(end, threadEnd, 0.035 * loose, 0.038);
       } else {
         eye.lerpVectors(start, end, 0.28).addScaledVector(out, 0.016);
-        if (!touch) project(eye, pivot);
+        if (!touch) {
+          project(eye, pivot);
+          pivot.x = MathUtils.clamp(pivot.x, 58, canvas.clientWidth - 58);
+          pivot.y = MathUtils.clamp(pivot.y, 58, canvas.clientHeight - 58);
+        }
         const rad = 42;
         ring.style.setProperty("--turn", progress * 360 + "deg");
         grip.set(pivot.x + rad * Math.cos(angle), pivot.y + rad * Math.sin(angle));

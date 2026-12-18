@@ -150,7 +150,19 @@ export function forceps(camera: PerspectiveCamera, canvas: HTMLCanvasElement) {
     const face = [h.face.a, h.face.b, h.face.c];
     const pull = mesh.geometry.morphAttributes.position.at(-1)!;
     if (!face.some((i) => tmp.fromBufferAttribute(pull, i).lengthSq() > 0.000025)) return false;
-    const weights = pinchWeights(mesh.geometry, face, rest, 0.36);
+    const weights = pinchWeights(mesh.geometry, face, rest, 0.39);
+    // The seam offset cancels retraction where stitches have already closed the gap.
+    // Reduce traction there so a later grab cannot tear a finished suture apart.
+    const shift = mesh.geometry.attributes.seamShift;
+    if (shift) {
+      for (const w of weights) {
+        const opening =
+          tmp.fromBufferAttribute(pull, w.i).length() * (mesh.morphTargetInfluences?.at(-1) ?? 0);
+        const sealed = tmp.fromBufferAttribute(shift, w.i).length();
+        if (sealed > 0.00001) w.weight *= MathUtils.clamp(1 - sealed / Math.max(opening, 0.00001), 0, 1);
+      }
+      if (!weights.slice(0, 3).some((w) => w.weight > 0.05)) return false;
+    }
     grab = {
       mesh,
       weights,
@@ -162,7 +174,8 @@ export function forceps(camera: PerspectiveCamera, canvas: HTMLCanvasElement) {
     };
     pressed = true;
     scale =
-      (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(h.point)) / canvas.clientHeight;
+      (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(h.point)) /
+      canvas.clientHeight;
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     up.setFromMatrixColumn(camera.matrixWorld, 1);
     toward.setFromMatrixColumn(camera.matrixWorld, 2);
@@ -180,7 +193,7 @@ export function forceps(camera: PerspectiveCamera, canvas: HTMLCanvasElement) {
       .copy(right)
       .multiplyScalar((x - grab.startX) * scale)
       .addScaledVector(up, (grab.startY - y) * scale);
-    target.clampLength(0, 0.205);
+    target.setLength(0.19 * Math.tanh(target.length() / 0.19));
     target.addScaledVector(toward, 0.024 + target.length() * 0.28);
   }
   function release(hold = false) {

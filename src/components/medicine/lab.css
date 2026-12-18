@@ -852,7 +852,7 @@
   mask: radial-gradient(transparent 60%, black 61%);
   box-shadow: none;
 }
-.fl-stage[data-care="thread"] .fl-bleed-controls:last-child {
+.fl-stage[data-care="thread"] .fl-sewing-controls {
   flex-wrap: wrap;
   justify-content: space-between;
   padding: 3px 5px;
@@ -867,7 +867,7 @@
   color: #dbe7ec;
 }
 @media (max-width: 400px) {
-  .fl-stage[data-care="thread"] .fl-bleed-controls:last-child button {
+  .fl-stage[data-care="thread"] .fl-sewing-controls button {
     font-size: 11px;
     padding: 0 5px;
   }

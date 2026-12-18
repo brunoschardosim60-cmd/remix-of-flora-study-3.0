@@ -1,3 +1,4 @@
+import { scalpel } from "./labScalpel";
 import { needle, type NeedleStage } from "./labNeedle";
 import { aspirator } from "./labNozzle";
 import { clearShifts, prepareStitchPicking } from "./labStitches";
@@ -111,7 +112,8 @@ export function labEngine(
   let aid: Settings["aid"] = "none",
     source = 0.8,
     serial = 0;
-  scene.add(clamp.root, nozzle.root);
+  const knife = scalpel(camera, canvas);
+  scene.add(clamp.root, nozzle.root, knife.root);
   for (const p of items) if (p.windows) prepareStitchPicking(p.mesh);
   let recoil: { id: number; age: number } | undefined;
   let blade = false,
@@ -154,7 +156,11 @@ export function labEngine(
   const sewing = needle(camera, canvas, overlay, report, (slot) => {
     slot.order = ++serial;
     record();
-    notice("Nó concluído · Escolha outra marca verde para continuar.");
+    notice(
+      slots().every((s) => s.slot.order)
+        ? "Sutura concluída"
+        : "Nó concluído · Escolha outra marca verde para continuar.",
+    );
     draw();
   });
   scene.add(sewing.root);
@@ -285,13 +291,15 @@ export function labEngine(
     rim.intensity = intensity * (inside ? 0.13 : 2.6);
   }
   function update(opt: Settings) {
+    if (drag && (blade !== opt.blade || grip !== opt.grip || aid !== opt.aid)) cancelStroke();
     if (aid === "thread" && (!opt.blade || opt.aid !== "thread")) sewing.reset();
     aid = opt.blade ? opt.aid : "none";
     source = opt.source / 100;
     if (aid !== "suction") nozzle.stop();
     radius = opt.radius;
     blade = opt.blade;
-    if (grip && !opt.grip) clamp.clear();
+    if (!blade || (!opt.grip && aid === "none")) clamp.clear();
+    else if (grip && !opt.grip) clamp.release(opt.keep);
     if (keep && !opt.keep) clamp.release();
     grip = opt.grip;
     keep = opt.keep;
@@ -366,9 +374,33 @@ export function labEngine(
       .copy(target)
       .addScaledVector(
         direction,
-        distance * (!p && flow ? 1.3 : !p && animated && camera.aspect > 1 ? (s === "lung" ? 1.16 : 1.09) : 1),
+        distance *
+          (!p && flow ? 1.3 : !p && animated && camera.aspect > 1 ? (s === "lung" ? 1.16 : 1.09) : 1),
       );
     controls.update();
+    draw();
+  }
+  // Zoom from the original incision direction. Keep the seam below the
+  // tool strip on narrow screens, even when the wound was near an edge.
+  function focusWound() {
+    if (inside || drag || sewing.pending()) return;
+    const available = slots()
+      .reverse()
+      .filter((s) => s.ties.mesh.visible && !s.slot.order);
+    const next = available[0];
+    if (!next) {
+      notice("Mostre a estrutura com o corte para localizar o próximo ponto.");
+      return;
+    }
+    const { ties, slot } = next;
+    const center = ties.center(slot).clone().add(ties.mesh.position);
+    const width = Math.min(canvas.clientWidth, canvas.clientHeight);
+    const distance =
+      Math.max(1.25, (0.95 * canvas.clientHeight) / width) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    controls.target.copy(center);
+    camera.position.copy(center).addScaledVector(ties.outward, distance);
+    controls.update();
+    notice("Vista aproximada · Use Centralizar para ver o órgão inteiro.");
     draw();
   }
   function resize() {
@@ -458,11 +490,7 @@ export function labEngine(
   }
   let drag: { id: number; x: number; y: number; moved: boolean } | undefined;
   function down(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0) {
-      if (stroke || nozzle.get()) cancelStroke();
-      drag = undefined;
-      return;
-    }
+    if (!e.isPrimary || e.button !== 0 || drag) return;
     if (inside || blade) canvas.setPointerCapture(e.pointerId);
     if (blade) {
       notice("");
@@ -472,7 +500,9 @@ export function labEngine(
           if (sewing.down(slots(), e.clientX - rect.left, e.clientY - rect.top)) {
             drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
           } else
-            notice(sewing.pending() ? "Retome o gesto pelo círculo destacado." : "Comece por uma marca verde.");
+            notice(
+              sewing.pending() ? "Retome o gesto pelo círculo destacado." : "Comece por uma marca verde.",
+            );
           draw();
           return;
         }
@@ -481,7 +511,10 @@ export function labEngine(
         draw();
         return;
       }
-      if (!grip && history.length >= maxWindows) return;
+      if (!grip && history.length >= maxWindows) {
+        notice("Limite de cortes atingido. Desfaça uma incisão para continuar.");
+        return;
+      }
       const h = hitAt(e);
       if (!h) return;
       const part = items[h.object.userData.partId];
@@ -494,6 +527,7 @@ export function labEngine(
         }
         draw();
       } else {
+        knife.place(h.point);
         const reference = new Mesh(part.mesh.geometry, part.mesh.material);
         reference.matrixWorld.copy(part.mesh.matrixWorld);
         reference.userData.partId = part.id;
@@ -507,6 +541,7 @@ export function labEngine(
           ended: false,
           toward: camera.position.clone().sub(h.point).normalize(),
         };
+        draw();
       }
     }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -534,7 +569,7 @@ export function labEngine(
       return;
     }
     if (stroke) {
-      const steps = Math.min(16, Math.ceil(Math.hypot(dx, dy) / 16));
+      const steps = Math.min(48, Math.ceil(Math.hypot(dx, dy) / 10));
       for (let i = 1; i < steps; i++)
         trace({ clientX: e.clientX - dx * (1 - i / steps), clientY: e.clientY - dy * (1 - i / steps) });
       trace(e);
@@ -546,6 +581,7 @@ export function labEngine(
     draw();
   }
   function cancelStroke() {
+    knife.root.visible = false;
     sewing.release();
     nozzle.stop();
     if (stroke?.preview) {
@@ -564,9 +600,13 @@ export function labEngine(
     const hit = hitAt(e, stroke.part);
     const { points } = stroke;
     if (!hit) {
+      knife.root.visible = false;
+      notice("A lâmina saiu da superfície. Solte e retome na próxima borda.");
       stroke.ended = true;
+      draw();
       return;
     }
+    knife.place(hit.point);
     const rest = restPoint(items[stroke.part], hit);
     const last = points[points.length - 1],
       dist = last.distanceTo(rest);
@@ -587,7 +627,10 @@ export function labEngine(
               .normalize(),
           ) < -0.65)
     ) {
+      knife.root.visible = false;
+      notice("A lâmina saiu da superfície. Solte e retome na próxima borda.");
       stroke.ended = true;
+      draw();
       return;
     }
     if (points.length >= 128) stroke.points = points.filter((_, i) => i % 2 === 0 || i === points.length - 1);
@@ -614,7 +657,10 @@ export function labEngine(
     const ray = new Raycaster();
     camera.updateMatrixWorld();
     ray.setFromCamera(
-      new Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.top) / rect.height) * 2),
+      new Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        1 - ((e.clientY - rect.top) / rect.height) * 2,
+      ),
       camera,
     );
     scene.updateMatrixWorld();
@@ -660,6 +706,7 @@ export function labEngine(
       return;
     }
     if (grip) {
+      clamp.move(e.clientX, e.clientY);
       clamp.release(keep);
       draw();
       return;
@@ -701,10 +748,17 @@ export function labEngine(
   function wheel(e: WheelEvent) {
     if (!inside && !blade) return;
     e.preventDefault();
+    if (drag || sewing.pending()) return;
     move(-Math.max(-2, Math.min(2, e.deltaY * 0.012)));
   }
   function keydown(e: KeyboardEvent) {
-    if (!inside || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element)?.matches("input,select,textarea"))
+    if (
+      !inside ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      (e.target as Element)?.matches("input,select,textarea")
+    )
       return;
     const dir = e.key.toLowerCase();
     if (!["w", "a", "s", "d"].includes(dir)) return;
@@ -717,11 +771,24 @@ export function labEngine(
   canvas.addEventListener("pointerdown", down, options);
   canvas.addEventListener("pointermove", rotate, options);
   canvas.addEventListener("pointerup", up, options);
-  canvas.addEventListener("pointercancel", cancelStroke, options);
+  canvas.addEventListener(
+    "pointercancel",
+    (e) => {
+      if (drag?.id === e.pointerId) cancelStroke();
+    },
+    options,
+  );
+  window.addEventListener(
+    "blur",
+    () => {
+      if (drag) cancelStroke();
+    },
+    options,
+  );
   canvas.addEventListener(
     "lostpointercapture",
-    () => {
-      if (stroke) cancelStroke();
+    (e) => {
+      if (drag?.id === e.pointerId) cancelStroke();
     },
     options,
   );
@@ -731,6 +798,7 @@ export function labEngine(
   return {
     update,
 
+    focusWound,
     undoStitch,
     seek,
     undo,
@@ -751,6 +819,7 @@ export function labEngine(
       blood?.dispose();
       sewing.dispose();
       nozzle.dispose();
+      knife.dispose();
       clamp.dispose();
 
       history.forEach((h) => {

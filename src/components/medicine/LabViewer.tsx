@@ -183,7 +183,7 @@ export function LabViewer({
             (n, lines) => {
               setCuts(n);
               setLines(lines);
-              if (!lines) patch({ grip: false, aid: "none", source: 80 });
+              if (!lines) patch({ keep: false, grip: false, aid: "none", source: 80 });
             },
             (t, name) => {
               if (timeline.current) timeline.current.value = String(Math.round(t * 1000));
@@ -193,7 +193,11 @@ export function LabViewer({
             setNotice,
             (done, total) => setPoints({ done, total }),
             overlay.current!,
-            (stage, pct, pending) => setGesture({ stage, pct, pending }),
+            (stage, pct, pending) => {
+              setGesture({ stage, pct, pending });
+              if (stage === "knot" || (stage === "pull" && pct > 0))
+                setOpt((old) => (old.keep ? { ...old, keep: false } : old));
+            },
           );
           setParts(model.items.map(({ name, id, raw, color }) => ({ name, id, raw, color })));
         } catch {
@@ -456,7 +460,7 @@ export function LabViewer({
                   onClick={() => {
                     setNotice("");
                     setPractice(undefined);
-                    patch({ radius: 0, blade: !tools, grip: false, flow: false, aid: "none" });
+                    patch({ radius: 0, blade: !tools, keep: false, grip: false, flow: false, aid: "none" });
                   }}
                 >
                   <Scissors />
@@ -468,7 +472,7 @@ export function LabViewer({
                   aria-pressed={opt.grip}
                   onClick={() => {
                     setNotice("");
-                    patch({ grip: !opt.grip, aid: "none" });
+                    patch({ grip: !opt.grip, keep: !opt.grip && opt.keep, aid: "none" });
                   }}
                 >
                   {opt.grip ? "Bisturi" : "Pinça"}
@@ -485,7 +489,7 @@ export function LabViewer({
                       patch({
                         aid: opt.aid === mode ? "none" : mode,
                         grip: false,
-                        keep: false,
+                        keep: opt.aid !== mode && opt.keep,
                         bleed: mode === "suction" ? true : opt.bleed,
                       });
                     }}
@@ -583,7 +587,7 @@ export function LabViewer({
                   </div>
                 )}
                 {extra && opt.aid === "thread" && (
-                  <div className="fl-bleed-controls">
+                  <div className="fl-bleed-controls fl-sewing-controls">
                     <span>
                       {points.done}/{points.total} pontos
                     </span>
@@ -603,7 +607,9 @@ export function LabViewer({
                       <Undo2 /> {gesture.pending ? "Cancelar" : "Ponto"}
                     </button>
                     <div className="fl-guide" role="status">
-                      {points.done === points.total ? "Todos os pontos foram fechados" : instruction}
+                      {points.done === points.total
+                        ? "Todos os pontos foram fechados"
+                        : instruction + (opt.keep ? " · A pinça solta ao tensionar" : "")}
                     </div>
                   </div>
                 )}
@@ -619,7 +625,7 @@ export function LabViewer({
                     {opt.blade ? "Janela" : "Bisturi"}
                   </button>
                 )}
-                {opt.grip && (
+                {(opt.grip || (extra && opt.keep)) && (
                   <button aria-pressed={opt.keep} onClick={() => patch({ keep: !opt.keep })}>
                     {opt.keep ? "Soltar" : "Manter tração"}
                   </button>
@@ -671,7 +677,29 @@ export function LabViewer({
               </div>
             )}
             <div className="fl-tools">
-              <button aria-label="Restaurar modelo" title="Restaurar modelo" onClick={reset}>
+              {opt.blade && points.total > points.done && !gesture.pending && (
+                <button
+                  aria-label="Ampliar próximo ponto"
+                  title="Ampliar próximo ponto"
+                  onClick={() => {
+                    patch({ cut: 0 });
+                    engine.current?.focusWound();
+                  }}
+                >
+                  <Focus />
+                </button>
+              )}
+              <button
+                aria-label="Restaurar modelo"
+                title="Restaurar modelo"
+                onClick={() => {
+                  if (
+                    !cuts ||
+                    window.confirm("Restaurar o modelo e remover todos os cortes e pontos desta sessão?")
+                  )
+                    reset();
+                }}
+              >
                 <RotateCcw />
               </button>
               <button
