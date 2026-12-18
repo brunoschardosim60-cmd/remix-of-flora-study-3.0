@@ -614,9 +614,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           }} onRestart={() => { setCaseStep(0); setCaseAnswer(null); setCaseReflection(""); toast.success("Caso reiniciado."); }} />}
           {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
           {section === "sources" && <SourcesSection />}
-          {section === "library" && <MedicalLibrary/>}
+          {section === "library" && <MedicalLibrary key={userId} userId={userId} tutor={openFlora}/>}
           {section === "cards" && <MedicalCards userId={userId}/>}
-          {(section === "exam" || section === "osce") && <PracticeLab key={section} userId={userId} station={section==="osce"} review={()=>go("review")}
+          {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} review={()=>go("review")}
             record={(id,label,correct)=>{
               if(section==="exam"){
                 const questionId=id.slice("question:".length);

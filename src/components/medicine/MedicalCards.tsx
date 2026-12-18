@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { CardInput } from "ts-fsrs";
-import {reviewCard} from "./medicalFsrs";
+import { reviewCard } from "./medicalFsrs";
 import { toast } from "sonner";
 import { Eye, Layers } from "lucide-react";
 import { medicalPathologies } from "@/lib/medicalPathology";
 import {
   medicalSources,
+  medicalQuestions,
   anatomyStructures,
   atlasImageForStructure,
   preferredAnatomyView,
@@ -14,19 +15,18 @@ import {
 import { medicalInstruments } from "@/lib/medicalInstruments";
 import { medicineStorage } from "@/lib/medicineStorage";
 
-
 const grades = ["Errei", "Difícil", "Bom", "Fácil"];
 type Deck = Record<string, CardInput>;
 type Flash = {
   id: string;
-  image: string;
+  image?: string;
   question: string;
   answer: string;
   explain: string;
   link?: string;
   spot?: { x: number; y: number };
 };
-const decks: Record<string, Flash[]> = {
+const baseDecks: Record<string, Flash[]> = {
   Anatomia: anatomyStructures
     .filter((a) => a.layer === "organs")
     .map((a) => ({
@@ -63,9 +63,37 @@ const decks: Record<string, Flash[]> = {
 
 const time = (v: CardInput) => new Date(v.due).getTime();
 const key = "fsrs-medical-v1";
-export function MedicalCards({ userId }: { userId: string }) {
+export function MedicalCards({ userId, personal = false }: { userId: string; personal?: boolean }) {
   const store = medicineStorage(userId);
-  const [deck, setDeck] = useState("Anatomia");
+
+  const [decks] = useState<Record<string, Flash[]>>(() => {
+    const mine = store.loadMedicineState<Flash[]>("desk-cards-v1", []);
+    if (personal) return { "Meus cartões": mine } as Record<string, Flash[]>;
+    const missed = new Set(
+      store.loadMedicineState<{ missedIds?: string[] }[]>("exams-v1", []).flatMap((r) => r.missedIds ?? []),
+    );
+    return {
+      ...baseDecks,
+      "Meus cartões": mine,
+      "Erros de simulados": medicalQuestions
+        .filter((q) => missed.has(q.id))
+        .map((q) => ({
+          id: "exam-" + q.id,
+          question: q.prompt,
+          answer: q.options[q.answer],
+          explain: q.explanation,
+          link: medicalSources[q.sourceId]?.url,
+        })),
+    };
+  });
+  const [deck, setDeck] = useState(() =>
+    personal
+      ? "Meus cartões"
+      : new URLSearchParams(location.search).get("deck") === "erros"
+        ? "Erros de simulados"
+        : "Anatomia",
+  );
+
   const [cards, setCards] = useState(() => store.loadMedicineState<Deck>(key, {}));
   const [revealed, setRevealed] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -77,7 +105,10 @@ export function MedicalCards({ userId }: { userId: string }) {
   const next = Math.min(...seen.map(due));
   useEffect(() => {
     if (!current && Number.isFinite(next)) {
-      const t = setTimeout(() => setNow(Date.now()), Math.min(86400000, Math.max(100, next - Date.now() + 50)));
+      const t = setTimeout(
+        () => setNow(Date.now()),
+        Math.min(86400000, Math.max(100, next - Date.now() + 50)),
+      );
       return () => clearTimeout(t);
     }
   }, [current, next]);
@@ -99,7 +130,9 @@ export function MedicalCards({ userId }: { userId: string }) {
     setRevealed(false);
     setNow(Date.now());
     setSaved(
-      current.answer + " · " + reviewed.due.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }),
+      current.answer +
+        " · " +
+        reviewed.due.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }),
     );
   }
   return (
@@ -107,7 +140,7 @@ export function MedicalCards({ userId }: { userId: string }) {
       <header className="ac-heading">
         <div>
           <span className="ac-caption">Memorização · FSRS</span>
-          <h1>Revisão visual</h1>
+          <h1>Revisão espaçada</h1>
         </div>
         <div>
           <select
@@ -131,27 +164,31 @@ export function MedicalCards({ userId }: { userId: string }) {
           {current ? (
             <>
               <div className="ms-row">
-                <span className="ac-caption">{current.spot ? "Oclusão de imagem" : "Reconhecimento"}</span>
+                <span className="ac-caption">
+                  {current.spot ? "Oclusão de imagem" : current.image ? "Reconhecimento" : "Recordação livre"}
+                </span>
                 <small>{cards[current.id] ? "Revisão" : "Novo cartão"}</small>
               </div>
               <h2>{current.question}</h2>
-              <div className="ms-image">
-                <div>
-                  <img
-                    key={current.image}
-                    src={current.image}
-                    alt={revealed ? current.answer : "Prancha de estudo"}
-                  />
-                  {current.spot && (
-                    <span
-                      data-revealed={revealed}
-                      style={{ left: current.spot.x + "%", top: current.spot.y + "%" }}
-                    >
-                      {revealed ? "" : "?"}
-                    </span>
-                  )}
+              {current.image && (
+                <div className="ms-image">
+                  <div>
+                    <img
+                      key={current.image}
+                      src={current.image}
+                      alt={revealed ? current.answer : "Prancha de estudo"}
+                    />
+                    {current.spot && (
+                      <span
+                        data-revealed={revealed}
+                        style={{ left: current.spot.x + "%", top: current.spot.y + "%" }}
+                      >
+                        {revealed ? "" : "?"}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
               {!revealed ? (
                 <button className="ac-primary" onClick={() => setRevealed(true)}>
                   <Eye />
@@ -160,7 +197,7 @@ export function MedicalCards({ userId }: { userId: string }) {
               ) : (
                 <>
                   <h2>{current.answer}</h2>
-                  <p>{current.explain}</p>
+                  {current.explain && <p>{current.explain}</p>}
                   {current.link && (
                     <a target="_blank" rel="noreferrer" href={current.link}>
                       Consultar referência
@@ -178,7 +215,13 @@ export function MedicalCards({ userId }: { userId: string }) {
             </>
           ) : (
             <>
-              <h2>Revisões em dia</h2>
+              <h2>
+                {decks[deck].length
+                  ? "Revisões em dia"
+                  : deck === "Meus cartões"
+                    ? "Crie seu primeiro cartão na mesa de estudo."
+                    : "Os erros dos últimos 40 simulados aparecerão aqui."}
+              </h2>
               {Number.isFinite(next) && <p>Próxima revisão em {new Date(next).toLocaleString("pt-BR")}</p>}
             </>
           )}
@@ -191,13 +234,13 @@ export function MedicalCards({ userId }: { userId: string }) {
           <p>
             {decks[deck].length - seen.length} novos · {queue.filter((c) => cards[c.id]).length} para revisar
           </p>
-          <progress max={decks[deck].length} value={seen.length} />
+          <progress max={decks[deck].length || 1} value={seen.length} />
           <p>
             {seen.length} de {decks[deck].length} cartões vistos
           </p>
           <p>
-            Relembre antes de revelar a resposta. Sua avaliação determina o próximo intervalo. O histórico fica
-            neste navegador.
+            Relembre antes de revelar a resposta. Sua avaliação determina o próximo intervalo. O histórico
+            fica neste navegador.
           </p>
           {saved && (
             <div role="status">

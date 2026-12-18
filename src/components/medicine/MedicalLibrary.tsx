@@ -1,9 +1,16 @@
+import { medicineStorage } from "@/lib/medicineStorage";
+import { toast } from "sonner";
 import { useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
 import { medicalPathologies } from "@/lib/medicalPathology";
 const portals = [
-  ["Medicamentos", "Bulário Eletrônico", "Anvisa", "https://www.gov.br/anvisa/pt-br/sistemas/bulario-eletronico"],
+  [
+    "Medicamentos",
+    "Bulário Eletrônico",
+    "Anvisa",
+    "https://www.gov.br/anvisa/pt-br/sistemas/bulario-eletronico",
+  ],
   [
     "Protocolos",
     "Protocolos clínicos e diretrizes terapêuticas",
@@ -63,12 +70,26 @@ const normalize = (s: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-export function MedicalLibrary() {
+
+const identity = (r: (typeof records)[number]) => JSON.stringify([r.kind, r.title, r.note, r.link]);
+export function MedicalLibrary({ userId, tutor }: { userId: string; tutor: (s: string) => void }) {
+  const store = medicineStorage(userId),
+    key = "library-stars-v1";
+  const [stars, setStars] = useState(() => store.loadMedicineState<string[]>(key, []));
+  const [only, setOnly] = useState(false);
+  function toggle(id: string) {
+    const latest = store.loadMedicineState<string[]>(key, []);
+    const next = latest.includes(id) ? latest.filter((k) => k !== id) : [...latest, id];
+    if (store.saveMedicineState(key, next)) setStars(next);
+    else toast.error("Não foi possível atualizar os favoritos.");
+  }
+
   const [kind, setKind] = useState("Tudo"),
     [search, setSearch] = useState(""),
     [limit, setLimit] = useState(12);
   const filtered = records.filter(
     (r) =>
+      (!only || stars.includes(identity(r))) &&
       (kind === "Tudo" || kind === r.kind) &&
       normalize(Object.values(r).join(" ")).includes(normalize(search.trim())),
   );
@@ -107,6 +128,15 @@ export function MedicalLibrary() {
               <option key={k}>{k}</option>
             ))}
           </select>
+          <button
+            aria-pressed={only}
+            onClick={() => {
+              setOnly(!only);
+              setLimit(12);
+            }}
+          >
+            {only ? "Ver acervo completo" : "Favoritos · " + stars.length}
+          </button>
         </div>
         <p>
           {filtered.length} resultados no catálogo. A busca por medicamentos e artigos é feita nos portais de
@@ -123,10 +153,33 @@ export function MedicalLibrary() {
                 {r.author}
                 <ExternalLink />
               </a>
+              <div className="ms-row mt-3">
+                <button aria-pressed={stars.includes(identity(r))} onClick={() => toggle(identity(r))}>
+                  {stars.includes(identity(r)) ? "Remover dos favoritos" : "Salvar nos favoritos"}
+                </button>
+                <button
+                  onClick={() =>
+                    tutor(
+                      [
+                        "Prepare perguntas para orientar minha leitura. Não suponha que consultou a página. Separe informações do catálogo de pontos que devo verificar na fonte.",
+                        r.title,
+                        r.author,
+                        r.note,
+                        r.text,
+                        r.link,
+                      ].join("\n"),
+                    )
+                  }
+                >
+                  Preparar leitura com a Flora
+                </button>
+              </div>
             </div>
           </article>
         ))}
-        {filtered.length > limit && <button onClick={() => setLimit(limit + 12)}>Mostrar mais resultados</button>}
+        {filtered.length > limit && (
+          <button onClick={() => setLimit(limit + 12)}>Mostrar mais resultados</button>
+        )}
       </section>
     </div>
   );

@@ -7,10 +7,14 @@ import { medicineStorage } from "@/lib/medicineStorage";
 import { parseMedicineLearningState, medicineCompetencyProgress } from "@/lib/medicineLearning";
 import "@/components/medicine/academic.css";
 import "@/components/medicine/study.css";
+const Cards = lazy(() =>
+  import("@/components/medicine/MedicalCards").then((m) => ({ default: m.MedicalCards })),
+);
 const Chat = lazy(() => import("@/components/FloraChatPanel").then((m) => ({ default: m.FloraChatPanel })));
 export default function SharedDesk() {
   const { user } = useAuth();
   const [params] = useSearchParams();
+  const reviewing = params.has("cartoes");
   const medical = params.get("origem") === "medicina";
   const [draft, setDraft] = useState("");
   if (!user) return null;
@@ -22,21 +26,36 @@ export default function SharedDesk() {
     : undefined;
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <nav className="flex items-center gap-4 border-b bg-card px-4 py-3 text-sm font-medium">
+      <nav className="flex flex-wrap items-center gap-4 border-b bg-card px-4 py-3 text-sm font-medium">
         <FloraMenu compact />
         <Link to="/notebooks">Meus cadernos</Link>
+        <Link
+          to={
+            reviewing
+              ? "?" + (medical ? "origem=medicina" : "")
+              : "?cartoes=1" + (medical ? "&origem=medicina" : "")
+          }
+        >
+          {reviewing ? "Mesa de estudo" : "Meus cartões"}
+        </Link>
         <Link className="ml-auto" to={medical ? "/medicina" : "/?inicio=geral"}>
           {medical ? "Medicina" : "Painel geral"}
         </Link>
       </nav>
       <div className="mx-auto max-w-7xl px-4 py-6">
-        <StudyDesk
-          key={user.id}
-          userId={user.id}
-          level={medical ? store.loadMedicineState("level", "Ciclo básico") : ""}
-          weak={weak}
-          tutor={setDraft}
-        />
+        {reviewing ? (
+          <Suspense fallback={<p>Carregando cartões…</p>}>
+            <Cards key={user.id} personal userId={user.id} />
+          </Suspense>
+        ) : (
+          <StudyDesk
+            key={user.id}
+            userId={user.id}
+            level={medical ? store.loadMedicineState("level", "Ciclo básico") : ""}
+            weak={weak}
+            tutor={setDraft}
+          />
+        )}
       </div>
       {draft && (
         <Suspense fallback={<p>Preparando conversa…</p>}>

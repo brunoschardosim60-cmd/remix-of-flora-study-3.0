@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { z } from "zod";
 import { Timer, ChevronRight, Check, ArrowLeft, BookOpen } from "lucide-react";
 import { medicalQuestions, medicalClinicalCases, medicalSources } from "@/lib/medicineData";
 import { medicineStorage } from "@/lib/medicineStorage";
@@ -25,6 +26,7 @@ type Result = {
   missedIds?: string[];
 };
 type Run = {
+  patientId?: string;
   items: Item[];
   title: string;
   start: number;
@@ -33,6 +35,49 @@ type Run = {
   notes: string[];
   index: number;
 };
+
+const draftSchema = z.object({
+  patientId: z.string().optional(),
+  title: z.string(),
+  start: z.number(),
+  deadline: z.number(),
+  items: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        prompt: z.string(),
+        options: z.array(z.string()).min(2),
+        answer: z.number().int().nonnegative(),
+        explanation: z.string(),
+        sourceId: z.string(),
+        details: z.array(z.string()).optional(),
+        reflection: z.string().optional(),
+      }),
+    )
+    .min(1),
+  answers: z.array(z.number().int().min(-1)),
+  notes: z.array(z.string().max(1600)),
+  index: z.number().int().nonnegative(),
+});
+function resume(key: string, station: boolean): Run | undefined {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return;
+    const r = draftSchema.parse(JSON.parse(raw)) as Run;
+    if (
+      r.items.length !== r.notes.length ||
+      r.items.length !== r.answers.length ||
+      r.index >= r.items.length ||
+      r.deadline <= r.start
+    )
+      return;
+    if (station && !cases.some((c) => c.id === r.patientId)) return;
+    if (r.items.every((q, i) => q.answer < q.options.length && r.answers[i] < q.options.length)) return r;
+  } catch {
+    return;
+  }
+}
 const clock = (s: number) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 const cases = medicalClinicalCases.filter((c) => !c.sensitive);
 const systems = [...new Set(medicalQuestions.map((q) => q.system))];
@@ -41,20 +86,29 @@ export function PracticeLab({
   station,
   record,
   review,
+  tutor,
+  cards,
 }: {
   userId: string;
   station: boolean;
   record: (id: string, label: string, correct: boolean) => void;
   review: () => void;
+  tutor: (text: string) => void;
+  cards: () => void;
 }) {
   const store = medicineStorage(userId),
     key = station ? "stations-v1" : "exams-v1";
   const [log, setLog] = useState(() => store.loadMedicineState<Result[]>(key, []));
-  const [patient, setPatient] = useState(cases[0]);
+
+  const draftKey = "flora.practice." + userId + "." + key;
+  const [run, setRun] = useState<Run | undefined>(() => (userId ? resume(draftKey, station) : undefined));
+  const [patient, setPatient] = useState(() => cases.find((c) => c.id === run?.patientId) ?? cases[0]);
+  const warned = useRef(false);
+
   const [system, setSystem] = useState("");
   const [count, setCount] = useState(5);
   const [seconds, setSeconds] = useState(60);
-  const [run, setRun] = useState<Run>();
+
   const [result, setResult] = useState<Result>();
   const [now, setNow] = useState(Date.now);
   const submitted = useRef(false);
@@ -95,6 +149,7 @@ export function PracticeLab({
     setResult(undefined);
     setNow(start);
     setRun({
+      patientId: station ? patient.id : undefined,
       items: items.slice(0, length),
       title: retry ? "Revisão de erros" : station ? patient.title : system || "Todos os sistemas",
       start,
@@ -132,6 +187,19 @@ export function PracticeLab({
     setResult(summary);
   }
   const active = !!run && !result;
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      if (run && !result) sessionStorage.setItem(draftKey, JSON.stringify(run));
+      else sessionStorage.removeItem(draftKey);
+    } catch {
+      if (!warned.current) {
+        warned.current = true;
+        toast.error("Não foi possível guardar a tentativa nesta aba.");
+      }
+    }
+  }, [draftKey, userId, run, result]);
+
   useEffect(() => {
     if (!active) return;
     const id = setInterval(() => setNow(Date.now()), 250);
@@ -224,7 +292,8 @@ export function PracticeLab({
               {station
                 ? "Os dados são liberados por etapa. Registre sua justificativa para compará-la com o comentário final. A nota considera apenas as escolhas."
                 : "Revise suas respostas antes de finalizar. O gabarito comentado aparece ao fim do tempo ou na entrega."}{" "}
-              Itens em branco contam como erro. Sair da página descarta a tentativa em andamento.
+              Itens em branco contam como erro. Você pode voltar nesta aba. O relógio continua correndo.
+              Fechar a aba pode apagar a tentativa.
             </p>
             <button className="ac-primary" onClick={() => begin()}>
               {station ? "Iniciar estação" : "Iniciar simulado"}
@@ -242,7 +311,11 @@ export function PracticeLab({
                     {new Date(r.when).toLocaleString("pt-BR")} · {clock(r.elapsed)}
                   </small>
                 </summary>
-                {r.missed.length ? r.missed.map((m, i) => <p key={i}>{m}</p>) : <p>Todos os itens corretos</p>}
+                {r.missed.length ? (
+                  r.missed.map((m, i) => <p key={i}>{m}</p>)
+                ) : (
+                  <p>Todos os itens corretos</p>
+                )}
                 {!station && r.missed.length > 0 && (
                   <button onClick={() => begin(r)}>Refazer erros desta prova</button>
                 )}
@@ -262,6 +335,38 @@ export function PracticeLab({
           <h2>
             {result.right} de {result.total} acertos · {Math.round((result.right / result.total) * 100)}%
           </h2>
+
+          <div className="ms-row">
+            {[...new Set(run.items.map((q) => q.label))].map((label) => {
+              const group = run.items.filter((q) => q.label === label);
+              return (
+                <small key={label}>
+                  {label} ·{" "}
+                  {run.items.filter((q, i) => q.label === label && run.answers[i] === q.answer).length}/
+                  {group.length}
+                </small>
+              );
+            })}
+          </div>
+          {!!result.missed.length && (
+            <div className="ms-row">
+              {!station && <button onClick={cards}>Estudar erros em cartões</button>}
+              <button
+                onClick={() =>
+                  tutor(
+                    "Faça uma prova oral, uma pergunta por vez. Aguarde minha resposta antes de comentar. Use estes itens que errei e indique o que precisa de conferência na fonte.\n" +
+                      run.items
+                        .filter((q, i) => run.answers[i] !== q.answer)
+                        .slice(0, 4)
+                        .map((q) => [q.prompt, q.explanation, medicalSources[q.sourceId]?.url].join(" "))
+                        .join("\n"),
+                  )
+                }
+              >
+                Treinar com a Flora
+              </button>
+            </div>
+          )}
           {run.items.map((q, i) => (
             <details key={q.id} open={run.answers[i] !== q.answer}>
               <summary>
@@ -319,7 +424,10 @@ export function PracticeLab({
                     value={run.notes[run.index]}
                     placeholder="Registre o raciocínio para a revisão final"
                     onChange={(e) =>
-                      setRun({ ...run, notes: run.notes.map((a, j) => (j === run.index ? e.target.value : a)) })
+                      setRun({
+                        ...run,
+                        notes: run.notes.map((a, j) => (j === run.index ? e.target.value : a)),
+                      })
                     }
                   />
                 </label>
@@ -353,6 +461,18 @@ export function PracticeLab({
                 <>
                   <h2>{patient.setting}</h2>
                   <p>{patient.patient}</p>
+                  {run.items.slice(0, run.index).map((q, i) => (
+                    <details key={q.id}>
+                      <summary>
+                        {q.label} · Etapa {i + 1}
+                      </summary>
+                      {q.details?.map((line, j) => (
+                        <p key={j}>{line}</p>
+                      ))}
+                      <p>Minha escolha · {q.options[run.answers[i]]}</p>
+                      {run.notes[i] && <p>{run.notes[i]}</p>}
+                    </details>
+                  ))}
                   {patient.triage.map((t) => (
                     <p key={t.label}>
                       {t.label} · {t.value}

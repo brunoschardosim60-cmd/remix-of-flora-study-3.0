@@ -117,7 +117,11 @@ function PdfPane({ file, onRead }: { file: File; onRead: (s: string) => void }) 
           <span>
             Página {page} de {doc.numPages}
           </span>
-          <button disabled={page === doc.numPages} aria-label="Página seguinte" onClick={() => setPage(page + 1)}>
+          <button
+            disabled={page === doc.numPages}
+            aria-label="Página seguinte"
+            onClick={() => setPage(page + 1)}
+          >
             <ChevronRight />
           </button>
         </div>
@@ -163,7 +167,9 @@ function Drawing({ add }: { add: (s: string) => void }) {
         }}
       />
       <div className="ms-row">
-        <button onClick={() => canvas.current?.getContext("2d")?.clearRect(0, 0, 900, 400)}>Limpar desenho</button>
+        <button onClick={() => canvas.current?.getContext("2d")?.clearRect(0, 0, 900, 400)}>
+          Limpar desenho
+        </button>
         <button onClick={() => add(canvas.current!.toDataURL())}>Inserir desenho</button>
       </div>
     </div>
@@ -180,7 +186,28 @@ export function StudyDesk({
   tutor: (s: string) => void;
   weak?: string;
 }) {
+  const [creating, setCreating] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
   const store = medicineStorage(userId);
+  function createCard() {
+    const key = "desk-cards-v1";
+    const saved = store.loadMedicineState<{ question: string; answer: string; id: string }[]>(key, []);
+    if (saved.some((c) => c.question === question.trim() && c.answer === answer.trim()))
+      return toast.info("Este cartão já existe.");
+    if (
+      !store.saveMedicineState(key, [
+        ...saved,
+        { id: "desk-" + crypto.randomUUID(), question: question.trim(), answer: answer.trim() },
+      ])
+    )
+      return toast.error("Não foi possível salvar o cartão.");
+    setQuestion("");
+    setAnswer("");
+    setCreating(false);
+    toast.success("Cartão salvo em Meus cartões.");
+  }
+
   const [data, setData] = useState(() => store.loadMedicineState<Data>(key, { versions: [] }));
   const reference = useRef(data);
   const [error, setError] = useState(false);
@@ -319,7 +346,10 @@ export function StudyDesk({
             <button aria-label="Negrito" onClick={() => editor.chain().focus().toggleBold().run()}>
               <Bold />
             </button>
-            <button aria-label="Título" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+            <button
+              aria-label="Título"
+              onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+            >
               H2
             </button>
             <button aria-label="Lista" onClick={() => editor.chain().focus().toggleBulletList().run()}>
@@ -327,7 +357,9 @@ export function StudyDesk({
             </button>
             <button
               aria-label="Tabela"
-              onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+              onClick={() =>
+                editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+              }
             >
               <Table2 />
             </button>
@@ -357,6 +389,44 @@ export function StudyDesk({
               <Redo2 />
             </button>
           </div>
+          <div className="ms-row">
+            <button
+              aria-expanded={creating}
+              onClick={() => {
+                if (!creating) {
+                  const { from, to } = editor.state.selection;
+                  if (from !== to) setAnswer(editor.state.doc.textBetween(from, to, " ").slice(0, 2400));
+                }
+                setCreating(!creating);
+              }}
+            >
+              Criar cartão
+            </button>
+          </div>
+          {creating && (
+            <div className="ms-form">
+              <label>
+                Pergunta
+                <input value={question} maxLength={400} onChange={(e) => setQuestion(e.target.value)} />
+              </label>
+              <label>
+                Resposta
+                <textarea
+                  placeholder="Digite aqui ou selecione um trecho da nota antes de criar o cartão"
+                  maxLength={2400}
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                />
+              </label>
+              <button
+                className="ac-primary"
+                disabled={!question.trim() || !answer.trim()}
+                onClick={createCard}
+              >
+                Salvar cartão
+              </button>
+            </div>
+          )}
           {drawing && (
             <Drawing
               add={(src) => {
