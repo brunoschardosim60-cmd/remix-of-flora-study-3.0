@@ -1,3 +1,4 @@
+import { DeckTransfer } from "./DeckTransfer";
 import { useEffect, useState } from "react";
 import type { CardInput } from "ts-fsrs";
 import { reviewCard } from "./medicalFsrs";
@@ -22,7 +23,7 @@ type Flash = {
   image?: string;
   question: string;
   answer: string;
-  explain: string;
+  explain?: string;
   link?: string;
   spot?: { x: number; y: number };
 };
@@ -66,7 +67,7 @@ const key = "fsrs-medical-v1";
 export function MedicalCards({ userId, personal = false }: { userId: string; personal?: boolean }) {
   const store = medicineStorage(userId);
 
-  const [decks] = useState<Record<string, Flash[]>>(() => {
+  const [decks, setDecks] = useState<Record<string, Flash[]>>(() => {
     const mine = store.loadMedicineState<Flash[]>("desk-cards-v1", []);
     if (personal) return { "Meus cartões": mine } as Record<string, Flash[]>;
     const missed = new Set(
@@ -242,6 +243,18 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
             Relembre antes de revelar a resposta. Sua avaliação determina o próximo intervalo. O histórico
             fica neste navegador.
           </p>
+          {deck === "Meus cartões" && (
+            <DeckTransfer
+              userId={userId}
+              onMerge={({ cards, reviews }) => {
+                setCards(reviews);
+                setDecks((prev) => ({ ...prev, "Meus cartões": cards }));
+                setSaved("");
+                setRevealed(false);
+                setNow(Date.now());
+              }}
+            />
+          )}
           {saved && (
             <div role="status">
               <b>Reagendado</b>

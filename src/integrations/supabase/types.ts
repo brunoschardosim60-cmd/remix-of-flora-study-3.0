@@ -1091,6 +1091,12 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_decks: {
+        Row: { user_id: string; revision: string; payload: Json }
+        Insert: { user_id: string; revision: string; payload: Json }
+        Update: { revision?: string; payload?: Json }
+        Relationships: []
+      }
       medicine_progress: {
         Row: {
           answered: Json
