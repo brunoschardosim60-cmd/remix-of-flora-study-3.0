@@ -2,7 +2,8 @@ import { medicineStorage } from "@/lib/medicineStorage";
 import { toast } from "sonner";
 import { useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
-import { medicalSources } from "@/lib/medicineData";
+import { medicalInstruments } from "@/lib/medicalInstruments";
+import { anatomyStructures, type AnatomyStructure, medicalSources } from "@/lib/medicineData";
 import { medicalPathologies } from "@/lib/medicalPathology";
 const portals = [
   [
@@ -21,7 +22,19 @@ const portals = [
   ["Artigos", "PubMed", "National Library of Medicine", "https://pubmed.ncbi.nlm.nih.gov/"],
   ["Artigos", "SciELO Brasil", "Scientific Electronic Library Online", "https://www.scielo.br/"],
 ];
-const records = [
+
+type Entry = {
+  kind: string;
+  title: string;
+  author: string;
+  link: string;
+  note: string;
+  text: string;
+  details?: string[];
+  anatomy?: AnatomyStructure;
+  aliases?: string[];
+};
+const records: Entry[] = [
   ...portals.map(([kind, title, author, link]) => ({
     kind,
     title,
@@ -56,6 +69,32 @@ const records = [
       text: p.organ,
     })),
   ]),
+
+  ...anatomyStructures
+    .filter((a) => medicalSources[a.sourceId])
+    .map((a) => ({
+      kind: "Anatomia",
+      title: a.name,
+      author: medicalSources[a.sourceId].organization,
+      link: medicalSources[a.sourceId].url,
+      note: a.region + " · " + a.system,
+      text: a.summary,
+      anatomy: a,
+      aliases: [a.latin ?? "", ...a.synonyms].filter(Boolean),
+      details: ["Função · " + a.function, "Relações · " + a.relations],
+    })),
+  ...medicalInstruments
+    .filter((i) => medicalSources[i.sourceId])
+    .map((i) => ({
+      kind: "Instrumentos",
+      title: i.name,
+      author: medicalSources[i.sourceId].organization,
+      link: medicalSources[i.sourceId].url,
+      note: i.category,
+      text: i.summary,
+      aliases: i.aliases,
+      details: ["Finalidade · " + i.function, ...i.recognition, i.safety],
+    })),
   ...Object.values(medicalSources).map((s) => ({
     kind: "Referências",
     title: s.title,
@@ -72,7 +111,21 @@ const normalize = (s: string) =>
     .toLowerCase();
 
 const identity = (r: (typeof records)[number]) => JSON.stringify([r.kind, r.title, r.note, r.link]);
-export function MedicalLibrary({ userId, tutor }: { userId: string; tutor: (s: string) => void }) {
+
+const index = records.map((r) =>
+  normalize(
+    [r.kind, r.title, r.author, r.note, r.text, ...(r.aliases ?? []), ...(r.details ?? [])].join(" "),
+  ),
+);
+export function MedicalLibrary({
+  userId,
+  tutor,
+  atlas,
+}: {
+  userId: string;
+  tutor: (s: string) => void;
+  atlas: (a: AnatomyStructure) => void;
+}) {
   const store = medicineStorage(userId),
     key = "library-stars-v1";
   const [stars, setStars] = useState(() => store.loadMedicineState<string[]>(key, []));
@@ -87,11 +140,12 @@ export function MedicalLibrary({ userId, tutor }: { userId: string; tutor: (s: s
   const [kind, setKind] = useState("Tudo"),
     [search, setSearch] = useState(""),
     [limit, setLimit] = useState(12);
+  const terms = normalize(search.trim()).split(/\s+/);
   const filtered = records.filter(
-    (r) =>
+    (r, i) =>
       (!only || stars.includes(identity(r))) &&
       (kind === "Tudo" || kind === r.kind) &&
-      normalize(Object.values(r).join(" ")).includes(normalize(search.trim())),
+      terms.every((t) => index[i].includes(t)),
   );
   return (
     <div className="academic med-study">
@@ -142,13 +196,35 @@ export function MedicalLibrary({ userId, tutor }: { userId: string; tutor: (s: s
           {filtered.length} resultados no catálogo. A busca por medicamentos e artigos é feita nos portais de
           origem.
         </p>
+        {!filtered.length && (
+          <button
+            onClick={() => {
+              setOnly(false);
+              setSearch("");
+              setKind("Tudo");
+              setLimit(12);
+            }}
+          >
+            Limpar filtros
+          </button>
+        )}
         {filtered.slice(0, limit).map((r, i) => (
-          <article className="ms-citation" key={r.kind + i}>
+          <article className="ms-citation" key={identity(r) + i}>
             <span className="ac-caption">{r.kind}</span>
             <div>
               <h2>{r.title}</h2>
               <p>{r.note}</p>
               {r.text && <p>{r.text}</p>}
+              {r.details && (
+                <details>
+                  <summary>Ficha de estudo</summary>
+                  {!!r.aliases?.length && <p>Outros nomes · {r.aliases.join(", ")}</p>}
+                  {r.details.map((line, i) => (
+                    <p key={i}>{line}</p>
+                  ))}
+                  {r.anatomy && <button onClick={() => atlas(r.anatomy!)}>Localizar no atlas</button>}
+                </details>
+              )}
               <a href={r.link} target="_blank" rel="noreferrer">
                 {r.author}
                 <ExternalLink />
@@ -166,6 +242,7 @@ export function MedicalLibrary({ userId, tutor }: { userId: string; tutor: (s: s
                         r.author,
                         r.note,
                         r.text,
+                        ...(r.details ?? []),
                         r.link,
                       ].join("\n"),
                     )
