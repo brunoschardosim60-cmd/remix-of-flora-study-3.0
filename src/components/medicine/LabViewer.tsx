@@ -128,6 +128,19 @@ export function LabViewer({
   function patch(changes: Partial<Settings>) {
     setOpt((old) => ({ ...old, ...changes }));
   }
+
+  const [practice, setPractice] = useState<{ targets: string[]; attempts: string[] }>();
+  function challenge() {
+    const pool = [...new Set(parts.filter((p) => !hidden(p.id)).map((p) => p.name))];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    setPractice({ targets: pool.slice(0, 3), attempts: [] });
+    setOpen(false);
+    patch({ selected: null, flow: false });
+  }
+  const target = practice?.targets[practice.attempts.length];
   function select(id: number | null, atom?: Atom) {
     setAtom(atom);
     setOpt((old) => ({
@@ -154,7 +167,18 @@ export function LabViewer({
             canvas.current!,
             model,
             s,
-            select,
+            (id, atom) => {
+              select(id, atom);
+              if (id !== null) {
+                const name = model.items.find((p) => p.id === id)?.name;
+                if (name)
+                  setPractice((prev) =>
+                    prev && prev.attempts.length < prev.targets.length
+                      ? { ...prev, attempts: [...prev.attempts, name] }
+                      : prev,
+                  );
+              }
+            },
             error,
             (n, lines) => {
               setCuts(n);
@@ -201,12 +225,14 @@ export function LabViewer({
     leave();
     engine.current?.undo(true);
     engine.current?.seek(0);
+    setPractice(undefined);
     setOpt(defaults(s));
     setQuery("");
     setAtom(undefined);
     engine.current?.focus();
   }
   function toggle(id: number) {
+    setPractice(undefined);
     const hide = hidden(id) ? [] : [id];
     const previous = opt.solo ? parts.filter((p) => hidden(p.id)).map((p) => p.id) : opt.hidden;
     const next = previous.filter((n) => n !== id).concat(hide);
@@ -219,7 +245,8 @@ export function LabViewer({
   }
   function isolate() {
     leave();
-    patch({ solo: !opt.solo, cut: 0, spread: 0, hidden: [], flow: false });
+    setPractice(undefined);
+    patch({ solo: !opt.solo, cut: 0, spread: 0, flow: false });
     engine.current?.update({ ...opt, spread: 0, cut: 0, flow: false });
     engine.current?.focus(opt.solo ? null : opt.selected);
   }
@@ -280,8 +307,31 @@ export function LabViewer({
           <p>{description}</p>
           <div className="fl-label">
             <strong>Estruturas</strong>
-            <span>{parts.length}</span>
+            <span>
+              {opt.solo ? 1 : parts.length - opt.hidden.length} de {parts.length}
+            </span>
           </div>
+
+          {ready && (
+            <div className="fl-steps">
+              {opt.solo ? (
+                <button onClick={isolate}>Sair do isolamento</button>
+              ) : (
+                opt.hidden.length > 0 && (
+                  <>
+                    <button onClick={() => toggle(opt.hidden[opt.hidden.length - 1])}>
+                      Repor {parts.find((p) => p.id === opt.hidden[opt.hidden.length - 1])?.name}
+                    </button>
+                    <button onClick={() => patch({ hidden: [] })}>Mostrar todas</button>
+                  </>
+                )
+              )}
+              {!tools && !inside && !opt.solo && !practice && parts.length - opt.hidden.length > 1 && (
+                <button onClick={challenge}>Praticar no modelo</button>
+              )}
+              {practice && <button onClick={() => setPractice(undefined)}>Encerrar prática</button>}
+            </div>
+          )}
           <label className="fl-search">
             <Search />
             <input
@@ -338,6 +388,28 @@ export function LabViewer({
           style={{ cursor: opt.radius ? "crosshair" : undefined }}
           aria-label={"Modelo 3D de " + label}
         />
+
+        {practice && (
+          <div className="fl-challenge" role="status">
+            {target ? (
+              <b>
+                Toque no modelo · {practice.attempts.length + 1}/{practice.targets.length} · {target}
+              </b>
+            ) : (
+              <b>
+                {practice.attempts.filter((a, i) => a === practice.targets[i]).length} de{" "}
+                {practice.targets.length} acertos
+              </b>
+            )}
+            {target && <span>Use o corte ou a separação para ver estruturas internas.</span>}
+            {practice.attempts.map((a, i) => (
+              <span key={i}>
+                {a === practice.targets[i] ? "✓ " + a : "Você marcou " + a + " · Alvo " + practice.targets[i]}
+              </span>
+            ))}
+            <button onClick={() => setPractice(undefined)}>Encerrar prática</button>
+          </div>
+        )}
         <div ref={overlay} className="fl-needle" aria-hidden="true" hidden>
           <i className="fl-entry" />
           <i className="fl-exit" />
@@ -367,7 +439,14 @@ export function LabViewer({
         ) : (
           <>
             <div className="fl-view">
-              <button className="fl-enter" onClick={inside ? leave : enter}>
+              <button
+                className="fl-enter"
+                onClick={() => {
+                  setPractice(undefined);
+                  if (inside) leave();
+                  else enter();
+                }}
+              >
                 {inside ? <ArrowLeft /> : <DoorOpen />}
                 {inside ? "Sair do interior" : "Entrar no modelo"}
               </button>
@@ -376,6 +455,7 @@ export function LabViewer({
                   aria-pressed={tools}
                   onClick={() => {
                     setNotice("");
+                    setPractice(undefined);
                     patch({ radius: 0, blade: !tools, grip: false, flow: false, aid: "none" });
                   }}
                 >
@@ -416,7 +496,10 @@ export function LabViewer({
               {s === "heart" && !tools && (
                 <button
                   aria-pressed={opt.flow}
-                  onClick={() => patch({ flow: !opt.flow, cut: 0, spread: 0, solo: false, hidden: [] })}
+                  onClick={() => {
+                    setPractice(undefined);
+                    patch({ flow: !opt.flow, cut: 0, spread: 0, solo: false, hidden: [] });
+                  }}
                 >
                   <Droplets />
                   Fluxo
@@ -577,7 +660,11 @@ export function LabViewer({
                   </label>
                 )}
                 {!extra && (
-                  <button disabled={!cuts} aria-label="Desfazer abertura" onClick={() => engine.current?.undo()}>
+                  <button
+                    disabled={!cuts}
+                    aria-label="Desfazer abertura"
+                    onClick={() => engine.current?.undo()}
+                  >
                     <Undo2 /> {cuts}/{maxWindows}
                   </button>
                 )}

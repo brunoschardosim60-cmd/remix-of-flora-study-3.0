@@ -872,3 +872,39 @@
     padding: 0 5px;
   }
 }
+
+.fl-steps {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.fl-lab .fl-steps button,
+.fl-lab .fl-challenge button {
+  color: var(--mint);
+  background: #88eacc12;
+  border: 1px solid #88eacc33;
+  padding: 6px 9px;
+  border-radius: 9px;
+  font: 500 12px system-ui;
+}
+.fl-challenge {
+  position: absolute;
+  left: 12px;
+  top: 68px;
+  z-index: 6;
+  display: grid;
+  gap: 5px;
+  background: #112626eb;
+  border: 1px solid #88eacc40;
+  padding: 12px;
+  max-width: min(300px, 70%);
+  border-radius: 12px;
+  color: #effffa;
+  font: 13px/1.3 system-ui;
+  pointer-events: none;
+}
+.fl-challenge button {
+  pointer-events: auto;
+  justify-self: start;
+}
