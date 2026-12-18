@@ -43,3 +43,7 @@ O teste de cortes cruzados reproduziu deslocamento cumulativo e filetes atravess
 ## Evolução por camadas · 18 de dezembro de 2026
 
 A navegação geral dependia da abertura do menu e o painel exibia muitos relatórios simultâneos. O simulado perdia o progresso na recarga, os erros não geravam revisão espaçada e o isolamento do modelo descartava a seleção de estruturas ocultas. Estas situações foram tratadas. Persistem limitações de armazenamento no dispositivo, tamanho de pacotes e cobertura anatômica.
+
+## Cirurgia, cartões e acervo · 18 de dezembro de 2026
+
+A ponta do fio usava uma origem de tela vazia ao retomar a tração. A troca para aspiração ou pontos também descartava a tração da pinça. As correções preservam a posição do fio e a tração solicitada até tensionar o ponto. Foram adicionadas proteções para perda de captura, saída da janela e toques secundários. Cortes interrompidos por uma lacuna param na borda.

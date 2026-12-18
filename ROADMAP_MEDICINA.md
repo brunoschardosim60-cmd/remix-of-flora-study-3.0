@@ -34,3 +34,7 @@ Estão em teste local uma estação cronometrada de múltipla escolha, revisão 
 ## Evolução por camadas · 18 de dezembro de 2026
 
 A prática no modelo sorteia até três nomes das estruturas habilitadas. A pontuação é da sessão e usa a seleção real na malha. Uma estrutura interna pode exigir corte ou separação. Para ampliar a fidelidade, revisar as malhas e sua nomenclatura com especialista, aferir visibilidade dos alvos e testar deformações e oclusão em sequências longas de cortes. A simulação continua sendo ilustrativa e não avalia competência cirúrgica.
+
+## Cirurgia, cartões e acervo · 18 de dezembro de 2026
+
+A biblioteca indexa nomes, sinônimos, termos latinos e fichas das estruturas e instrumentos já cadastrados. Localizar no atlas seleciona a camada e a estrutura. A versão atual ainda depende da curadoria das fontes já presentes. No laboratório, a tração é elástica e os pontos seguem pares predeterminados da malha. A trajetória da agulha e o nó são guiados. A validação pedagógica e a resposta física volumétrica permanecem abertas.

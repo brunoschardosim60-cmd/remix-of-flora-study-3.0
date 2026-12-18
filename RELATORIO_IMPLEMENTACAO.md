@@ -133,3 +133,11 @@ Em Simulado, o histórico permite refazer só os itens errados ou em branco. A n
 O painel passou a destacar a próxima sessão e a manter as ferramentas gerais visíveis. A mesa de estudo transforma trechos em cartões. Simulado e OSCE recuperam respostas, anotações e prazo na mesma aba. O resultado permite preparar uma prova oral com a Flora. A biblioteca guarda favoritos e prepara perguntas de leitura. O laboratório permite repor a última estrutura ocultada, preservar camadas ao isolar e praticar identificação na malha.
 
 Foram conferidos no navegador o painel em computador e celular, os temas claro e escuro, a retomada das duas modalidades, a revisão de erros com FSRS, a seleção de texto para cartão, a persistência de favoritos e a seleção no coração 3D. A suíte de 310 testes passou e três testes adicionais passaram para recuperação, expiração e rascunho inválido. O build foi concluído com alerta de pacotes grandes. A prévia de visitante não valida respostas remotas da IA nem sincronização. Não houve publicação em produção.
+
+## Cirurgia, cartões e acervo · 18 de dezembro de 2026
+
+No coração 3D, foram testados o arrasto com o bisturi antes da soltura, tração com pinça, aspiração, a passagem da agulha, a tensão, o nó e a retirada do ponto. Em navegador com largura de 390 px, o teste fechou 7 de 7 pontos. O ensaio de 11 traços cruzados registrou sete incisões e 18 locais de sutura. Algumas trajetórias encontram espaços vazios ou superfícies já abertas. O foco aproximado e a restauração para 0 de 24 aberturas foram verificados. O teste de geometria também exercita 24 tentativas de incisão sobrepostas e verifica o retorno dos vértices ao fechar.
+
+O teste de transferência exportou um cartão revisado e importou o mesmo arquivo sem duplicá-lo. Em PostgreSQL local via PGlite, duas contas fictícias verificaram leitura, gravação, bloqueio de conta alheia, rejeição de acesso anônimo e controle de revisão. A migração não foi executada em servidor remoto. A pesquisa encontrou Estetoscópio e abriu Coração no atlas. A compilação e a tipagem passaram. O build ainda indica pacotes acima de 600 kB.
+
+A validação final passou em 318 testes distribuídos por 56 arquivos.

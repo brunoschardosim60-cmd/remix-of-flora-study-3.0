@@ -23,3 +23,7 @@ A revisão visual com FSRS, o simulado, a estação objetiva, a biblioteca, a me
 ## Evolução por camadas · 18 de dezembro de 2026
 
 Concluídas as etapas de navegação compartilhada, retomada de tentativas, cartões pessoais, favoritos e prática direta no modelo. Próximas prioridades em ordem de dependência são validar permissões com contas de teste, definir resolução de conflitos na sincronização de cartões, revisar o acervo com docentes e medir a simulação 3D em celulares reais.
+
+## Cirurgia, cartões e acervo · 18 de dezembro de 2026
+
+A etapa local cobre bisturi, tração, aspiração, sutura manual, transferência de cartões e busca por instrumentos e anatomia. Antes da ativação da sincronização em produção, aplicar a migração em homologação e verificar duas contas em dois navegadores. Continuam pendentes a validação com a IA remota, avaliação de material didático por docentes e testes em aparelhos físicos com GPU móvel.

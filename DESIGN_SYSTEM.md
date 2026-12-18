@@ -34,3 +34,7 @@ A navegação usa rosa para o grupo ativo e verde para o destino. A opção de t
 ## Evolução por camadas · 18 de dezembro de 2026
 
 Em telas a partir de 1280 px, a navegação geral usa a barra lateral com os mesmos grupos da busca de ferramentas. Em telas menores, os atalhos e a busca continuam acessíveis no cabeçalho. O painel prioriza próxima sessão, metas e cronômetro. Relatórios detalhados ficam em uma região expansível. A área 3D preserva superfície escura e controles próprios para contraste com as malhas.
+
+## Cirurgia, cartões e acervo · 18 de dezembro de 2026
+
+No laboratório, o bisturi 3D marca a posição de contato na superfície. A agulha usa marca verde para entrada, dourada para saída e um anel para o nó. O foco na barra direita aproxima um ponto pendente e Centralizar recupera o enquadramento. Com tração ativa, o comando Soltar permanece disponível durante a aspiração e a passagem da agulha.

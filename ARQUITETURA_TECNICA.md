@@ -35,3 +35,9 @@ O laboratório mantém uma superfície de referência por gesto. A malha provis�
 ## Evolução por camadas · 18 de dezembro de 2026
 
 PracticeLab usa sessionStorage por conta e modalidade para guardar a tentativa na aba. O esquema Zod valida a recuperação e o prazo absoluto continua valendo durante a navegação. A correção de tentativas vencidas ocorre ao reabrir a tela. É uma atividade de autoestudo com gabarito no cliente. A biblioteca e os cartões pessoais usam medicineStorage com chaves library-stars-v1 e desk-cards-v1. O baralho de erros deriva dos IDs presentes nos 40 simulados recentes. Os estados FSRS têm IDs separados por origem.
+
+## Cirurgia, cartões e acervo · 18 de dezembro de 2026
+
+O módulo labScalpel posiciona o instrumento pelo ponto de interseção do raio. A pinça reduz a força sobre vértices já aproximados pela sutura. O trajeto de cada corte usa a superfície de referência do início do arrasto. A parede interna tem três faixas de vértices e acompanha os deslocamentos. O limite de 24 aberturas por modelo continua ativo.
+
+A cópia de cartões pessoais é JSON v1 com agendamento FSRS. O arquivo é privado e contém texto em claro. O importador valida e mostra a quantidade de cartões novos antes de mesclar. A migração 20261218000100_personal_decks.sql cria uma linha por conta com RLS e revisão UUID. Após aplicar em homologação, definir VITE_PERSONAL_DECK_SYNC=true no build habilita o envio manual por Meus cartões. Um conflito de revisão exige nova leitura. A última revisão por data prevalece e um mesmo identificador com texto diferente bloqueia a mesclagem. Não inclui PDFs, anotações do OSCE ou outros baralhos. A prévia local funciona com arquivos sem essa variável.
