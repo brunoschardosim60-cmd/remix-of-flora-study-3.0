@@ -1,3 +1,5 @@
+import {FloraLayout} from "@/components/FloraMenu";
+import "./flora.css";
 import { medicineStorage } from "@/lib/medicineStorage";
 import { lazy, Suspense, useEffect } from "react";
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from "@tanstack/react-query";
@@ -212,7 +214,7 @@ const App = () => (
             <GlobalFocusMiniPlayer />
             <QuotaLimitModal />
             <Suspense fallback={<RouteFallback />}>
-              <Routes>
+              <FloraLayout><Routes>
                 <Route path="/auth" element={<PublicRoute><Auth /></PublicRoute>} />
                 {/* /auth/callback deve ser rota neutra — não usa PublicRoute para não
                     redirecionar usuários logados antes de processar o token OAuth/magic link */}
@@ -261,7 +263,7 @@ const App = () => (
                 <Route path="/u/:username" element={<Suspense fallback={<RouteFallback />}><PublicProfile /></Suspense>} />
                 
                 <Route path="*" element={<NotFound />} />
-              </Routes>
+              </Routes></FloraLayout>
             </Suspense>
           </BrowserRouter>
         </AuthProvider>

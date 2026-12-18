@@ -1,3 +1,5 @@
+import {Link} from "react-router-dom";
+import {Flower2} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -50,37 +52,7 @@ export function FloraMenu({ compact = false }: { compact?: boolean }) {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  const groups: [string, [string, string, typeof Target][]][] = [
-    [
-      "Meu espaço",
-      [
-        ["Início e cronograma", "/?inicio=geral", CalendarDays],
-        ["Meus cadernos", "/notebooks", NotebookPen],
-        ["Mesa de estudo · PDF", "/notebooks/mesa", PanelLeft],
-        ["Medicina", "/medicina", Stethoscope],
-      ],
-    ],
-    [
-      "Estudar",
-      [
-        ["Flora IA", "/flora", Sparkles],
-        ["Explicar foto", "/explica-foto", Camera],
-        [bancoLabel + " de questões", bancoRoute, Library],
-        ["Redação", "/redacao", FileText],
-        ["Simulado semanal", "/simulado-semanal", Clock],
-        ["Simulado ENEM", "/simulado-enem", BookOpen],
-        ["Batalha de quiz", "/quiz-battle", Swords],
-      ],
-    ],
-    [
-      "Acompanhamento",
-      [
-        ["Minhas metas", "/metas", Target],
-        ["Análise de desempenho", "/analise", BarChart3],
-        ["Configurações", "/settings", Settings],
-      ],
-    ],
-  ];
+  const groups = navigation(bancoRoute,bancoLabel);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <button
@@ -127,4 +99,56 @@ export function FloraMenu({ compact = false }: { compact?: boolean }) {
       </DialogContent>
     </Dialog>
   );
+}
+
+function navigation(bancoRoute:string,bancoLabel:string){
+  const groups: [string, [string, string, typeof Target][]][] = [
+    [
+      "Meu espaço",
+      [
+        ["Início e cronograma", "/?inicio=geral", CalendarDays],
+        ["Meus cadernos", "/notebooks", NotebookPen],
+        ["Mesa de estudo · PDF", "/notebooks/mesa", PanelLeft],
+        ["Medicina", "/medicina", Stethoscope],
+      ],
+    ],
+    [
+      "Estudar",
+      [
+        ["Flora IA", "/flora", Sparkles],
+        ["Explicar foto", "/explica-foto", Camera],
+        [bancoLabel + " de questões", bancoRoute, Library],
+        ["Redação", "/redacao", FileText],
+        ["Simulado semanal", "/simulado-semanal", Clock],
+        ["Simulado ENEM", "/simulado-enem", BookOpen],
+        ["Batalha de quiz", "/quiz-battle", Swords],
+      ],
+    ],
+    [
+      "Acompanhamento",
+      [
+        ["Minhas metas", "/metas", Target],
+        ["Análise de desempenho", "/analise", BarChart3],
+        ["Configurações", "/settings", Settings],
+      ],
+    ],
+  ];
+
+ return groups;
+}
+export function FloraLayout({children}:{children:React.ReactNode}){
+ const {user}=useAuth();
+ const {bancoRoute,bancoLabel}=useStudentObjetivo(user);
+ const {pathname}=useLocation();
+ const groups=navigation(bancoRoute,bancoLabel);
+ const visible=user&&groups.some(([,entries])=>entries.some(([,path])=>path.split("?")[0]===pathname))&&pathname!=="/medicina";
+ if(!visible)return <>{children}</>;
+ return <div className="flora-layout">
+ <aside className="flora-rail">
+ <Link className="flora-logo" to="/?inicio=geral"><Flower2/> Flora <i>Study</i></Link>
+ <nav aria-label="Áreas do Flora">{groups.map(([group,links])=><section key={group}><h2>{group}</h2>
+ {links.map(([name,url,Icon])=><Link key={url} to={url} aria-current={pathname===url.split("?")[0]?"page":undefined}><Icon/>{name}</Link>)}
+ </section>)}</nav>
+ </aside>
+ <div className="flora-body">{children}</div></div>
 }

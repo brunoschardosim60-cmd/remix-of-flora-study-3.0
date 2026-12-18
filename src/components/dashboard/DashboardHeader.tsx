@@ -26,16 +26,16 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
   const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : CircleDot;
 
   return (
-    <header className="border-b border-border bg-card sticky top-0 z-10">
+    <header className="flora-bar border-b border-border bg-card sticky top-0 z-10">
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center gap-2 sm:gap-3">
-        <div className="w-10 h-10 rounded-xl bg-primary hidden sm:flex items-center justify-center">
+        <div className="w-10 h-10 rounded-xl bg-primary hidden sm:flex xl:hidden items-center justify-center">
           <BookOpen className="w-5 h-5 text-primary-foreground" />
         </div>
         <div className="flex-1 min-w-0">
-          <h1 className="font-heading font-bold text-lg sm:text-xl">Flora Study</h1>
+          <h1 className="font-heading font-bold text-lg sm:text-xl"><span className="xl:hidden">Flora Study</span><span className="hidden xl:inline">Hoje</span></h1>
           <p className="text-xs text-muted-foreground hidden lg:block">Painel de estudos</p>
         </div>
-        <div className="hidden lg:flex items-center gap-2">
+        <div className="hidden lg:flex xl:hidden items-center gap-2">
           <Button
             variant="outline"
             size="sm"

@@ -1,0 +1,52 @@
+
+:root:root{--background:42 28% 97%;--foreground:166 30% 16%;--card-foreground:166 30% 16%;--primary:164 42% 26%;--secondary:161 32% 33%;--muted:145 13% 93%;--muted-foreground:164 12% 36%;--border:145 12% 86%;--input:150 11% 79%;--accent:341 33% 40%;--ring:164 42% 30%;--sidebar-primary:164 42% 26%}
+:root.dark,:root.black{--background:167 20% 8%;--foreground:47 24% 93%;--card:165 18% 12%;--card-foreground:47 24% 93%;--popover:165 18% 12%;--popover-foreground:47 24% 93%;--muted:163 16% 17%;--muted-foreground:155 15% 73%;--border:163 13% 23%;--input:163 13% 28%;--primary:154 43% 73%;--primary-foreground:165 36% 12%;--secondary:161 28% 30%;--accent:339 49% 79%;--accent-foreground:341 30% 17%;--ring:155 36% 65%}
+:root.black{--background:0 0% 0%;--card:0 0% 5%;--muted:0 0% 10%}
+.flora-rail{display:none}
+.flora-body{min-width:0}
+@media(min-width:1280px){
+.flora-layout{padding-left:226px}
+.flora-rail{display:block;position:fixed;inset:0 auto 0 0;width:226px;background:hsl(var(--card));border-right:1px solid hsl(var(--border));padding:23px 14px;overflow-y:auto;scrollbar-width:thin}
+.flora-logo{display:flex;align-items:center;gap:5px;padding:0 10px;font:600 26px Georgia,serif;letter-spacing:-1px}
+.flora-logo i{font-weight:400;color:hsl(var(--accent))}
+.flora-logo svg{color:hsl(var(--accent));margin-right:4px;width:28px;height:28px;stroke-width:1.5}
+.flora-rail section{margin-top:25px}
+.flora-rail h2,.flora-today header p,.flora-focus p{font:650 10.5px/1.5 Inter,sans-serif;text-transform:uppercase;letter-spacing:.13em}
+.flora-rail h2{color:hsl(var(--muted-foreground));padding:0 11px 6px}
+.flora-rail nav a{display:flex;gap:11px;align-items:center;border-radius:8px;padding:10px 11px;font-size:13px;line-height:1.34;font-weight:500;transition:background .16s}
+.flora-rail nav a svg{width:17px;height:17px;flex-shrink:0;stroke-width:1.7}
+.flora-rail nav a:hover{background:hsl(var(--muted))}
+.flora-rail nav a[aria-current]{background:hsl(var(--accent)/.11);color:hsl(var(--accent));font-weight:650}
+.flora-body .flora-bar>div,.flora-body .flora-bar+main{padding-inline:clamp(28px,3.2vw,60px);max-width:1450px;margin-inline:auto}
+.flora-bar h1{font-family:Georgia,serif;font-weight:500}
+.flora-bar h1+p{display:none}
+}
+.flora-today header,.flora-today footer,.flora-targets>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.flora-today header{margin:6px 0 21px}
+.flora-today header p,.flora-focus p{font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:650;color:hsl(var(--accent))}
+.flora-today h1,.flora-today h2{font-family:Georgia,serif;line-height:1.12;letter-spacing:-.04em;font-weight:400}
+.flora-today h1{font-size:clamp(32px,3.4vw,49px);margin-top:6px;overflow-wrap:anywhere}
+.flora-today header a,.flora-focus p,.flora-focus button{display:inline-flex;align-items:center;gap:8px}
+.flora-today header a{font-size:13px;font-weight:600;color:hsl(var(--primary))}
+.flora-day-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(295px,1fr);gap:18px}
+.flora-day-grid article{border-radius:16px;padding:24px 28px}
+.flora-focus{position:relative;isolation:isolate;overflow:hidden;background:#193f36;color:#fff9ef;display:flex;align-items:flex-start;flex-direction:column}
+.flora-focus>svg{position:absolute;right:-22px;bottom:-50px;width:198px;stroke:#d9e8bb;stroke-width:1;fill:#cee1b60d;opacity:.43;z-index:-1}
+.flora-focus p{color:#c5e5d4}
+.flora-focus h2{font-size:clamp(26px,2.45vw,37px);margin:16px 0 8px;max-width:85%;overflow-wrap:anywhere}
+.flora-focus span{color:#e4eee6;font-size:14px;padding-bottom:22px;max-width:81%}
+.flora-focus button{margin-top:auto;padding:11px 17px;background:#faf0df;color:#173e34;border-radius:9px;font-size:14px;font-weight:650}
+.flora-focus button:hover{background:white}
+.flora-targets{background:hsl(var(--card));border:1px solid hsl(var(--border));display:grid;gap:14px}
+.flora-targets h2{font-size:24px}
+.flora-targets>div{flex-wrap:wrap;font-size:13px;gap:5px}
+.flora-targets b{font-weight:600;font-variant-numeric:tabular-nums}
+.flora-targets progress{width:100%;height:6px;overflow:hidden;border-radius:10px;appearance:none;background:hsl(var(--muted));accent-color:hsl(var(--primary))}
+.flora-targets progress::-webkit-progress-bar{background:hsl(var(--muted))}
+.flora-targets progress::-webkit-progress-value{background:hsl(var(--primary));border-radius:10px}
+.flora-targets>div:nth-child(3) progress::-webkit-progress-value{background:hsl(var(--accent))}
+.flora-today footer{justify-content:flex-start;gap:22px;font-size:13px;color:hsl(var(--muted-foreground));padding-top:14px}
+.flora-today footer b{color:hsl(var(--foreground))}
+.flora-extras details{border-top:1px solid hsl(var(--border));margin-top:20px;padding-top:15px}
+.flora-extras summary{cursor:pointer;font-weight:600}
+@media(max-width:800px){.flora-day-grid{grid-template-columns:1fr;gap:12px}.flora-day-grid article{padding:19px}.flora-today header a{display:none}.flora-today footer{font-size:12px;gap:13px}.flora-focus>svg{width:150px;opacity:.28}.flora-targets{gap:10px}.flora-targets h2{font-size:21px}}
