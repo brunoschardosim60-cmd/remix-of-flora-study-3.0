@@ -1,3 +1,4 @@
+import { bedside } from "./labBed";
 import {
   Box3,
   CapsuleGeometry,
@@ -38,7 +39,7 @@ export type LabPart = PartInfo & {
   atoms?: Atom[];
 };
 type Translate = (raw: string, layer: "organs", index: number) => string;
-export type LabGroup = { root: Group; items: LabPart[]; bounds: Box3 };
+export type LabGroup = { bed?: Group; root: Group; items: LabPart[]; bounds: Box3 };
 function makeGroup() {
   const root = new Group(),
     items: LabPart[] = [];
@@ -226,7 +227,11 @@ function bacteria(round: boolean) {
       -0.29,
     );
     const tail = Array.from({ length: 160 }, (_, i) =>
-      v(-radius - half + 0.14 - i * 0.004, 0.085 * Math.sin(i * 0.105), 0.08 * (1 - Math.cos(i * 0.105)) - 0.2),
+      v(
+        -radius - half + 0.14 - i * 0.004,
+        0.085 * Math.sin(i * 0.105),
+        0.08 * (1 - Math.cos(i * 0.105)) - 0.2,
+      ),
     );
     model.add(
       new Mesh(tube(tail, 0.012), biologicalMaterial("#68b6b1", "cell")),
@@ -289,7 +294,9 @@ async function molecule(id: string, signal: AbortSignal) {
   for (const [name, group] of groupAtoms(atoms)) {
     const color = name.startsWith("Heme")
       ? "#f1bb64"
-      : ({ A: "#69c5b8", B: "#ed939c", C: "#90a7ef", D: "#dca4ec" } as Record<string, string>)[group[0].chain];
+      : ({ A: "#69c5b8", B: "#ed939c", C: "#90a7ef", D: "#dca4ec" } as Record<string, string>)[
+          group[0].chain
+        ];
     const mesh = new InstancedMesh(
       new SphereGeometry(1, 16, 12),
       new MeshStandardMaterial({ roughness: 0.36 }),
@@ -310,6 +317,7 @@ async function molecule(id: string, signal: AbortSignal) {
 }
 
 export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal) {
+  if (s === "male" || s === "female") return bedside(s === "female", signal);
   if (isBacterium(s)) return Promise.resolve(bacteria(s === "coccus"));
   if (isMolecule(s)) return molecule(specimens[s][1], signal);
   return organ(s, translate, signal);

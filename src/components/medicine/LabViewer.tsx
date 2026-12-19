@@ -1,6 +1,7 @@
 import type { NeedleStage } from "./labNeedle";
 import { useEffect, useRef, useState } from "react";
 import {
+  BedDouble,
   ArrowLeft,
   Atom as AtomIcon,
   ChevronDown,
@@ -29,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  isBed,
   collections,
   elements,
   specimens,
@@ -46,7 +48,7 @@ import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
 import "./lab.css";
 
-const icons = [HeartPulse, Microscope, AtomIcon];
+const icons = [HeartPulse, Microscope, AtomIcon, BedDouble];
 function defaults(s: Specimen): Settings {
   return {
     selected: null,
@@ -80,11 +82,24 @@ export function LabViewer({
   specimen: s,
   translate,
   change,
+  bedside,
+  backLabel,
 }: {
   specimen: Specimen;
+  backLabel?: string;
+  bedside?: {
+    inline: boolean;
+    rate: number;
+    onRegion: (region: string) => void;
+    expand: () => void;
+    focus?: { y: number };
+  };
+
   translate: Parameters<typeof loadLab>[1];
   change: (key?: Specimen) => void;
 }) {
+  const room = useRef(bedside);
+  room.current = bedside;
   const canvas = useRef<HTMLCanvasElement>(null),
     lab = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof labEngine> | null>(null);
@@ -167,7 +182,22 @@ export function LabViewer({
             canvas.current!,
             model,
             s,
-            (id, atom) => {
+            (id, atom, point) => {
+              if (room.current?.inline) {
+                if (point)
+                  room.current.onRegion(
+                    point.y > 2.39
+                      ? "Cabeça"
+                      : point.y < 0
+                        ? "Pernas"
+                        : Math.abs(point.x) > 0.7
+                          ? "Braço"
+                          : point.y > 1.35
+                            ? "Tórax"
+                            : "Abdome",
+                  );
+                return;
+              }
               select(id, atom);
               if (id !== null) {
                 const name = model.items.find((p) => p.id === id)?.name;
@@ -213,6 +243,22 @@ export function LabViewer({
     };
   }, [s, translate, retry]);
   useEffect(() => {
+    engine.current?.breathing(bedside?.rate ?? 15);
+  }, [bedside?.rate, ready]);
+  useEffect(() => {
+    if (bedside?.focus && bedside.inline && ready) engine.current?.region(bedside.focus.y);
+  }, [bedside?.focus, ready]);
+  useEffect(() => {
+    if (!bedside?.inline) return;
+    leave();
+    setPractice(undefined);
+    setOpen(false);
+    setAtom(undefined);
+    setOpt((old) => ({ ...defaults(s), playing: old.playing, source: old.source, bleed: old.bleed }));
+    const frame = requestAnimationFrame(() => engine.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [bedside?.inline, ready, s]);
+  useEffect(() => {
     engine.current?.update(opt);
   }, [opt, parts]);
   function leave() {
@@ -256,32 +302,39 @@ export function LabViewer({
   }
   const matches = parts.filter((p) => normalize(p.name + " " + p.raw).includes(normalize(query)));
   return (
-    <div className="fl-lab" ref={lab}>
+    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab}>
       <header className="fl-header">
-        <button aria-label="Voltar ao atlas" onClick={() => change()}>
+        <button
+          aria-label={
+            backLabel ? "Voltar para " + backLabel : bedside ? "Voltar à consulta" : "Voltar ao atlas"
+          }
+          onClick={() => change()}
+        >
           <ArrowLeft />
-          <span>Atlas</span>
+          <span>{backLabel ?? (bedside ? "Consulta" : "Atlas")}</span>
         </button>
         <div className="fl-brand">
           Flora <em>Lab</em>
         </div>
-        <nav aria-label="Escala de estudo">
-          {collections.map((c, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={c.title}
-                aria-pressed={group === c}
-                onClick={() => {
-                  if (c !== group) change(c.items[0]);
-                }}
-              >
-                <Icon />
-                {c.title}
-              </button>
-            );
-          })}
-        </nav>
+        {!bedside && !backLabel && (
+          <nav aria-label="Escala de estudo">
+            {collections.map((c, i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  key={c.title}
+                  aria-pressed={group === c}
+                  onClick={() => {
+                    if (c !== group) change(c.items[0]);
+                  }}
+                >
+                  <Icon />
+                  {c.title}
+                </button>
+              );
+            })}
+          </nav>
+        )}
         {document.fullscreenEnabled && (
           <button
             aria-label="Alternar tela cheia"
@@ -296,7 +349,12 @@ export function LabViewer({
       </header>
       <aside className="fl-rail" data-open={open}>
         <div className="fl-pick">
-          <select value={s} aria-label="Modelo" onChange={(e) => change(e.target.value as Specimen)}>
+          <select
+            disabled={!!bedside || !!backLabel}
+            value={s}
+            aria-label="Modelo"
+            onChange={(e) => change(e.target.value as Specimen)}
+          >
             {group.items.map((k) => (
               <option key={k} value={k}>
                 {specimens[k][0]}
@@ -309,6 +367,60 @@ export function LabViewer({
         </div>
         <div className="fl-catalog">
           <p>{description}</p>
+          {isBed(s) && ready && (
+            <div className="fl-steps">
+              {(
+                [
+                  ["Pele", 0],
+                  ["Subcutâneo", 1],
+                  ["Músculo", 2],
+                  ["Ver órgãos", 3],
+                ] as const
+              ).map(([title, depth]) => (
+                <button
+                  key={title}
+                  aria-pressed={!opt.solo && [0, 1, 2].every((i) => hidden(i) === i < depth)}
+                  onClick={() => {
+                    leave();
+                    setPractice(undefined);
+                    const preserve = opt.hidden.filter((id) => id >= 3);
+                    patch({
+                      solo: false,
+                      selected: null,
+                      cut: 0,
+                      spread: 0,
+                      hidden: [
+                        ...(preserve.length === parts.length - 3 ? [] : preserve),
+                        ...[0, 1, 2].slice(0, depth),
+                      ],
+                    });
+                    setOpen(false);
+                  }}
+                >
+                  {title}
+                </button>
+              ))}
+              {(
+                [
+                  ["Cabeça", 2.85],
+                  ["Tórax", 1.75],
+                  ["Abdome", 0.94],
+                  ["Pernas", -1.88],
+                ] as const
+              ).map(([label, y]) => (
+                <button
+                  key={label}
+                  onClick={() => {
+                    leave();
+                    engine.current?.region(y);
+                    setOpen(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="fl-label">
             <strong>Estruturas</strong>
             <span>
@@ -442,6 +554,20 @@ export function LabViewer({
           </div>
         ) : (
           <>
+            {bedside?.inline && (
+              <div className="bed-overlay">
+                <button onClick={() => engine.current?.focus()} aria-label="Enquadrar maca">
+                  <Focus />
+                </button>
+                <button onClick={() => patch({ playing: !opt.playing })}>
+                  {opt.playing ? "Pausar" : "Animar"}
+                </button>
+                <button onClick={bedside.expand}>
+                  <Scissors />
+                  Cirurgia 3D
+                </button>
+              </div>
+            )}
             <div className="fl-view">
               <button
                 className="fl-enter"
@@ -454,7 +580,7 @@ export function LabViewer({
                 {inside ? <ArrowLeft /> : <DoorOpen />}
                 {inside ? "Sair do interior" : "Entrar no modelo"}
               </button>
-              {!inside && group === collections[0] && (
+              {!inside && (group === collections[0] || isBed(s)) && (
                 <button
                   aria-pressed={tools}
                   onClick={() => {
@@ -527,7 +653,9 @@ export function LabViewer({
                 <div className="fl-clock">
                   <div>
                     <span ref={phaseLabel} />
-                    <small>{s === "heart" ? "72 bpm" : "15 resp/min"} · simulação</small>
+                    <small>
+                      {s === "heart" ? "72 bpm" : (bedside?.rate ?? 15) + " resp/min"} · simulação
+                    </small>
                   </div>
                   <input
                     ref={timeline}

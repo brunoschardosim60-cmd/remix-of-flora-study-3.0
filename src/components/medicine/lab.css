@@ -908,3 +908,69 @@
   pointer-events: auto;
   justify-self: start;
 }
+
+.med-app .fl-lab.fl-inline {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  display: block;
+  height: clamp(385px, 53vh, 570px);
+  min-height: 0;
+  width: 100%;
+  border-radius: 16px;
+}
+.fl-inline .fl-header,
+.fl-inline .fl-rail,
+.fl-inline .fl-footer,
+.fl-inline .fl-stage > *:not(canvas, .fl-status, .bed-overlay) {
+  display: none !important;
+}
+.fl-inline .fl-stage {
+  height: 100%;
+  width: 100%;
+  position: relative;
+  inset: auto;
+  border: 0;
+}
+.bed-overlay {
+  display: flex;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  gap: 6px;
+  align-items: center;
+}
+.fl-lab .bed-overlay button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: #d8eeee;
+  background: #0c1c24b8;
+  border: 1px solid #b2dfd538;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 12px;
+}
+.fl-lab .bed-overlay button:last-child {
+  margin-left: auto;
+  background: #a6ead1;
+  color: #102c29;
+}
+.fl-lab .bed-overlay svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 620px) {
+  .fl-lab .fl-header nav {
+    overflow-x: auto;
+    min-width: 0;
+  }
+  .fl-lab .fl-header nav button {
+    flex-shrink: 0;
+  }
+}
+
+.fl-lab .fl-steps button[aria-pressed="true"]{background:#9ee9cd;color:#0d2a27}
+
+.med-app .fl-lab .fl-needle i { transition: none !important; animation: none !important; }

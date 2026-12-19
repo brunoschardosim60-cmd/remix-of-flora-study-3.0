@@ -50,6 +50,12 @@ export type Settings = {
   flow: boolean;
 };
 export function disposeModel(model: LabGroup) {
+  model.bed?.traverse((obj) => {
+    if (obj instanceof Mesh) {
+      obj.geometry.dispose();
+      obj.material.dispose();
+    }
+  });
   model.items.forEach(({ mesh }) => {
     if (mesh instanceof InstancedMesh) mesh.dispose();
     mesh.geometry.dispose();
@@ -60,7 +66,7 @@ export function labEngine(
   canvas: HTMLCanvasElement,
   model: LabGroup,
   s: Specimen,
-  pick: (id: number | null, atom?: Atom) => void,
+  pick: (id: number | null, atom?: Atom, point?: Vector3) => void,
   failed: () => void,
   countChange: (value: number, lines: number) => void,
   progress: (phase: number, title: string) => void,
@@ -76,7 +82,7 @@ export function labEngine(
     powerPreference: "high-performance",
   });
   renderer.localClippingEnabled = true;
-  renderer.setPixelRatio(Math.min(1.65, window.devicePixelRatio));
+  renderer.setPixelRatio(Math.min(model.bed ? 1.35 : 1.65, window.devicePixelRatio));
   const scene = new Scene(),
     camera = new PerspectiveCamera(36, 1, 0.001, 60);
   const controls = new OrbitControls(camera, canvas);
@@ -91,6 +97,7 @@ export function labEngine(
   rim.position.set(2, 1, -2);
   camera.add(lamp);
   scene.add(camera, sky, key, rim, model.root);
+  let breathing = 15;
   let inside = false,
     frame = 0,
     initialized = false,
@@ -221,7 +228,7 @@ export function labEngine(
     frame = 0;
     advanceCut();
     if (playing && !stroke && lastTime) {
-      const duration = s === "heart" ? (1000 * 60) / 72 : 4000;
+      const duration = s === "heart" ? (1000 * 60) / 72 : 60000 / breathing;
       phase = (phase + (Math.min(160, now - lastTime) * speed) / duration) % 1;
     }
     lastTime = now;
@@ -320,6 +327,12 @@ export function labEngine(
       filled = opt.filled;
       atomScale(model, filled);
     }
+    if (model.bed) {
+      model.bed.visible = !inside && !opt.solo;
+      for (const piece of model.bed.children)
+        if (piece.name === "drape" || piece.name === "cap")
+          piece.visible = !opt.hidden.includes(0) && !opt.cut;
+    }
     const axis = axes[opt.axis];
     const span = -extent.dot(axis);
     for (const p of items) {
@@ -352,9 +365,11 @@ export function labEngine(
     const target = p ? p.center.clone().add(p.mesh.position) : middle;
     let direction = p
       ? camera.position.clone().sub(controls.target).normalize()
-      : s === "bacillus"
-        ? new Vector3(-0.28, 0.32, 1).normalize()
-        : new Vector3(0, 0, 1);
+      : model.bed
+        ? new Vector3(0.38, -0.36, 1).normalize()
+        : s === "bacillus"
+          ? new Vector3(-0.28, 0.32, 1).normalize()
+          : new Vector3(0, 0, 1);
     if (p?.atoms?.[0].residue === "HEM") {
       const point = (name: string) => {
         const a = p.atoms!.find((a) => a.name === name)!;
@@ -365,6 +380,7 @@ export function labEngine(
         .cross(point("NB").sub(point("ND")))
         .normalize();
     }
+    if (model.bed && !p) camera.up.set(camera.aspect > 1.15 ? -0.77 : -0.24, 1, 0).normalize();
     const f = Math.tan((camera.fov * Math.PI) / 360);
     const distance = p
       ? (p.size * 0.55) / Math.min(camera.aspect * f, f)
@@ -382,6 +398,13 @@ export function labEngine(
   }
   // Zoom from the original incision direction. Keep the seam below the
   // tool strip on narrow screens, even when the wound was near an edge.
+  function region(y: number) {
+    if (!model.bed || inside || drag || sewing.pending()) return;
+    controls.target.set(0, y, 0.23);
+    camera.position.copy(controls.target).add(new Vector3(0.32, -0.32, 3.35 / Math.min(1, camera.aspect)));
+    controls.update();
+    draw();
+  }
   function focusWound() {
     if (inside || drag || sewing.pending()) return;
     const available = slots()
@@ -519,6 +542,10 @@ export function labEngine(
       if (!h) return;
       const part = items[h.object.userData.partId];
       if (!part.windows) return;
+      if (model.bed && model.bed.getObjectByName("drape")?.visible && h.point.y > -0.96 && h.point.y < 0.46) {
+        notice("Região coberta pelo campo. Use Ver órgãos para estudar o interior.");
+        return;
+      }
       if (grip) {
         if (!clamp.begin(part.mesh, h, restPoint(part, h), e.clientX, e.clientY)) {
           notice("Segure o tecido junto à borda da incisão.");
@@ -551,6 +578,8 @@ export function labEngine(
     if (aid === "thread") {
       const r = canvas.getBoundingClientRect();
       sewing.move(e.clientX - r.left, e.clientY - r.top);
+      // A second gesture can start before the GPU renders the new handle.
+      sewing.draw(slots());
       draw();
       return;
     }
@@ -743,7 +772,7 @@ export function labEngine(
       draw();
       return;
     }
-    pick(item.id, hit.instanceId === undefined ? undefined : item.atoms?.[hit.instanceId]);
+    pick(item.id, hit.instanceId === undefined ? undefined : item.atoms?.[hit.instanceId], hit.point);
   }
   function wheel(e: WheelEvent) {
     if (!inside && !blade) return;
@@ -798,6 +827,10 @@ export function labEngine(
   return {
     update,
 
+    breathing(rate: number) {
+      breathing = rate;
+    },
+    region,
     focusWound,
     undoStitch,
     seek,

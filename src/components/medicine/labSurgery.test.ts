@@ -38,9 +38,14 @@ describe("cirurgia interativa", () => {
     const [x, y] = point(0),
       [u, v] = point(1);
     expect(tool.down(sites, x, y)).toBe(true);
+    tool.move((u+x)/2,(v+y)/2);
+    tool.draw(sites);
+    const [oldX, oldY] = point(2);
     tool.move(u, v);
     tool.release();
-    tool.draw(sites);
+    // Resume before the next animation frame.
+    expect(tool.down(sites, oldX, oldY)).toBe(true);
+    tool.release();
     expect(tool.down(sites, u, v)).toBe(true);
     tool.move(u + 40, v);
     tool.release();

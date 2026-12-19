@@ -125,6 +125,8 @@ Esses três ativos e adaptações das próprias malhas permanecem sob CC BY-SA 4
 
 ## `bodyparts3d-skin-v1.glb` e `bodyparts3d-organs-v1.glb`
 
+Na maca, as transformações de proporção e os planos didáticos de superfície anterior derivados desses dados são gerados durante a execução. As adaptações dessas malhas mantêm a licença CC BY-SA 2.1 Japan indicada abaixo.
+
 - Fonte imediata e conversão para GLB: [human-body-simulator](https://github.com/yamz8/human-body-simulator), de yamz8.
 - Dados originais: BodyParts3D 3.0, © The Database Center for Life Science, DOI `10.18908/lsdba.nbdc00837-000`.
 - Espelho de origem informado pelo projeto: [Kevin-Mattheus-Moerman/BodyParts3D](https://github.com/Kevin-Mattheus-Moerman/BodyParts3D).

@@ -1,4 +1,14 @@
 export const specimens = {
+  male: [
+    "Homem na maca",
+    "male",
+    "Manequim de treino · Planos ilustrativos no tronco. Escolha uma camada ou aproxime uma região.",
+  ],
+  female: [
+    "Mulher na maca",
+    "female",
+    "Manequim de treino · Planos ilustrativos do tronco. Mesma base BodyParts3D, sem anatomia reprodutiva específica.",
+  ],
   heart: [
     "Coração",
     "heart-interior",
@@ -40,6 +50,7 @@ export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Órgãos", items: ["heart", "lung", "brain", "liver", "left", "right"] },
   { title: "Bactérias", items: ["bacillus", "coccus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
+  { title: "Maca", items: ["male", "female"] },
 ];
 export const sectionAxes = ["Frontal", "Lateral", "Horizontal"];
 export type PartInfo = { name: string; raw: string; color: string; id: number };
@@ -48,15 +59,18 @@ export const isBacterium = (s: Specimen) => s === "bacillus" || s === "coccus";
 export function validSpecimen(key: string | null): key is Specimen {
   return !!key && Object.prototype.hasOwnProperty.call(specimens, key);
 }
+export const isBed = (s: Specimen) => s === "male" || s === "female";
 export const sourceFor = (s: Specimen) =>
-  isMolecule(s)
-    ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
-    : isBacterium(s)
-      ? [
-          "OpenStax · 3.3 ↗",
-          "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
-        ]
-      : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
+  isBed(s)
+    ? ["BodyParts3D · DBCLS ↗", "/medicine/models/ATTRIBUTION.md"]
+    : isMolecule(s)
+      ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
+      : isBacterium(s)
+        ? [
+            "OpenStax · 3.3 ↗",
+            "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
+          ]
+        : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
 
 export const elements: Record<string, string> = {
   C: "Carbono",
@@ -91,7 +105,8 @@ export function parseAtoms(text: string) {
         y: Number(line.slice(38, 46)),
         z: Number(line.slice(46, 54)),
       };
-      if (!atom.element || ![atom.x, atom.y, atom.z].every(Number.isFinite)) throw Error("Coordenadas inválidas");
+      if (!atom.element || ![atom.x, atom.y, atom.z].every(Number.isFinite))
+        throw Error("Coordenadas inválidas");
       return atom;
     });
 }

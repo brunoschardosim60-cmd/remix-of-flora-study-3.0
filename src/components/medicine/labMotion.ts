@@ -1,9 +1,11 @@
+import { isBed } from "./labData";
+import { prepareBedMotion } from "./labBed";
 import { BufferAttribute, MathUtils, Vector3 } from "three";
 import type { LabGroup, LabPart } from "./labModels";
 import type { Specimen } from "./labData";
 
 const ease = (t: number, a: number, b: number) => MathUtils.smoothstep(t, a, b);
-export const beats = (s: Specimen) => s === "heart" || s === "lung";
+export const beats = (s: Specimen) => s === "heart" || s === "lung" || isBed(s);
 
 // Normalized teaching timeline. No patient data or measured pressure/volume curve.
 export function phaseAt(t: number) {
@@ -54,6 +56,10 @@ export function heartShift(point: Vector3, t: number) {
 
 // Build displacements once. The GPU and Three's raycaster use the same interpolated positions.
 export function prepareMotion(model: LabGroup, s: Specimen) {
+  if (isBed(s)) {
+    model.items.forEach(prepareBedMotion);
+    return;
+  }
   if (!beats(s)) return;
   const v = new Vector3(),
     d = new Vector3(),
@@ -85,7 +91,12 @@ export function prepareMotion(model: LabGroup, s: Specimen) {
       if (lung) {
         // More excursion at the bases than the apices. Shared field keeps segments together.
         const h = (tip - v.y) / height;
-        targets[0].setXYZ(i, v.x * (0.034 + 0.067 * h), -0.151 * h ** 1.65, v.z * (0.055 + 0.082 * h) + 0.035 * h);
+        targets[0].setXYZ(
+          i,
+          v.x * (0.034 + 0.067 * h),
+          -0.151 * h ** 1.65,
+          v.z * (0.055 + 0.082 * h) + 0.035 * h,
+        );
         continue;
       }
       heartField(v, atrial, d, lever, radial);
@@ -107,7 +118,9 @@ export function prepareMotion(model: LabGroup, s: Specimen) {
           const y = lever.set(0.239, 0.97, 0.042).dot(radial);
           const signed = (y + 0.095 - 0.96 * x) * 0.72;
           const excursion =
-            0.081 * (1 - ease(Math.abs(signed), 0.005, 0.15)) * (1 - ease(Math.abs(x + y + 0.065), 0.04, 0.245));
+            0.081 *
+            (1 - ease(Math.abs(signed), 0.005, 0.15)) *
+            (1 - ease(Math.abs(x + y + 0.065), 0.04, 0.245));
           d.set(0.053, 0.7, 0.713).multiplyScalar(Math.tanh(signed * 100) * excursion);
         }
         if (raw.includes("tricuspid")) {
@@ -134,7 +147,7 @@ export function prepareMotion(model: LabGroup, s: Specimen) {
 export function pose(part: LabPart, s: Specimen, state: ReturnType<typeof phaseAt>, retraction: number) {
   const morph = part.mesh.morphTargetInfluences;
   if (!morph?.length) return;
-  if (s === "lung") morph[0] = state.breath;
+  if (s === "lung" || isBed(s)) morph[0] = state.breath;
   if (s === "heart") {
     morph[0] = state.atrial;
     morph[1] = state.ventricular;

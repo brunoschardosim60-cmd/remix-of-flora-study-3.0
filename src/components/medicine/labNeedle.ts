@@ -71,6 +71,7 @@ export function needle(
     pivot = new Vector2(),
     dragAxis = new Vector2(),
     tail = new Vector2(),
+    lastPassHandle = new Vector2(),
     grabOrigin = new Vector2();
   const v = new Vector3();
   const [entry, exit, handle, ring] = Array.from(overlay.children) as HTMLElement[];
@@ -159,8 +160,11 @@ export function needle(
       if (p.distanceTo(a.clone().lerp(b, progress)) > 42) return false;
       dragAxis.subVectors(b, a);
     } else if (stage === "pull") {
-      if (p.distanceTo(grip) > 46) return false;
-      grabOrigin.copy(grip);
+      // Under a slow compositor the last painted tip can still be visible
+      // for a frame after the needle has exited. Accept that tip once too.
+      const previous = progress === 0 && p.distanceTo(lastPassHandle) <= 19;
+      if (!previous && p.distanceTo(grip) > 46) return false;
+      grabOrigin.copy(previous ? p : grip);
     } else {
       const r = p.distanceTo(pivot);
       if (r < 16 || r > 76) return false;
@@ -182,6 +186,8 @@ export function needle(
       const miss = Math.abs(offset.cross(dragAxis)) / span;
       if (progress >= 0.92 && miss <= 40) {
         stage = "pull";
+        lastPassHandle.copy(grip);
+        grip.copy(b);
         progress = 0;
         touch = undefined;
         tail.set(0, 0);
