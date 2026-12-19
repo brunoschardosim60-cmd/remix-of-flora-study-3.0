@@ -50,3 +50,5 @@
 .flora-extras details{border-top:1px solid hsl(var(--border));margin-top:20px;padding-top:15px}
 .flora-extras summary{cursor:pointer;font-weight:600}
 @media(max-width:800px){.flora-day-grid{grid-template-columns:1fr;gap:12px}.flora-day-grid article{padding:19px}.flora-today header a{display:none}.flora-today footer{font-size:12px;gap:13px}.flora-focus>svg{width:150px;opacity:.28}.flora-targets{gap:10px}.flora-targets h2{font-size:21px}}
+
+.flora-focus button.day-plan-trigger{background:#193f36;color:#fff9ef;border:1px solid #ffffff50;padding:10px 14px}.flora-focus button.day-plan-trigger:hover{background:#315b50}

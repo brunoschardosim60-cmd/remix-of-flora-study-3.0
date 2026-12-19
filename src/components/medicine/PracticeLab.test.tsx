@@ -5,7 +5,14 @@ import { PracticeLab } from "./PracticeLab";
 const key = "flora.practice.aluna.exams-v1";
 function exam(userId = "aluna", record = vi.fn()) {
   return render(
-    <PracticeLab station={false} userId={userId} record={record} review={vi.fn()} tutor={vi.fn()} cards={vi.fn()} />,
+    <PracticeLab
+      station={false}
+      userId={userId}
+      record={record}
+      review={vi.fn()}
+      tutor={vi.fn()}
+      cards={vi.fn()}
+    />,
   );
 }
 afterEach(() => {
@@ -34,7 +41,10 @@ describe("Continuidade do simulado", () => {
     fireEvent.click(screen.getByText("Iniciar simulado"));
     view.unmount();
     const run = JSON.parse(sessionStorage.getItem(key)!);
-    sessionStorage.setItem(key, JSON.stringify({ ...run, start: Date.now() - 60000, deadline: Date.now() - 1 }));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ ...run, start: Date.now() - 60000, deadline: Date.now() - 1 }),
+    );
     const record = vi.fn();
     const restored = exam("aluna", record);
     expect(record).toHaveBeenCalledTimes(run.items.length);
@@ -50,4 +60,24 @@ describe("Continuidade do simulado", () => {
     expect(screen.getByText("Iniciar simulado")).toBeVisible();
     expect(sessionStorage.getItem(key)).toBeNull();
   });
+});
+
+it("mantém a dúvida na aba e revisa só o item ainda pendente", () => {
+  const view = exam();
+  fireEvent.click(screen.getByText("Iniciar simulado"));
+  fireEvent.click(screen.getByText("Marcar dúvida"));
+  view.unmount();
+  const run = JSON.parse(sessionStorage.getItem(key)!);
+  expect(run.flags).toEqual([run.items[0].id]);
+  run.answers = run.items.map((q: { answer: number }) => q.answer);
+  run.index = run.items.length - 1;
+  sessionStorage.setItem(key, JSON.stringify(run));
+  const restored = exam();
+  fireEvent.click(screen.getByText("Finalizar"));
+  restored.unmount();
+  exam();
+  fireEvent.click(screen.getByText(/Treinar pendências/));
+  const retry = JSON.parse(sessionStorage.getItem(key)!);
+  expect(retry.items).toHaveLength(1);
+  expect(retry.items[0].id).toBe(run.items[0].id);
 });

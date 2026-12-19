@@ -442,3 +442,17 @@
 .med-app .med-sidebar{overflow-y:auto}
 .med-app .med-sidebar>*{flex-shrink:0}
 @media(max-width:540px){.med-app .med-header-actions{gap:4px}.med-app .flora-app-menu{padding:6px}}
+
+.attempt-review{display:grid;gap:12px;margin:14px 0;overflow-wrap:anywhere}
+.attempt-review .ms-row{justify-content:flex-start;gap:6px}
+.med-study .attempt-review .ms-row button{border-radius:18px;font-size:12px;padding:7px 12px}
+.attempt-review details[open]{padding:14px;background:var(--wash);border-radius:12px}
+.attempt-review summary{line-height:1.5;cursor:pointer}
+.attempt-review details>*+*{margin-top:10px}
+
+.reading-pair{border:1px solid var(--line);border-radius:16px;padding:clamp(12px,2vw,24px);display:grid;gap:16px;background:var(--wash);scroll-margin-top:90px;min-width:0}
+.reading-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;overflow-wrap:anywhere}
+.reading-cols>div{display:grid;justify-items:start;align-content:start;gap:7px}
+.reading-cols>div+div{border-left:1px solid var(--line);padding-left:14px}
+.reading-pair h3{border-top:1px solid var(--line);padding-top:12px;margin-bottom:9px;color:var(--accent);font-weight:650}
+@media(max-width:560px){.reading-cols{gap:8px}.reading-cols>div+div{padding-left:7px}.reading-cols button{max-width:100%;white-space:normal}.reading-pair .reading-cols p{font-size:13px}}

@@ -1,3 +1,4 @@
+import { AttemptReview, recentAnswers, type AnswerRow } from "./AttemptReview";
 import { useEffect, useState, useRef } from "react";
 import { z } from "zod";
 import { Timer, ChevronRight, Check, ArrowLeft, BookOpen } from "lucide-react";
@@ -17,6 +18,8 @@ type Item = {
   reflection?: string;
 };
 type Result = {
+  rows?: AnswerRow[];
+  patientId?: string;
   title: string;
   when: number;
   right: number;
@@ -33,6 +36,7 @@ type Run = {
   deadline: number;
   answers: number[];
   notes: string[];
+  flags?: string[];
   index: number;
 };
 
@@ -57,6 +61,7 @@ const draftSchema = z.object({
     )
     .min(1),
   answers: z.array(z.number().int().min(-1)),
+  flags: z.array(z.string()).optional(),
   notes: z.array(z.string().max(1600)),
   index: z.number().int().nonnegative(),
 });
@@ -115,7 +120,10 @@ export function PracticeLab({
   const pool = medicalQuestions.filter((q) => !system || system === q.system);
   const size = station ? patient.steps.length : Math.min(count, pool.length);
   const duration = station ? patient.durationMinutes * 60 : seconds * size;
-  function begin(retry?: Result) {
+  const progress = recentAnswers(log);
+  function begin(retry?: Pick<Result, "missed" | "missedIds">, caseId?: string) {
+    const chosen = cases.find((c) => c.id === caseId) ?? patient;
+    if (station) setPatient(chosen);
     const retryPool = retry
       ? medicalQuestions.filter((q) =>
           retry.missedIds ? retry.missedIds.includes(q.id) : retry.missed.includes(q.prompt),
@@ -126,8 +134,8 @@ export function PracticeLab({
       return;
     }
     const items: Item[] = station
-      ? patient.steps.map((q) => ({
-          id: "clinical:" + patient.id + ":" + q.id,
+      ? chosen.steps.map((q) => ({
+          id: "clinical:" + chosen.id + ":" + q.id,
           label: q.label,
           prompt: q.question,
           options: q.options,
@@ -144,16 +152,16 @@ export function PracticeLab({
         [items[i], items[k]] = [items[k], items[i]];
       }
     const start = Date.now();
-    const length = retry ? retryPool.length : size;
+    const length = station ? chosen.steps.length : retry ? retryPool.length : size;
     submitted.current = false;
     setResult(undefined);
     setNow(start);
     setRun({
-      patientId: station ? patient.id : undefined,
+      patientId: station ? chosen.id : undefined,
       items: items.slice(0, length),
-      title: retry ? "Revisão de erros" : station ? patient.title : system || "Todos os sistemas",
+      title: retry ? "Revisão de erros" : station ? chosen.title : system || "Todos os sistemas",
       start,
-      deadline: start + (retry ? length * seconds : duration) * 1000,
+      deadline: start + (station ? chosen.durationMinutes * 60 : retry ? length * seconds : duration) * 1000,
       answers: Array(length).fill(-1),
       notes: Array(length).fill(""),
       index: 0,
@@ -171,6 +179,18 @@ export function PracticeLab({
     });
     const when = Date.now();
     const summary = {
+      patientId: run.patientId,
+      rows: run.items.map((q, i) => ({
+        id: q.id,
+        label: q.label,
+        prompt: q.prompt,
+        choice: q.options[run.answers[i]] ?? null,
+        correct: run.answers[i] === q.answer,
+        expected: q.options[q.answer],
+        explanation: q.explanation,
+        sourceId: q.sourceId,
+        flag: run.flags?.includes(q.id) ?? false,
+      })),
       when,
       title: run.title,
       right: run.items.length - missed.length,
@@ -301,9 +321,43 @@ export function PracticeLab({
             </button>
           </section>
           <aside className="ac-sheet ms-form">
+            {progress.rows.length > 0 && (
+              <>
+                <h2>Progresso por {station ? "etapa" : "questão"}</h2>
+                <p>Última resposta de cada item nas tentativas com correção salva.</p>
+                <progress
+                  aria-label="Itens resolvidos"
+                  value={progress.rows.length - progress.open.length}
+                  max={progress.rows.length}
+                />
+                <strong>
+                  {progress.rows.length - progress.open.length} de {progress.rows.length} sem pendências
+                </strong>
+                <p>
+                  Erros e omissões · {progress.open.filter((q) => !q.correct).length}
+                  <br />
+                  Acertos com dúvida · {progress.open.filter((q) => q.correct).length}
+                  <br />
+                  Erros corrigidos na última resposta · {progress.recovered.length}
+                </p>
+                {!station && !!progress.open.length && (
+                  <button
+                    className="ac-primary"
+                    onClick={() =>
+                      begin({
+                        missed: [],
+                        missedIds: progress.open.map((q) => q.id.slice("question:".length)),
+                      })
+                    }
+                  >
+                    Treinar pendências · {progress.open.length}
+                  </button>
+                )}
+              </>
+            )}
             <h2>Histórico local</h2>
             {!log.length && <p>As tentativas concluídas aparecerão aqui.</p>}
-            {log.map((r) => (
+            {log.map((r, index) => (
               <details key={r.when}>
                 <summary>
                   {r.right}/{r.total} · {r.title}
@@ -311,10 +365,15 @@ export function PracticeLab({
                     {new Date(r.when).toLocaleString("pt-BR")} · {clock(r.elapsed)}
                   </small>
                 </summary>
-                {r.missed.length ? (
+                {r.rows ? (
+                  <AttemptReview rows={r.rows} prior={log.slice(index + 1)} />
+                ) : r.missed.length ? (
                   r.missed.map((m, i) => <p key={i}>{m}</p>)
                 ) : (
                   <p>Todos os itens corretos</p>
+                )}
+                {station && r.patientId && cases.some((c) => c.id === r.patientId) && (
+                  <button onClick={() => begin(undefined, r.patientId)}>Refazer esta estação</button>
                 )}
                 {!station && r.missed.length > 0 && (
                   <button onClick={() => begin(r)}>Refazer erros desta prova</button>
@@ -367,22 +426,13 @@ export function PracticeLab({
               </button>
             </div>
           )}
-          {run.items.map((q, i) => (
-            <details key={q.id} open={run.answers[i] !== q.answer}>
-              <summary>
-                {run.answers[i] === q.answer ? "Acerto" : "Revisar"} · {q.prompt}
-              </summary>
-              <p>Sua escolha — {q.options[run.answers[i]] ?? "Em branco"}</p>
-              {run.notes[i] && <p>Sua justificativa — {run.notes[i]}</p>}
-              <strong>{q.options[q.answer]}</strong>
-              <p>{q.explanation}</p>
-              {medicalSources[q.sourceId] && (
-                <a href={medicalSources[q.sourceId].url} target="_blank" rel="noreferrer">
-                  {medicalSources[q.sourceId].title}
-                </a>
-              )}
-            </details>
-          ))}
+          {result.rows && <AttemptReview rows={result.rows} notes={run.notes} prior={log.slice(1)} />}
+          {station && (
+            <small>
+              O histórico guarda as escolhas e os comentários do caso. As justificativas livres aparecem
+              somente nesta entrega.
+            </small>
+          )}
           <div className="ms-row">
             <button onClick={() => setRun(undefined)}>
               <ArrowLeft />
@@ -416,6 +466,21 @@ export function PracticeLab({
                   {o}
                 </button>
               ))}
+              <button
+                aria-pressed={run.flags?.includes(item.id) ?? false}
+                onClick={() => {
+                  if (Date.now() >= run.deadline) return finish();
+                  const flags = run.flags ?? [];
+                  setRun({
+                    ...run,
+                    flags: flags.includes(item.id)
+                      ? flags.filter((id) => id !== item.id)
+                      : [...flags, item.id],
+                  });
+                }}
+              >
+                {run.flags?.includes(item.id) ? "Retirar dúvida" : "Marcar dúvida"}
+              </button>
               {station && (
                 <label>
                   {item.reflection}
@@ -492,10 +557,14 @@ export function PracticeLab({
                         onClick={() => setRun({ ...run, index: i })}
                       >
                         {i + 1}
+                        {run.flags?.includes(run.items[i].id) ? " ?" : ""}
                       </button>
                     ))}
                   </div>
                 </>
+              )}
+              {!!run.flags?.length && (
+                <small>{run.flags.length} com dúvida · A marcação não afeta a nota.</small>
               )}
               <p>
                 {run.answers.filter((a) => a >= 0).length} de {run.items.length} respondidas

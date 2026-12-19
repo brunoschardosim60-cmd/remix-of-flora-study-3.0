@@ -242,10 +242,10 @@
 .med-anamnesis-vitals > header strong { font-size:13.5px; }
 .med-anamnesis-vitals > header span { margin-left: auto; padding: 3px 7px; border-radius: 999px; background: rgba(125,214,175,.13); color: #a7e5c9; font-size:12.5px; text-transform: uppercase; }
 .med-anamnesis-vitals > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(102px, 1fr)); gap: 7px; margin-top: 10px; min-width: 0; }
-.med-anamnesis-vitals > div > span { display: grid; min-width: 0; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 5px; padding: 8px; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: rgba(255,255,255,.04); }
+.med-anamnesis-vitals > div > span { display: grid; min-width: 0; grid-template-columns: 1fr auto; align-items: baseline; gap: 5px; padding: 8px; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: rgba(255,255,255,.04); }
 .med-anamnesis-vitals small { min-width: 0; overflow: hidden; color: #93b5aa; font-size:12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.med-anamnesis-vitals b { font: 17px Georgia,serif; text-align: right; }
-.med-anamnesis-vitals em { color: #93b5aa; font-size:11.5px; font-style: normal; }
+.med-anamnesis-vitals b { grid-column:1/-1; grid-row:2; font: 20px Georgia,serif; text-align: left; }
+.med-anamnesis-vitals em { grid-column:2;grid-row:1;color: #93b5aa; font-size:11.5px; font-style: normal; }
 .med-anamnesis-vitals.critical { background: #3b1f22; }
 .med-anamnesis-vitals.critical > header svg { color: #ff8e88; animation: anamnesis-pulse .9s ease infinite; }
 @keyframes anamnesis-pulse { 50% { transform: scale(1.18); opacity: .72; } }
@@ -326,3 +326,14 @@
   .med-anamnesis-avatar.state-distressed .med-patient-face, .med-anamnesis-vitals.critical > header svg,
   .med-anamnesis-crisis > svg, .med-anamnesis-composer button.mic.recording { animation: none; }
 }
+
+.med-anamnesis-report .interview-drill{display:grid;gap:14px;min-width:0;overflow-wrap:anywhere;background:var(--wash);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3vw,24px);margin-block:22px}
+.interview-drill>*{min-width:0}.interview-drill h3{font:500 23px Georgia,serif}
+.interview-drill label{display:grid;gap:8px;font-weight:600;min-width:0}
+.interview-drill :is(textarea,select){min-width:0;max-width:100%;width:100%;padding:12px;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:10px;color:hsl(var(--foreground));font:inherit;font-weight:400}
+.interview-drill textarea{min-height:110px;resize:vertical}
+.interview-drill button{background:hsl(var(--card));color:hsl(var(--foreground));border:1px solid hsl(var(--border));padding:10px 14px;margin:4px;border-radius:10px;font-weight:600;justify-self:start;text-align:left}
+.interview-drill button:is(:hover,[aria-pressed=true]),.interview-drill>button{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.interview-drill button:disabled{opacity:.5;cursor:default}
+.interview-drill p,.interview-drill blockquote{white-space:pre-line;line-height:1.6;margin:8px 0}
+.interview-drill summary{cursor:pointer;font-weight:600}

@@ -171,3 +171,13 @@ A suíte passou em 331 testes, inclusive verificações de espessura em cortes c
 A página inicial mantém o cronograma e as ferramentas gerais. Medicina abre em outra aba pelo menu Cursos, pelos atalhos em telas menores e pela busca de ferramentas. A agenda médica permanece na central médica. O progresso da semana considera as durações planejadas dos estudos concluídos no semestre ativo. A preferência anterior de redirecionamento deixou de ser usada, sem excluir dados existentes.
 
 Na maca, Ossos enquadra a caixa torácica. Ver órgãos oculta as 59 peças torácicas. O posicionamento sobre o manequim é aproximado e o bisturi de tecidos não corta os ossos. Não há esqueleto completo na maca.
+
+## Plano diário e revisão das tentativas
+
+O botão Planejar o dia abre a sequência de estudo do painel geral. O aluno escolhe o tempo disponível, altera a duração, prioriza um tema e conclui ou reabre blocos. O plano de hoje direciona Estudar agora, sem alterar o cronômetro nem quitar revisões automaticamente.
+
+As novas entregas do simulado e das estações OSCE mantêm uma correção local com a escolha, o gabarito, o comentário e a referência. Cada resposta pode receber uma marca de dúvida sem impacto na nota. O simulado permite treinar pendências da última resposta por questão. O OSCE repete a estação inteira. As justificativas livres do OSCE aparecem somente na entrega atual.
+
+A segunda leitura da anamnese usa o roteiro do caso para recuperar perguntas essenciais omitidas e reformular perguntas inadequadas. A pessoa pode registrar argumentos para diferentes hipóteses, revisar a síntese e compará-la com o exemplo. A atividade é uma autoavaliação sem nota. A biblioteca permite comparar duas fichas da mesma categoria entre anatomia, patologias e instrumentos e revelar os campos individualmente.
+
+Validação em navegador com plano, retomada de simulado, repetição de estação, debriefing e comparação em largura móvel. Suíte com 338 testes. A prévia usa visitante local, sem validação da IA remota e sincronização.

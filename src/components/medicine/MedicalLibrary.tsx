@@ -33,6 +33,7 @@ type Entry = {
   details?: string[];
   anatomy?: AnatomyStructure;
   aliases?: string[];
+  fields?: Record<string, string>;
 };
 const records: Entry[] = [
   ...portals.map(([kind, title, author, link]) => ({
@@ -50,6 +51,21 @@ const records: Entry[] = [
       author: p.source.organization,
       link: p.source.url,
       text: p.pathological,
+      fields: {
+        Referência: p.healthy,
+        Alteração: p.pathological,
+        Mecanismos: p.causes.join(" · "),
+        Achados: p.findings.join(" · "),
+        Investigação: p.tests.join(" · "),
+        Limites: p.visualLimit,
+      },
+      details: [
+        "Referência · " + p.healthy,
+        "Mecanismos · " + p.causes.join(" · "),
+        "Achados · " + p.findings.join(" · "),
+        "Investigação · " + p.tests.join(" · "),
+        p.visualLimit,
+      ],
       note: p.organ,
     },
     ...p.tests.map((t) => ({
@@ -80,6 +96,13 @@ const records: Entry[] = [
       note: a.region + " · " + a.system,
       text: a.summary,
       anatomy: a,
+      fields: {
+        Região: a.region,
+        Sistema: a.system,
+        Descrição: a.summary,
+        Função: a.function,
+        Relações: a.relations,
+      },
       aliases: [a.latin ?? "", ...a.synonyms].filter(Boolean),
       details: ["Função · " + a.function, "Relações · " + a.relations],
     })),
@@ -93,6 +116,13 @@ const records: Entry[] = [
       note: i.category,
       text: i.summary,
       aliases: i.aliases,
+      fields: {
+        Categoria: i.category,
+        Descrição: i.summary,
+        Finalidade: i.function,
+        Reconhecimento: i.recognition.join(" · "),
+        Segurança: i.safety,
+      },
       details: ["Finalidade · " + i.function, ...i.recognition, i.safety],
     })),
   ...Object.values(medicalSources).map((s) => ({
@@ -129,6 +159,26 @@ export function MedicalLibrary({
   const store = medicineStorage(userId),
     key = "library-stars-v1";
   const [stars, setStars] = useState(() => store.loadMedicineState<string[]>(key, []));
+  const [pair, choose] = useState<Entry[]>([]);
+  const [hidden, hide] = useState(false);
+  const [revealed, toggleCell] = useState<string[]>([]);
+  function compare(item: Entry) {
+    const selected = pair.includes(item);
+    const next = selected ? pair.filter((r) => r !== item) : [...pair, item];
+    choose(next);
+    hide(false);
+    toggleCell([]);
+    if (next.length)
+      requestAnimationFrame(() =>
+        document.querySelector(".reading-pair")?.scrollIntoView({ block: "center" }),
+      );
+    if (next.length === 1 && !selected) {
+      setKind(item.kind);
+      setSearch("");
+      setOnly(false);
+      setLimit(12);
+    }
+  }
   const [only, setOnly] = useState(false);
   function toggle(id: string) {
     const latest = store.loadMedicineState<string[]>(key, []);
@@ -172,6 +222,7 @@ export function MedicalLibrary({
           </label>
           <select
             aria-label="Tipo de fonte"
+            disabled={pair.length > 0}
             value={kind}
             onChange={(e) => {
               setKind(e.target.value);
@@ -196,12 +247,79 @@ export function MedicalLibrary({
           {filtered.length} resultados no catálogo. A busca por medicamentos e artigos é feita nos portais de
           origem.
         </p>
+        {pair.length > 0 && (
+          <section className="reading-pair" aria-label="Comparação de fichas">
+            <div className="ms-row">
+              <h2>
+                {pair.length === 1
+                  ? "Escolha outra ficha de " + pair[0].kind.toLowerCase()
+                  : "Comparação de fichas"}
+              </h2>
+              {pair.length === 2 && (
+                <button
+                  onClick={() => {
+                    hide(!hidden);
+                    toggleCell([]);
+                  }}
+                >
+                  {hidden ? "Mostrar respostas" : "Ocultar respostas"}
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  choose([]);
+                  setKind("Tudo");
+                  setSearch("");
+                  setLimit(12);
+                }}
+              >
+                Encerrar comparação
+              </button>
+            </div>
+            <div className="reading-cols">
+              {pair.map((r) => (
+                <div key={identity(r)}>
+                  <strong>{r.title}</strong>
+                  <a href={r.link} target="_blank" rel="noreferrer">
+                    {r.author} ↗
+                  </a>
+                  <button onClick={() => compare(r)}>Retirar ficha</button>
+                </div>
+              ))}
+            </div>
+            {pair.length === 2 &&
+              Object.keys(pair[0].fields!).map((label) => (
+                <div key={label}>
+                  <h3>{label}</h3>
+                  <div className="reading-cols">
+                    {pair.map((r, i) => {
+                      const id = label + i;
+                      return (
+                        <div key={id}>
+                          {hidden && !revealed.includes(id) ? (
+                            <button
+                              aria-label={"Revelar " + label + " de " + r.title}
+                              onClick={() => toggleCell([...revealed, id])}
+                            >
+                              Revelar
+                            </button>
+                          ) : (
+                            <p>{r.fields![label]}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+          </section>
+        )}
         {!filtered.length && (
           <button
             onClick={() => {
               setOnly(false);
               setSearch("");
-              setKind("Tudo");
+              setKind(pair[0]?.kind ?? "Tudo");
               setLimit(12);
             }}
           >
@@ -230,6 +348,17 @@ export function MedicalLibrary({
                 <ExternalLink />
               </a>
               <div className="ms-row mt-3">
+                {r.fields &&
+                  (!pair.length || pair[0].kind === r.kind) &&
+                  (pair.length < 2 || pair.includes(r)) && (
+                    <button aria-pressed={pair.includes(r)} onClick={() => compare(r)}>
+                      {pair.includes(r)
+                        ? "Retirar da comparação"
+                        : pair.length
+                          ? "Comparar com esta"
+                          : "Comparar fichas"}
+                    </button>
+                  )}
                 <button aria-pressed={stars.includes(identity(r))} onClick={() => toggle(identity(r))}>
                   {stars.includes(identity(r)) ? "Remover dos favoritos" : "Salvar nos favoritos"}
                 </button>

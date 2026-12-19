@@ -1,3 +1,4 @@
+import {DayPlan,useDayPlan} from "@/components/dashboard/DayPlan";
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays, LayoutGrid } from "lucide-react";
@@ -110,7 +111,7 @@ export default function Index() {
     gamification,
     goalStatus,
     activeTopic,
-    recommendedTopic,
+    recommendedTopic: suggestedTopic,
     weakTopics,
     topicsWithoutNotes,
     topicsWithoutFlashcards,
@@ -200,6 +201,8 @@ export default function Index() {
     patchNotesTopic(topicId, { flashcards });
   }, [handleUpdateFlashcards, patchNotesTopic]);
 
+  const plan=useDayPlan(user?.id??"guest",topics);
+  const recommendedTopic=plan.topic??suggestedTopic;
   const dueFlashcardsCount = useMemo(() => countDueFlashcards(topics), [topics]);
 
   const handleStartStudyNow = useCallback((topic: StudyTopic) => {
@@ -272,6 +275,8 @@ export default function Index() {
       <main className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-4 sm:py-6 space-y-4 sm:space-y-6">
         <div className="w-full">
           <DashboardHero
+            planner={<DayPlan plan={plan} choose={handlePrimaryAction} create={()=>{setTab("revisao");openAddTopic()}}/>}
+            blockMinutes={plan.next?.minutes}
             nextTopic={recommendedTopic?.tema} due={overdueRevisions.length+todayRevisions.length}
             firstName={firstName}
             isLoggedIn={Boolean(user)}
