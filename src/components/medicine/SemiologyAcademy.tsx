@@ -112,7 +112,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
         <div className="sem-hero-actions">
           <button onClick={()=>{setTab("lab");requestAnimationFrame(()=>document.getElementById("signal-lab")?.scrollIntoView({block:"center"}))}}>Treinar ausculta</button>
           <button onClick={() => openModule(semiologyModules.find((module) => !completed.includes(module.id))?.id ?? semiologyModules[0].id)}><BookOpenCheck /> {progress ? "Continuar trilha" : "Começar do início"}</button>
-          <button className="secondary" onClick={() => onNavigate("anamnesis")}><FileHeart /> Examinar paciente na maca</button>
+          <button className="secondary" onClick={() => onNavigate("anamnesis")}><FileHeart /> Examinar paciente em pé</button>
         </div>
       </div>
       <div className="sem-progress-card" aria-label={`${progress}% da trilha concluída`}>

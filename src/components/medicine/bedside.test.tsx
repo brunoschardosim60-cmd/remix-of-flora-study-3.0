@@ -5,10 +5,20 @@ import { render, cleanup, screen, fireEvent } from "@testing-library/react";
 import { anamnesisCases } from "@/lib/anamnesisSimulation";
 import { CaseRecord } from "./CaseRecord";
 import { examOptions } from "./BedsideExam";
-import { sourceFor, validSpecimen } from "./labData";
+import { bodyRegions, specimens, sourceFor, validSpecimen } from "./labData";
 import { readFileSync } from "node:fs";
 afterEach(cleanup);
-describe("consulta e maca", () => {
+describe("consulta e corpo em pé", () => {
+  it("enquadra o corpo em pé da cabeça aos pés e distingue os lados", () => {
+    expect(specimens.male[0]).toBe("Homem em pé");
+    expect(specimens.female[0]).toBe("Mulher em pé");
+    expect(new Set(bodyRegions.map(([name]) => name)).size).toBe(13);
+    for (const [name, , x, height] of bodyRegions) {
+      expect(height).toBeGreaterThan(0);
+      if (name.includes("direit")) expect(x).toBeLessThan(0);
+      if (name.includes("esquerd")) expect(x).toBeGreaterThan(0);
+    }
+  });
   it("só mostra as medidas cadastradas para o estado atual", () => {
     const c = anamnesisCases[0],
       vitals = c.baselineVitals!;
@@ -62,7 +72,7 @@ it("mantém as camadas do tronco independentes e com conectividade", () => {
   expect(skin.attributes.position.getZ(0)).toBeCloseTo(0.7);
 });
 
-it("inclui 24 costelas, 20 cartilagens, esterno e coluna torácica na maca", () => {
+it("inclui 24 costelas, 20 cartilagens, esterno e coluna torácica no modelo em pé", () => {
   const data = readFileSync("public/medicine/models/zanatomy-thorax-v1.glb");
   const glb = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12)));
   const names: string[] = glb.nodes.map((n: { extras: { anatomyName: string } }) => n.extras.anatomyName);

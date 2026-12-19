@@ -3,6 +3,7 @@ import { regionalName } from "./labRegions";
 import { bedside } from "./labBed";
 import {
   Box3,
+  type BufferGeometry,
   CapsuleGeometry,
   CatmullRomCurve3,
   Color,
@@ -42,7 +43,7 @@ export type LabPart = PartInfo & {
   atoms?: Atom[];
 };
 type Translate = (raw: string, layer: "organs", index: number) => string;
-export type LabGroup = { bed?: Group; root: Group; items: LabPart[]; bounds: Box3 };
+export type LabGroup = { shorts?: Mesh<BufferGeometry, MeshStandardMaterial>; root: Group; items: LabPart[]; bounds: Box3 };
 function makeGroup() {
   const root = new Group(),
     items: LabPart[] = [];

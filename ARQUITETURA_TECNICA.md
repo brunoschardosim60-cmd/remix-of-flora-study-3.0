@@ -67,3 +67,7 @@ PracticeLab continua usando sessionStorage para rascunhos e o armazenamento loca
 ## Laboratórios interativos de Medicina
 
 SignalLab usa signals.ts para gerar a curva SVG e as amostras de áudio localmente. O avaliador associa cada marca a um único ciclo, com tolerância temporal por modalidade. PathRound usa medicalPathologies, a segunda imagem de cada item e os estágios na ordem editorial. A rodada fica em memória e registra o resultado após a correção da sequência. NeuralLab extruda perfis de um segmento transversal em Three.js e usa raycasting e botões equivalentes. Descarta malhas substituídas e libera o renderer ao sair. Os três módulos usam onLearningEvent do fluxo existente. Apenas os resultados entram nesse fluxo, sem gravação de áudio ou transmissão de interações brutas.
+
+## Vista corporal vertical
+
+O carregador labBed preserva o sistema de coordenadas local do BodyParts3D. A orientação vertical vem da câmera frontal em labEngine. O modelo corporal é identificado por isBody, sem dependência da geometria da maca. bodyRegions centraliza os enquadramentos. O vestuário adicional é filho da superfície, fora da seleção por raio e oculto ao usar o bisturi, com a cobertura de base mantida pelo material.

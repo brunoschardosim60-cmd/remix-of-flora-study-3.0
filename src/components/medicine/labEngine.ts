@@ -1,3 +1,4 @@
+import {isBody} from "./labData";
 import { labelPass, type Pin } from "./labLabels";
 import { tissueVolume } from "./labVolume";
 import { scalpel } from "./labScalpel";
@@ -54,12 +55,8 @@ export type Settings = {
   flow: boolean;
 };
 export function disposeModel(model: LabGroup) {
-  model.bed?.traverse((obj) => {
-    if (obj instanceof Mesh) {
-      obj.geometry.dispose();
-      obj.material.dispose();
-    }
-  });
+  model.shorts?.geometry.dispose();
+  model.shorts?.material.dispose();
   model.items.forEach(({ mesh }) => {
     if (mesh instanceof InstancedMesh) mesh.dispose();
     mesh.geometry.dispose();
@@ -87,7 +84,7 @@ export function labEngine(
     powerPreference: "high-performance",
   });
   renderer.localClippingEnabled = true;
-  renderer.setPixelRatio(Math.min(model.bed ? 1.35 : 1.65, window.devicePixelRatio));
+  renderer.setPixelRatio(Math.min(isBody(s) ? 1.35 : 1.65, window.devicePixelRatio));
   const scene = new Scene(),
     camera = new PerspectiveCamera(36, 1, 0.001, 60);
   const controls = new OrbitControls(camera, canvas);
@@ -366,12 +363,7 @@ export function labEngine(
       filled = opt.filled;
       atomScale(model, filled);
     }
-    if (model.bed) {
-      model.bed.visible = !inside && !opt.solo;
-      for (const piece of model.bed.children)
-        if (piece.name === "drape" || piece.name === "cap")
-          piece.visible = targetPart === undefined ? !opt.hidden.includes(0) && !opt.cut : targetPart === 0;
-    }
+    if (model.shorts) model.shorts.visible = !inside && !opt.cut && !opt.blade;
     const axis = axes[opt.axis];
     const span = -extent.dot(axis);
     for (const p of items) {
@@ -379,7 +371,7 @@ export function labEngine(
       if (p.windows) p.windows.wet.value = bleed ? 1 : 0;
       mesh.visible = opt.solo ? id === opt.selected : !opt.hidden.includes(id);
       if (targetPart !== undefined) {
-        if (model.bed && targetPart < 3)
+        if (isBody(s) && targetPart < 3)
           mesh.visible = (id >= targetPart && !opt.hidden.includes(id)) || id === targetPart;
         else mesh.visible = id === targetPart;
       }
@@ -406,12 +398,12 @@ export function labEngine(
   }
   function focus(id: number | null = null) {
     const p = id === null ? null : items[id];
-    const target = p ? p.center.clone().add(p.mesh.position) : middle;
+    const standing = !p && isBody(s) && !canvas.closest(".fl-inline");
+    const target = p ? p.center.clone().add(p.mesh.position) : middle.clone();
+    if (standing) target.y -= extent.y * 0.065;
     let direction = p
       ? camera.position.clone().sub(controls.target).normalize()
-      : model.bed
-        ? new Vector3(0.38, -0.36, 1).normalize()
-        : s === "bacillus"
+      : s === "bacillus"
           ? new Vector3(-0.28, 0.32, 1).normalize()
           : new Vector3(0, 0, 1);
     if (p?.atoms?.[0].residue === "HEM") {
@@ -424,31 +416,30 @@ export function labEngine(
         .cross(point("NB").sub(point("ND")))
         .normalize();
     }
-    if (model.bed && !p) camera.up.set(camera.aspect > 1.15 ? -0.77 : -0.24, 1, 0).normalize();
     const f = Math.tan((camera.fov * Math.PI) / 360);
     const distance = p
       ? (p.size * 0.55) / Math.min(camera.aspect * f, f)
-      : (Math.max(extent.y, extent.x / camera.aspect) * 0.6) / f + extent.z * 0.24;
+      : (Math.max(extent.y, extent.x / camera.aspect) * (standing ? 0.7 : 0.6)) / f + extent.z * 0.24;
     controls.target.copy(target);
     camera.position
       .copy(target)
       .addScaledVector(
         direction,
         distance *
-          (!p && flow ? 1.3 : !p && animated && camera.aspect > 1 ? (s === "lung" ? 1.16 : 1.09) : 1),
+          (!p && flow ? 1.3 : !p && !isBody(s) && animated && camera.aspect > 1 ? (s === "lung" ? 1.16 : 1.09) : 1),
       );
     controls.update();
     draw();
   }
-  // Zoom from the original incision direction. Keep the seam below the
-  // tool strip on narrow screens, even when the wound was near an edge.
-  function region(y: number) {
-    if (!model.bed || inside || drag || sewing.pending()) return;
-    controls.target.set(0, y, 0.23);
-    camera.position.copy(controls.target).add(new Vector3(0.32, -0.32, 3.35 / Math.min(1, camera.aspect)));
+  function region(y: number, x = 0, height = 1.85, back = false) {
+    if (!isBody(s) || inside || drag || sewing.pending()) return;
+    controls.target.set(x, y, 0);
+    const distance = height / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect)) + 0.54;
+    camera.position.copy(controls.target).add(new Vector3(0, 0, back ? -distance : distance));
     controls.update();
     draw();
   }
+  // Zoom from the original incision direction, below the tool strip.
   function focusWound() {
     if (inside || drag || sewing.pending()) return;
     const available = slots()
@@ -590,10 +581,6 @@ export function labEngine(
         return;
       }
       if (!part.windows) return;
-      if (model.bed && model.bed.getObjectByName("drape")?.visible && h.point.y > -0.96 && h.point.y < 0.46) {
-        notice("Região coberta pelo campo. Use Ver órgãos para estudar o interior.");
-        return;
-      }
       if (grip) {
         if (!clamp.begin(part.mesh, h, restPoint(part, h), e.clientX, e.clientY)) {
           notice("Segure o tecido junto à borda da incisão.");
@@ -754,7 +741,7 @@ export function labEngine(
               ...items
                 .filter(
                   (p) =>
-                    model.bed && (p.id < 3 || p.mesh.userData.bone) && p.id < stroke!.part && p.mesh.visible,
+                    isBody(s) && (p.id < 3 || p.mesh.userData.bone) && p.id < stroke!.part && p.mesh.visible,
                 )
                 .map((p) => p.mesh),
             ]

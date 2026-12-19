@@ -2,7 +2,7 @@ import type { Pin } from "./labLabels";
 import type { NeedleStage } from "./labNeedle";
 import { useEffect, useRef, useState } from "react";
 import {
-  BedDouble,
+  PersonStanding,
   ArrowLeft,
   Atom as AtomIcon,
   ChevronDown,
@@ -31,7 +31,8 @@ import {
   X,
 } from "lucide-react";
 import {
-  isBed,
+  isBody,
+  bodyRegions,
   isRegion,
   collections,
   elements,
@@ -50,7 +51,7 @@ import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
 import "./lab.css";
 
-const icons = [HeartPulse, Microscope, AtomIcon, BedDouble, Layers];
+const icons = [HeartPulse, Microscope, AtomIcon, PersonStanding, Layers];
 function defaults(s: Specimen): Settings {
   return {
     selected: null,
@@ -384,7 +385,7 @@ export function LabViewer({
         </div>
         <div className="fl-catalog">
           <p>{description}</p>
-          {isBed(s) && ready && (
+          {isBody(s) && ready && (
             <div className="fl-steps">
               {(
                 [
@@ -428,25 +429,34 @@ export function LabViewer({
                   {title}
                 </button>
               ))}
-              {(
-                [
-                  ["Cabeça", 2.85],
-                  ["Tórax", 1.75],
-                  ["Abdome", 0.94],
-                  ["Pernas", -1.88],
-                ] as const
-              ).map(([label, y]) => (
-                <button
-                  key={label}
-                  onClick={() => {
-                    leave();
-                    engine.current?.region(y);
-                    setOpen(false);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              <select aria-label="Enquadrar região do corpo" className="fl-region" value="" disabled={gesture.pending}
+                onChange={(event) => {
+                  leave();
+                  const region = bodyRegions[Number(event.target.value)];
+                  if (region) {
+                    const [, y, x, height, view] = region;
+                    // Limbs have no separate deep meshes in the full-body collection.
+                    if (view === "surface" && hidden(0)) {
+                      setPractice(undefined);
+                      const preserve = opt.hidden.filter((id) => id >= 3 && !bones.includes(id));
+                      patch({
+                        solo: false,
+                        selected: null,
+                        hidden: preserve.length === parts.length - 3 - bones.length ? [] : preserve,
+                        aid: "none",
+                        threadPart: undefined,
+                        cut: 0,
+                        spread: 0,
+                      });
+                    }
+                    engine.current?.region(y, x, height, view === "posterior");
+                  } else engine.current?.focus();
+                  setOpen(false);
+                }}>
+                <option value="" disabled>Explorar por região</option>
+                <option value="-1">Corpo inteiro</option>
+                {bodyRegions.map(([name], i) => <option key={name} value={i}>{name}</option>)}
+              </select>
             </div>
           )}
           <div className="fl-label">
@@ -630,7 +640,7 @@ export function LabViewer({
           <>
             {bedside?.inline && (
               <div className="bed-overlay">
-                <button onClick={() => engine.current?.focus()} aria-label="Enquadrar maca">
+                <button onClick={() => engine.current?.focus()} aria-label="Enquadrar corpo">
                   <Focus />
                 </button>
                 <button onClick={() => patch({ playing: !opt.playing })}>
@@ -681,7 +691,7 @@ export function LabViewer({
                   )}
                 </>
               )}
-              {!inside && (group === collections[0] || isBed(s)) && (
+              {!inside && (group === collections[0] || isBody(s)) && (
                 <button
                   aria-pressed={tools}
                   onClick={() => {

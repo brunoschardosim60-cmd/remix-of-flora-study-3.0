@@ -30,12 +30,12 @@ export const specimens = {
     "Costelas, cartilagens costais, esterno e vértebras torácicas.",
   ],
   male: [
-    "Homem na maca",
+    "Homem em pé",
     "male",
     "Manequim de treino · Planos ilustrativos no tronco. Ossos mostra a caixa torácica.",
   ],
   female: [
-    "Mulher na maca",
+    "Mulher em pé",
     "female",
     "Manequim de treino · Ossos mostra a caixa torácica. Base compartilhada, sem anatomia reprodutiva específica.",
   ],
@@ -80,7 +80,7 @@ export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Órgãos", items: ["heart", "lung", "brain", "liver", "left", "right"] },
   { title: "Bactérias", items: ["bacillus", "coccus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
-  { title: "Maca", items: ["male", "female"] },
+  { title: "Corpo", items: ["male", "female"] },
   { title: "Regiões", items: ["skull", "face", "hand", "foot", "spine", "chest"] },
 ];
 export const sectionAxes = ["Frontal", "Lateral", "Horizontal"];
@@ -90,12 +90,12 @@ export const isBacterium = (s: Specimen) => s === "bacillus" || s === "coccus";
 export function validSpecimen(key: string | null): key is Specimen {
   return !!key && Object.prototype.hasOwnProperty.call(specimens, key);
 }
-export const isBed = (s: Specimen) => s === "male" || s === "female";
+export const isBody = (s: Specimen) => s === "male" || s === "female";
 export const isRegion = (s: Specimen) => ["musculoskeletal", "surface"].includes(specimens[s][1]);
 export const sourceFor = (s: Specimen) =>
   isRegion(s)
     ? ["Z-Anatomy · CC BY-SA ↗", "/medicine/models/ATTRIBUTION.md"]
-    : isBed(s)
+    : isBody(s)
       ? ["BodyParts3D · DBCLS e Z-Anatomy ↗", "/medicine/models/ATTRIBUTION.md"]
       : isMolecule(s)
         ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
@@ -153,3 +153,20 @@ export function groupAtoms(atoms: Atom[]) {
   }
   return groups;
 }
+
+export const bodyRegions: [string, number, number, number, ("posterior" | "surface")?][] = [
+  // Label, vertical center, lateral center, framing height, optional view mode.
+  ["Cabeça e pescoço", 2.84, 0, 1.58],
+  ["Tórax", 1.75, 0, 1.95],
+  ["Abdome", 0.91, 0, 1.78],
+  ["Costas", 1.41, 0, 2.62, "posterior"],
+  ["Pelve", 0, 0, 1.92, "surface"],
+  ["Braço direito", 1.14, -0.93, 2.6, "surface"],
+  ["Braço esquerdo", 1.14, 0.93, 2.6, "surface"],
+  ["Mão direita", -0.35, -1.1, 1.48, "surface"],
+  ["Mão esquerda", -0.35, 1.1, 1.48, "surface"],
+  ["Coxas", -0.88, 0, 1.95, "surface"],
+  ["Joelhos", -1.82, 0, 1.46, "surface"],
+  ["Pernas", -2.35, 0, 2.27, "surface"],
+  ["Pés", -3.23, 0, 1.52, "surface"],
+];

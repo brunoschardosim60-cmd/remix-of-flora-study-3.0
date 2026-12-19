@@ -188,3 +188,7 @@ Validação em navegador com plano, retomada de simulado, repetição de estaç�
 - Patologia → Investigar cinco casos. Reutiliza a iconografia licenciada do acervo com ampliação de até 5×, pistas, comparação de hipóteses e reconstrução da evolução. A revisão repete casos com erro em qualquer uma das duas etapas.
 - Desenvolvimento → Explorar neurulação em 3D. Modelo esquemático do tronco, com cinco estruturas selecionáveis, controle da dobra e treino de identificação. Não representa a cronologia espacial dos neuroporos nem a migração da crista neural.
 - Recursos didáticos sujeitos a revisão docente. Sem dados de pacientes, serviços adicionais ou alteração de autenticação.
+
+## Corpo em pé
+
+O laboratório abre no manequim masculino, com troca para o feminino. A consulta usa a mesma apresentação em pé. O menu de regiões enquadra 13 áreas e permite voltar ao corpo inteiro. A navegação mantém as incisões. A pele volta a ficar visível nas regiões sem malhas profundas próprias. Os planos de treino são ilustrativos no tronco e os ossos correspondem à caixa torácica.

@@ -983,3 +983,5 @@
 .fl-labels button b{color:#f8dfab;font-size:10px}
 .fl-lab .fl-labels button:hover{border-color:#f8dfab;background:#214344}
 @media(max-width:620px){.fl-lab .fl-labels button{font-size:10px;padding:5px;max-width:26%;overflow-wrap:anywhere}.fl-lab .fl-labels button[aria-expanded=true] b{display:none}.fl-lab .fl-labels button:nth-child(n){max-height:78px;overflow:auto}.fl-stage .fl-view{flex-wrap:wrap;max-width:96%}.fl-lab .fl-labels button[style*="right"]{right:14%!important}}
+
+.fl-lab select.fl-region {width:100%;padding:9px 10px;border-radius:9px;color:var(--mint);background:#183537;border:1px solid #88eacc44;cursor:pointer}

@@ -1,11 +1,11 @@
-import { isBed } from "./labData";
+import { isBody } from "./labData";
 import { prepareBedMotion } from "./labBed";
 import { BufferAttribute, MathUtils, Vector3 } from "three";
 import type { LabGroup, LabPart } from "./labModels";
 import type { Specimen } from "./labData";
 
 const ease = (t: number, a: number, b: number) => MathUtils.smoothstep(t, a, b);
-export const beats = (s: Specimen) => s === "heart" || s === "lung" || isBed(s);
+export const beats = (s: Specimen) => s === "heart" || s === "lung" || isBody(s);
 
 // Normalized teaching timeline. No patient data or measured pressure/volume curve.
 export function phaseAt(t: number) {
@@ -56,7 +56,7 @@ export function heartShift(point: Vector3, t: number) {
 
 // Build displacements once. The GPU and Three's raycaster use the same interpolated positions.
 export function prepareMotion(model: LabGroup, s: Specimen) {
-  if (isBed(s)) {
+  if (isBody(s)) {
     model.items.forEach(prepareBedMotion);
     return;
   }
@@ -147,7 +147,7 @@ export function prepareMotion(model: LabGroup, s: Specimen) {
 export function pose(part: LabPart, s: Specimen, state: ReturnType<typeof phaseAt>, retraction: number) {
   const morph = part.mesh.morphTargetInfluences;
   if (!morph?.length) return;
-  if (s === "lung" || isBed(s)) morph[0] = state.breath;
+  if (s === "lung" || isBody(s)) morph[0] = state.breath;
   if (s === "heart") {
     morph[0] = state.atrial;
     morph[1] = state.ventricular;
