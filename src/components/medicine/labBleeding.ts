@@ -1,3 +1,4 @@
+import { volumeZone } from "./labVolume";
 import { stitches } from "./labStitches";
 import { channel, suctionAt, type Suction } from "./labRunoff";
 import { biologicalMaterial } from "./labTissue";
@@ -255,23 +256,27 @@ export function bleeding() {
       for (const [slot, [i, j]] of edges.entries()) {
         vertex(i, a);
         vertex(j, b);
+        const volume =
+          mesh.userData.thickness &&
+          (part.id !== 0 || volumeZone(tmp.fromBufferAttribute(mesh.geometry.attributes.position, i)));
         if (masked(i) || masked(j) || detached(i, j, a, b)) {
           for (let k = 0; k < 6; k++) wallPoints.setXYZ(slot * 6 + k, 0, 0, 0);
           continue;
         }
 
         const seal = (ties.atVertex(i) + ties.atVertex(j)) * 0.5;
-        for (let n = 0; n < 2; n++) {
-          const v = n ? b : a,
-            idx = n ? j : i;
-          const at = slot * 6 + n;
-          const thickness = (0.047 + 0.004 * Math.sin(idx)) * (1 - 0.94 * ties.atVertex(idx));
-          wallPoints.setXYZ(at, v.x, v.y, v.z);
-          tmp.copy(v).addScaledVector(depth, thickness * 0.2);
-          wallPoints.setXYZ(at + 2, tmp.x, tmp.y, tmp.z);
-          tmp.copy(v).addScaledVector(depth, thickness);
-          wallPoints.setXYZ(at + 4, tmp.x, tmp.y, tmp.z);
-        }
+        if (!volume)
+          for (let n = 0; n < 2; n++) {
+            const v = n ? b : a,
+              idx = n ? j : i;
+            const at = slot * 6 + n;
+            const thickness = (0.047 + 0.004 * Math.sin(idx)) * (1 - 0.94 * ties.atVertex(idx));
+            wallPoints.setXYZ(at, v.x, v.y, v.z);
+            tmp.copy(v).addScaledVector(depth, thickness * 0.2);
+            wallPoints.setXYZ(at + 2, tmp.x, tmp.y, tmp.z);
+            tmp.copy(v).addScaledVector(depth, thickness);
+            wallPoints.setXYZ(at + 4, tmp.x, tmp.y, tmp.z);
+          }
         const vacuum = suctionAt(tmp.lerpVectors(a, b, 0.5), mesh.position, nozzle);
         const last = fill[slot];
         const fed = Math.min(1, last + dt * strength * (1 - seal) * 1.8);

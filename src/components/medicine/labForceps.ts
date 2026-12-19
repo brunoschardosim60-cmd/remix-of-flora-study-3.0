@@ -235,5 +235,14 @@ export function forceps(camera: PerspectiveCamera, canvas: HTMLCanvasElement) {
     );
     return moving || closing < 1;
   }
-  return { root: tool.root, begin, move, release, tick, clear, dispose: tool.dispose };
+  return {
+    holds: (mesh: Mesh) => grab?.mesh === mesh,
+    root: tool.root,
+    begin,
+    move,
+    release,
+    tick,
+    clear,
+    dispose: tool.dispose,
+  };
 }

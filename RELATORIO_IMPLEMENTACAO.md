@@ -157,3 +157,11 @@ Na consulta da maca, o teste em navegador abriu incisões na superfície e no su
 Em Patologia, a opção Comparar em 3D abre pares de esquemas de pulmão, coração, fígado, rim e circulação cerebral. Arrastar, aproximar e restaurar a vista afeta ambos os lados. Um toque identifica a estrutura. Pulmão, coração e circulação cerebral permitem pausar e percorrer o movimento. As pranchas com fontes e os modelos anatômicos de referência permanecem separados destes esquemas sem escala clínica.
 
 Validação desta etapa concluída com 327 testes em 58 arquivos, checagem de tipos e build. No navegador, os cinco pares responderam à identificação por clique. A comparação cerebral também foi conferida em largura simulada de 390 px.
+
+## Cirurgia no tronco e atlas regional
+
+Na maca, escolha Tórax e Bisturi. Após a primeira incisão, selecione Pinça, ative Manter tração e arraste uma borda. Ao voltar a Bisturi, a camada afastada permanece presa e o corte pode ser iniciado no tecido exposto. Soltar desfaz a tração. A espessura ilustrativa dos três planos anteriores varia com a deformação local. A malha da cabeça recebeu subdivisão e suavização.
+
+No atlas, Órgãos abre o atalho Regiões com setas e nomes. Os seis modelos regionais usam as malhas já licenciadas do Z-Anatomy. D e E indicam os lados do modelo. Setas liga e desliga as indicações e Ocultar nomes permite testar a memória. Toque nos números para revelar respostas. As peças visíveis mudam com a rotação, o corte e o isolamento.
+
+A suíte passou em 331 testes, inclusive verificações de espessura em cortes cruzados, subdivisão da cabeça, identificadores visíveis e seleção dos modelos. A verificação no Chromium incluiu as seis regiões, a alternância individual de nomes, rotação, a vista móvel simulada e os nomes cardíacos. A simulação é didática e carece de validação biomecânica e clínica.

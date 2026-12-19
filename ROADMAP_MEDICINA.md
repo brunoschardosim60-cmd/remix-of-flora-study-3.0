@@ -46,3 +46,9 @@ Os manequins compartilham uma malha BodyParts3D com proporções visuais diferen
 ## Sutura por camada e patologia comparada
 
 A seleção de camada em Pontos separa os alvos, a contagem e a ação de desfazer. A comparação sincronizada de cinco mecanismos em 3D complementa as pranchas. Ainda faltam modelos de órgãos doentes derivados de segmentos anatômicos validados e a revisão dos esquemas por especialistas.
+
+## Profundidade local e modelos regionais
+
+O tronco anterior tem espessura deformável no entorno da incisão na pele, no subcutâneo e no plano muscular. A pinça pode manter uma borda afastada durante o corte de outro plano exposto. A aproximação por prismas locais tem limites de deformação, sem propriedades biomecânicas medidas. Os órgãos isolados continuam usando a incisão superficial. Permanecem em aberto as colisões entre tecidos, a simulação volumétrica integral e modelos independentes para a anatomia feminina na maca.
+
+Regiões disponibiliza peças separadas para crânio, superfície da cabeça, mão direita, pé direito, coluna e caixa torácica. As setas acompanham a vista. Ocultar nomes permite revisar por identificação individual. A superfície da cabeça é segmentada, sem textura fotográfica.

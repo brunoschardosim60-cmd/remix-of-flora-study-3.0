@@ -1,3 +1,5 @@
+import { labelPass, type Pin } from "./labLabels";
+import { tissueVolume } from "./labVolume";
 import { scalpel } from "./labScalpel";
 import { needle, type NeedleStage } from "./labNeedle";
 import { aspirator } from "./labNozzle";
@@ -31,6 +33,7 @@ import type { Atom, Specimen } from "./labData";
 export type Settings = {
   selected: number | null;
   hidden: number[];
+  labels?: boolean;
   threadPart?: number;
   solo: boolean;
   cut: number;
@@ -75,6 +78,7 @@ export function labEngine(
   tally: (done: number, total: number) => void,
   overlay: HTMLDivElement,
   report: (stage: NeedleStage, pct: number, pending: boolean) => void,
+  onPins: (pins: Pin[]) => void,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -105,6 +109,19 @@ export function labEngine(
     filled = true,
     intensity = 1;
   const { items, bounds } = model;
+  let labels: ReturnType<typeof labelPass> | undefined,
+    showLabels = false,
+    labelPart: number | null = null;
+  let labelTimer = 0;
+  function markLabels() {
+    if (!showLabels || labelTimer) return;
+    labelTimer = window.setTimeout(() => {
+      labelTimer = 0;
+      if (!showLabels) return;
+      labels ??= labelPass(items, renderer, camera);
+      onPins(labels.read(labelPart));
+    }, 125);
+  }
   const middle = bounds.getCenter(new Vector3()),
     extent = bounds.getSize(new Vector3());
   const origin = new Vector3(),
@@ -196,11 +213,14 @@ export function labEngine(
     const wounds = history.filter((h) => h.wound);
     countChange(history.length, wounds.length, [...new Set(wounds.map((h) => h.id).reverse())]);
   }
+  const volumes = new Map<number, ReturnType<typeof tissueVolume>>();
   function geometry(id: number, next: BufferGeometry) {
     const mesh = items[id].mesh;
+    volumes.get(id)?.dispose();
     mesh.geometry = next;
     mesh.morphTargetInfluences = undefined;
     mesh.updateMorphTargets();
+    volumes.set(id, tissueVolume(mesh, items[id].windows));
     const m = mesh.material as MeshStandardMaterial;
     m.vertexColors = !!next.attributes.color;
     m.needsUpdate = true;
@@ -291,7 +311,9 @@ export function labEngine(
       camera.updateMatrixWorld();
       sewing.draw(slots());
     }
+    for (const volume of volumes.values()) volume?.update();
     renderer.render(scene, camera);
+    markLabels();
     if ((playing && !stroke) || animating) draw();
   }
   function seek(t: number) {
@@ -316,11 +338,13 @@ export function labEngine(
       targetPart = target;
       record();
     }
+    showLabels = !!opt.labels;
+    labelPart = opt.selected;
     source = opt.source / 100;
     if (aid !== "suction") nozzle.stop();
     radius = opt.radius;
     blade = opt.blade;
-    if (!blade || (!opt.grip && aid === "none")) clamp.clear();
+    if (!blade || (!opt.grip && aid === "none" && !opt.keep)) clamp.clear();
     else if (grip && !opt.grip) clamp.release(opt.keep);
     if (keep && !opt.keep) clamp.release();
     grip = opt.grip;
@@ -574,6 +598,10 @@ export function labEngine(
         }
         draw();
       } else {
+        if (clamp.holds(part.mesh)) {
+          notice("Solte a pinça para cortar este tecido ou toque na camada exposta.");
+          return;
+        }
         knife.place(h.point);
         const reference = new Mesh(part.mesh.geometry, part.mesh.material);
         reference.matrixWorld.copy(part.mesh.matrixWorld);
@@ -639,7 +667,7 @@ export function labEngine(
       geometry(stroke.part, stroke.reference.geometry);
     }
     stroke = undefined;
-    clamp.release();
+    clamp.release(keep && !grip);
     drag = undefined;
     lastTime = 0;
     draw();
@@ -648,7 +676,7 @@ export function labEngine(
     if (!stroke || stroke.ended) return;
     const hit = hitAt(e, stroke.part);
     const { points } = stroke;
-    if (!hit) {
+    if (!hit || hit.object !== stroke.reference) {
       knife.root.visible = false;
       notice("A lâmina saiu da superfície. Solte e retome na próxima borda.");
       stroke.ended = true;
@@ -716,7 +744,13 @@ export function labEngine(
     return ray
       .intersectObjects(
         stroke && id === stroke.part
-          ? [stroke.reference]
+          ? [
+              stroke.reference,
+              // A deep stroke stops when it leaves the exposed field.
+              ...items
+                .filter((p) => model.bed && p.id < 3 && p.id < stroke!.part && p.mesh.visible)
+                .map((p) => p.mesh),
+            ]
           : items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
         false,
       )
@@ -861,6 +895,8 @@ export function labEngine(
     focus,
     dispose() {
       events.abort();
+      window.clearTimeout(labelTimer);
+      labels?.dispose();
       resizer.disconnect();
       controls.removeEventListener("change", draw);
       controls.dispose();
@@ -879,6 +915,7 @@ export function labEngine(
         h.before?.dispose();
         h.wound?.dispose();
       });
+      for (const volume of volumes.values()) volume?.dispose();
       disposeModel(model);
       renderer.dispose();
     },

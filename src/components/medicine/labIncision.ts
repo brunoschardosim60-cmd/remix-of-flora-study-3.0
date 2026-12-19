@@ -18,7 +18,10 @@ export function restPoint(part: LabPart, hit: Intersection) {
   const p = new Vector3(),
     v = new Vector3();
   for (const k of ["a", "b", "c"] as const) {
-    p.addScaledVector(v.fromBufferAttribute(pos, face[k]), barycoord[k === "a" ? "x" : k === "b" ? "y" : "z"]);
+    p.addScaledVector(
+      v.fromBufferAttribute(pos, face[k]),
+      barycoord[k === "a" ? "x" : k === "b" ? "y" : "z"],
+    );
   }
   return p;
 }
@@ -122,7 +125,8 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     const f = field(point);
     f.delta.multiplyScalar(damp(budget[i]));
     fields.set(i, f);
-    const margin = (1 - MathUtils.smoothstep(Math.abs(f.sign), 0, 0.063)) * Math.min(1, f.delta.length() / 0.06);
+    const margin =
+      (1 - MathUtils.smoothstep(Math.abs(f.sign), 0, 0.063)) * Math.min(1, f.delta.length() / 0.06);
     shade[i * 3 + 1] *= 1 - 0.38 * margin;
     shade[i * 3 + 2] *= 1 - 0.32 * margin;
     const s = f.sign < 0 ? -1 : 1;
@@ -185,7 +189,9 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
           u = fields.get(n)!,
           v = fields.get(m)!;
         const d = point.fromBufferAttribute(position, n).distanceTo(temp.fromBufferAttribute(position, m));
-        return Math.abs(u.sign - v.sign) > d * 1.75 + 0.003 || Math.abs(u.station - v.station) > d * 3 + 0.025;
+        return (
+          Math.abs(u.sign - v.sign) > d * 1.75 + 0.003 || Math.abs(u.station - v.station) > d * 3 + 0.025
+        );
       })
     ) {
       indices.push(a, b, c);
@@ -216,8 +222,11 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   next.setAttribute("normal", new Float32BufferAttribute(norm, 3));
   next.setAttribute("color", new Float32BufferAttribute(shade, 3));
   next.morphTargetsRelative = true;
-  next.morphAttributes.position = [...targets, pull].map((arr) => new BufferAttribute(new Float32Array(arr), 3));
+  next.morphAttributes.position = [...targets, pull].map(
+    (arr) => new BufferAttribute(new Float32Array(arr), 3),
+  );
   next.setAttribute("seamShift", new BufferAttribute(new Float32Array(pos.length), 3));
+  next.userData.baseCount = g.userData.baseCount ?? position.count;
   next.userData.cut = { nodes, pairs, length, parents };
   next.userData.budget = budget;
   next.userData.severed = severed;

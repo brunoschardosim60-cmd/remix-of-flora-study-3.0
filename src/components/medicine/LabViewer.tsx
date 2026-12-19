@@ -1,3 +1,4 @@
+import type { Pin } from "./labLabels";
 import type { NeedleStage } from "./labNeedle";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 import {
   isBed,
+  isRegion,
   collections,
   elements,
   specimens,
@@ -48,7 +50,7 @@ import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
 import "./lab.css";
 
-const icons = [HeartPulse, Microscope, AtomIcon, BedDouble];
+const icons = [HeartPulse, Microscope, AtomIcon, BedDouble, Layers];
 function defaults(s: Specimen): Settings {
   return {
     selected: null,
@@ -103,6 +105,9 @@ export function LabViewer({
   const canvas = useRef<HTMLCanvasElement>(null),
     lab = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof labEngine> | null>(null);
+  const [pins, setPins] = useState<Pin[]>([]);
+  const [names, setNames] = useState<"off" | "all" | "quiz">(isRegion(s) ? "all" : "off");
+  const [exceptions, setExceptions] = useState<number[]>([]);
   const [parts, setParts] = useState<PartInfo[]>([]);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -156,6 +161,9 @@ export function LabViewer({
     setOpen(false);
     patch({ selected: null, flow: false });
   }
+  const showLabels =
+    names !== "off" && !inside && !tools && !practice && !opt.flow && !cuts && !bedside?.inline;
+  const hideKey = showLabels && names === "quiz";
   const target = practice?.targets[practice.attempts.length];
   function select(id: number | null, atom?: Atom) {
     setAtom(atom);
@@ -235,6 +243,7 @@ export function LabViewer({
               if (stage === "knot" || (stage === "pull" && pct > 0))
                 setOpt((old) => (old.keep ? { ...old, keep: false } : old));
             },
+            setPins,
           );
           setParts(model.items.map(({ name, id, raw, color }) => ({ name, id, raw, color })));
         } catch {
@@ -266,8 +275,8 @@ export function LabViewer({
     return () => cancelAnimationFrame(frame);
   }, [bedside?.inline, ready, s]);
   useEffect(() => {
-    engine.current?.update(opt);
-  }, [opt, parts]);
+    engine.current?.update({ ...opt, labels: showLabels });
+  }, [opt, parts, showLabels]);
   function leave() {
     engine.current?.exit();
     setInside(false);
@@ -396,6 +405,7 @@ export function LabViewer({
                       solo: false,
                       aid: "none",
                       threadPart: undefined,
+                      keep: false,
                       selected: null,
                       cut: 0,
                       spread: 0,
@@ -471,12 +481,14 @@ export function LabViewer({
           <div className="fl-list">
             {matches.map((p) => (
               <div key={p.id} data-active={opt.selected === p.id} data-hidden={hidden(p.id)}>
-                <button onClick={() => select(p.id)} title={p.raw}>
+                <button onClick={() => select(p.id)} title={hideKey ? undefined : p.raw}>
                   <i style={{ background: p.color }} />
-                  {p.name}
+                  {hideKey && !exceptions.includes(p.id) ? "Estrutura " + (p.id + 1) : p.name}
                 </button>
                 <button
-                  aria-label={(hidden(p.id) ? "Mostrar " : "Ocultar ") + p.name}
+                  aria-label={
+                    (hidden(p.id) ? "Mostrar " : "Ocultar ") + (hideKey ? "estrutura " + (p.id + 1) : p.name)
+                  }
                   disabled={!hidden(p.id) && (opt.solo || opt.hidden.length === parts.length - 1)}
                   onClick={() => toggle(p.id)}
                 >
@@ -515,6 +527,50 @@ export function LabViewer({
           aria-label={"Modelo 3D de " + label}
         />
 
+        {showLabels && (
+          <div className="fl-labels">
+            <svg width="100%" height="100%" aria-hidden="true">
+              <defs>
+                <marker id="fl-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+                  <path d="M0 0 L6 3 L0 6 Z" fill="#f8dfab" />
+                </marker>
+              </defs>
+              {pins.map((p) => (
+                <line
+                  key={p.id}
+                  x1={p.left ? "3.5%" : p.narrow ? "83%" : "90%"}
+                  x2={p.x * 100 + "%"}
+                  y1={p.row * 100 + "%"}
+                  y2={p.y * 100 + "%"}
+                  stroke="#f8dfab"
+                  strokeWidth="1.5"
+                  markerEnd="url(#fl-arrow)"
+                />
+              ))}
+            </svg>
+            {pins.map((p) => {
+              const shown = (names === "all") !== exceptions.includes(p.id);
+              return (
+                <button
+                  key={p.id}
+                  style={{ top: p.row * 100 + "%", ...(p.left ? { left: "1.5%" } : { right: "8%" }) }}
+                  aria-expanded={shown}
+                  aria-label={
+                    shown ? "Ocultar nome de " + parts[p.id]?.name : "Revelar estrutura " + (p.id + 1)
+                  }
+                  onClick={() =>
+                    setExceptions((old) =>
+                      old.includes(p.id) ? old.filter((i) => i !== p.id) : [...old, p.id],
+                    )
+                  }
+                >
+                  <b>{String(p.id + 1).padStart(2, "0")}</b>
+                  {shown ? parts[p.id]?.name : "?"}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {practice && (
           <div className="fl-challenge" role="status">
             {target ? (
@@ -590,6 +646,33 @@ export function LabViewer({
                 {inside ? <ArrowLeft /> : <DoorOpen />}
                 {inside ? "Sair do interior" : "Entrar no modelo"}
               </button>
+              {!inside && !tools && !practice && !opt.flow && !cuts && !isMolecule(s) && !isBacterium(s) && (
+                <>
+                  <button
+                    aria-pressed={names !== "off"}
+                    onClick={() => {
+                      setExceptions([]);
+                      setNames(names === "off" ? "all" : "off");
+                    }}
+                  >
+                    Setas
+                  </button>
+                  {names !== "off" && (
+                    <button
+                      onClick={() => {
+                        if (names === "all") {
+                          setQuery("");
+                          if (!opt.solo) select(null);
+                        }
+                        setNames(names === "all" ? "quiz" : "all");
+                        setExceptions([]);
+                      }}
+                    >
+                      {names === "all" ? "Ocultar nomes" : "Mostrar nomes"}
+                    </button>
+                  )}
+                </>
+              )}
               {!inside && (group === collections[0] || isBed(s)) && (
                 <button
                   aria-pressed={tools}
@@ -608,7 +691,7 @@ export function LabViewer({
                   aria-pressed={opt.grip}
                   onClick={() => {
                     setNotice("");
-                    patch({ grip: !opt.grip, keep: !opt.grip && opt.keep, aid: "none" });
+                    patch({ grip: !opt.grip, keep: opt.keep, aid: "none" });
                   }}
                 >
                   {opt.grip ? "Bisturi" : "Pinça"}
@@ -786,14 +869,14 @@ export function LabViewer({
                     aria-label={opt.blade ? "Usar janela circular" : "Voltar ao bisturi"}
                     onClick={() => {
                       setNotice("");
-                      patch({ blade: !opt.blade, grip: false, radius: opt.blade ? 18 : 0 });
+                      patch({ blade: !opt.blade, grip: false, keep: false, radius: opt.blade ? 18 : 0 });
                     }}
                   >
                     {opt.blade ? <CircleDashed /> : <Scissors />}
                     {opt.blade ? "Janela" : "Bisturi"}
                   </button>
                 )}
-                {(opt.grip || (extra && opt.keep)) && (
+                {(opt.grip || opt.keep) && (
                   <button aria-pressed={opt.keep} onClick={() => patch({ keep: !opt.keep })}>
                     {opt.keep ? "Soltar" : "Manter tração"}
                   </button>
@@ -955,11 +1038,15 @@ export function LabViewer({
                       ? "Limite de aberturas atingido. Desfaça uma para continuar."
                       : notice ||
                         (opt.blade
-                          ? "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
+                          ? opt.keep
+                            ? "Corte a camada exposta ou toque em Soltar para retirar a pinça"
+                            : "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
                           : "Toque na camada para abrir uma janela · Arraste para girar")
                 : inside
                   ? "Arraste para olhar · WASD ou roda para mover · A câmera atravessa superfícies"
-                  : "Arraste para girar · Roda ou pinça para ampliar · Toque para identificar"}
+                  : hideKey
+                    ? "Toque nos números para revelar ou esconder cada nome"
+                    : "Arraste para girar · Roda ou pinça para ampliar · Toque para identificar"}
             </div>
           </>
         )}

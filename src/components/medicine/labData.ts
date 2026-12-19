@@ -1,4 +1,34 @@
 export const specimens = {
+  skull: [
+    "Crânio",
+    "musculoskeletal",
+    "Ossos, dentes e cartilagens nasais. Gire a peça para examinar a base e as órbitas.",
+  ],
+  face: [
+    "Cabeça · superfície",
+    "surface",
+    "Regiões da cabeça e da orelha. As cores distinguem áreas da superfície.",
+  ],
+  hand: [
+    "Mão direita",
+    "musculoskeletal",
+    "Carpo, metacarpo e falanges. Selecione uma peça para estudar seus contornos.",
+  ],
+  foot: [
+    "Pé direito",
+    "musculoskeletal",
+    "Tarso, metatarso e falanges. Gire a peça para examinar a face plantar.",
+  ],
+  spine: [
+    "Coluna vertebral",
+    "musculoskeletal",
+    "Vértebras, sacro e cóccix. Use a separação para explorar peças adjacentes.",
+  ],
+  chest: [
+    "Caixa torácica",
+    "musculoskeletal",
+    "Costelas, cartilagens costais, esterno e vértebras torácicas.",
+  ],
   male: [
     "Homem na maca",
     "male",
@@ -51,6 +81,7 @@ export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Bactérias", items: ["bacillus", "coccus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
   { title: "Maca", items: ["male", "female"] },
+  { title: "Regiões", items: ["skull", "face", "hand", "foot", "spine", "chest"] },
 ];
 export const sectionAxes = ["Frontal", "Lateral", "Horizontal"];
 export type PartInfo = { name: string; raw: string; color: string; id: number };
@@ -60,17 +91,20 @@ export function validSpecimen(key: string | null): key is Specimen {
   return !!key && Object.prototype.hasOwnProperty.call(specimens, key);
 }
 export const isBed = (s: Specimen) => s === "male" || s === "female";
+export const isRegion = (s: Specimen) => ["musculoskeletal", "surface"].includes(specimens[s][1]);
 export const sourceFor = (s: Specimen) =>
-  isBed(s)
-    ? ["BodyParts3D · DBCLS ↗", "/medicine/models/ATTRIBUTION.md"]
-    : isMolecule(s)
-      ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
-      : isBacterium(s)
-        ? [
-            "OpenStax · 3.3 ↗",
-            "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
-          ]
-        : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
+  isRegion(s)
+    ? ["Z-Anatomy · CC BY-SA ↗", "/medicine/models/ATTRIBUTION.md"]
+    : isBed(s)
+      ? ["BodyParts3D · DBCLS ↗", "/medicine/models/ATTRIBUTION.md"]
+      : isMolecule(s)
+        ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
+        : isBacterium(s)
+          ? [
+              "OpenStax · 3.3 ↗",
+              "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
+            ]
+          : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
 
 export const elements: Record<string, string> = {
   C: "Carbono",

@@ -1,3 +1,5 @@
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { regionalName } from "./labRegions";
 import { bedside } from "./labBed";
 import {
   Box3,
@@ -23,6 +25,7 @@ import {
   parseAtoms,
   groupAtoms,
   specimens,
+  isRegion,
   isMolecule,
   isBacterium,
   type Specimen,
@@ -116,9 +119,36 @@ function organAppearance(s: Specimen, name: string, i: number): [string, Finish]
 }
 
 async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
-  const response = await fetch("/medicine/models/nih-hra-" + specimens[s][1] + "-v1.glb", { signal });
+  const response = await fetch(
+    isRegion(s)
+      ? "/medicine/models/zanatomy-" + specimens[s][1] + "-hd-v2.glb"
+      : "/medicine/models/nih-hra-" + specimens[s][1] + "-v1.glb",
+    { signal },
+  );
   if (!response.ok) throw new Error("GLB indisponível");
-  const { scene } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), "");
+  const draco = new DRACOLoader().setDecoderPath("/medicine/models/draco/");
+  const { scene } = await new GLTFLoader()
+    .setDRACOLoader(draco)
+    .parseAsync(await response.arrayBuffer(), "")
+    .finally(() => draco.dispose());
+  if (isRegion(s)) {
+    const omit: Mesh[] = [];
+    scene.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const name = regionalName(s, o.userData.anatomyName ?? "", o.userData.anatomyType);
+      if (!name) {
+        omit.push(o);
+        return;
+      }
+      o.name = o.userData.anatomyName;
+      o.userData.regionTitle = name;
+    });
+    for (const o of omit) {
+      o.removeFromParent();
+      o.geometry.dispose();
+      for (const mat of [o.material].flat()) mat.dispose();
+    }
+  }
   scene.updateMatrixWorld(true);
   const bounds = new Box3().setFromObject(scene);
   const scale = 2 / Math.max(...bounds.getSize(new Vector3()).toArray());
@@ -132,9 +162,26 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
     const geometry = obj.geometry.clone().applyMatrix4(norm.clone().multiply(obj.matrixWorld));
     obj.geometry.dispose();
     obj.material.dispose();
-    const [color, finish] = organAppearance(s, obj.name, idx);
-    const title = heartAnatomyForMeshName(obj.name)?.name ?? translate(obj.name, "organs", idx);
-    const windows = cuttingSurface();
+    const [color, finish]: [string, Finish] = isRegion(s)
+      ? s === "face"
+        ? [
+            /lip|mouth|oral/i.test(obj.name)
+              ? "#ae5b57"
+              : /eyebrow/i.test(obj.name)
+                ? "#694639"
+                : ["#d59979", "#d9a184", "#cd9074", "#dba68b"][obj.name.charCodeAt(0) % 4],
+            "skin",
+          ]
+        : [
+            /cartilage/i.test(obj.name) ? "#8cbab5" : ["#e3ccae", "#e7d7b9", "#dcc7aa", "#ecdabc"][idx % 4],
+            "bone",
+          ]
+      : organAppearance(s, obj.name, idx);
+    const title =
+      obj.userData.regionTitle ??
+      heartAnatomyForMeshName(obj.name)?.name ??
+      translate(obj.name, "organs", idx);
+    const windows = isRegion(s) ? undefined : cuttingSurface();
     const material = biologicalMaterial(color, finish, 1, windows);
     model.add(new Mesh(geometry, material), title, obj.name, color).windows = windows;
     idx++;

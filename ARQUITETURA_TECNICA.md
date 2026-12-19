@@ -51,3 +51,9 @@ BedsideExam fornece ao LabViewer o perfil do caso e sua frequência respiratóri
 O motor do laboratório mantém o histórico de feridas por identificador de malha. A seleção opcional threadPart filtra os pontos durante a sutura e muda temporariamente a visibilidade. A troca de ferramenta restaura a seleção anatômica. Cortes distintos na mesma malha pertencem ao mesmo grupo.
 
 PathologyCompare usa uma câmera e duas cenas com recortes de viewport em um canvas WebGL. O módulo pathologyPairs gera as geometrias localmente, sem alterar os modelos de referência. O ciclo de animação começa por ação do estudante. A troca de órgão desmonta a comparação anterior e libera geometrias, materiais, controles e renderizador.
+
+## Geometria local e setas
+
+labVolume deriva prismas triangulares na vizinhança das incisões a partir da malha dividida pelo bisturi. A espessura varia com a razão entre as áreas inicial e deformada, limitada para evitar instabilidade em triângulos estreitos. Os nós profundos resistem a parte do deslocamento lateral. A incisão de outro plano usa a superfície de referência do gesto e verifica as camadas anteriores visíveis. A troca de geometria descarta o volume anterior e refaz as faces de contorno. labRefine subdivide arestas compartilhadas da cabeça da maca e suaviza as novas posições.
+
+labRegions seleciona peças dos GLBs locais do Z-Anatomy pelos nomes originais e pelo tipo de tecido. labLabels renderiza identificadores em um alvo WebGL de baixa resolução com a mesma câmera. Os pontos de seta usam os pixels visíveis de cada peça e priorizam a seleção. O limite de marcadores depende da área da tela. Os nomes revelados são associados ao identificador da peça e persistem ao girar o modelo. A renderização extra fica inativa com as setas desligadas ou durante a cirurgia.

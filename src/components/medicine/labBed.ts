@@ -1,3 +1,4 @@
+import { refineHead } from "./labRefine";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -154,6 +155,7 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
             : 1;
           pos.setXYZ(i, pos.getX(i) * shape, y + 0.176, pos.getZ(i) - 0.11);
         }
+        if (raw === "skin") refineHead(geometry);
         geometry.computeVertexNormals();
         geometry.computeBoundingBox();
         geometry.computeBoundingSphere();
@@ -182,6 +184,7 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         const side = ["lungs", "kidneys"].includes(raw) ? (center.x > 0 ? " esquerdo" : " direito") : "";
         const n = items.filter((p) => p.name.startsWith(name + side)).length;
         mesh.userData.partId = id;
+        if (raw === "skin") mesh.userData.thickness = 0.038;
         root.add(mesh);
         items.push({
           id,
@@ -205,6 +208,7 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
             const box = new Box3().setFromObject(plane);
             const k = items.length;
             plane.userData.partId = k;
+            plane.userData.thickness = k === 1 ? 0.041 : 0.054;
             root.add(plane);
             items.push({
               id: k,

@@ -150,6 +150,7 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <div className="ia-results">{found.map(p=><button key={p.id} onClick={()=>isolate(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
         </>}
         {panel==="organs" && <>
+          <button className="ia-organ" onClick={()=>navigate("?lab=skull")}>Regiões com setas e nomes<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}>Explorar por dentro<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=bacillus")}>Bactérias e moléculas<ChevronRight/></button>
           <p>Abra o modelo detalhado no estúdio para estudar o órgão isolado e em corte.</p>

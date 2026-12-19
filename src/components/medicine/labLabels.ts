@@ -1,0 +1,122 @@
+import {
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Scene,
+  WebGLRenderTarget,
+  type PerspectiveCamera,
+  type WebGLRenderer,
+} from "three";
+import type { LabPart } from "./labModels";
+export type Pin = { id: number; x: number; y: number; row: number; left: boolean; narrow: boolean };
+// Read the front-most object ID at low resolution. Anchors lie on real
+// visible fragments even for a concave part whose centroid lies outside it.
+export function pinsFromPixels(
+  bytes: Uint8Array,
+  w: number,
+  h: number,
+  selected: number | null,
+  limit: number,
+) {
+  const regions = new Map<number, number[]>();
+  for (let i = 0; i < w * h; i++) {
+    const id = bytes[4 * i] + 256 * bytes[4 * i + 1] - 1;
+    if (id < 0 || bytes[4 * i + 3] === 0) continue;
+    if (!regions.has(id)) regions.set(id, []);
+    regions.get(id)!.push(i);
+  }
+  const pins: Pin[] = [];
+  for (const [id, points] of [...regions].sort((a, b) =>
+    a[0] === selected ? -1 : b[0] === selected ? 1 : b[1].length - a[1].length,
+  )) {
+    if (points.length < 5 && id !== selected) continue;
+    let x = 0,
+      y = 0;
+    for (const i of points) {
+      x += i % w;
+      y += Math.floor(i / w);
+    }
+    x /= points.length;
+    y /= points.length;
+    let best = Infinity,
+      px = 0,
+      py = 0;
+    for (const i of points) {
+      const u = i % w,
+        v = Math.floor(i / w);
+      // Prefer an interior patch over the edge of a tooth or a thin rim.
+      let radius = 0;
+      for (let d = 1; d <= 4; d++) {
+        if (u < d || u + d >= w || v < d || v + d >= h) break;
+        if (
+          [i - d, i + d, i - d * w, i + d * w].some((k) => bytes[4 * k] + 256 * bytes[4 * k + 1] !== id + 1)
+        )
+          break;
+        radius = d;
+      }
+      const score = (u - x) ** 2 + (v - y) ** 2 - 25 * radius;
+      if (score < best) {
+        best = score;
+        px = (u + 0.5) / w;
+        py = 1 - (v + 0.5) / h;
+      }
+    }
+    const left = px < 0.5;
+    if (
+      pins.filter((p) => p.left === left).length >= limit ||
+      pins.some((p) => Math.hypot(p.x - px, p.y - py) < 0.06)
+    )
+      continue;
+    pins.push({ id, x: px, y: py, left, narrow: limit === 2, row: 0 });
+  }
+  for (const left of [true, false]) {
+    const col = pins.filter((p) => p.left === left).sort((a, b) => a.y - b.y);
+    col.forEach((p, i) => (p.row = 0.19 + (0.54 * (i + 0.5)) / col.length));
+  }
+  return pins;
+}
+export function labelPass(items: LabPart[], renderer: WebGLRenderer, camera: PerspectiveCamera) {
+  const scene = new Scene(),
+    target = new WebGLRenderTarget(1, 1);
+  const copies = items.map(({ mesh, id }) => {
+    const mat = new MeshBasicMaterial({ side: (mesh.material as MeshStandardMaterial).side });
+    mat.color.setRGB(((id + 1) % 256) / 255, Math.floor((id + 1) / 256) / 255, 0);
+    const copy = new Mesh(mesh.geometry, mat);
+    copy.matrixAutoUpdate = false;
+    scene.add(copy);
+    return copy;
+  });
+  let bytes = new Uint8Array();
+  function read(selected: number | null) {
+    const el = renderer.domElement,
+      w = 128,
+      h = Math.max(32, Math.min(256, Math.round((w * el.clientHeight) / (el.clientWidth || 1))));
+    target.setSize(w, h);
+    if (bytes.length !== 4 * w * h) bytes = new Uint8Array(w * h * 4);
+    copies.forEach((c, i) => {
+      const m = items[i].mesh;
+      c.visible = m.visible;
+      c.geometry = m.geometry;
+      c.matrix.copy(m.matrixWorld);
+      c.matrixWorldNeedsUpdate = true;
+      c.material.clippingPlanes = (m.material as MeshStandardMaterial).clippingPlanes;
+      c.morphTargetInfluences = m.morphTargetInfluences;
+    });
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, bytes);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+    return pinsFromPixels(bytes, w, h, selected, el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5);
+  }
+  return {
+    read,
+    dispose() {
+      target.dispose();
+      copies.forEach((c) => c.material.dispose());
+    },
+  };
+}
