@@ -1,0 +1,49 @@
+.path-pair {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  min-width: 0;
+}
+.pair-frame {
+  background: radial-gradient(ellipse at center, #34443f, #111b1c);
+  color: #faf5f2;
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: center;
+  padding: 16px 0;
+}
+.pair-frame canvas {
+  display: block;
+  width: 100%;
+  height: clamp(190px, 32vw, 365px);
+  touch-action: none;
+  cursor: grab;
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 0.5px),
+    #ffffff30 50%,
+    transparent calc(50% + 0.5px)
+  );
+}
+.pair-frame output {
+  display: block;
+  font-size: 13px;
+  padding: 0 12px;
+  color: #dbebe5;
+}
+.pair-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.pair-columns > * {
+  padding: 0 12px;
+}
+.pair-frame b:last-child {
+  color: #ffb5bc;
+}
+.path-pair input {
+  accent-color: #bd6578;
+  max-width: 100%;
+}

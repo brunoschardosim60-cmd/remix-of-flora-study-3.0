@@ -31,6 +31,7 @@ import type { Atom, Specimen } from "./labData";
 export type Settings = {
   selected: number | null;
   hidden: number[];
+  threadPart?: number;
   solo: boolean;
   cut: number;
   axis: number;
@@ -68,7 +69,7 @@ export function labEngine(
   s: Specimen,
   pick: (id: number | null, atom?: Atom, point?: Vector3) => void,
   failed: () => void,
-  countChange: (value: number, lines: number) => void,
+  countChange: (value: number, lines: number, targets: number[]) => void,
   progress: (phase: number, title: string) => void,
   notice: (message: string) => void,
   tally: (done: number, total: number) => void,
@@ -151,9 +152,12 @@ export function labEngine(
       }
     | undefined;
   const history: { id: number; before?: BufferGeometry; wound?: ReturnType<typeof fluid.wound> }[] = [];
+  let targetPart: number | undefined;
   function slots() {
     return history.flatMap((h) =>
-      h.wound ? h.wound.ties.slots.map((slot) => ({ slot, ties: h.wound!.ties })) : [],
+      h.wound && (targetPart === undefined || targetPart === h.id)
+        ? h.wound.ties.slots.map((slot) => ({ slot, ties: h.wound!.ties }))
+        : [],
     );
   }
   function record() {
@@ -165,7 +169,9 @@ export function labEngine(
     record();
     notice(
       slots().every((s) => s.slot.order)
-        ? "Sutura concluída"
+        ? targetPart === undefined
+          ? "Sutura concluída"
+          : "Camada concluída · Selecione outra camada para continuar"
         : "Nó concluído · Escolha outra marca verde para continuar.",
     );
     draw();
@@ -187,7 +193,8 @@ export function labEngine(
   }
   function count() {
     record();
-    countChange(history.length, history.filter((h) => h.before).length);
+    const wounds = history.filter((h) => h.wound);
+    countChange(history.length, wounds.length, [...new Set(wounds.map((h) => h.id).reverse())]);
   }
   function geometry(id: number, next: BufferGeometry) {
     const mesh = items[id].mesh;
@@ -259,7 +266,9 @@ export function labEngine(
     }
     for (const h of history) {
       if (!h.wound) continue;
-      h.wound.ties.display(aid === "thread" && !sewing.pending());
+      h.wound.ties.display(
+        aid === "thread" && !sewing.pending() && (targetPart === undefined || targetPart === h.id),
+      );
       const active = items[h.id].mesh.visible;
       if (
         h.wound.tick(
@@ -301,6 +310,12 @@ export function labEngine(
     if (drag && (blade !== opt.blade || grip !== opt.grip || aid !== opt.aid)) cancelStroke();
     if (aid === "thread" && (!opt.blade || opt.aid !== "thread")) sewing.reset();
     aid = opt.blade ? opt.aid : "none";
+    const target = aid === "thread" ? opt.threadPart : undefined;
+    if (targetPart !== target) {
+      sewing.reset();
+      targetPart = target;
+      record();
+    }
     source = opt.source / 100;
     if (aid !== "suction") nozzle.stop();
     radius = opt.radius;
@@ -331,7 +346,7 @@ export function labEngine(
       model.bed.visible = !inside && !opt.solo;
       for (const piece of model.bed.children)
         if (piece.name === "drape" || piece.name === "cap")
-          piece.visible = !opt.hidden.includes(0) && !opt.cut;
+          piece.visible = targetPart === undefined ? !opt.hidden.includes(0) && !opt.cut : targetPart === 0;
     }
     const axis = axes[opt.axis];
     const span = -extent.dot(axis);
@@ -339,6 +354,11 @@ export function labEngine(
       const { mesh, id } = p;
       if (p.windows) p.windows.wet.value = bleed ? 1 : 0;
       mesh.visible = opt.solo ? id === opt.selected : !opt.hidden.includes(id);
+      if (targetPart !== undefined) {
+        if (model.bed && targetPart < 3)
+          mesh.visible = (id >= targetPart && !opt.hidden.includes(id)) || id === targetPart;
+        else mesh.visible = id === targetPart;
+      }
       const material = mesh.material as MeshStandardMaterial;
       const translucent = flow && !inside;
       if (material.transparent !== translucent) {

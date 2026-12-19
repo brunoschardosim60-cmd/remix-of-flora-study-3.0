@@ -42,3 +42,7 @@ A biblioteca indexa nomes, sinônimos, termos latinos e fichas das estruturas e 
 ## Hospital virtual e exploração por camadas
 
 Os manequins compartilham uma malha BodyParts3D com proporções visuais diferentes. A base inclui 16 peças de órgãos internos. Os dois planos de treino do tronco têm profundidades ilustrativas e não representam espessuras medidas, anatomia reprodutiva ou dissecção volumétrica. A primeira semana tem modelo celular esquemático em seis estados. As demais fases usam a cronologia, imagens e exercícios. O laboratório de patologia mantém a comparação nas pranchas e abre os modelos 3D de referência de cinco grupos de órgãos.
+
+## Sutura por camada e patologia comparada
+
+A seleção de camada em Pontos separa os alvos, a contagem e a ação de desfazer. A comparação sincronizada de cinco mecanismos em 3D complementa as pranchas. Ainda faltam modelos de órgãos doentes derivados de segmentos anatômicos validados e a revisão dos esquemas por especialistas.

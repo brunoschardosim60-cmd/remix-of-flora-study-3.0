@@ -149,3 +149,11 @@ Hospital virtual reúne consulta 3D, semiologia, casos, OSCE, instrumentos e cen
 Testes no navegador cobriram ambas as apresentações da maca em computador e largura móvel simulada, pergunta por texto, oximetria, registro em SOAP, seleção de planos e corte no tórax. Também foram verificados o modelo celular, o exercício de cronologia, a revisão de evolução patológica e a abertura e retorno do modelo pulmonar. A IA conectada e a migração de cartões em servidor remoto continuam fora da prévia.
 
 A suíte completa passou em 322 testes. Depois do ajuste final de transição para a tensão do fio, foram repetidos os seis testes de consulta e cirurgia, a tipagem e o build. No navegador foi possível fechar um dos quatro pontos oferecidos no teste do tórax e retornar à consulta com a oximetria preservada. O dispositivo de teste usa WebGL por software e apresentou lentidão em cenas carregadas.
+
+## Sutura em dois planos e comparação de tecidos
+
+Na consulta da maca, o teste em navegador abriu incisões na superfície e no subcutâneo. Após passagem da agulha, tração e nó, a superfície registrou 1 de 4 pontos e o subcutâneo manteve 0 de 4. A oximetria permaneceu no retorno à consulta. As posições de entrada e saída e o gesto de nó continuam guiados.
+
+Em Patologia, a opção Comparar em 3D abre pares de esquemas de pulmão, coração, fígado, rim e circulação cerebral. Arrastar, aproximar e restaurar a vista afeta ambos os lados. Um toque identifica a estrutura. Pulmão, coração e circulação cerebral permitem pausar e percorrer o movimento. As pranchas com fontes e os modelos anatômicos de referência permanecem separados destes esquemas sem escala clínica.
+
+Validação desta etapa concluída com 327 testes em 58 arquivos, checagem de tipos e build. No navegador, os cinco pares responderam à identificação por clique. A comparação cerebral também foi conferida em largura simulada de 390 px.

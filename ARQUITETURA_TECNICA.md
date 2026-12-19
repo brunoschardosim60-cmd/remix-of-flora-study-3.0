@@ -45,3 +45,9 @@ A cópia de cartões pessoais é JSON v1 com agendamento FSRS. O arquivo é priv
 ## Hospital virtual e exploração por camadas
 
 BedsideExam fornece ao LabViewer o perfil do caso e sua frequência respiratória. O modo cirúrgico troca a apresentação do mesmo canvas. A volta preserva a conversa, as medidas e o formulário SOAP durante a consulta. O estado da consulta é temporário. A troca do paciente reinicia os campos. CaseRecord também é usado na oficina de semiologia. labBed carrega os GLBs locais com Draco, acrescenta maca, campo e dois planos derivados dos triângulos anteriores do tronco. Cada plano tem sua própria malha para cortes e suturas. Os eventos da agulha atualizam o marcador antes do quadro seguinte.
+
+## Seleção de sutura e comparação de tecidos
+
+O motor do laboratório mantém o histórico de feridas por identificador de malha. A seleção opcional threadPart filtra os pontos durante a sutura e muda temporariamente a visibilidade. A troca de ferramenta restaura a seleção anatômica. Cortes distintos na mesma malha pertencem ao mesmo grupo.
+
+PathologyCompare usa uma câmera e duas cenas com recortes de viewport em um canvas WebGL. O módulo pathologyPairs gera as geometrias localmente, sem alterar os modelos de referência. O ciclo de animação começa por ação do estudante. A troca de órgão desmonta a comparação anterior e libera geometrias, materiais, controles e renderizador.

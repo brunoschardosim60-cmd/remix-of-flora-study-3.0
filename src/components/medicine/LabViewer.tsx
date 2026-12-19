@@ -112,6 +112,7 @@ export function LabViewer({
   const [open, setOpen] = useState(false);
   const [cuts, setCuts] = useState(0);
   const [lines, setLines] = useState(0);
+  const [targets, setTargets] = useState<number[]>([]);
   const [points, setPoints] = useState({ done: 0, total: 0 });
   const overlay = useRef<HTMLDivElement>(null);
   const [gesture, setGesture] = useState<{ stage: NeedleStage; pct: number; pending: boolean }>({
@@ -210,7 +211,13 @@ export function LabViewer({
               }
             },
             error,
-            (n, lines) => {
+            (n, lines, partsWithCuts) => {
+              setTargets(partsWithCuts);
+              setOpt((old) =>
+                old.threadPart !== undefined && !partsWithCuts.includes(old.threadPart)
+                  ? { ...old, threadPart: partsWithCuts.length > 1 ? partsWithCuts[0] : undefined }
+                  : old,
+              );
               setCuts(n);
               setLines(lines);
               if (!lines) patch({ keep: false, grip: false, aid: "none", source: 80 });
@@ -379,6 +386,7 @@ export function LabViewer({
               ).map(([title, depth]) => (
                 <button
                   key={title}
+                  disabled={gesture.pending}
                   aria-pressed={!opt.solo && [0, 1, 2].every((i) => hidden(i) === i < depth)}
                   onClick={() => {
                     leave();
@@ -386,6 +394,8 @@ export function LabViewer({
                     const preserve = opt.hidden.filter((id) => id >= 3);
                     patch({
                       solo: false,
+                      aid: "none",
+                      threadPart: undefined,
                       selected: null,
                       cut: 0,
                       spread: 0,
@@ -614,6 +624,10 @@ export function LabViewer({
                       setNotice("");
                       patch({
                         aid: opt.aid === mode ? "none" : mode,
+                        threadPart:
+                          mode === "thread" && opt.aid !== mode && targets.length > 1
+                            ? targets[0]
+                            : undefined,
                         grip: false,
                         keep: opt.aid !== mode && opt.keep,
                         bleed: mode === "suction" ? true : opt.bleed,
@@ -716,6 +730,30 @@ export function LabViewer({
                 )}
                 {extra && opt.aid === "thread" && (
                   <div className="fl-bleed-controls fl-sewing-controls">
+                    {targets.length > 1 && (
+                      <label className="fl-target">
+                        Suturar
+                        <select
+                          aria-label="Camada da sutura"
+                          value={opt.threadPart ?? ""}
+                          disabled={gesture.pending}
+                          onChange={(e) => {
+                            setNotice("");
+                            patch({
+                              threadPart: e.target.value === "" ? undefined : Number(e.target.value),
+                              keep: false,
+                            });
+                          }}
+                        >
+                          {targets.map((id) => (
+                            <option key={id} value={id}>
+                              {parts[id]?.name}
+                            </option>
+                          ))}
+                          <option value="">Todas as incisões</option>
+                        </select>
+                      </label>
+                    )}
                     <span>
                       {points.done}/{points.total} pontos
                     </span>
@@ -736,7 +774,9 @@ export function LabViewer({
                     </button>
                     <div className="fl-guide" role="status">
                       {points.done === points.total
-                        ? "Todos os pontos foram fechados"
+                        ? opt.threadPart === undefined
+                          ? "Todos os pontos foram fechados"
+                          : "Pontos desta camada fechados"
                         : instruction + (opt.keep ? " · A pinça solta ao tensionar" : "")}
                     </div>
                   </div>
@@ -898,7 +938,9 @@ export function LabViewer({
                     (opt.aid === "suction"
                       ? "Segure e passe o aspirador sobre o sangue · Estancar interrompe o novo fluxo"
                       : points.done === points.total
-                        ? "Sutura concluída"
+                        ? opt.threadPart === undefined
+                          ? "Sutura concluída"
+                          : "Camada concluída"
                         : gesture.stage === "pass"
                           ? "Escolha uma das marcas verdes ou use o par destacado"
                           : gesture.stage === "pull"

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { medicalPathologies, type MedicalPathology, type PathologyHotspot } from "@/lib/medicalPathology";
 import { preloadMedicalImages } from "@/lib/medicineMedia";
 
+const PathologyCompare = lazy(() => import("./PathologyCompare"));
 const ReferenceModel = lazy(async () => {
   const [{ LabViewer }, { translateAnatomyName }] = await Promise.all([
     import("./LabViewer"),
@@ -55,6 +56,7 @@ export function MedicalPathologyLab({
   const [activeId, setActiveId] = useState(
     () => medicalPathologies.find((item) => item.id === initialPathologyId)?.id ?? medicalPathologies[0].id,
   );
+  const [compare, setCompare] = useState(false);
   const [model, showModel] = useState<Specimen>();
   const [split, setSplit] = useState(50);
   const [stage, setStage] = useState(0);
@@ -158,11 +160,18 @@ export function MedicalPathologyLab({
         <div className="study-actions">
           <button onClick={() => showModel(reference[pathology.id])}>Explorar anatomia em 3D</button>
           {pathology.id === "kidney" && <button onClick={() => showModel("right")}>Rim direito em 3D</button>}
-          <small>Modelo anatômico de referência · As alterações estão nas pranchas comparativas.</small>
+          <button aria-expanded={compare} onClick={() => setCompare(!compare)}>
+            {compare ? "Fechar comparação" : "Comparar em 3D"}
+          </button>
         </div>
         {model && (
           <Suspense fallback={<p>Abrindo o modelo…</p>}>
             <ReferenceModel organ={model} close={() => showModel(undefined)} />
+          </Suspense>
+        )}
+        {compare && (
+          <Suspense fallback={<p>Preparando comparação…</p>}>
+            <PathologyCompare key={pathology.id} pathology={pathology} />
           </Suspense>
         )}
         <PathExercise key={pathology.id} pathology={pathology} record={onLearningEvent} />
