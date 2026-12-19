@@ -1,0 +1,160 @@
+.med-app .med-anamnesis-workspace.bed-room {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: start;
+  gap: 16px;
+}
+.bed-room .med-anamnesis-patient {
+  position: static;
+  overflow: visible;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
+}
+.bed-room .med-anamnesis-conversation {
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1;
+}
+.bed-room .med-anamnesis-questions {
+  position: static;
+  grid-column: 1/-1;
+  grid-row: 2;
+  max-height: none;
+}
+.bed-room .med-anamnesis-chat {
+  min-height: 155px;
+  height: clamp(155px, 31vh, 350px);
+  overflow: auto;
+}
+.bed-room .med-anamnesis-composer textarea {
+  min-height: 65px;
+}
+.bedside {
+  padding: 12px;
+  font-size: 13px;
+}
+.bed-id,
+.bed-exam > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bed-id {
+  justify-content: space-between;
+  padding: 3px 4px 12px;
+}
+.bed-id strong {
+  font:
+    500 23px Georgia,
+    serif;
+}
+.bed-id span,
+.bedside small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.025em;
+  opacity: 0.8;
+}
+.bed-exam {
+  display: grid;
+  gap: 10px;
+  padding: 12px 2px 0;
+}
+.bed-exam button,
+.bed-exam summary {
+  border: 1px solid var(--anam-line);
+  border-radius: 9px;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bed-exam button[aria-pressed="true"],
+.bed-exam button:hover {
+  background: #275c51;
+  color: #fff;
+}
+.bed-exam [role="status"] {
+  padding: 10px;
+  border-radius: 11px;
+  background: #70ae9b20;
+}
+.bed-exam details p {
+  margin: 9px 0;
+}
+.med-app .bed-heading {
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bed-heading h1 {
+  font:
+    500 clamp(26px, 3vw, 37px) Georgia,
+    serif;
+  margin: 4px 0;
+}
+.bed-heading select {
+  background: var(--card, #fff);
+  background-color: hsl(var(--card));
+  border: 1px solid var(--anam-line);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 13px;
+  max-width: 100%;
+}
+@media (max-width: 1000px) {
+  .med-app .med-anamnesis-workspace.bed-room {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .bed-room > * {
+    width: 100%;
+  }
+  .bed-room .med-anamnesis-patient {
+    display: block;
+  }
+  .bed-room .med-anamnesis-conversation {
+    order: 1;
+  }
+  .bed-room .med-anamnesis-questions {
+    order: 2;
+  }
+}
+
+.bed-room .room-soap {
+  padding: 14px 20px;
+  font: 13px/1.5 system-ui;
+  border-bottom: 1px solid var(--anam-line);
+}
+.room-soap summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.room-soap .case-soap,
+.room-soap .case-soap label {
+  display: grid;
+  gap: 8px;
+}
+.room-soap .case-soap textarea {
+  padding: 10px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid var(--anam-line);
+  min-height: 80px;
+  width: 100%;
+}
+.room-soap .case-soap button {
+  background: #66ae941e;
+  color: inherit;
+  border-radius: 8px;
+  padding: 8px;
+  text-align: left;
+}
+.room-soap .case-soap button:disabled {
+  opacity: 0.5;
+}

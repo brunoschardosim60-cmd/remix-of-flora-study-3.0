@@ -1,3 +1,4 @@
+import {CaseRecord} from "./CaseRecord";
 import { useAuth } from "@/hooks/useAuth";
 import { medicineStorage } from "@/lib/medicineStorage";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -58,8 +59,6 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [termQuery, setTermQuery] = useState("");
   const [techniqueOrder, setTechniqueOrder] = useState<string[]>([]);
-  const [soap, setSoap] = useState({ subjective: "", objective: "", assessment: "", plan: "" });
-  const [recordReviewed, setRecordReviewed] = useState(false);
 
   const activeModule = semiologyModules.find((module) => module.id === activeId) ?? semiologyModules[0];
   const progress = Math.round((completed.length / semiologyModules.length) * 100);
@@ -102,7 +101,6 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
   };
 
   const techniqueCorrect = techniqueOrder.length === abdomenOrder.length && techniqueOrder.every((id, index) => id === abdomenOrder[index]);
-  const soapComplete = Object.values(soap).every((value) => value.trim().length >= 20);
 
   return <div className="sem-academy">
     <section className="sem-hero">
@@ -112,7 +110,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
         <p>{levelMessage[level]} Uma jornada guiada para aprender a conversar, observar, examinar, registrar e só então integrar os achados.</p>
         <div className="sem-hero-actions">
           <button onClick={() => openModule(semiologyModules.find((module) => !completed.includes(module.id))?.id ?? semiologyModules[0].id)}><BookOpenCheck /> {progress ? "Continuar trilha" : "Começar do início"}</button>
-          <button className="secondary" onClick={() => onNavigate("anamnesis")}><FileHeart /> Treinar anamnese</button>
+          <button className="secondary" onClick={() => onNavigate("anamnesis")}><FileHeart /> Examinar paciente na maca</button>
         </div>
       </div>
       <div className="sem-progress-card" aria-label={`${progress}% da trilha concluída`}>
@@ -219,18 +217,8 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
       <header><div><span className="sem-eyebrow"><ClipboardList /> Oficina de registro</span><h2>Prontuário e evolução em SOAP</h2><p>Organize o raciocínio sem misturar relato, achado, avaliação e plano.</p></div><div className="sem-privacy"><LockKeyhole /><span><strong>Somente caso fictício</strong>Não insira dados de pacientes reais.</span></div></header>
       <div className="sem-record-layout">
         <aside><span>CASO SIMULADO</span><h3>“Cansaço para subir escadas”</h3><p>Marina, 29 anos, refere cansaço progressivo há três semanas e menstruação mais intensa nos últimos meses. Nega dor torácica. Está alerta, fala frases completas e apresenta palidez cutaneomucosa. FC 104 bpm, PA 108/68 mmHg, FR 18 irpm, SpO₂ 98% em ar ambiente.</p><div><Info /><span>O objetivo não é fechar um diagnóstico, mas separar os dados e construir um registro claro.</span></div></aside>
-        <div className="sem-soap-form">
-          {([
-            ["subjective", "S · Subjetivo", "O que foi relatado pela pessoa, incluindo sintomas e contexto"],
-            ["objective", "O · Objetivo", "O que foi observado ou medido no exame"],
-            ["assessment", "A · Avaliação", "Problemas, síntese e hipóteses com grau de incerteza"],
-            ["plan", "P · Plano", "Próximos passos, segurança, orientação e reavaliação"],
-          ] as const).map(([key, label, placeholder]) => <label key={key}><span>{label}</span><textarea value={soap[key]} onChange={(event) => { setSoap((current) => ({ ...current, [key]: event.target.value })); setRecordReviewed(false); }} placeholder={placeholder} /></label>)}
-          <button disabled={!soapComplete} onClick={() => setRecordReviewed(true)}><ClipboardList /> Revisar meu registro</button>
-          {!soapComplete && <small>Escreva ao menos 20 caracteres em cada bloco para liberar a revisão.</small>}
-        </div>
+        <CaseRecord/>
       </div>
-      {recordReviewed && <div className="sem-record-review"><CheckCircle2 /><div><strong>Estrutura completa para revisão.</strong><p>Agora confira: o relato ficou em S? As medidas estão em O? A avaliação evita certeza indevida? O plano informa próximos passos e reavaliação? Um registro completo também precisa de data, hora, identificação e requisitos institucionais aplicáveis.</p></div></div>}
     </section>}
 
     <section className="sem-next-step">
