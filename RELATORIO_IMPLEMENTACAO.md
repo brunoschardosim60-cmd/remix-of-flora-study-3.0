@@ -141,3 +141,11 @@ No coração 3D, foram testados o arrasto com o bisturi antes da soltura, traç�
 O teste de transferência exportou um cartão revisado e importou o mesmo arquivo sem duplicá-lo. Em PostgreSQL local via PGlite, duas contas fictícias verificaram leitura, gravação, bloqueio de conta alheia, rejeição de acesso anônimo e controle de revisão. A migração não foi executada em servidor remoto. A pesquisa encontrou Estetoscópio e abriu Coração no atlas. A compilação e a tipagem passaram. O build ainda indica pacotes acima de 600 kB.
 
 A validação final passou em 318 testes distribuídos por 56 arquivos.
+
+## Hospital virtual e exploração por camadas
+
+Hospital virtual reúne consulta 3D, semiologia, casos, OSCE, instrumentos e cenários de cirurgia. O registro SOAP permite selecionar relatos do paciente para S e medidas para O. A revisão verifica preenchimento e não julga a qualidade clínica das respostas. A anatomia mantém pranchas, modo 3D, sistemas, histologia, desenvolvimento e patologia. O teste de desenvolvimento compara marcos de fases próximas. Em patologia é possível justificar a escolha de um estágio e confrontá-la com a descrição de referência. Apenas a seleção do estágio é pontuada.
+
+Testes no navegador cobriram ambas as apresentações da maca em computador e largura móvel simulada, pergunta por texto, oximetria, registro em SOAP, seleção de planos e corte no tórax. Também foram verificados o modelo celular, o exercício de cronologia, a revisão de evolução patológica e a abertura e retorno do modelo pulmonar. A IA conectada e a migração de cartões em servidor remoto continuam fora da prévia.
+
+A suíte completa passou em 322 testes. Depois do ajuste final de transição para a tensão do fio, foram repetidos os seis testes de consulta e cirurgia, a tipagem e o build. No navegador foi possível fechar um dos quatro pontos oferecidos no teste do tórax e retornar à consulta com a oximetria preservada. O dispositivo de teste usa WebGL por software e apresentou lentidão em cenas carregadas.

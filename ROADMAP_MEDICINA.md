@@ -38,3 +38,7 @@ A prática no modelo sorteia até três nomes das estruturas habilitadas. A pont
 ## Cirurgia, cartões e acervo · 18 de dezembro de 2026
 
 A biblioteca indexa nomes, sinônimos, termos latinos e fichas das estruturas e instrumentos já cadastrados. Localizar no atlas seleciona a camada e a estrutura. A versão atual ainda depende da curadoria das fontes já presentes. No laboratório, a tração é elástica e os pontos seguem pares predeterminados da malha. A trajetória da agulha e o nó são guiados. A validação pedagógica e a resposta física volumétrica permanecem abertas.
+
+## Hospital virtual e exploração por camadas
+
+Os manequins compartilham uma malha BodyParts3D com proporções visuais diferentes. A base inclui 16 peças de órgãos internos. Os dois planos de treino do tronco têm profundidades ilustrativas e não representam espessuras medidas, anatomia reprodutiva ou dissecção volumétrica. A primeira semana tem modelo celular esquemático em seis estados. As demais fases usam a cronologia, imagens e exercícios. O laboratório de patologia mantém a comparação nas pranchas e abre os modelos 3D de referência de cinco grupos de órgãos.

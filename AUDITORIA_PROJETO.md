@@ -47,3 +47,7 @@ A navegação geral dependia da abertura do menu e o painel exibia muitos relat�
 ## Cirurgia, cartões e acervo · 18 de dezembro de 2026
 
 A ponta do fio usava uma origem de tela vazia ao retomar a tração. A troca para aspiração ou pontos também descartava a tração da pinça. As correções preservam a posição do fio e a tração solicitada até tensionar o ponto. Foram adicionadas proteções para perda de captura, saída da janela e toques secundários. Cortes interrompidos por uma lacuna param na borda.
+
+## Hospital virtual e exploração por camadas
+
+A navegação escondia a consulta em submenus separados dos procedimentos. O avatar da entrevista não respondia à exploração do corpo. As áreas agora abrem por tarefa, com cinco entradas principais. A entrevista usa os quatro roteiros fictícios existentes. A animação representa a frequência respiratória disponível e os sons são pulsos sintetizados. As regiões sem achados informam essa limitação.

@@ -38,3 +38,7 @@ Em telas a partir de 1280 px, a navegação geral usa a barra lateral com os mes
 ## Cirurgia, cartões e acervo · 18 de dezembro de 2026
 
 No laboratório, o bisturi 3D marca a posição de contato na superfície. A agulha usa marca verde para entrada, dourada para saída e um anel para o nó. O foco na barra direita aproxima um ponto pendente e Centralizar recupera o enquadramento. Com tração ativa, o comando Soltar permanece disponível durante a aspiração e a passagem da agulha.
+
+## Hospital virtual e exploração por camadas
+
+A lateral de Medicina mantém cinco grupos e os acessos gerais do Flora Study. Cada grupo mostra suas ferramentas em uma faixa horizontal com quebra de linha em telas estreitas. A consulta coloca manequim e entrevista lado a lado, empilhados no celular. O laboratório usa o mesmo componente para exploração, cirurgia e retorno à consulta.

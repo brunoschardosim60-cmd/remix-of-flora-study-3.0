@@ -27,3 +27,7 @@ Concluídas as etapas de navegação compartilhada, retomada de tentativas, cart
 ## Cirurgia, cartões e acervo · 18 de dezembro de 2026
 
 A etapa local cobre bisturi, tração, aspiração, sutura manual, transferência de cartões e busca por instrumentos e anatomia. Antes da ativação da sincronização em produção, aplicar a migração em homologação e verificar duas contas em dois navegadores. Continuam pendentes a validação com a IA remota, avaliação de material didático por docentes e testes em aparelhos físicos com GPU móvel.
+
+## Hospital virtual e exploração por camadas
+
+A consulta integrada à maca, a oficina SOAP compartilhada, a exploração celular e os exercícios de patologia estão implementados localmente. Para avançar em fidelidade, priorizar modelos independentes para anatomias masculina e feminina, validação dos planos por região, áudio de ausculta com procedência, modelos patológicos segmentados e medições de desempenho em aparelhos físicos.
