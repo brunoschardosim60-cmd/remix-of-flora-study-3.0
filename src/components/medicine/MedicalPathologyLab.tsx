@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import type { Specimen } from "./labData";
 import type { PathologyOrganId } from "@/lib/medicalPathology";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
@@ -16,13 +18,27 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  medicalPathologies,
-  type MedicalPathology,
-  type PathologyHotspot,
-} from "@/lib/medicalPathology";
+import { medicalPathologies, type MedicalPathology, type PathologyHotspot } from "@/lib/medicalPathology";
 import { preloadMedicalImages } from "@/lib/medicineMedia";
 
+const ReferenceModel = lazy(async () => {
+  const [{ LabViewer }, { translateAnatomyName }] = await Promise.all([
+    import("./LabViewer"),
+    import("./Anatomy3DStudio"),
+  ]);
+  return {
+    default: ({ organ, close }: { organ: Specimen; close: () => void }) => (
+      <LabViewer specimen={organ} translate={translateAnatomyName} change={close} backLabel="Patologia" />
+    ),
+  };
+});
+const reference: Record<PathologyOrganId, Specimen> = {
+  lungs: "lung",
+  heart: "heart",
+  brain: "brain",
+  kidney: "left",
+  liver: "liver",
+};
 interface MedicalPathologyLabProps {
   initialPathologyId?: string;
   onOpenNotebook: (context: { label: string; summary: string; image: string; imageAlt: string }) => void;
@@ -36,25 +52,23 @@ export function MedicalPathologyLab({
   onOpenNotebook,
   onLearningEvent,
 }: MedicalPathologyLabProps) {
-  const [activeId, setActiveId] = useState(() => medicalPathologies.find((item) => item.id === initialPathologyId)?.id ?? medicalPathologies[0].id);
+  const [activeId, setActiveId] = useState(
+    () => medicalPathologies.find((item) => item.id === initialPathologyId)?.id ?? medicalPathologies[0].id,
+  );
+  const [model, showModel] = useState<Specimen>();
   const [split, setSplit] = useState(50);
   const [stage, setStage] = useState(0);
   const [tab, setTab] = useState<DetailTab>("changes");
   const [visualId, setVisualId] = useState(medicalPathologies[0].visuals[0].id);
-  const [hotspotId, setHotspotId] = useState(
-    medicalPathologies[0].hotspots[0].id,
-  );
+  const [hotspotId, setHotspotId] = useState(medicalPathologies[0].hotspots[0].id);
   const [answer, setAnswer] = useState<number | null>(null);
-  const pathology =
-    medicalPathologies.find((item) => item.id === activeId) ??
-    medicalPathologies[0];
-  const hotspot =
-    pathology.hotspots.find((item) => item.id === hotspotId) ??
-    pathology.hotspots[0];
+  const pathology = medicalPathologies.find((item) => item.id === activeId) ?? medicalPathologies[0];
+  const hotspot = pathology.hotspots.find((item) => item.id === hotspotId) ?? pathology.hotspots[0];
   const activeVisual = pathology.visuals.find((item) => item.id === visualId) ?? pathology.visuals[0];
 
   useEffect(() => {
-    if (initialPathologyId && medicalPathologies.some((item) => item.id === initialPathologyId)) setActiveId(initialPathologyId as PathologyOrganId);
+    if (initialPathologyId && medicalPathologies.some((item) => item.id === initialPathologyId))
+      setActiveId(initialPathologyId as PathologyOrganId);
   }, [initialPathologyId]);
 
   useEffect(() => {
@@ -82,13 +96,13 @@ export function MedicalPathologyLab({
       if (!response.ok) throw new Error("Falha ao carregar a imagem");
       const blob = await response.blob();
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
-        await navigator.clipboard.write([
-          new ClipboardItem({ [blob.type || "image/png"]: blob }),
-        ]);
-        toast.success(activeVisual.kind === "comparison" ? "Imagem sem fundo copiada" : "Imagem clínica copiada", {
-          description:
-            "Cole no Caderno Flora, Samsung Notes ou outro aplicativo compatível.",
-        });
+        await navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]);
+        toast.success(
+          activeVisual.kind === "comparison" ? "Imagem sem fundo copiada" : "Imagem clínica copiada",
+          {
+            description: "Cole no Caderno Flora, Samsung Notes ou outro aplicativo compatível.",
+          },
+        );
         return;
       }
       downloadImage(blob, pathology, activeVisual.image);
@@ -100,10 +114,7 @@ export function MedicalPathologyLab({
   };
 
   return (
-    <div
-      className="pathology-page"
-      style={{ "--path-accent": pathology.accent } as CSSProperties}
-    >
+    <div className="pathology-page" style={{ "--path-accent": pathology.accent } as CSSProperties}>
       <header className="pathology-heading">
         <div>
           <span>
@@ -111,19 +122,15 @@ export function MedicalPathologyLab({
           </span>
           <h1>Do tecido saudável à alteração.</h1>
           <p>
-            Compare padrões morfológicos, acompanhe a evolução e conecte a
-            imagem ao raciocínio — sem transformar uma ilustração em
-            diagnóstico.
+            Compare padrões morfológicos, acompanhe a evolução e conecte a imagem ao raciocínio — sem
+            transformar uma ilustração em diagnóstico.
           </p>
         </div>
         <aside>
           <ShieldCheck />
           <div>
             <strong>Ambiente educacional protegido</strong>
-            <span>
-              Pranchas didáticas e imagens clínicas reais, com licença, fonte
-              e limites explícitos.
-            </span>
+            <span>Pranchas didáticas e imagens clínicas reais, com licença, fonte e limites explícitos.</span>
           </div>
         </aside>
       </header>
@@ -147,6 +154,19 @@ export function MedicalPathologyLab({
         ))}
       </nav>
 
+      <section className="guided-lab">
+        <div className="study-actions">
+          <button onClick={() => showModel(reference[pathology.id])}>Explorar anatomia em 3D</button>
+          {pathology.id === "kidney" && <button onClick={() => showModel("right")}>Rim direito em 3D</button>}
+          <small>Modelo anatômico de referência · As alterações estão nas pranchas comparativas.</small>
+        </div>
+        {model && (
+          <Suspense fallback={<p>Abrindo o modelo…</p>}>
+            <ReferenceModel organ={model} close={() => showModel(undefined)} />
+          </Suspense>
+        )}
+        <PathExercise key={pathology.id} pathology={pathology} record={onLearningEvent} />
+      </section>
       <section className="pathology-studio">
         <div className="pathology-visual-column">
           <header>
@@ -156,88 +176,114 @@ export function MedicalPathologyLab({
                 {pathology.organ} · {activeVisual.title}
               </strong>
             </div>
-            {activeVisual.kind === "comparison" ? <button onClick={() => setSplit(50)}>
-              <RotateCcw /> Centralizar
-            </button> : <a className="pathology-visual-source" href={activeVisual.source.url} target="_blank" rel="noreferrer">
-              <ExternalLink /> Conferir fonte
-            </a>}
+            {activeVisual.kind === "comparison" ? (
+              <button onClick={() => setSplit(50)}>
+                <RotateCcw /> Centralizar
+              </button>
+            ) : (
+              <a
+                className="pathology-visual-source"
+                href={activeVisual.source.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink /> Conferir fonte
+              </a>
+            )}
           </header>
 
-          {activeVisual.kind === "comparison" ? <div
-            className="pathology-compare"
-            role="img"
-            aria-label={pathology.imageAlt}
-          >
-            <div
-              className="pathology-image healthy"
-              style={{ backgroundImage: `url(${pathology.image})` }}
-            />
-            <div
-              className="pathology-image affected"
-              style={{
-                backgroundImage: `url(${pathology.image})`,
-                clipPath: `inset(0 0 0 ${split}%)`,
-              }}
-            />
-            <div className="pathology-image-shade" />
-            <div className="pathology-side-label healthy">
-              <i />
-              <span>
-                <small>REFERÊNCIA</small>
-                <strong>Saudável</strong>
-              </span>
-            </div>
-            <div className="pathology-side-label affected">
-              <span>
-                <small>ALTERAÇÃO</small>
-                <strong>{pathology.condition}</strong>
-              </span>
-              <i />
-            </div>
-            {pathology.hotspots.map((item, index) => (
-              <HotspotButton
-                key={item.id}
-                hotspot={item}
-                index={index}
-                active={item.id === hotspot.id}
-                visible={item.x >= split - 4}
-                onClick={() => {
-                  setHotspotId(item.id);
-                  setTab("changes");
+          {activeVisual.kind === "comparison" ? (
+            <div className="pathology-compare" role="img" aria-label={pathology.imageAlt}>
+              <div
+                className="pathology-image healthy"
+                style={{ backgroundImage: `url(${pathology.image})` }}
+              />
+              <div
+                className="pathology-image affected"
+                style={{
+                  backgroundImage: `url(${pathology.image})`,
+                  clipPath: `inset(0 0 0 ${split}%)`,
                 }}
               />
-            ))}
-            <div className="pathology-divider" style={{ left: `${split}%` }}>
-              <span>
-                <Focus />
-              </span>
+              <div className="pathology-image-shade" />
+              <div className="pathology-side-label healthy">
+                <i />
+                <span>
+                  <small>REFERÊNCIA</small>
+                  <strong>Saudável</strong>
+                </span>
+              </div>
+              <div className="pathology-side-label affected">
+                <span>
+                  <small>ALTERAÇÃO</small>
+                  <strong>{pathology.condition}</strong>
+                </span>
+                <i />
+              </div>
+              {pathology.hotspots.map((item, index) => (
+                <HotspotButton
+                  key={item.id}
+                  hotspot={item}
+                  index={index}
+                  active={item.id === hotspot.id}
+                  visible={item.x >= split - 4}
+                  onClick={() => {
+                    setHotspotId(item.id);
+                    setTab("changes");
+                  }}
+                />
+              ))}
+              <div className="pathology-divider" style={{ left: `${split}%` }}>
+                <span>
+                  <Focus />
+                </span>
+              </div>
+              <input
+                aria-label="Controlar comparação entre saudável e patológico"
+                type="range"
+                min="8"
+                max="92"
+                value={split}
+                onInput={(event) => setSplit(Number((event.target as HTMLInputElement).value))}
+                onChange={(event) => setSplit(Number(event.target.value))}
+              />
             </div>
-            <input
-              aria-label="Controlar comparação entre saudável e patológico"
-              type="range"
-              min="8"
-              max="92"
-              value={split}
-              onInput={(event) =>
-                setSplit(Number((event.target as HTMLInputElement).value))
-              }
-              onChange={(event) => setSplit(Number(event.target.value))}
-            />
-          </div> : <figure className="pathology-clinical-visual">
-            <img src={activeVisual.image} alt={activeVisual.imageAlt} loading="eager" decoding="async" />
-            <figcaption>
-              <span>{visualKindLabel(activeVisual.kind)}</span>
-              <p>{activeVisual.caption}</p>
-              <small>{activeVisual.source.author} · {activeVisual.source.license}</small>
-            </figcaption>
-          </figure>}
+          ) : (
+            <figure className="pathology-clinical-visual">
+              <img src={activeVisual.image} alt={activeVisual.imageAlt} loading="eager" decoding="async" />
+              <figcaption>
+                <span>{visualKindLabel(activeVisual.kind)}</span>
+                <p>{activeVisual.caption}</p>
+                <small>
+                  {activeVisual.source.author} · {activeVisual.source.license}
+                </small>
+              </figcaption>
+            </figure>
+          )}
 
           <nav className="pathology-visual-library" aria-label={`Biblioteca visual de ${pathology.organ}`}>
-            <header><Images /><span><strong>Biblioteca visual</strong><small>{pathology.visuals.length} visões verificadas</small></span></header>
-            <div>{pathology.visuals.map((visual) => <button key={visual.id} className={visual.id === activeVisual.id ? "active" : ""} onClick={() => setVisualId(visual.id)}>
-              <img src={visual.image} alt="" loading="lazy" decoding="async" />
-              <span><small>{visualKindLabel(visual.kind)}</small><strong>{visual.title}</strong></span>
-            </button>)}</div>
+            <header>
+              <Images />
+              <span>
+                <strong>Biblioteca visual</strong>
+                <small>{pathology.visuals.length} visões verificadas</small>
+              </span>
+            </header>
+            <div>
+              {pathology.visuals.map((visual) => (
+                <button
+                  key={visual.id}
+                  className={visual.id === activeVisual.id ? "active" : ""}
+                  onClick={() => setVisualId(visual.id)}
+                >
+                  <img src={visual.image} alt="" loading="lazy" decoding="async" />
+                  <span>
+                    <small>{visualKindLabel(visual.kind)}</small>
+                    <strong>{visual.title}</strong>
+                  </span>
+                </button>
+              ))}
+            </div>
           </nav>
 
           <div className="pathology-comparison-copy">
@@ -265,9 +311,7 @@ export function MedicalPathologyLab({
               {pathology.stages.map((item, index) => (
                 <button
                   key={item.title}
-                  className={
-                    index === stage ? "active" : index < stage ? "done" : ""
-                  }
+                  className={index === stage ? "active" : index < stage ? "done" : ""}
                   onClick={() => {
                     setStage(index);
                     setTab("progression");
@@ -289,22 +333,13 @@ export function MedicalPathologyLab({
             <p>{pathology.condition}</p>
           </header>
           <div className="pathology-tabs">
-            <button
-              className={tab === "changes" ? "active" : ""}
-              onClick={() => setTab("changes")}
-            >
+            <button className={tab === "changes" ? "active" : ""} onClick={() => setTab("changes")}>
               Alterações
             </button>
-            <button
-              className={tab === "progression" ? "active" : ""}
-              onClick={() => setTab("progression")}
-            >
+            <button className={tab === "progression" ? "active" : ""} onClick={() => setTab("progression")}>
               Evolução
             </button>
-            <button
-              className={tab === "practice" ? "active" : ""}
-              onClick={() => setTab("practice")}
-            >
+            <button className={tab === "practice" ? "active" : ""} onClick={() => setTab("practice")}>
               Pergunta
             </button>
           </div>
@@ -312,12 +347,7 @@ export function MedicalPathologyLab({
           {tab === "changes" && (
             <div className="pathology-tab-panel">
               <div className="pathology-hotspot-card">
-                <span>
-                  {String(pathology.hotspots.indexOf(hotspot) + 1).padStart(
-                    2,
-                    "0",
-                  )}
-                </span>
+                <span>{String(pathology.hotspots.indexOf(hotspot) + 1).padStart(2, "0")}</span>
                 <div>
                   <small>PONTO INTERATIVO</small>
                   <strong>{hotspot.label}</strong>
@@ -336,14 +366,8 @@ export function MedicalPathologyLab({
                   </button>
                 ))}
               </div>
-              <InfoGroup
-                title="Fatores e mecanismos"
-                items={pathology.causes}
-              />
-              <InfoGroup
-                title="Achados que podem se relacionar"
-                items={pathology.findings}
-              />
+              <InfoGroup title="Fatores e mecanismos" items={pathology.causes} />
+              <InfoGroup title="Achados que podem se relacionar" items={pathology.findings} />
               <InfoGroup title="Como se investiga" items={pathology.tests} />
             </div>
           )}
@@ -366,9 +390,8 @@ export function MedicalPathologyLab({
               <aside>
                 <AlertTriangle />
                 <p>
-                  <strong>Não é uma linha inevitável.</strong> Pessoas podem ter
-                  causas, ritmos, gravidades e respostas diferentes. Os estágios
-                  organizam o estudo, não preveem um indivíduo.
+                  <strong>Não é uma linha inevitável.</strong> Pessoas podem ter causas, ritmos, gravidades e
+                  respostas diferentes. Os estágios organizam o estudo, não preveem um indivíduo.
                 </p>
               </aside>
             </div>
@@ -397,7 +420,11 @@ export function MedicalPathologyLab({
                       onClick={() => {
                         if (answer !== null) return;
                         setAnswer(index);
-                        onLearningEvent?.({ id: `pathology:${pathology.id}`, label: `${pathology.organ} · ${pathology.condition}`, correct: index === pathology.question.answer });
+                        onLearningEvent?.({
+                          id: `pathology:${pathology.id}`,
+                          label: `${pathology.organ} · ${pathology.condition}`,
+                          correct: index === pathology.question.answer,
+                        });
                       }}
                     >
                       <b>{String.fromCharCode(65 + index)}</b>
@@ -409,18 +436,10 @@ export function MedicalPathologyLab({
                 })}
               </div>
               {answer !== null && (
-                <aside
-                  className={
-                    answer === pathology.question.answer ? "correct" : "review"
-                  }
-                >
+                <aside className={answer === pathology.question.answer ? "correct" : "review"}>
                   <Sparkles />
                   <p>
-                    <strong>
-                      {answer === pathology.question.answer
-                        ? "Correto"
-                        : "Revise o mecanismo"}
-                    </strong>
+                    <strong>{answer === pathology.question.answer ? "Correto" : "Revise o mecanismo"}</strong>
                     {pathology.question.explanation}
                   </p>
                 </aside>
@@ -435,12 +454,7 @@ export function MedicalPathologyLab({
               {pathology.visualLimit}
             </p>
           </section>
-          <a
-            className="pathology-source"
-            href={pathology.source.url}
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a className="pathology-source" href={pathology.source.url} target="_blank" rel="noreferrer">
             <BookOpen />
             <span>
               <small>FONTE PRINCIPAL</small>
@@ -452,12 +466,16 @@ export function MedicalPathologyLab({
             <button onClick={copyTransparentImage}>
               <Clipboard /> {activeVisual.kind === "comparison" ? "Copiar sem fundo" : "Copiar imagem"}
             </button>
-            <button onClick={() => onOpenNotebook({
-              label: `${pathology.organ} — ${pathology.condition}`,
-              summary: `${pathology.healthy} Comparação: ${pathology.pathological}`,
-              image: activeVisual.image,
-              imageAlt: activeVisual.imageAlt,
-            })}>
+            <button
+              onClick={() =>
+                onOpenNotebook({
+                  label: `${pathology.organ} — ${pathology.condition}`,
+                  summary: `${pathology.healthy} Comparação: ${pathology.pathological}`,
+                  image: activeVisual.image,
+                  imageAlt: activeVisual.imageAlt,
+                })
+              }
+            >
               <BookOpen /> Abrir Caderno
             </button>
           </div>
@@ -519,8 +537,7 @@ function downloadImage(blob: Blob, pathology: MedicalPathology, imagePath: strin
   anchor.click();
   URL.revokeObjectURL(url);
   toast.success("Imagem baixada", {
-    description:
-      "O navegador não permitiu copiar; o arquivo foi salvo para você inserir onde quiser.",
+    description: "O navegador não permitiu copiar; o arquivo foi salvo para você inserir onde quiser.",
   });
 }
 
@@ -529,4 +546,93 @@ function visualKindLabel(kind: MedicalPathology["visuals"][number]["kind"]) {
   if (kind === "ultrasound") return "ULTRASSONOGRAFIA REAL";
   if (kind === "gross") return "ANATOMOPATOLOGIA REAL";
   return "PRANCHA COMPARATIVA";
+}
+
+function PathExercise({
+  pathology,
+  record,
+}: {
+  pathology: MedicalPathology;
+  record: MedicalPathologyLabProps["onLearningEvent"];
+}) {
+  const [choice, mark] = useState<number>();
+  const [justification, write] = useState("");
+  const [revealed, reveal] = useState(false);
+  const [order] = useState(() => {
+    const indices = pathology.stages.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const n = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[n]] = [indices[n], indices[i]];
+    }
+    return indices;
+  });
+  const [step, next] = useState(0);
+  const item = pathology.stages[order[step]];
+  return (
+    <details>
+      <summary>Investigar a evolução de {pathology.condition}</summary>
+      <p>
+        Etapa {step + 1} de {order.length} · Leia a descrição e identifique o estágio correspondente.
+      </p>
+      <strong>{item.description}</strong>
+      <div className="study-actions">
+        {pathology.stages.map((s, i) => (
+          <button key={i} disabled={revealed} aria-pressed={choice === i} onClick={() => mark(i)}>
+            {s.label} · {s.title}
+          </button>
+        ))}
+      </div>
+      <textarea
+        disabled={revealed}
+        aria-label="Justificativa da etapa"
+        placeholder="Qual alteração sustenta sua escolha?"
+        maxLength={1600}
+        value={justification}
+        onChange={(e) => write(e.target.value)}
+      />
+      {!revealed ? (
+        <button
+          disabled={choice === undefined || !justification.trim()}
+          onClick={() => {
+            reveal(true);
+            record?.({
+              id: "pathology:" + pathology.id + ":stage:" + order[step],
+              label: pathology.condition + " · " + item.title,
+              correct: choice === order[step],
+            });
+          }}
+        >
+          Conferir estágio
+        </button>
+      ) : (
+        <div role="status">
+          <b>
+            {choice === order[step] ? "Correto" : "Revise a evolução"} · {item.title}
+          </b>
+          {choice !== order[step] && <p>Sua escolha · {pathology.stages[choice!].description}</p>}
+          <p>
+            Compare sua justificativa com a descrição do tecido alterado. Apenas a escolha do estágio entra no
+            resultado.
+          </p>
+          <p>{pathology.pathological}</p>
+          <p>Achados associados · {pathology.findings.join(" · ")}</p>
+          <a href={pathology.source.url} target="_blank" rel="noreferrer">
+            {pathology.source.title} ↗
+          </a>
+          <div>
+            <button
+              onClick={() => {
+                next((step + 1) % order.length);
+                mark(undefined);
+                write("");
+                reveal(false);
+              }}
+            >
+              {step === order.length - 1 ? "Recomeçar" : "Próxima descrição"}
+            </button>
+          </div>
+        </div>
+      )}
+    </details>
+  );
 }

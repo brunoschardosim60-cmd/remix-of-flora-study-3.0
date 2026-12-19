@@ -5,6 +5,7 @@ import { AcademicHome } from "@/components/medicine/AcademicHome";
 import { medicineStorage } from "@/lib/medicineStorage";
 import type { Json } from "@/integrations/supabase/types";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import "./roomTabs.css";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Activity, ArrowLeft, ArrowRight, Baby, BookOpen, Brain, Check, ChevronRight, ClipboardCheck,
@@ -51,6 +52,7 @@ import "@/components/medicine/medicine-enhancements.css";
 import "@/components/medicine/study.css";
 const MedicalCards=lazy(()=>import("@/components/medicine/MedicalCards").then(m=>({default:m.MedicalCards})));
 const PracticeLab=lazy(()=>import("@/components/medicine/PracticeLab").then(m=>({default:m.PracticeLab})));
+const DevelopmentLab=lazy(()=>import("@/components/medicine/DevelopmentLab").then(m=>({default:m.DevelopmentLab})));
 const MedicalLibrary=lazy(()=>import("@/components/medicine/MedicalLibrary").then(m=>({default:m.MedicalLibrary})));
 
 
@@ -79,23 +81,23 @@ const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> 
   { id:"desk", label:"Mesa de estudo", Icon: NotebookPen },
   { id:"osce", label:"Estação OSCE", Icon: Timer },
   { id:"exam", label:"Simulado cronometrado", Icon: ClipboardCheck },
-  { id:"cards", label:"Revisão visual · FSRS", Icon: Layers },
+  { id:"cards", label:"Flashcards", Icon: Layers },
   { id:"library", label:"Biblioteca médica", Icon: BookOpen },
   { id: "home", label: "Agenda e desempenho", Icon: Activity },
-  { id: "atlas", label: "Atlas", Icon: Search },
-  { id: "atlas3d", label: "Atlas 3D imersivo", Icon: Rotate3D },
+  { id: "atlas", label: "Pranchas", Icon: Search },
+  { id: "atlas3d", label: "Atlas 3D", Icon: Rotate3D },
   { id: "histology", label: "Histologia e Sentidos", Icon: Microscope },
   { id: "instruments", label: "Instrumentos", Icon: Wrench },
-  { id: "surgery", label: "Cirurgia virtual", Icon: Scissors },
+  { id: "surgery", label: "Cenários cirúrgicos", Icon: Scissors },
   { id: "systems", label: "Sistemas", Icon: HeartPulse },
   { id: "pathology", label: "Patologia", Icon: Microscope },
   { id: "development", label: "Desenvolvimento", Icon: Baby },
   { id: "practice", label: "Identificação", Icon: Target },
   { id: "questions", label: "Questões", Icon: ClipboardCheck },
-  { id: "review", label: "Central de revisão", Icon: ListChecks },
+  { id: "review", label: "Erros", Icon: ListChecks },
   { id: "semiology", label: "Semiologia", Icon: Stethoscope },
-  { id: "anamnesis", label: "Anamnese", Icon: FileHeart },
-  { id: "clinic", label: "Clínica", Icon: Stethoscope },
+  { id: "anamnesis", label: "Consulta 3D", Icon: FileHeart },
+  { id: "clinic", label: "Casos clínicos", Icon: Stethoscope },
   { id: "plan", label: "Plano semanal", Icon: Timer },
   { id: "notebook", label: "Caderno médico", Icon: NotebookPen },
   { id: "sources", label: "Fontes e segurança", Icon: ShieldCheck },
@@ -157,11 +159,10 @@ function warmMedicineSection(section: MedicineSection) {
 }
 
 const NAV_GROUPS: Array<{ id: string; label: string; Icon: typeof Activity; defaultSection: MedicineSection; items: MedicineSection[] }> = [
-  { id: "overview", label: "Central acadêmica", Icon: Activity, defaultSection: "home", items: ["home", "plan"] },
-  { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "histology", "systems", "development", "pathology"] },
-  { id: "practice", label: "Revisão e residência", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
-  { id: "clinical", label: "Hospital virtual", Icon: Stethoscope, defaultSection: "osce", items: ["osce", "anamnesis", "semiology", "clinic"] },
-  { id: "procedures", label: "Instrumentos e cirurgia", Icon: Wrench, defaultSection: "instruments", items: ["instruments", "surgery"] },
+  { id: "overview", label: "Meu semestre", Icon: Activity, defaultSection: "home", items: ["home", "plan"] },
+  { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "systems", "histology", "development", "pathology"] },
+  { id: "practice", label: "Prática e revisão", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
+  { id: "clinical", label: "Hospital virtual", Icon: Stethoscope, defaultSection: "anamnesis", items: ["anamnesis","semiology","clinic","osce","instruments","surgery"] },
   { id: "sources", label: "Biblioteca médica", Icon: BookOpen, defaultSection: "library", items: ["library","sources"] },
 ];
 
@@ -170,9 +171,6 @@ function sectionForPath(pathname: string): MedicineSection {
   return SECTION_FROM_PATH[normalized] ?? "home";
 }
 
-function navGroupForSection(section: MedicineSection) {
-  return NAV_GROUPS.find((group) => group.items.includes(section))?.id ?? "overview";
-}
 
 const levelOrder: MedicineLevel[] = ["Iniciante", "Ciclo básico", "Ciclo clínico", "Internato", "Residência"];
 const beginnerPracticeIds = new Set([
@@ -224,7 +222,6 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const { user } = useAuth();
   const [section, setSection] = useState<MedicineSection>(() => sectionForPath(location.pathname));
   const [mobileNav, setMobileNav] = useState(false);
-  const [openNavGroup, setOpenNavGroup] = useState(() => navGroupForSection(section));
   const {resolvedTheme,setTheme}=useTheme();
   const night=resolvedTheme==="dark"||resolvedTheme==="black";
   const [focusMode, setFocusMode] = useState(false);
@@ -291,7 +288,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   useEffect(() => {
     const next = sectionForPath(location.pathname);
     setSection(next);
-    setOpenNavGroup(navGroupForSection(next));
+
   }, [location.pathname]);
 
   useEffect(() => {
@@ -442,7 +439,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     if (next !== "questions") { setPinned(null); setAnswer(null); }
     setSection(next);
     if (next !== "home") { setResumeSection(next); saveMedicineState("last_section", next); }
-    setOpenNavGroup(navGroupForSection(next));
+
     setMobileNav(false);
     navigate(SECTION_PATHS[next]);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -538,18 +535,10 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           <nav className="med-nav-groups">
             {NAV_GROUPS.map((group) => {
               const active = group.items.includes(section);
-              const expanded = openNavGroup === group.id && group.items.length > 1;
               return <div className={`med-nav-group ${active ? "active" : ""}`} key={group.id}>
-                <button className="med-nav-hub" onPointerEnter={() => void warmMedicineSection(group.defaultSection)} onFocus={() => void warmMedicineSection(group.defaultSection)} onClick={() => {
-                  if (group.items.length === 1) { go(group.defaultSection); return; }
-                  setOpenNavGroup((current) => current === group.id ? "" : group.id);
-                }} aria-expanded={group.items.length > 1 ? expanded : undefined} aria-current={group.items.length === 1 && active ? "page" : undefined}>
-                  <group.Icon /><span>{group.label}</span>{group.id === "practice" && pendingReviews.length > 0 && <b>{pendingReviews.length}</b>}{group.items.length > 1 && <ChevronRight className={expanded ? "expanded" : ""} />}
+                <button className="med-nav-hub" aria-current={active?"page":undefined} onClick={()=>go(group.defaultSection)}>
+                  <group.Icon/><span>{group.label}</span>{group.id==="practice"&&pendingReviews.length>0&&<b>{pendingReviews.length}</b>}
                 </button>
-                {expanded && <div className="med-nav-children">{group.items.map((itemId) => {
-                  const item = NAV.find((entry) => entry.id === itemId)!;
-                  return <button key={item.id} onPointerEnter={() => void warmMedicineSection(item.id)} onFocus={() => void warmMedicineSection(item.id)} onClick={() => go(item.id)} className={section === item.id ? "active" : ""} aria-current={section === item.id ? "page" : undefined}><item.Icon /><span>{item.label}</span>{item.id === "review" && pendingReviews.length > 0 && <b>{pendingReviews.length}</b>}</button>;
-                })}</div>}
               </div>;
             })}
           </nav>
@@ -558,6 +547,12 @@ function MedicineWorkspace({ userId }: { userId: string }) {
         </aside>
 
         <main className="med-main">
+        <nav className="room-tabs" aria-label="Ferramentas desta área">
+         {NAV_GROUPS.find(group=>group.items.includes(section))?.items.map(id=>{
+          const entry=NAV.find(item=>item.id===id)!;
+          return <button key={id} aria-current={section===id?"page":undefined} onClick={()=>go(id)}>{entry.label}</button>
+         })}
+        </nav>
           {!sectionMediaReady && <div className="med-media-loading" role="status" aria-live="polite"><span><Sparkles /></span><div><strong>Preparando imagens em alta definição</strong><small>Os arquivos originais estão sendo carregados sem compressão nem redução de qualidade.</small></div></div>}
           {integratedContext && section !== "atlas3d" && <IntegratedJourneyContextBar context={integratedContext} onReturnTo3D={returnIntegratedJourneyTo3D} onOpenStep={openIntegratedStep} />}
           <Suspense fallback={<div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
@@ -949,6 +944,7 @@ function DevelopmentSection({ onOpenNotebook, onLearningEvent }: {
 
     <div className="med-development-safety"><ShieldCheck /><div><strong>Guia educacional com fontes por etapa</strong><span>Faixas etárias são didáticas e o desenvolvimento apresenta variações individuais. As imagens ajudam na orientação visual, mas não são fonte anatômica nem material diagnóstico.</span></div></div>
 
+    <DevelopmentLab active={active} select={selectStage}/>
     <nav className="med-development-ribbon" aria-label="Etapas do desenvolvimento humano">
       {embryologyTimeline.map((item, index) => <button key={item.id} className={active === index ? "active" : ""} onClick={() => selectStage(index)} aria-current={active === index ? "step" : undefined}>
         <span>{String(index + 1).padStart(2, "0")}</span>
