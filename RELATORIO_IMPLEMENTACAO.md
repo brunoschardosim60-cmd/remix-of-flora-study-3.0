@@ -181,3 +181,10 @@ As novas entregas do simulado e das estações OSCE mantêm uma correção local
 A segunda leitura da anamnese usa o roteiro do caso para recuperar perguntas essenciais omitidas e reformular perguntas inadequadas. A pessoa pode registrar argumentos para diferentes hipóteses, revisar a síntese e compará-la com o exemplo. A atividade é uma autoavaliação sem nota. A biblioteca permite comparar duas fichas da mesma categoria entre anatomia, patologias e instrumentos e revelar os campos individualmente.
 
 Validação em navegador com plano, retomada de simulado, repetição de estação, debriefing e comparação em largura móvel. Suíte com 338 testes. A prévia usa visitante local, sem validação da IA remota e sincronização.
+
+## Medicina — monitor, casos e neurulação
+
+- Semiologia → Treinar ausculta. Doze traçados sintéticos em três modalidades. Sons de B1 e B2 com reprodução lenta, contagem de ciclos e classificação da regularidade do pulso. O modo só áudio oculta a curva até a correção. Dez segundos servem apenas para o exercício de cálculo.
+- Patologia → Investigar cinco casos. Reutiliza a iconografia licenciada do acervo com ampliação de até 5×, pistas, comparação de hipóteses e reconstrução da evolução. A revisão repete casos com erro em qualquer uma das duas etapas.
+- Desenvolvimento → Explorar neurulação em 3D. Modelo esquemático do tronco, com cinco estruturas selecionáveis, controle da dobra e treino de identificação. Não representa a cronologia espacial dos neuroporos nem a migração da crista neural.
+- Recursos didáticos sujeitos a revisão docente. Sem dados de pacientes, serviços adicionais ou alteração de autenticação.

@@ -1,3 +1,4 @@
+import {SignalLab} from "./SignalLab"
 import {CaseRecord} from "./CaseRecord";
 import { useAuth } from "@/hooks/useAuth";
 import { medicineStorage } from "@/lib/medicineStorage";
@@ -109,6 +110,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
         <h1>Semiologia: do primeiro contato ao raciocínio clínico</h1>
         <p>{levelMessage[level]} Uma jornada guiada para aprender a conversar, observar, examinar, registrar e só então integrar os achados.</p>
         <div className="sem-hero-actions">
+          <button onClick={()=>{setTab("lab");requestAnimationFrame(()=>document.getElementById("signal-lab")?.scrollIntoView({block:"center"}))}}>Treinar ausculta</button>
           <button onClick={() => openModule(semiologyModules.find((module) => !completed.includes(module.id))?.id ?? semiologyModules[0].id)}><BookOpenCheck /> {progress ? "Continuar trilha" : "Começar do início"}</button>
           <button className="secondary" onClick={() => onNavigate("anamnesis")}><FileHeart /> Examinar paciente na maca</button>
         </div>
@@ -183,6 +185,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
     </div>}
 
     {tab === "lab" && <div className="sem-lab">
+      <SignalLab record={onLearningEvent}/>
       <section className="sem-lab-intro"><span className="sem-eyebrow"><Stethoscope /> Laboratório guiado</span><h2>Treine a sequência antes de examinar alguém</h2><p>Exercícios educacionais de preparação. A técnica prática deve ser ensinada e supervisionada presencialmente.</p></section>
       <div className="sem-lab-grid">
         <section className="sem-technique-lab">

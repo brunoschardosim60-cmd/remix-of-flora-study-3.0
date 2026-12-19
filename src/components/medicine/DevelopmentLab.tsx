@@ -1,3 +1,4 @@
+import {NeuralLab} from "./NeuralLab"
 import { useState, useEffect, useRef } from "react";
 import {
   Scene,
@@ -196,7 +197,8 @@ function Cells() {
     </div>
   );
 }
-export function DevelopmentLab({ active, select }: { active: number; select: (n: number) => void }) {
+export function DevelopmentLab({ active, select, record }: { record?:(e:{id:string;label:string;correct:boolean})=>void; active: number; select: (n: number) => void }) {
+  const [neural, show] = useState(false);
   const [open, set] = useState(false),
     [answer, respond] = useState<number>();
   const stage = embryologyTimeline[active];
@@ -207,14 +209,16 @@ export function DevelopmentLab({ active, select }: { active: number; select: (n:
   return (
     <section className="guided-lab">
       <div className="study-actions">
-        <button aria-expanded={open} onClick={() => set(!open)}>
+        <button aria-expanded={open} onClick={() => {show(false);set(!open)}}>
           {open ? "Fechar laboratório" : "Explorar a primeira semana em 3D"}
         </button>
+        <button aria-expanded={neural} onClick={()=>{set(false);show(!neural)}}>{neural?"Fechar neurulação":"Explorar neurulação em 3D"}</button>
         <strong>
           {stage.period} · {stage.title}
         </strong>
       </div>
       {open && <Cells />}
+      {neural && <NeuralLab record={record}/>}
       <details>
         <summary>Praticar a sequência de desenvolvimento</summary>
         <p>Qual fase corresponde a este marco?</p>

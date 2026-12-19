@@ -946,7 +946,7 @@ function DevelopmentSection({ onOpenNotebook, onLearningEvent }: {
 
     <div className="med-development-safety"><ShieldCheck /><div><strong>Guia educacional com fontes por etapa</strong><span>Faixas etárias são didáticas e o desenvolvimento apresenta variações individuais. As imagens ajudam na orientação visual, mas não são fonte anatômica nem material diagnóstico.</span></div></div>
 
-    <DevelopmentLab active={active} select={selectStage}/>
+    <DevelopmentLab record={onLearningEvent} active={active} select={selectStage}/>
     <nav className="med-development-ribbon" aria-label="Etapas do desenvolvimento humano">
       {embryologyTimeline.map((item, index) => <button key={item.id} className={active === index ? "active" : ""} onClick={() => selectStage(index)} aria-current={active === index ? "step" : undefined}>
         <span>{String(index + 1).padStart(2, "0")}</span>

@@ -1,3 +1,4 @@
+import {PathRound} from "./PathRound"
 import { lazy, Suspense } from "react";
 import type { Specimen } from "./labData";
 import type { PathologyOrganId } from "@/lib/medicalPathology";
@@ -56,6 +57,7 @@ export function MedicalPathologyLab({
   const [activeId, setActiveId] = useState(
     () => medicalPathologies.find((item) => item.id === initialPathologyId)?.id ?? medicalPathologies[0].id,
   );
+  const [blind, setBlind] = useState(false);
   const [compare, setCompare] = useState(false);
   const [model, showModel] = useState<Specimen>();
   const [split, setSplit] = useState(50);
@@ -115,6 +117,7 @@ export function MedicalPathologyLab({
     }
   };
 
+  if (blind) return <PathRound record={onLearningEvent} close={()=>setBlind(false)} />;
   return (
     <div className="pathology-page" style={{ "--path-accent": pathology.accent } as CSSProperties}>
       <header className="pathology-heading">
@@ -137,6 +140,7 @@ export function MedicalPathologyLab({
         </aside>
       </header>
 
+      <div className="study-actions"><button onClick={()=>setBlind(true)}><Microscope /> Investigar cinco casos</button><span>Imagem ampliável · Pistas progressivas · Evolução da lesão</span></div>
       <nav className="pathology-organ-nav" aria-label="Órgãos disponíveis">
         {medicalPathologies.map((item) => (
           <button
