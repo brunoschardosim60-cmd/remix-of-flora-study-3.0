@@ -143,6 +143,7 @@ export function LabViewer({
   const [credit, url] = sourceFor(s);
   const group = collections.find((c) => c.items.includes(s))!;
   const current = opt.selected === null ? null : parts[opt.selected];
+  const bones = parts.filter((p) => p.raw.startsWith("thorax/")).map((p) => p.id);
   const ready = !!parts.length && !failed;
   const selectedName = current?.name ?? label;
   const hidden = (id: number) => (opt.solo ? id !== opt.selected : opt.hidden.includes(id));
@@ -390,17 +391,22 @@ export function LabViewer({
                   ["Pele", 0],
                   ["Subcutâneo", 1],
                   ["Músculo", 2],
-                  ["Ver órgãos", 3],
+                  ["Ossos", 3],
+                  ["Ver órgãos", 4],
                 ] as const
               ).map(([title, depth]) => (
                 <button
                   key={title}
                   disabled={gesture.pending}
-                  aria-pressed={!opt.solo && [0, 1, 2].every((i) => hidden(i) === i < depth)}
+                  aria-pressed={
+                    !opt.solo &&
+                    [0, 1, 2].every((i) => hidden(i) === i < depth) &&
+                    (depth === 4 ? bones.every(hidden) : bones.some((id) => !hidden(id)))
+                  }
                   onClick={() => {
                     leave();
                     setPractice(undefined);
-                    const preserve = opt.hidden.filter((id) => id >= 3);
+                    const preserve = opt.hidden.filter((id) => id >= 3 && !bones.includes(id));
                     patch({
                       solo: false,
                       aid: "none",
@@ -410,10 +416,12 @@ export function LabViewer({
                       cut: 0,
                       spread: 0,
                       hidden: [
-                        ...(preserve.length === parts.length - 3 ? [] : preserve),
+                        ...(preserve.length === parts.length - 3 - bones.length ? [] : preserve),
                         ...[0, 1, 2].slice(0, depth),
+                        ...(depth === 4 ? bones : []),
                       ],
                     });
+                    if (depth === 3) engine.current?.region(1.75);
                     setOpen(false);
                   }}
                 >

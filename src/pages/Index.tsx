@@ -1,4 +1,3 @@
-import {UpcomingStudy} from "@/components/dashboard/UpcomingStudy";
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays, LayoutGrid } from "lucide-react";
@@ -294,7 +293,6 @@ export default function Index() {
         </div>
 
 
-        {user&&<UpcomingStudy userId={user.id}/>}
         {/* Flora: confirmações pendentes */}
         {user && <FloraConfirmationBanner />}
 

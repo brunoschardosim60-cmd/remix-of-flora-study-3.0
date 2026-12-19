@@ -32,12 +32,12 @@ export const specimens = {
   male: [
     "Homem na maca",
     "male",
-    "Manequim de treino · Planos ilustrativos no tronco. Escolha uma camada ou aproxime uma região.",
+    "Manequim de treino · Planos ilustrativos no tronco. Ossos mostra a caixa torácica.",
   ],
   female: [
     "Mulher na maca",
     "female",
-    "Manequim de treino · Planos ilustrativos do tronco. Mesma base BodyParts3D, sem anatomia reprodutiva específica.",
+    "Manequim de treino · Ossos mostra a caixa torácica. Base compartilhada, sem anatomia reprodutiva específica.",
   ],
   heart: [
     "Coração",
@@ -96,7 +96,7 @@ export const sourceFor = (s: Specimen) =>
   isRegion(s)
     ? ["Z-Anatomy · CC BY-SA ↗", "/medicine/models/ATTRIBUTION.md"]
     : isBed(s)
-      ? ["BodyParts3D · DBCLS ↗", "/medicine/models/ATTRIBUTION.md"]
+      ? ["BodyParts3D · DBCLS e Z-Anatomy ↗", "/medicine/models/ATTRIBUTION.md"]
       : isMolecule(s)
         ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
         : isBacterium(s)

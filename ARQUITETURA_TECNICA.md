@@ -2,11 +2,11 @@
 
 ## Caminho dos dados
 
-React, TypeScript e Vite compõem o cliente. App.tsx resolve sessão e rotas. A área geral agora é carregada sob demanda. A opção de iniciar em Medicina é individual e local. O botão de retorno abre a área geral com ?inicio=geral. As rotas antigas continuam disponíveis.
+React, TypeScript e Vite compõem o cliente. App.tsx resolve sessão e rotas. A área geral agora é carregada sob demanda. A raiz abre o painel geral e ignora a antiga preferência de início médico. Os acessos a Medicina abrem outra aba com título próprio e sem acesso à janela de origem. As rotas antigas continuam disponíveis.
 
 MedicineWorkspace é remontado ao mudar a conta. O repositório medicineStorage cria chaves por usuário para progresso, camada do atlas, caso, semiologia, preferências e agenda. As chaves antigas sem titular ficam intactas e não são associadas automaticamente. O isolamento por prefixo evita mistura pela interface, mas não cifra o conteúdo. Num dispositivo compartilhado, pessoas com acesso ao navegador podem ler dados locais.
 
-AcademicHome consulta study_sessions via TanStack Query, filtrando o usuário e as sessões encerradas desde segunda-feira local. Uma sessão que atravessa a meia-noite pertence ao dia de início. O total representa a plataforma inteira. Uma consulta incompleta produz aviso. A meta vem de medicine_progress.study_hours, com padrão inicial de 8 horas editável no Plano semanal. O desempenho é a média simples das taxas por atividade, agrupada por competência, em todos os níveis.
+AcademicHome calcula a semana a partir das durações previstas dos estudos concluídos na agenda do semestre selecionado, agrupados pela data agendada. O cronômetro geral é independente. A meta vem de medicine_progress.study_hours, com padrão inicial de 8 horas editável no Plano semanal. O desempenho é a média simples das taxas por atividade, agrupada por competência, em todos os níveis.
 
 AcademicDialogs trata edição e restauração. O esquema de academicPlan valida UUID, referência de disciplina, data, horário, duração, quantidade e semestre. Limites locais de 300 disciplinas, 5 mil atividades e 4 MB para importação. A gravação compara o estado lido com a última versão local para reduzir sobrescritas entre abas. Não há transação atômica. Uma cópia JSON substitui a agenda somente após confirmação e não inclui outros dados.
 

@@ -1,3 +1,4 @@
+import { regionalName } from "./labRegions";
 import { refineHead } from "./labRefine";
 import {
   BufferGeometry,
@@ -130,19 +131,63 @@ const labels: Record<string, [string, string, Finish]> = {
   intestines: ["Intestino", "#d59787", "viscera"],
   kidneys: ["Rim", "#9b423e", "kidney"],
 };
+function widthAt(y: number, female: boolean) {
+  return female ? 1 - 0.115 * Math.exp(-(((y - 1.9) / 0.77) ** 2)) + 0.065 * Math.exp(-((y / 0.55) ** 2)) : 1;
+}
 export async function bedside(female: boolean, signal: AbortSignal): Promise<LabGroup> {
   const draco = new DRACOLoader().setDecoderPath("/medicine/models/draco/");
   const loader = new GLTFLoader().setDRACOLoader(draco);
   const root = new Group(),
     items: LabPart[] = [];
   try {
-    for (const file of ["skin", "organs"]) {
-      const res = await fetch("/medicine/models/bodyparts3d-" + file + "-v1.glb", { signal });
+    for (const file of ["skin", "thorax", "organs"]) {
+      const res = await fetch(
+        file === "thorax"
+          ? "/medicine/models/zanatomy-thorax-v1.glb"
+          : "/medicine/models/bodyparts3d-" + file + "-v1.glb",
+        { signal },
+      );
       if (!res.ok) throw Error("Modelo corporal indisponível");
       const glb = await loader.parseAsync(await res.arrayBuffer(), "");
       glb.scene.updateMatrixWorld(true);
       glb.scene.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
+        if (file === "thorax") {
+          const source = obj.userData.anatomyName;
+          const name = regionalName("chest", source, obj.userData.anatomyType);
+          if (!name) throw Error("Estrutura torácica sem identificação");
+          const geometry = obj.geometry.applyMatrix4(obj.matrixWorld);
+          obj.material.dispose();
+          const p = geometry.attributes.position;
+          // Register the segmented atlas to the training torso in bed coordinates.
+          for (let i = 0; i < p.count; i++) {
+            const y = (p.getY(i) - 1.056) * 3.04 + 1.07;
+            const x = p.getX(i) * 3.74 * widthAt(y - 0.176, female);
+            const z = p.getZ(i) * 2.78 + 0.278;
+            p.setXYZ(i, x, y, z);
+          }
+          geometry.computeVertexNormals();
+          geometry.computeBoundingBox();
+          geometry.computeBoundingSphere();
+          const color = source.includes("cartilage") ? "#cec0a0" : "#efdfbf";
+          const mesh = new Mesh(geometry, biologicalMaterial(color, "bone", 2));
+          const bounds = new Box3().setFromObject(mesh);
+          const id = items.length;
+          mesh.userData.partId = id;
+          mesh.userData.bone = true;
+          root.add(mesh);
+          items.push({
+            id,
+            name,
+            raw: "thorax/" + source,
+            color,
+            mesh,
+            center: bounds.getCenter(new Vector3()),
+            size: bounds.getSize(new Vector3()).length(),
+            step: 0,
+          });
+          return;
+        }
         const raw = obj.name.split("__")[0],
           [name, color, finish] = labels[raw];
         const geometry = obj.geometry.applyMatrix4(obj.matrixWorld);
@@ -150,10 +195,14 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         const pos = geometry.attributes.position;
         for (let i = 0; i < pos.count; i++) {
           const y = pos.getY(i);
-          const shape = female
-            ? 1 - 0.115 * Math.exp(-(((y - 1.9) / 0.77) ** 2)) + 0.065 * Math.exp(-((y / 0.55) ** 2))
-            : 1;
-          pos.setXYZ(i, pos.getX(i) * shape, y + 0.176, pos.getZ(i) - 0.11);
+          const chest = raw === "lungs" || raw === "heart";
+          const shape = widthAt(y, female);
+          pos.setXYZ(
+            i,
+            pos.getX(i) * shape * (chest ? 0.83 : raw === "liver" ? 0.84 : 1),
+            y + 0.176,
+            (pos.getZ(i) - 0.11) * (chest ? 0.685 : raw === "liver" ? 0.65 : 1),
+          );
         }
         if (raw === "skin") refineHead(geometry);
         geometry.computeVertexNormals();
@@ -252,5 +301,7 @@ export function prepareBedMotion(part: LabPart) {
   }
   g.morphTargetsRelative = true;
   g.morphAttributes.position = [shift];
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
   part.mesh.updateMorphTargets();
 }

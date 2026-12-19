@@ -1,13 +1,11 @@
 import {useSearchParams} from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, Layers, Pencil, Plus, Sparkles, Stethoscope } from "lucide-react";
-import { addDays, format, startOfDay } from "date-fns";
+import { addDays, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { medicineStorage } from "@/lib/medicineStorage";
-import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, weeklyMinutes, type Agenda, type Entry } from "@/lib/academicPlan";
+import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, completedStudyMinutes, type Agenda, type Entry } from "@/lib/academicPlan";
 import { parseLocalDate, toLocalDateStr } from "@/lib/dateUtils";
 import type { medicineCompetencyProgress } from "@/lib/medicineLearning";
 import { AcademicDialogs, type Editor } from "./AcademicDialogs";
@@ -43,7 +41,6 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     next.delete("atividade");setParams(next,{replace:true});
   },[agenda,params,setParams]);
   const [windowStart,setWindowStart]=useState(8),[windowEnd,setWindowEnd]=useState(20);
-  const [preferred, setPreferred] = useState(() => store.loadMedicineState("start", false));
   useEffect(() => {
     const timer = setInterval(() => {
       const next = toLocalDateStr(new Date());
@@ -53,19 +50,8 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   }, [today]);
   const days = weekDates(selected);
   const current = weekDates(today);
-  const start = current[0];
-  const sessions = useQuery({
-    queryKey: ["academic-time",userId,start], staleTime: 0, retry: 1,
-    queryFn: async () => {
-      const { data, error, count } = await supabase.from("study_sessions")
-        .select("start_at,duration_ms", { count:"exact" }).eq("user_id",userId)
-        .not("end_at","is",null).gte("start_at",startOfDay(parseLocalDate(start)).toISOString())
-        .lte("start_at",new Date().toISOString());
-      if (error || (count !== null && count > data.length)) throw new Error("Histórico incompleto");
-      return weeklyMinutes(weekDates(start),data);
-    },
-  });
-  const total = sessions.data?.reduce((sum,m) => sum+m,0) ?? 0;
+  const completed = completedStudyMinutes(agenda, current);
+  const total = completed.reduce((sum, minutes) => sum + minutes, 0);
   const plan = dailyPlan(agenda,today,hours,total,pending);
   const { courses, entries, upcoming } = plan;
   const dueCount=Object.values(store.loadMedicineState<Record<string,{due:string}>>("fsrs-medical-v1",{})).filter(c=>new Date(c.due).getTime()<=Date.now()).length;
@@ -162,14 +148,12 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
       <div className="ac-stack">
         <section className="ac-sheet">
           <div className="ac-row"><h2>Esta semana</h2><button onClick={() => go("plan")}>Meta<Pencil/></button></div>
-          {sessions.isError ? <button className="ac-link" onClick={() => void sessions.refetch()}>Horas indisponíveis · tentar de novo</button> : sessions.data ? <>
             <div className="ac-total"><strong>{duration(total)}</strong> de {hours}h</div>
-            <div className="ac-bars">{current.map((d,i) => <div key={d} title={pretty(d,"dd/MM") + " · " + duration(sessions.data[i])}>
-              <span className="sr-only">{duration(sessions.data[i])}</span>
-              <div><i style={{height: sessions.data[i] ? Math.max(4,sessions.data[i]/Math.max(...sessions.data,1)*100)+"%" : 0}}/></div>
+            <div className="ac-bars">{current.map((d,i) => <div key={d} title={pretty(d,"dd/MM") + " · " + duration(completed[i])}>
+              <span className="sr-only">{duration(completed[i])}</span>
+              <div><i style={{height: completed[i] ? Math.max(4,completed[i]/Math.max(...completed,1)*100)+"%" : 0}}/></div>
               {pretty(d,"EEEEE")}</div>)}</div>
-            <p>Tempo registrado em sessões encerradas de toda a plataforma.</p>
-          </> : <p role="status">Consultando sessões…</p>}
+            <p>Duração prevista dos estudos marcados como concluídos na agenda deste semestre.</p>
         </section>
         <section className="ac-sheet">
           <div className="ac-row"><h2>Próximas provas</h2><CalendarDays/></div>
@@ -186,10 +170,6 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         </section>
       </div>
     </div>
-    <label className="ac-preference"><input type="checkbox" checked={preferred} onChange={() => {
-      if (store.saveMedicineState("start",!preferred)) setPreferred(!preferred);
-      else toast.error("Preferência não salva.");
-    }}/> Abrir a central médica ao entrar neste navegador</label>
     {editor && <AcademicDialogs editor={editor} agenda={agenda} close={() => setEditor(undefined)} commit={commit} date={selected} tutor={tutor} level={level} weak={weak?.label}/>}
   </div>;
 }

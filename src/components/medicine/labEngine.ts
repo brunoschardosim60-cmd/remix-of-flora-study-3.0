@@ -585,6 +585,10 @@ export function labEngine(
       const h = hitAt(e);
       if (!h) return;
       const part = items[h.object.userData.partId];
+      if (part.mesh.userData.bone) {
+        notice(part.name + " · O bisturi para aqui. Use Ver órgãos para ocultar a caixa torácica.");
+        return;
+      }
       if (!part.windows) return;
       if (model.bed && model.bed.getObjectByName("drape")?.visible && h.point.y > -0.96 && h.point.y < 0.46) {
         notice("Região coberta pelo campo. Use Ver órgãos para estudar o interior.");
@@ -748,7 +752,10 @@ export function labEngine(
               stroke.reference,
               // A deep stroke stops when it leaves the exposed field.
               ...items
-                .filter((p) => model.bed && p.id < 3 && p.id < stroke!.part && p.mesh.visible)
+                .filter(
+                  (p) =>
+                    model.bed && (p.id < 3 || p.mesh.userData.bone) && p.id < stroke!.part && p.mesh.visible,
+                )
                 .map((p) => p.mesh),
             ]
           : items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
@@ -816,6 +823,10 @@ export function labEngine(
       return;
     }
     const item = items[hit.object.userData.partId];
+    if (radius && item.mesh.userData.bone) {
+      notice(item.name + " · Use Ver órgãos para ocultar a caixa torácica.");
+      return;
+    }
     if (radius && item.windows) {
       if (history.length >= maxWindows) return;
       const pos = restPoint(item, hit);

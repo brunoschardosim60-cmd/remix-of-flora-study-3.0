@@ -31,6 +31,16 @@ export function weekDates(day: string) {
   return Array.from({ length: 7 }, (_, i) => toLocalDateStr(addDays(monday, i)));
 }
 
+export function completedStudyMinutes(agenda: Agenda, days: string[]) {
+  const courses = new Set(agenda.courses.filter(c => c.semester === agenda.semester).map(c => c.id));
+  const totals = new Map<string, number>();
+  for (const e of agenda.entries) {
+    if (e.done && e.type === "Estudo" && courses.has(e.course))
+      totals.set(e.date, (totals.get(e.date) ?? 0) + e.minutes);
+  }
+  return days.map(day => totals.get(day) ?? 0);
+}
+
 export function weeklyMinutes(days: string[], rows: { start_at: string; duration_ms: number }[]) {
   return days.map(day => rows.reduce((sum, row) =>
     toLocalDateStr(new Date(row.start_at)) === day && row.duration_ms > 0 ? sum + row.duration_ms / 60000 : sum, 0));

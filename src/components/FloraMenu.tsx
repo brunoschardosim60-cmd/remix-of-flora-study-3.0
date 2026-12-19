@@ -1,5 +1,5 @@
-import {Link} from "react-router-dom";
-import {Flower2} from "lucide-react";
+import { Link } from "react-router-dom";
+import { Flower2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -8,6 +8,7 @@ import {
   NotebookPen,
   Target,
   Stethoscope,
+  ExternalLink,
   BookOpen,
   Sparkles,
   FileText,
@@ -52,7 +53,7 @@ export function FloraMenu({ compact = false }: { compact?: boolean }) {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  const groups = navigation(bancoRoute,bancoLabel);
+  const groups = navigation(bancoRoute, bancoLabel);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <button
@@ -83,13 +84,19 @@ export function FloraMenu({ compact = false }: { compact?: boolean }) {
                     value={label}
                     onSelect={() => {
                       setOpen(false);
-                      navigate(path);
+                      if (path === "/medicina") window.open(path, "_blank", "noopener,noreferrer");
+                      else navigate(path);
                     }}
                     className="cursor-pointer gap-3 py-2.5"
                   >
                     <Icon className="h-4 w-4" />
                     {label}
-                    {path.split("?")[0] === location.pathname && <span className="ml-auto text-xs">Atual</span>}
+                    {path === "/medicina" && (
+                      <ExternalLink className="ml-auto h-4 w-4" aria-label="Abre em nova aba" />
+                    )}
+                    {path.split("?")[0] === location.pathname && (
+                      <span className="ml-auto text-xs">Atual</span>
+                    )}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -101,17 +108,17 @@ export function FloraMenu({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function navigation(bancoRoute:string,bancoLabel:string){
+function navigation(bancoRoute: string, bancoLabel: string) {
   const groups: [string, [string, string, typeof Target][]][] = [
     [
       "Meu espaço",
       [
-        ["Início e cronograma", "/?inicio=geral", CalendarDays],
+        ["Início e cronograma", "/", CalendarDays],
         ["Meus cadernos", "/notebooks", NotebookPen],
         ["Mesa de estudo · PDF", "/notebooks/mesa", PanelLeft],
-        ["Medicina", "/medicina", Stethoscope],
       ],
     ],
+    ["Cursos", [["Medicina", "/medicina", Stethoscope]]],
     [
       "Estudar",
       [
@@ -134,21 +141,46 @@ function navigation(bancoRoute:string,bancoLabel:string){
     ],
   ];
 
- return groups;
+  return groups;
 }
-export function FloraLayout({children}:{children:React.ReactNode}){
- const {user}=useAuth();
- const {bancoRoute,bancoLabel}=useStudentObjetivo(user);
- const {pathname}=useLocation();
- const groups=navigation(bancoRoute,bancoLabel);
- const visible=user&&groups.some(([,entries])=>entries.some(([,path])=>path.split("?")[0]===pathname))&&pathname!=="/medicina";
- if(!visible)return <>{children}</>;
- return <div className="flora-layout">
- <aside className="flora-rail">
- <Link className="flora-logo" to="/?inicio=geral"><Flower2/> Flora <i>Study</i></Link>
- <nav aria-label="Áreas do Flora">{groups.map(([group,links])=><section key={group}><h2>{group}</h2>
- {links.map(([name,url,Icon])=><Link key={url} to={url} aria-current={pathname===url.split("?")[0]?"page":undefined}><Icon/>{name}</Link>)}
- </section>)}</nav>
- </aside>
- <div className="flora-body">{children}</div></div>
+export function FloraLayout({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const { bancoRoute, bancoLabel } = useStudentObjetivo(user);
+  const { pathname } = useLocation();
+  const groups = navigation(bancoRoute, bancoLabel);
+  const visible =
+    user &&
+    groups.some(([, entries]) => entries.some(([, path]) => path.split("?")[0] === pathname)) &&
+    pathname !== "/medicina";
+  if (!visible) return <>{children}</>;
+  return (
+    <div className="flora-layout">
+      <aside className="flora-rail">
+        <Link className="flora-logo" to="/">
+          <Flower2 /> Flora <i>Study</i>
+        </Link>
+        <nav aria-label="Áreas do Flora">
+          {groups.map(([group, links]) => (
+            <section key={group}>
+              <h2>{group}</h2>
+              {links.map(([name, url, Icon]) => (
+                <Link
+                  key={url}
+                  to={url}
+                  target={url === "/medicina" ? "_blank" : undefined}
+                  rel={url === "/medicina" ? "noopener noreferrer" : undefined}
+                  aria-current={pathname === url.split("?")[0] ? "page" : undefined}
+                >
+                  <Icon />
+                  {name}
+                  {url === "/medicina" && <ExternalLink className="ml-auto" aria-label="Abre em nova aba" />}
+                </Link>
+              ))}
+            </section>
+          ))}
+        </nav>
+      </aside>
+      <div className="flora-body">{children}</div>
+    </div>
+  );
 }

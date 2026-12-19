@@ -1,9 +1,8 @@
 import {FloraLayout} from "@/components/FloraMenu";
 import "./flora.css";
-import { medicineStorage } from "@/lib/medicineStorage";
 import { lazy, Suspense, useEffect } from "react";
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { toast } from "sonner";
@@ -160,11 +159,9 @@ function NotificationInit() {
 
 // Não logado vai direto para /auth — sem tela de apresentação intermediária
 function LandingOrDashboard() {
-  const { search } = useLocation();
   const { user, loading } = useAuth();
   if (loading) return <RouteFallback />;
   if (!user) return <Navigate to="/auth" replace />;
-  if (!search && medicineStorage(user.id).loadMedicineState("start", false)) return <Navigate to="/medicina" replace />;
   return (
     <ProtectedRoute>
       <Suspense fallback={<RouteFallback />}><Index /></Suspense>

@@ -1,3 +1,4 @@
+import { completedStudyMinutes } from "./academicPlan";
 import { describe, it, expect } from "vitest";
 import { agendaSchema, dailyPlan, emptyAgenda, tutorModes, tutorPrompt, weekDates, weeklyMinutes, type Agenda } from "./academicPlan";
 const today = "2026-12-15";
@@ -35,4 +36,11 @@ describe("Central médica", () => {
       expect(prompt).toContain("Não invente fontes");
     }
   });
+});
+
+it("conta somente estudos concluídos na agenda médica do semestre ativo", () => {
+  const done = { ...entry, done: true };
+  const plan: Agenda = { ...agenda, entries: [done, entry, { ...done, type: "Prova" }, { ...done, date: today }] };
+  expect(completedStudyMinutes(plan, [entry.date, today])).toEqual([30, 30]);
+  expect(completedStudyMinutes({ ...plan, semester: 2 }, [today])).toEqual([0]);
 });

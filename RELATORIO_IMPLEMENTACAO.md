@@ -4,7 +4,7 @@ Branch local **codex/flora-central-medica**, criada a partir da main b50f645 do 
 
 ## O que mudou
 
-A área **Medicina** abre uma central de estudo no lugar do antigo banner. É possível escolher até 12 semestres, criar e editar disciplinas, módulos em texto e atividades, incluir provas, concluir e reabrir estudos, consultar a semana, retomar a última seção e preparar uma sessão com a Flora em sete modos. A opção no rodapé permite iniciar diretamente em Medicina. A grade e a agenda ficam neste navegador por conta, com exportação e restauração JSON.
+A área **Medicina** abre uma central de estudo no lugar do antigo banner. É possível escolher até 12 semestres, criar e editar disciplinas, módulos em texto e atividades, incluir provas, concluir e reabrir estudos, consultar a semana, retomar a última seção e preparar uma sessão com a Flora em sete modos. A área abre em outra aba a partir do painel geral. A grade e a agenda ficam neste navegador por conta, com exportação e restauração JSON.
 
 O painel de migração passou a mostrar apenas inventário autorizado. A criação administrativa com senha fixa foi neutralizada no checkout. Foram ajustados o acesso às funções, o cache de sessão, a leitura de progresso e a revisão de erros. A página administrativa lida com lista inválida e a sala de quiz ausente oferece retorno.
 
@@ -122,7 +122,7 @@ O trabalho é local. Continuam pendentes a revisão docente de conteúdo e coord
 
 ## Navegação compartilhada e revisão de erros
 
-O painel geral, Medicina, Cadernos e Mesa de estudo abrem a mesma busca de ferramentas pelo botão de grade ou Ctrl+K. O painel exibe a próxima atividade em andamento ou futura do semestre ativo. O atalho abre a atividade para edição na agenda original. A lateral de Medicina usa grupos expansíveis e mantém acessos ao painel e aos cadernos.
+O painel geral, Cadernos e Mesa de estudo compartilham a busca de ferramentas. Medicina abre em aba independente, com menu dedicado e agenda própria. A seta no topo permite voltar ao painel.
 
 A criação de cadernos foi unificada em /notebooks. O envio do atlas pode criar uma primeira página com o material escolhido, com ou sem modelo. A mesa de PDF fica em /notebooks/mesa. Os dois endereços médicos anteriores redirecionam para a ferramenta geral e preservam o contexto médico. O rascunho da mesa continua local e separado dos cadernos sincronizados.
 
@@ -165,3 +165,9 @@ Na maca, escolha Tórax e Bisturi. Após a primeira incisão, selecione Pinça, 
 No atlas, Órgãos abre o atalho Regiões com setas e nomes. Os seis modelos regionais usam as malhas já licenciadas do Z-Anatomy. D e E indicam os lados do modelo. Setas liga e desliga as indicações e Ocultar nomes permite testar a memória. Toque nos números para revelar respostas. As peças visíveis mudam com a rotação, o corte e o isolamento.
 
 A suíte passou em 331 testes, inclusive verificações de espessura em cortes cruzados, subdivisão da cabeça, identificadores visíveis e seleção dos modelos. A verificação no Chromium incluiu as seis regiões, a alternância individual de nomes, rotação, a vista móvel simulada e os nomes cardíacos. A simulação é didática e carece de validação biomecânica e clínica.
+
+## Separação dos ambientes e camada torácica
+
+A página inicial mantém o cronograma e as ferramentas gerais. Medicina abre em outra aba pelo menu Cursos, pelos atalhos em telas menores e pela busca de ferramentas. A agenda médica permanece na central médica. O progresso da semana considera as durações planejadas dos estudos concluídos no semestre ativo. A preferência anterior de redirecionamento deixou de ser usada, sem excluir dados existentes.
+
+Na maca, Ossos enquadra a caixa torácica. Ver órgãos oculta as 59 peças torácicas. O posicionamento sobre o manequim é aproximado e o bisturi de tecidos não corta os ossos. Não há esqueleto completo na maca.

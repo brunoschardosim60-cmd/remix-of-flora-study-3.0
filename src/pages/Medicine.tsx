@@ -1,4 +1,3 @@
-import { FloraMenu } from "@/components/FloraMenu";
 import {useTheme} from "next-themes";
 import {Moon,Sun} from "lucide-react";
 import { AcademicHome } from "@/components/medicine/AcademicHome";
@@ -200,6 +199,11 @@ function normalizeAnswer(value: string) {
 }
 
 export default function Medicine() {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Flora Medicina";
+    return () => { document.title = previous; };
+  }, []);
   const { user } = useAuth();
   return user ? <MedicineWorkspace key={user.id} userId={user.id} /> : null;
 }
@@ -515,12 +519,11 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   return (
     <div className={`med-app ${focusMode ? "med-focus" : ""}`}>
       <header className="med-header">
-        <button className="med-back" onClick={() => navigate("/?inicio=geral")} aria-label="Voltar ao Flora Study"><ArrowLeft /></button>
-        <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Flora Study</small></div></button>
+        <button className="med-back" onClick={() => navigate("/")} aria-label="Voltar ao Flora Study"><ArrowLeft /></button>
+        <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Área médica</small></div></button>
         <div className="med-header-context"><span>Ambiente educacional</span><strong>{NAV.find((item) => item.id === section)?.label}</strong></div>
         <div className="med-header-actions">
           <button className={`med-focus-toggle ${focusMode ? "active" : ""}`} onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Sair do modo foco" : "Entrar no modo foco"}><PanelLeftClose /></button>
-          <FloraMenu compact/>
           <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora</span></button>
           <div className="med-level-chip" title={levelProfile.focus}><span>Nível</span><select aria-label="Nível de estudo" value={level} onChange={(event) => updateLevel(event.target.value as MedicineLevel)}>{levelOrder.map((item) => <option key={item}>{item}</option>)}</select></div>
           <button className={`med-source-status ${cloudSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={cloudSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {cloudSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
@@ -542,7 +545,6 @@ function MedicineWorkspace({ userId }: { userId: string }) {
               </div>;
             })}
           </nav>
-          <nav className="flora-shared" aria-label="Flora Study"><strong>FLORA STUDY</strong><button onClick={()=>navigate("/?inicio=geral")}><Activity/>Painel geral</button><button onClick={()=>go("notebook")}><NotebookPen/>Meus cadernos</button><button onClick={()=>go("desk")}><BookOpen/>Mesa de estudo</button></nav>
           <div className="med-safety-mini"><ShieldCheck /><div><strong>Uso educacional</strong><span>Não substitui supervisão, avaliação ou atendimento profissional.</span></div></div>
         </aside>
 

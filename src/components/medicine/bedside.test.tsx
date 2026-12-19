@@ -61,3 +61,16 @@ it("mantém as camadas do tronco independentes e com conectividade", () => {
   inner.attributes.position.setZ(0, 1);
   expect(skin.attributes.position.getZ(0)).toBeCloseTo(0.7);
 });
+
+it("inclui 24 costelas, 20 cartilagens, esterno e coluna torácica na maca", () => {
+  const data = readFileSync("public/medicine/models/zanatomy-thorax-v1.glb");
+  const glb = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12)));
+  const names: string[] = glb.nodes.map((n: { extras: { anatomyName: string } }) => n.extras.anatomyName);
+  expect(new Set(names).size).toBe(59);
+  expect(names.filter((n) => /^Costal cartilage/.test(n))).toHaveLength(20);
+  expect(names.filter((n) => / rib\.[rl]$/.test(n) && !n.includes("cartilage"))).toHaveLength(24);
+  expect(names.filter((n) => /^Vertebra T/.test(n))).toHaveLength(12);
+  expect(names).toEqual(
+    expect.arrayContaining(["Body of sternum", "Manubrium of sternum", "Xiphoid process"]),
+  );
+});

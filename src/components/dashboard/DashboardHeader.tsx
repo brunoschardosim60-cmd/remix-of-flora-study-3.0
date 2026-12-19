@@ -32,7 +32,10 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
           <BookOpen className="w-5 h-5 text-primary-foreground" />
         </div>
         <div className="flex-1 min-w-0">
-          <h1 className="font-heading font-bold text-lg sm:text-xl"><span className="xl:hidden">Flora Study</span><span className="hidden xl:inline">Hoje</span></h1>
+          <h1 className="font-heading font-bold text-lg sm:text-xl">
+            <span className="xl:hidden">Flora Study</span>
+            <span className="hidden xl:inline">Hoje</span>
+          </h1>
           <p className="text-xs text-muted-foreground hidden lg:block">Painel de estudos</p>
         </div>
         <div className="hidden lg:flex xl:hidden items-center gap-2">
@@ -50,10 +53,17 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
               variant="outline"
               size="sm"
               className="gap-1.5 border-emerald-200/70 bg-emerald-50/50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100"
-              onClick={() => navigate("/medicina")}
+              asChild
               onMouseEnter={() => prefetchRoute("/medicina")}
             >
-              <Stethoscope className="w-4 h-4" /> Medicina
+              <a
+                href="/medicina"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir Medicina em nova aba"
+              >
+                <Stethoscope className="w-4 h-4" /> Medicina ↗
+              </a>
             </Button>
           )}
           {user && (
@@ -71,7 +81,13 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
         <div className="flex items-center gap-1">
           {user && <FloraMenu />}
           <CustomThemeDialog />
-          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={cycleTheme} aria-label="Trocar tema">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            onClick={cycleTheme}
+            aria-label="Trocar tema"
+          >
             <ThemeIcon className="w-4 h-4" />
           </Button>
           {user && (
@@ -88,14 +104,18 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
         </div>
       </div>
       {user && (
-        <nav className="flex lg:hidden border-t border-border justify-evenly py-2 text-sm" aria-label="Atalhos">
+        <nav
+          className="flex lg:hidden border-t border-border justify-evenly py-2 text-sm"
+          aria-label="Atalhos"
+        >
           <Button size="sm" variant="ghost" onClick={() => navigate("/notebooks")}>
             <NotebookPen size={16} />
             Cadernos
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => navigate("/medicina")}>
-            <Stethoscope size={16} />
-            Medicina
+          <Button size="sm" variant="ghost" asChild>
+            <a href="/medicina" target="_blank" rel="noopener noreferrer" title="Abrir Medicina em nova aba">
+              <Stethoscope size={16} /> Medicina ↗
+            </a>
           </Button>
           <Button size="sm" variant="ghost" onClick={() => navigate(bancoRoute)}>
             <Library size={16} />

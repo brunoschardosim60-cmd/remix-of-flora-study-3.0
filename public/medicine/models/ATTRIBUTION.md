@@ -21,6 +21,10 @@ SHA-256 dos arquivos distribuídos:
 - sistemas internos: `C91EBA7B6D59F14CFFF8506A547114F6E5B727B308E666CAA1947DA249A07A1D`
 - manifesto: `A8A0081D560D3EB2F790950C2B88EEC1F27E26860CC9D6949E958FB261A04FDE`
 
+## Caixa torácica da maca
+
+O arquivo zanatomy-thorax-v1.glb é uma seleção de 59 peças de zanatomy-musculoskeletal-hd-v2.glb, do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D), sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Os dados Draco das peças foram mantidos, com reindexação dos nós e dos buffers. O encaixe didático, a mudança de proporções e o movimento respiratório são aplicados durante a execução. A fonte e os créditos completos constam na seção seguinte.
+
 ## Exportações oficiais Z-Anatomy HD v2 (geração anterior preservada)
 
 Arquivos: `zanatomy-surface-hd-v2.glb`, `zanatomy-musculoskeletal-hd-v2.glb`, `zanatomy-cardiovascular-hd-v2.glb`, `zanatomy-nervous-hd-v2.glb` e `zanatomy-organs-hd-v2.glb`. A superfície continua ativa; os quatro pacotes sistêmicos permanecem como geração anterior rastreável.
