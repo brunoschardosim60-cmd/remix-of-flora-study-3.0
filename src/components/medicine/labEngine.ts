@@ -1,4 +1,4 @@
-import {isBody} from "./labData";
+import { isBody } from "./labData";
 import { labelPass, type Pin } from "./labLabels";
 import { tissueVolume } from "./labVolume";
 import { scalpel } from "./labScalpel";
@@ -7,6 +7,10 @@ import { aspirator } from "./labNozzle";
 import { clearShifts, prepareStitchPicking } from "./labStitches";
 import {
   BufferGeometry,
+  GreaterEqualStencilFunc,
+  EqualStencilFunc,
+  MeshBasicMaterial,
+  ReplaceStencilOp,
   Mesh,
   DirectionalLight,
   HemisphereLight,
@@ -79,6 +83,7 @@ export function labEngine(
 ) {
   const renderer = new WebGLRenderer({
     canvas,
+    stencil: isBody(s),
     alpha: true,
     antialias: true,
     powerPreference: "high-performance",
@@ -86,7 +91,7 @@ export function labEngine(
   renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(isBody(s) ? 1.35 : 1.65, window.devicePixelRatio));
   const scene = new Scene(),
-    camera = new PerspectiveCamera(36, 1, 0.001, 60);
+    camera = new PerspectiveCamera(36, 1, isBody(s) ? 0.035 : 0.001, 60);
   const controls = new OrbitControls(camera, canvas);
   controls.minDistance = 0.04;
   controls.maxDistance = 16;
@@ -149,6 +154,27 @@ export function labEngine(
   let anchor: Vector3 | undefined;
   const drift = new Vector3();
   prepareMotion(model, s);
+  // The uncut envelope bounds the deep pass even after both covering layers
+  // have been split. Only the material is owned here, history retains the mesh.
+  const outline = isBody(s)
+    ? new Mesh(
+        items[0].mesh.geometry,
+        new MeshBasicMaterial({
+          colorWrite: false,
+          depthWrite: false,
+          depthTest: false,
+          stencilWrite: true,
+          stencilRef: 1,
+          stencilZPass: ReplaceStencilOp,
+        }),
+      )
+    : undefined;
+  if (outline) {
+    outline.renderOrder = -3;
+    outline.visible = false;
+    scene.add(outline);
+  }
+
   const blood = s === "heart" ? circulation(model) : null;
   if (blood) {
     scene.add(blood.root);
@@ -248,9 +274,26 @@ export function labEngine(
   function draw() {
     if (!frame) frame = requestAnimationFrame(render);
   }
+  let stacked = false;
+  // Hide covered geometry until an incision or window opens. Test the two
+  // envelopes before drawing the segmented systems, including during a drag.
+  function bodyOcclusion() {
+    if (!isBody(s)) return;
+    const enclosed = stacked && !inside && (items[0].mesh.visible || items[1].mesh.visible);
+    let covered = false;
+    for (const p of items) {
+      const m = p.mesh;
+      m.layers.set(covered ? 1 : 0);
+      if (p.id >= 2) (m.material as MeshStandardMaterial).stencilRef = enclosed ? 1 : 0;
+      if (p.id < 2 && stacked && !inside && m.visible && !m.geometry.userData.cut && !p.windows?.count.value)
+        covered = true;
+    }
+    if (outline) outline.visible = enclosed && !covered;
+  }
   function render(now: number) {
     frame = 0;
     advanceCut();
+    bodyOcclusion();
     if (playing && !stroke && lastTime) {
       const duration = s === "heart" ? (1000 * 60) / 72 : 60000 / breathing;
       phase = (phase + (Math.min(160, now - lastTime) * speed) / duration) % 1;
@@ -309,6 +352,7 @@ export function labEngine(
       sewing.draw(slots());
     }
     for (const volume of volumes.values()) volume?.update();
+    if (outline?.morphTargetInfluences) outline.morphTargetInfluences[0] = state.breath;
     renderer.render(scene, camera);
     markLabels();
     if ((playing && !stroke) || animating) draw();
@@ -363,6 +407,7 @@ export function labEngine(
       filled = opt.filled;
       atomScale(model, filled);
     }
+    stacked = isBody(s) && !inside && !opt.spread && !opt.cut;
     if (model.shorts) model.shorts.visible = !inside && !opt.cut && !opt.blade;
     const axis = axes[opt.axis];
     const span = -extent.dot(axis);
@@ -371,11 +416,20 @@ export function labEngine(
       if (p.windows) p.windows.wet.value = bleed ? 1 : 0;
       mesh.visible = opt.solo ? id === opt.selected : !opt.hidden.includes(id);
       if (targetPart !== undefined) {
-        if (isBody(s) && targetPart < 3)
+        if (isBody(s) && targetPart < 2)
           mesh.visible = (id >= targetPart && !opt.hidden.includes(id)) || id === targetPart;
         else mesh.visible = id === targetPart;
       }
       const material = mesh.material as MeshStandardMaterial;
+      if (isBody(s)) {
+        // Stencil priority is independent of the illustrative registration
+        // between the BodyParts3D envelope and the Z-Anatomy structures.
+        mesh.renderOrder = id < 2 ? id - 2 : 0;
+        material.stencilWrite = stacked;
+        material.stencilFunc = id < 2 ? GreaterEqualStencilFunc : EqualStencilFunc;
+        material.stencilRef = id < 2 ? 3 : 0;
+        material.stencilZPass = ReplaceStencilOp;
+      }
       const translucent = flow && !inside;
       if (material.transparent !== translucent) {
         material.transparent = translucent;
@@ -404,8 +458,8 @@ export function labEngine(
     let direction = p
       ? camera.position.clone().sub(controls.target).normalize()
       : s === "bacillus"
-          ? new Vector3(-0.28, 0.32, 1).normalize()
-          : new Vector3(0, 0, 1);
+        ? new Vector3(-0.28, 0.32, 1).normalize()
+        : new Vector3(0, 0, 1);
     if (p?.atoms?.[0].residue === "HEM") {
       const point = (name: string) => {
         const a = p.atoms!.find((a) => a.name === name)!;
@@ -426,7 +480,13 @@ export function labEngine(
       .addScaledVector(
         direction,
         distance *
-          (!p && flow ? 1.3 : !p && !isBody(s) && animated && camera.aspect > 1 ? (s === "lung" ? 1.16 : 1.09) : 1),
+          (!p && flow
+            ? 1.3
+            : !p && !isBody(s) && animated && camera.aspect > 1
+              ? s === "lung"
+                ? 1.16
+                : 1.09
+              : 1),
       );
     controls.update();
     draw();
@@ -434,7 +494,8 @@ export function labEngine(
   function region(y: number, x = 0, height = 1.85, back = false) {
     if (!isBody(s) || inside || drag || sewing.pending()) return;
     controls.target.set(x, y, 0);
-    const distance = height / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect)) + 0.54;
+    const distance =
+      height / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect)) + 0.54;
     camera.position.copy(controls.target).add(new Vector3(0, 0, back ? -distance : distance));
     controls.update();
     draw();
@@ -577,10 +638,13 @@ export function labEngine(
       if (!h) return;
       const part = items[h.object.userData.partId];
       if (part.mesh.userData.bone) {
-        notice(part.name + " · O bisturi para aqui. Use Ver órgãos para ocultar a caixa torácica.");
+        notice(part.name + " · O bisturi para no osso. Oculte a estrutura para explorar abaixo.");
         return;
       }
-      if (!part.windows) return;
+      if (!part.windows) {
+        if (isBody(s)) notice(part.name + " · Estrutura protegida. Oculte-a para alcançar o tecido abaixo.");
+        return;
+      }
       if (grip) {
         if (!clamp.begin(part.mesh, h, restPoint(part, h), e.clientX, e.clientY)) {
           notice("Segure o tecido junto à borda da incisão.");
@@ -711,7 +775,7 @@ export function labEngine(
     stroke.dirty = false;
     // All frames of one gesture use the same immutable surface for both
     // raycasting and subdivision. Only the final frame enters history.
-    const next = incise(stroke.reference.geometry, stroke);
+    const next = incise(stroke.reference.geometry, stroke, isBody(s));
     if (!next) return;
     if (stroke.preview) {
       stroke.preview.dispose();
@@ -732,39 +796,43 @@ export function labEngine(
       camera,
     );
     scene.updateMatrixWorld();
-    return ray
-      .intersectObjects(
-        stroke && id === stroke.part
-          ? [
-              stroke.reference,
-              // A deep stroke stops when it leaves the exposed field.
-              ...items
-                .filter(
-                  (p) =>
-                    isBody(s) && (p.id < 3 || p.mesh.userData.bone) && p.id < stroke!.part && p.mesh.visible,
-                )
-                .map((p) => p.mesh),
-            ]
-          : items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
-        false,
-      )
-      .find((h) => {
-        const { mesh, windows } = items[h.object.userData.partId];
-        if (
-          (mesh.material as MeshStandardMaterial).clippingPlanes?.some(
-            (plane) => plane.distanceToPoint(h.point) < 0,
-          )
+    if (outline?.visible && !ray.intersectObject(outline, false).length) return;
+    const hits = ray.intersectObjects(
+      stroke && id === stroke.part
+        ? [
+            stroke.reference,
+            // A deep stroke stops when it leaves the exposed field.
+            ...items
+              .filter(
+                (p) =>
+                  isBody(s) &&
+                  (stroke!.part >= 2 ? p.id !== stroke!.part : p.id < stroke!.part) &&
+                  p.mesh.visible,
+              )
+              .map((p) => p.mesh),
+          ]
+        : items.filter((p) => p.mesh.visible && (id === undefined || p.id === id)).map((p) => p.mesh),
+      false,
+    );
+    if (stacked)
+      hits.sort((a, b) => Number(a.object.userData.partId >= 2) - Number(b.object.userData.partId >= 2));
+    return hits.find((h) => {
+      const { mesh, windows } = items[h.object.userData.partId];
+      if (
+        (mesh.material as MeshStandardMaterial).clippingPlanes?.some(
+          (plane) => plane.distanceToPoint(h.point) < 0,
         )
-          return false;
-        if (windows) {
-          const pos = restPoint(items[h.object.userData.partId], h);
-          for (let i = 0; i < windows.count.value; i++) {
-            const { x, y, z, w } = windows.centers.value[i];
-            if (pos.distanceToSquared(new Vector3(x, y, z)) < w * w) return false;
-          }
+      )
+        return false;
+      if (windows) {
+        const pos = restPoint(items[h.object.userData.partId], h);
+        for (let i = 0; i < windows.count.value; i++) {
+          const { x, y, z, w } = windows.centers.value[i];
+          if (pos.distanceToSquared(new Vector3(x, y, z)) < w * w) return false;
         }
-        return true;
-      });
+      }
+      return true;
+    });
   }
   function up(e: PointerEvent) {
     const pointer = drag;
@@ -794,6 +862,7 @@ export function labEngine(
       advanceCut();
       const before = stroke.reference.geometry;
       if (stroke.preview) {
+        if (isBody(s)) notice("Incisão · " + items[id].name);
         stroke.preview.dispose();
         stroke.preview = undefined;
         recoil = { id, age: 0 };
@@ -811,7 +880,7 @@ export function labEngine(
     }
     const item = items[hit.object.userData.partId];
     if (radius && item.mesh.userData.bone) {
-      notice(item.name + " · Use Ver órgãos para ocultar a caixa torácica.");
+      notice(item.name + " · Oculte o osso para explorar abaixo.");
       return;
     }
     if (radius && item.windows) {
@@ -903,6 +972,7 @@ export function labEngine(
         stroke.preview.dispose();
         stroke.reference.geometry.dispose();
       }
+      outline?.material.dispose();
       blood?.dispose();
       sewing.dispose();
       nozzle.dispose();

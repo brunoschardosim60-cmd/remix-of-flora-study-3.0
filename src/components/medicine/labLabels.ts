@@ -77,7 +77,7 @@ export function pinsFromPixels(
 }
 export function labelPass(items: LabPart[], renderer: WebGLRenderer, camera: PerspectiveCamera) {
   const scene = new Scene(),
-    target = new WebGLRenderTarget(1, 1);
+    target = new WebGLRenderTarget(1, 1, { stencilBuffer: items[0]?.system === "skin" });
   const copies = items.map(({ mesh, id }) => {
     const mat = new MeshBasicMaterial({ side: (mesh.material as MeshStandardMaterial).side });
     mat.color.setRGB(((id + 1) % 256) / 255, Math.floor((id + 1) / 256) / 255, 0);
@@ -95,7 +95,13 @@ export function labelPass(items: LabPart[], renderer: WebGLRenderer, camera: Per
     if (bytes.length !== 4 * w * h) bytes = new Uint8Array(w * h * 4);
     copies.forEach((c, i) => {
       const m = items[i].mesh;
-      c.visible = m.visible;
+      c.visible = m.visible && m.layers.isEnabled(0);
+      c.renderOrder = m.renderOrder;
+      const mat = m.material as MeshStandardMaterial;
+      c.material.stencilWrite = mat.stencilWrite;
+      c.material.stencilFunc = mat.stencilFunc;
+      c.material.stencilRef = i < 2 ? mat.stencilRef : 0;
+      c.material.stencilZPass = mat.stencilZPass;
       c.geometry = m.geometry;
       c.matrix.copy(m.matrixWorld);
       c.matrixWorldNeedsUpdate = true;

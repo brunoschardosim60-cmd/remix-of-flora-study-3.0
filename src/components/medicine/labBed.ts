@@ -1,10 +1,11 @@
+import { bodyDepth } from "./labVolume";
+import type { BodySystem } from "./labData";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { regionalName } from "./labRegions";
 import { refineHead } from "./labRefine";
 import {
   BufferGeometry,
-  Float32BufferAttribute,
   FrontSide,
   Group,
   Mesh,
@@ -18,50 +19,39 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { biologicalMaterial, cuttingSurface, type Finish } from "./labTissue";
 import type { LabGroup, LabPart } from "./labModels";
 
-// Schematic anterior training sheets. Keep the source triangle adjacency so
-// cuts and forceps affect independent meshes and the same face can be revisited.
-export function trunkPlane(surface: BufferGeometry, depth: number) {
-  const p = surface.attributes.position,
-    index = surface.index;
-  const out = new BufferGeometry(),
-    vertices: number[] = [],
-    faces: number[] = [];
-  const remap = new Map<number, number>();
-  function vertex(i: number) {
-    const known = remap.get(i);
-    if (known !== undefined) return known;
-    const id = vertices.length / 3;
-    vertices.push(p.getX(i), p.getY(i), p.getZ(i) - depth);
-    remap.set(i, id);
-    return id;
+// Offset along the surface normal so the layer also wraps the back and limbs.
+export function innerLayer(surface: BufferGeometry) {
+  const g = surface.clone(),
+    p = g.attributes.position,
+    n = g.attributes.normal;
+  const v = new Vector3(),
+    axis = new Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    axis.fromBufferAttribute(n, i);
+    v.addScaledVector(axis, -bodyDepth(v));
+    p.setXYZ(i, v.x, v.y, v.z);
   }
-  const inside = (i: number) =>
-    p.getY(i) > 0.28 && p.getY(i) < 2.32 && Math.abs(p.getX(i)) < 0.62 && p.getZ(i) > 0.26;
-  for (let k = 0; k < (index?.count ?? p.count); k += 3) {
-    const a = index ? index.getX(k) : k,
-      b = index ? index.getX(k + 1) : k + 1,
-      c = index ? index.getX(k + 2) : k + 2;
-    if (!inside(a) || !inside(b) || !inside(c)) continue;
-    if (
-      (p.getX(b) - p.getX(a)) * (p.getY(c) - p.getY(a)) <=
-      (p.getX(c) - p.getX(a)) * (p.getY(b) - p.getY(a))
-    )
-      continue;
-    faces.push(vertex(a), vertex(b), vertex(c));
-  }
-  out.setIndex(faces);
-  out.setAttribute("position", new Float32BufferAttribute(vertices, 3));
-  out.computeVertexNormals();
-  return out;
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
 }
-
+const colors = {
+  bone: ["#e8d6ad", "bone"],
+  muscle: ["#a34242", "muscle"],
+  artery: ["#da3d42", "vessel"],
+  vein: ["#467fbd", "vessel"],
+  nervous: ["#f5ce60", "bone"],
+} as const;
 // A fitted garment follows the outer contour without changing the cuttable mesh.
 function trainingShorts(surface: BufferGeometry) {
   const pos = surface.attributes.position;
   const points: Vector3[] = [];
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i);
-    if (Math.abs(x) < .72 && y > -.62 && y < .38) {
+    const x = pos.getX(i),
+      y = pos.getY(i);
+    if (Math.abs(x) < 0.72 && y > -0.62 && y < 0.38) {
       points.push(new Vector3(x * 1.025, y, pos.getZ(i) * 1.035));
     }
   }
@@ -70,7 +60,7 @@ function trainingShorts(surface: BufferGeometry) {
   const fabric = mergeVertices(hull);
   hull.dispose();
   fabric.computeVertexNormals();
-  return new Mesh(fabric, new MeshStandardMaterial({color: "#24484c", roughness: .96}));
+  return new Mesh(fabric, new MeshStandardMaterial({ color: "#24484c", roughness: 0.96 }));
 }
 const labels: Record<string, [string, string, Finish]> = {
   skin: ["Superfície corporal", "#be8569", "skin"],
@@ -92,10 +82,10 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
     items: LabPart[] = [];
   let shorts: ReturnType<typeof trainingShorts> | undefined;
   try {
-    for (const file of ["skin", "thorax", "organs"]) {
+    for (const file of ["skin", "deep", "organs"]) {
       const res = await fetch(
-        file === "thorax"
-          ? "/medicine/models/zanatomy-thorax-v1.glb"
+        file === "deep"
+          ? "/medicine/models/zanatomy-dissection-v1.glb"
           : "/medicine/models/bodyparts3d-" + file + "-v1.glb",
         { signal },
       );
@@ -104,36 +94,42 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
       glb.scene.updateMatrixWorld(true);
       glb.scene.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
-        if (file === "thorax") {
-          const source = obj.userData.anatomyName;
-          const name = regionalName("chest", source, obj.userData.anatomyType);
-          if (!name) throw Error("Estrutura torácica sem identificação");
+        if (file === "deep") {
+          const { type, title, region, names } = obj.userData as {
+            type: keyof typeof colors;
+            title: string;
+            region: string;
+            names: string[];
+          };
+          const system: BodySystem = type;
+          const name = region === "thorax" ? (regionalName("chest", title, type) ?? title) : title;
           const geometry = obj.geometry.applyMatrix4(obj.matrixWorld);
           obj.material.dispose();
           const p = geometry.attributes.position;
-          // Register the segmented atlas to the training torso in body coordinates.
-          for (let i = 0; i < p.count; i++) {
-            const y = (p.getY(i) - 1.056) * 3.04 + 1.07;
-            const x = p.getX(i) * 3.74 * widthAt(y - 0.176, female);
-            const z = p.getZ(i) * 2.78 + 0.278;
-            p.setXYZ(i, x, y, z);
-          }
+          if (female)
+            for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * widthAt(p.getY(i) - 0.176, true));
           geometry.computeVertexNormals();
           geometry.computeBoundingBox();
           geometry.computeBoundingSphere();
-          const color = source.includes("cartilage") ? "#cec0a0" : "#efdfbf";
-          const mesh = new Mesh(geometry, biologicalMaterial(color, "bone", 2));
-          const bounds = new Box3().setFromObject(mesh);
-          const id = items.length;
+          const [color, texture] = colors[type];
+          const windows = type === "muscle" ? cuttingSurface() : undefined;
+          const mesh = new Mesh(geometry, biologicalMaterial(color, texture, 2, windows));
+          const bounds = geometry.boundingBox!,
+            id = items.length;
+          mesh.userData.bodyLayer = true;
           mesh.userData.partId = id;
-          mesh.userData.bone = true;
+          mesh.userData.bone = type === "bone";
+          if (type === "muscle") mesh.userData.thickness = 0.024;
+          mesh.userData.sources = names;
           root.add(mesh);
           items.push({
             id,
             name,
-            raw: "thorax/" + source,
+            system,
+            raw: region + "/" + names.join(" "),
             color,
             mesh,
+            windows,
             center: bounds.getCenter(new Vector3()),
             size: bounds.getSize(new Vector3()).length(),
             step: 0,
@@ -186,6 +182,7 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         const side = ["lungs", "kidneys"].includes(raw) ? (center.x > 0 ? " esquerdo" : " direito") : "";
         const n = items.filter((p) => p.name.startsWith(name + side)).length;
         mesh.userData.partId = id;
+        mesh.userData.bodyLayer = true;
         if (raw === "skin") {
           mesh.userData.thickness = 0.038;
           shorts = trainingShorts(geometry);
@@ -195,6 +192,7 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         items.push({
           id,
           name: name + side + (n ? " · " + (n + 1) : ""),
+          system: raw === "skin" ? "skin" : "organ",
           raw: obj.name,
           color,
           center,
@@ -204,30 +202,29 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
           size: bounds.getSize(new Vector3()).length(),
         });
         if (raw === "skin") {
-          for (const [title, depth, tint, texture] of [
-            ["Subcutâneo · esquema", 0.039, "#c58b45", "viscera"],
-            ["Plano muscular · esquema", 0.081, "#8f3937", "muscle"],
-          ] as const) {
-            const g = trunkPlane(geometry, depth);
-            const aperture = cuttingSurface();
-            const plane = new Mesh(g, biologicalMaterial(tint, texture, 1.65, aperture));
-            const box = new Box3().setFromObject(plane);
-            const k = items.length;
-            plane.userData.partId = k;
-            plane.userData.thickness = k === 1 ? 0.041 : 0.054;
-            root.add(plane);
-            items.push({
-              id: k,
-              mesh: plane,
-              name: title,
-              raw: title,
-              color: tint,
-              center: box.getCenter(new Vector3()),
-              size: box.getSize(new Vector3()).length(),
-              step: 0,
-              windows: aperture,
-            });
-          }
+          const title = "Subcutâneo · esquema corporal",
+            tint = "#d29a52";
+          const g = innerLayer(geometry),
+            aperture = cuttingSurface();
+          const plane = new Mesh(g, biologicalMaterial(tint, "viscera", 1.65, aperture));
+          plane.userData.bodyLayer = true;
+          plane.material.side = FrontSide;
+          plane.userData.partId = 1;
+          plane.userData.thickness = 0.032;
+          root.add(plane);
+          const box = g.boundingBox!;
+          items.push({
+            id: 1,
+            system: "fat",
+            mesh: plane,
+            name: title,
+            raw: title,
+            color: tint,
+            center: box.getCenter(new Vector3()),
+            size: box.getSize(new Vector3()).length(),
+            step: 0,
+            windows: aperture,
+          });
         }
       });
     }

@@ -71,3 +71,7 @@ SignalLab usa signals.ts para gerar a curva SVG e as amostras de áudio localmen
 ## Vista corporal vertical
 
 O carregador labBed preserva o sistema de coordenadas local do BodyParts3D. A orientação vertical vem da câmera frontal em labEngine. O modelo corporal é identificado por isBody, sem dependência da geometria da maca. bodyRegions centraliza os enquadramentos. O vestuário adicional é filho da superfície, fora da seleção por raio e oculto ao usar o bisturi, com a cobertura de base mantida pelo material.
+
+## Dissecção por sistemas
+
+O comando node scripts/buildDissection.mjs recompõe o GLB a partir do acervo local, usando draco3d e meshoptimizer já presentes no lockfile. O arquivo pronto é distribuído em public/medicine/models. Em labBed a superfície e o subcutâneo ocupam os índices 0 e 1. Os elementos seguintes têm a propriedade system e a interface usa bodyMask para alternar visibilidade sem remontar o modelo. O teste de profundidade e o stencil separam as coberturas do conteúdo profundo. A renderização pula as malhas sob uma cobertura íntegra. A espessura e o afastamento são parâmetros visuais, sem unidades clínicas.

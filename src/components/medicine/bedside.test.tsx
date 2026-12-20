@@ -1,4 +1,4 @@
-import { trunkPlane } from "./labBed";
+import { innerLayer } from "./labBed";
 import { PlaneGeometry } from "three";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, screen, fireEvent } from "@testing-library/react";
@@ -65,9 +65,9 @@ describe("consulta e corpo em pé", () => {
 
 it("mantém as camadas do tronco independentes e com conectividade", () => {
   const skin = new PlaneGeometry(0.9, 1.4, 20, 30).translate(0, 1.3, 0.7);
-  const inner = trunkPlane(skin, 0.08);
+  const inner = innerLayer(skin);
   expect(inner.index?.count).toBe(skin.index?.count);
-  expect(inner.attributes.position.getZ(0)).toBeCloseTo(0.62);
+  expect(inner.attributes.position.getZ(0)).toBeCloseTo(0.662);
   inner.attributes.position.setZ(0, 1);
   expect(skin.attributes.position.getZ(0)).toBeCloseTo(0.7);
 });

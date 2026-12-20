@@ -150,7 +150,9 @@ export function forceps(camera: PerspectiveCamera, canvas: HTMLCanvasElement) {
     const face = [h.face.a, h.face.b, h.face.c];
     const pull = mesh.geometry.morphAttributes.position.at(-1)!;
     if (!face.some((i) => tmp.fromBufferAttribute(pull, i).lengthSq() > 0.000025)) return false;
-    const weights = pinchWeights(mesh.geometry, face, rest, 0.39);
+    const fine =
+      mesh.userData.bodyLayer && (rest.y > 2.4 || rest.y < -2.8 || (Math.abs(rest.x) > 0.7 && rest.y < 0.55));
+    const weights = pinchWeights(mesh.geometry, face, rest, fine ? 0.16 : 0.39);
     // The seam offset cancels retraction where stitches have already closed the gap.
     // Reduce traction there so a later grab cannot tear a finished suture apart.
     const shift = mesh.geometry.attributes.seamShift;

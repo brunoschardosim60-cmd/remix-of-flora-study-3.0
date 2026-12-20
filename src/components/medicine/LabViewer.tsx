@@ -33,6 +33,8 @@ import {
 import {
   isBody,
   bodyRegions,
+  bodyMask,
+  bodyViews,
   isRegion,
   collections,
   elements,
@@ -144,7 +146,6 @@ export function LabViewer({
   const [credit, url] = sourceFor(s);
   const group = collections.find((c) => c.items.includes(s))!;
   const current = opt.selected === null ? null : parts[opt.selected];
-  const bones = parts.filter((p) => p.raw.startsWith("thorax/")).map((p) => p.id);
   const ready = !!parts.length && !failed;
   const selectedName = current?.name ?? label;
   const hidden = (id: number) => (opt.solo ? id !== opt.selected : opt.hidden.includes(id));
@@ -247,7 +248,7 @@ export function LabViewer({
             },
             setPins,
           );
-          setParts(model.items.map(({ name, id, raw, color }) => ({ name, id, raw, color })));
+          setParts(model.items.map(({ name, id, raw, color, system }) => ({ name, id, raw, color, system })));
         } catch {
           disposeModel(model);
           error();
@@ -387,75 +388,69 @@ export function LabViewer({
           <p>{description}</p>
           {isBody(s) && ready && (
             <div className="fl-steps">
-              {(
-                [
-                  ["Pele", 0],
-                  ["Subcutâneo", 1],
-                  ["Músculo", 2],
-                  ["Ossos", 3],
-                  ["Ver órgãos", 4],
-                ] as const
-              ).map(([title, depth]) => (
-                <button
-                  key={title}
-                  disabled={gesture.pending}
-                  aria-pressed={
-                    !opt.solo &&
-                    [0, 1, 2].every((i) => hidden(i) === i < depth) &&
-                    (depth === 4 ? bones.every(hidden) : bones.some((id) => !hidden(id)))
-                  }
-                  onClick={() => {
-                    leave();
-                    setPractice(undefined);
-                    const preserve = opt.hidden.filter((id) => id >= 3 && !bones.includes(id));
-                    patch({
-                      solo: false,
-                      aid: "none",
-                      threadPart: undefined,
-                      keep: false,
-                      selected: null,
-                      cut: 0,
-                      spread: 0,
-                      hidden: [
-                        ...(preserve.length === parts.length - 3 - bones.length ? [] : preserve),
-                        ...[0, 1, 2].slice(0, depth),
-                        ...(depth === 4 ? bones : []),
-                      ],
-                    });
-                    if (depth === 3) engine.current?.region(1.75);
-                    setOpen(false);
-                  }}
-                >
-                  {title}
-                </button>
-              ))}
-              <select aria-label="Enquadrar região do corpo" className="fl-region" value="" disabled={gesture.pending}
+              {bodyViews.map(({ title, systems }) => {
+                const mask = bodyMask(parts, systems);
+                return (
+                  <button
+                    key={title}
+                    disabled={gesture.pending}
+                    aria-pressed={!opt.solo && mask.length === opt.hidden.length && mask.every(hidden)}
+                    onClick={() => {
+                      leave();
+                      setPractice(undefined);
+                      patch({
+                        solo: false,
+                        aid: "none",
+                        threadPart: undefined,
+                        keep: false,
+                        selected: null,
+                        cut: 0,
+                        spread: 0,
+                        hidden: mask,
+                      });
+                      setOpen(false);
+                    }}
+                  >
+                    {title}
+                  </button>
+                );
+              })}
+              <select
+                aria-label="Enquadrar região do corpo"
+                className="fl-region"
+                value=""
+                disabled={gesture.pending}
                 onChange={(event) => {
                   leave();
                   const region = bodyRegions[Number(event.target.value)];
                   if (region) {
                     const [, y, x, height, view] = region;
-                    // Limbs have no separate deep meshes in the full-body collection.
-                    if (view === "surface" && hidden(0)) {
+                    if (opt.solo || parts.every((p) => hidden(p.id) || p.system === "organ")) {
                       setPractice(undefined);
-                      const preserve = opt.hidden.filter((id) => id >= 3 && !bones.includes(id));
                       patch({
                         solo: false,
                         selected: null,
-                        hidden: preserve.length === parts.length - 3 - bones.length ? [] : preserve,
-                        aid: "none",
-                        threadPart: undefined,
+                        hidden: [],
                         cut: 0,
                         spread: 0,
+                        aid: "none",
+                        threadPart: undefined,
                       });
                     }
                     engine.current?.region(y, x, height, view === "posterior");
                   } else engine.current?.focus();
                   setOpen(false);
-                }}>
-                <option value="" disabled>Explorar por região</option>
+                }}
+              >
+                <option value="" disabled>
+                  Explorar por região
+                </option>
                 <option value="-1">Corpo inteiro</option>
-                {bodyRegions.map(([name], i) => <option key={name} value={i}>{name}</option>)}
+                {bodyRegions.map(([name], i) => (
+                  <option key={name} value={i}>
+                    {name}
+                  </option>
+                ))}
               </select>
             </div>
           )}

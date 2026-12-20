@@ -1,4 +1,3 @@
-import { volumeZone } from "./labVolume";
 import { stitches } from "./labStitches";
 import { channel, suctionAt, type Suction } from "./labRunoff";
 import { biologicalMaterial } from "./labTissue";
@@ -256,9 +255,7 @@ export function bleeding() {
       for (const [slot, [i, j]] of edges.entries()) {
         vertex(i, a);
         vertex(j, b);
-        const volume =
-          mesh.userData.thickness &&
-          (part.id !== 0 || volumeZone(tmp.fromBufferAttribute(mesh.geometry.attributes.position, i)));
+        const volume = mesh.userData.thickness;
         if (masked(i) || masked(j) || detached(i, j, a, b)) {
           for (let k = 0; k < 6; k++) wallPoints.setXYZ(slot * 6 + k, 0, 0, 0);
           continue;

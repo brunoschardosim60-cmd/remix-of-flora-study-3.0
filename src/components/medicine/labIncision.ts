@@ -32,7 +32,7 @@ export type CutNode = { i: number; station: number; delta: Vector3 };
 
 // Duplicate the two sides of each crossed edge. Reuse the interpolation
 // weights for all physiological morph targets so the wound moves with the organ.
-export function incise(g: BufferGeometry, stroke: Stroke) {
+export function incise(g: BufferGeometry, stroke: Stroke, body = false) {
   const { toward } = stroke;
   const points = stroke.points.map((p, i, all) =>
     !i || i === all.length - 1
@@ -55,8 +55,11 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     const side = dir.clone().cross(toward).normalize();
     return { from, dir: dir.normalize(), len, start, side };
   });
-  if (length < 0.045) return null;
-  const amp = Math.min(0.174, length * 0.32);
+  const start = points[0];
+  const fine = body && (start.y > 2.4 || start.y < -2.8 || (Math.abs(start.x) > 0.7 && start.y < 0.55));
+  if (length < (fine ? 0.025 : 0.045)) return null;
+  const reach = fine ? 0.106 : body ? 0.195 : 0.27;
+  const amp = Math.min(fine ? 0.067 : 0.174, length * 0.32);
   // Blend the normals on either side of a bend to keep the two lips continuous.
   const sides = points.map((_, i) =>
     segments[Math.max(0, i - 1)].side
@@ -94,8 +97,8 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
     const weight =
       amp *
       taper *
-      (1 - MathUtils.smoothstep(Math.abs(sign), 0, 0.27)) *
-      (1 - MathUtils.smoothstep(inward, 0.026, 0.086));
+      (1 - MathUtils.smoothstep(Math.abs(sign), 0, reach)) *
+      (1 - MathUtils.smoothstep(inward, fine ? 0.014 : 0.026, fine ? 0.044 : 0.086));
     return { station, sign, delta: side.clone().multiplyScalar(weight) };
   }
   const position = g.attributes.position,
@@ -118,10 +121,12 @@ export function incise(g: BufferGeometry, stroke: Stroke) {
   const pull = previous ? Array.from(previous.array) : new Array<number>(pos.length).fill(0);
   const indices: number[] = [];
   const edges: [number, number][] = [];
-  const point = new Vector3();
+  const point = new Vector3(),
+    faceNormal = new Vector3();
   for (let i = 0; i < position.count; i++) {
     point.fromBufferAttribute(position, i);
     if (!bounds.containsPoint(point)) continue;
+    if (body && faceNormal.fromBufferAttribute(normal, i).dot(toward) < -0.1) continue;
     const f = field(point);
     f.delta.multiplyScalar(damp(budget[i]));
     fields.set(i, f);

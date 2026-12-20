@@ -192,3 +192,7 @@ Validação em navegador com plano, retomada de simulado, repetição de estaç�
 ## Corpo em pé
 
 O laboratório abre no manequim masculino, com troca para o feminino. A consulta usa a mesma apresentação em pé. O menu de regiões enquadra 13 áreas e permite voltar ao corpo inteiro. A navegação mantém as incisões. A pele volta a ficar visível nas regiões sem malhas profundas próprias. Os planos de treino são ilustrativos no tronco e os ossos correspondem à caixa torácica.
+
+## Dissecção de corpo inteiro
+
+A pele e a camada subcutânea agora envolvem o corpo todo. O laboratório combina osso, músculo, nervos e vasos da cabeça às extremidades. A caixa torácica mantém as 59 peças selecionáveis. O menu regional preserva a camada ativa ao trocar entre membros. A incisão identifica o tecido atingido. A pinça atua na borda do corte. Osso, nervos e vasos são protegidos contra o bisturi e podem ser ocultados. Há grupos de estruturas, simplificação geométrica, proporções compartilhadas e encaixe aproximado. A simulação não reproduz todas as fáscias nem lesões vasculares individuais.

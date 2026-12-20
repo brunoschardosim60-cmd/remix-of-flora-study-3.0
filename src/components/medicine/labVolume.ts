@@ -1,5 +1,7 @@
 import {
   BufferGeometry,
+  GreaterEqualStencilFunc,
+  ReplaceStencilOp,
   Float32BufferAttribute,
   Mesh,
   MeshStandardMaterial,
@@ -10,8 +12,13 @@ import { biologicalMaterial, type cuttingSurface } from "./labTissue";
 
 // Local triangular prisms: the existing cut mesh supplies the upper nodes.
 // Newly split edges are no longer shared, so each lip has its own deep nodes.
-export function volumeZone(v: Vector3) {
-  return v.y > 0.28 && v.y < 2.32 && Math.abs(v.x) < 0.62 && v.z > 0.26;
+export function bodyDepth(v: Vector3) {
+  const lateral = MathUtils.smoothstep(Math.abs(v.x), 0.58, 0.77);
+  const arm = lateral * (1 - MathUtils.smoothstep(v.y, 1.72, 2.24));
+  const hand = arm * (1 - MathUtils.smoothstep(v.y, -0.05, 0.48));
+  const foot = 1 - MathUtils.smoothstep(v.y, -3.07, -2.68);
+  const head = MathUtils.smoothstep(v.y, 2.22, 2.56);
+  return 0.038 - 0.012 * Math.max(arm, head, foot) - 0.015 * Math.max(hand, foot, head * 0.65);
 }
 export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurface>) {
   const g = mesh.geometry,
@@ -22,6 +29,7 @@ export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurf
   const ids = new Map<number, number>(),
     rest: Vector3[] = [],
     surface: Vector3[] = [];
+  const normals: Vector3[] = [];
   const boundary = new Map<number, [number, number]>();
   const triangles: { a: number; b: number; c: number; area: number }[] = [];
   const v = new Vector3(),
@@ -35,6 +43,11 @@ export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurf
     i = rest.length;
     ids.set(id, i);
     rest.push(new Vector3().fromBufferAttribute(position, id));
+    normals.push(
+      mesh.userData.bodyLayer
+        ? new Vector3().fromBufferAttribute(g.attributes.normal, id).normalize()
+        : new Vector3(0, 0, 1),
+    );
     surface.push(new Vector3());
     return i;
   }
@@ -48,7 +61,6 @@ export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurf
       y = index.getX(k + 1),
       z = index.getX(k + 2);
     if (!g.userData.budget[x] && !g.userData.budget[y] && !g.userData.budget[z]) continue;
-    if (mesh.userData.partId === 0 && !volumeZone(v.fromBufferAttribute(position, x))) continue;
     const a = node(x),
       b = node(y),
       c = node(z);
@@ -72,7 +84,10 @@ export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurf
     colors.setXYZ(i + n, grain, 0.64 * grain, 0.52 * grain);
     colors.setXYZ(i + 2 * n, 0.5, 0.26, 0.22);
   }
-  for (const { a, b, c } of triangles) faces.push(c + 2 * n, b + 2 * n, a + 2 * n);
+  // Closed body meshes already have a floor below the lips. A second floor
+  // would occlude the tissue exposed by the next incision.
+  if (!mesh.userData.bodyLayer)
+    for (const { a, b, c } of triangles) faces.push(c + 2 * n, b + 2 * n, a + 2 * n);
   for (const [x, y] of boundary.values()) {
     if (x < base || y < base) continue;
     for (const offset of [0, n]) {
@@ -99,7 +114,13 @@ export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurf
     depths = new Float32Array(n);
   function update() {
     const parent = mesh.material as MeshStandardMaterial;
-    shell.visible = parent.opacity === 1;
+    shell.visible = parent.opacity === 1 && mesh.layers.isEnabled(0);
+    shell.renderOrder = mesh.renderOrder + 0.25;
+    material.stencilWrite = parent.stencilWrite;
+    material.stencilFunc = GreaterEqualStencilFunc;
+    material.stencilZPass = ReplaceStencilOp;
+    material.stencilRef = Math.max(0, parent.stencilRef - 1);
+    material.clippingPlanes = parent.clippingPlanes;
     if (!mesh.visible || !shell.visible) return;
     material.clippingPlanes = parent.clippingPlanes;
     weights.fill(0);
@@ -117,16 +138,27 @@ export function tissueVolume(mesh: Mesh, windows?: ReturnType<typeof cuttingSurf
     for (const [id, i] of ids) {
       const p = surface[i],
         r = rest[i];
-      const d = thickness * (weights[i] ? depths[i] / weights[i] : 1);
+      const axis = normals[i];
+      const d =
+        (mesh.userData.bodyLayer ? Math.min(thickness, bodyDepth(r)) : thickness) *
+        (weights[i] ? depths[i] / weights[i] : 1);
       // A deep attachment resists lateral traction. Subtract breathing from shear.
       v.subVectors(p, r);
       const morph = g.morphAttributes.position ?? [];
       for (let j = 0; j < morph.length - 1; j++)
         v.addScaledVector(u.fromBufferAttribute(morph[j], id), -(mesh.morphTargetInfluences?.[j] ?? 0));
       v.clampLength(0, thickness * 1.5);
+      const lift = Math.max(0, v.dot(axis)) * 0.45;
       points.setXYZ(i, p.x, p.y, p.z);
-      points.setXYZ(i + n, p.x - v.x * 0.14, p.y - v.y * 0.14, p.z - 0.4 * d);
-      points.setXYZ(i + 2 * n, p.x - v.x * 0.55, p.y - v.y * 0.55, p.z - d - Math.max(0, v.z) * 0.45);
+      v.addScaledVector(axis, -v.dot(axis));
+      u.copy(p)
+        .addScaledVector(v, -0.14)
+        .addScaledVector(axis, -0.4 * d);
+      points.setXYZ(i + n, u.x, u.y, u.z);
+      u.copy(p)
+        .addScaledVector(v, -0.55)
+        .addScaledVector(axis, -d - lift);
+      points.setXYZ(i + 2 * n, u.x, u.y, u.z);
     }
     points.needsUpdate = true;
     geo.computeVertexNormals();
