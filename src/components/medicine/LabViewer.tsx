@@ -1,3 +1,4 @@
+import type { VesselStatus } from "./labVessel";
 import type { Pin } from "./labLabels";
 import type { NeedleStage } from "./labNeedle";
 import { useEffect, useRef, useState } from "react";
@@ -119,7 +120,11 @@ export function LabViewer({
   const [atom, setAtom] = useState<Atom>();
   const [open, setOpen] = useState(false);
   const [cuts, setCuts] = useState(0);
+  const [lesions, setLesions] = useState<VesselStatus[]>([]);
+  const [vesselKey, selectVessel] = useState(0);
+  const injury = lesions.find((l) => l.key === vesselKey) ?? lesions.at(-1);
   const [lines, setLines] = useState(0);
+  const bleedingCuts = lines > 0 || !!injury;
   const [targets, setTargets] = useState<number[]>([]);
   const [points, setPoints] = useState({ done: 0, total: 0 });
   const overlay = useRef<HTMLDivElement>(null);
@@ -179,6 +184,8 @@ export function LabViewer({
     setOpen(false);
   }
   useEffect(() => {
+    setLesions([]);
+    selectVessel(0);
     const controller = new AbortController();
     const error = () => {
       if (!controller.signal.aborted) setFailed(true);
@@ -231,7 +238,8 @@ export function LabViewer({
               );
               setCuts(n);
               setLines(lines);
-              if (!lines) patch({ keep: false, grip: false, aid: "none", source: 80 });
+              if (!n) patch({ keep: false, grip: false, aid: "none", source: 80 });
+              else if (!lines) setOpt((old) => (old.aid === "thread" ? { ...old, aid: "none" } : old));
             },
             (t, name) => {
               if (timeline.current) timeline.current.value = String(Math.round(t * 1000));
@@ -247,6 +255,10 @@ export function LabViewer({
                 setOpt((old) => (old.keep ? { ...old, keep: false } : old));
             },
             setPins,
+            (next, key) => {
+              setLesions(next);
+              selectVessel((old) => key ?? (next.some((l) => l.key === old) ? old : (next.at(-1)?.key ?? 0)));
+            },
           );
           setParts(model.items.map(({ name, id, raw, color, system }) => ({ name, id, raw, color, system })));
         } catch {
@@ -529,7 +541,7 @@ export function LabViewer({
         className="fl-stage"
         data-motion={moving}
         data-care={extra ? opt.aid : "none"}
-        data-edit={opt.blade && lines > 0}
+        data-edit={opt.blade && bleedingCuts}
         data-blade={opt.blade && !opt.grip && !extra}
         data-grip={opt.grip}
       >
@@ -699,7 +711,7 @@ export function LabViewer({
                   {tools ? "Concluir" : "Bisturi"}
                 </button>
               )}
-              {opt.blade && lines > 0 && (
+              {opt.blade && bleedingCuts && (
                 <button
                   aria-pressed={opt.grip}
                   onClick={() => {
@@ -711,28 +723,30 @@ export function LabViewer({
                 </button>
               )}
               {opt.blade &&
-                lines > 0 &&
-                (["suction", "thread"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    aria-pressed={opt.aid === mode}
-                    onClick={() => {
-                      setNotice("");
-                      patch({
-                        aid: opt.aid === mode ? "none" : mode,
-                        threadPart:
-                          mode === "thread" && opt.aid !== mode && targets.length > 1
-                            ? targets[0]
-                            : undefined,
-                        grip: false,
-                        keep: opt.aid !== mode && opt.keep,
-                        bleed: mode === "suction" ? true : opt.bleed,
-                      });
-                    }}
-                  >
-                    {mode === "suction" ? "Aspirar" : "Pontos"}
-                  </button>
-                ))}
+                bleedingCuts &&
+                (["suction", "thread"] as const)
+                  .filter((mode) => mode === "suction" || lines > 0)
+                  .map((mode) => (
+                    <button
+                      key={mode}
+                      aria-pressed={opt.aid === mode}
+                      onClick={() => {
+                        setNotice("");
+                        patch({
+                          aid: opt.aid === mode ? "none" : mode,
+                          threadPart:
+                            mode === "thread" && opt.aid !== mode && targets.length > 1
+                              ? targets[0]
+                              : undefined,
+                          grip: false,
+                          keep: opt.aid !== mode && opt.keep,
+                          bleed: mode === "suction" ? true : opt.bleed,
+                        });
+                      }}
+                    >
+                      {mode === "suction" ? "Aspirar" : "Pontos"}
+                    </button>
+                  ))}
               {s === "heart" && !tools && (
                 <button
                   aria-pressed={opt.flow}
@@ -801,7 +815,7 @@ export function LabViewer({
             )}
             {!inside && !opt.flow && (tools || cuts > 0) && (
               <div className="fl-scalpel">
-                {opt.blade && lines > 0 && (
+                {opt.blade && bleedingCuts && (
                   <div className="fl-bleed-controls">
                     <button
                       aria-pressed={opt.source === 0}
@@ -810,7 +824,7 @@ export function LabViewer({
                         patch({ source: opt.source ? 0 : previousRate.current, bleed: true });
                       }}
                     >
-                      {opt.source ? "Estancar" : "Retomar"}
+                      {opt.source ? (injury ? "Pausar tudo" : "Estancar") : "Retomar"}
                     </button>
                     <label>
                       Sangramento{" "}
@@ -822,6 +836,48 @@ export function LabViewer({
                       />
                       <b>{opt.source}%</b>
                     </label>
+                  </div>
+                )}
+                {opt.blade && injury && !extra && (
+                  <div className="fl-bleed-controls fl-vessel">
+                    <select
+                      aria-label="Lesão vascular"
+                      value={injury.key}
+                      onChange={(e) => selectVessel(+e.target.value)}
+                    >
+                      {lesions.map((l) => (
+                        <option key={l.key} value={l.key}>
+                          #{l.key} · {l.name}
+                          {l.clamped ? " · pinçada" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      aria-pressed={injury.clamped}
+                      onClick={() => engine.current?.toggleVessel(injury.key)}
+                    >
+                      {injury.clamped ? "Soltar vaso" : "Pinçar vaso"}
+                    </button>
+                    <small role="status">
+                      {injury.kind === "artery" ? "Artéria · pulsátil" : "Veia · contínuo"} ·{" "}
+                      {injury.clamped
+                        ? "Pinça aplicada"
+                        : !opt.bleed
+                          ? "Sangue oculto"
+                          : !opt.source
+                            ? "Fluxo geral pausado"
+                            : hidden(injury.partId)
+                              ? "Vaso oculto"
+                              : "Aberta"}{" "}
+                      ·{" "}
+                      <a
+                        target="_blank"
+                        rel="noreferrer"
+                        href="https://www.ncbi.nlm.nih.gov/sites/books/NBK535393/?report=reader"
+                      >
+                        Simulação didática ↗
+                      </a>
+                    </small>
                   </div>
                 )}
                 {extra && opt.aid === "thread" && (
@@ -1046,14 +1102,18 @@ export function LabViewer({
                     ? notice ||
                       (opt.keep
                         ? "Puxe a borda e solte o mouse para manter a tração. Use Soltar para relaxar."
-                        : "Puxe uma borda com a pinça · Solte para ver o tecido voltar")
+                        : injury
+                          ? "Toque na lesão vascular para pinçar ou soltar · Arraste uma borda para afastar o tecido"
+                          : "Puxe uma borda com a pinça · Solte para ver o tecido voltar")
                     : cuts === maxWindows
                       ? "Limite de aberturas atingido. Desfaça uma para continuar."
                       : notice ||
                         (opt.blade
                           ? opt.keep
                             ? "Corte a camada exposta ou toque em Soltar para retirar a pinça"
-                            : "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
+                            : isBody(s)
+                              ? "Arraste no tecido ou toque num vaso exposto para abrir uma lesão"
+                              : "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
                           : "Toque na camada para abrir uma janela · Arraste para girar")
                 : inside
                   ? "Arraste para olhar · WASD ou roda para mover · A câmera atravessa superfícies"

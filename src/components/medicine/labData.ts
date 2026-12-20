@@ -174,6 +174,8 @@ export const bodyViews: { title: string; systems: BodySystem[] }[] = [
   { title: "Músculos", systems: ["muscle", "bone", "nervous", "artery", "vein", "organ"] },
   { title: "Ossos", systems: ["bone"] },
   { title: "Nervos", systems: ["nervous"] },
+  { title: "Artérias", systems: ["artery"] },
+  { title: "Veias", systems: ["vein"] },
   { title: "Vasos", systems: ["artery", "vein"] },
   { title: "Ver órgãos", systems: ["organ"] },
   { title: "Ossos, nervos e vasos", systems: ["bone", "nervous", "artery", "vein"] },

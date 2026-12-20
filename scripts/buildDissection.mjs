@@ -1,3 +1,5 @@
+import { MeshBVH } from "three-mesh-bvh";
+import { Triangle } from "three";
 import { readFileSync, writeFileSync } from "node:fs";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BufferGeometry, Float32BufferAttribute, Vector3, Box3 } from "three";
@@ -187,6 +189,81 @@ for (const file of ["musculoskeletal", "nervous", "cardiovascular"]) {
   }
   console.log(file, groups.size);
 }
+// Fit one continuous displacement field to all internal systems. Projecting
+// vertices individually would flatten thin structures and shear their junctions.
+const [{ g: skin }] = await load("bodyparts3d-skin-v1");
+skin.translate(0, 0.176, -0.11);
+const tree = new MeshBVH(skin),
+  tri = new Triangle(),
+  normal = new Vector3(),
+  near = {},
+  v = new Vector3(),
+  shiftField = new Vector3();
+function distance() {
+  tree.closestPointToPoint(v, near);
+  const i = 3 * near.faceIndex,
+    idx = skin.index.array;
+  tri.setFromAttributeAndIndices(skin.attributes.position, idx[i], idx[i + 1], idx[i + 2]);
+  tri.getNormal(normal);
+  return shiftField.subVectors(v, near.point).dot(normal) > 0 ? near.distance : -near.distance;
+}
+function each(step, fn) {
+  for (const group of groups.values())
+    for (let i = 0; i < group.points.length; i += 3 * step) {
+      v.fromArray(group.points, i);
+      fn(group, i);
+    }
+}
+function measure() {
+  let outside = 0,
+    total = 0,
+    sum = 0;
+  each(5, () => {
+    const d = distance();
+    total++;
+    if (d > 0.003) {
+      outside++;
+      sum += d;
+    }
+  });
+  console.log({ outside, total, sum });
+  return sum;
+}
+const before = measure();
+for (const cell of [0.15, 0.09, 0.055]) {
+  const grid = new Map();
+  function visit(f) {
+    const x = v.x / cell,
+      y = v.y / cell,
+      z = v.z / cell;
+    for (let i = Math.floor(x); i <= Math.floor(x) + 1; i++)
+      for (let j = Math.floor(y); j <= Math.floor(y) + 1; j++)
+        for (let k = Math.floor(z); k <= Math.floor(z) + 1; k++)
+          f(i + j * 256 + k * 65536, (1 - Math.abs(i - x)) * (1 - Math.abs(j - y)) * (1 - Math.abs(k - z)));
+  }
+  each(3, () => {
+    const d = distance();
+    const margin = (Math.abs(v.x) > 0.72 && v.y < 0.6) || v.y < -2.8 ? 0.013 : 0.028;
+    const amount = Math.max(0, Math.min(cell * 0.48, d + margin));
+    const weight = amount > 0 ? 1 : 0.15;
+    visit((key, w) => {
+      if (!grid.has(key)) grid.set(key, { shift: new Vector3(), mass: 0.05 });
+      const node = grid.get(key);
+      node.shift.addScaledVector(normal, -amount * w);
+      node.mass += weight * w;
+    });
+  });
+  for (const node of grid.values()) node.shift.divideScalar(node.mass);
+  each(1, ({ points }, i) => {
+    shiftField.setScalar(0);
+    visit((key, w) => {
+      const n = grid.get(key);
+      if (n) shiftField.addScaledVector(n.shift, w);
+    });
+    v.add(shiftField).toArray(points, i);
+  });
+}
+if (measure() >= before) throw Error("Registration did not improve exterior fit");
 const ext = "KHR_draco_mesh_compression";
 const json = {
   asset: {

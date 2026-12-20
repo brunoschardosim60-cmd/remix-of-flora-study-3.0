@@ -1,3 +1,4 @@
+import { vesselInjury, isVessel, type VesselStatus } from "./labVessel";
 import { isBody } from "./labData";
 import { labelPass, type Pin } from "./labLabels";
 import { tissueVolume } from "./labVolume";
@@ -80,6 +81,7 @@ export function labEngine(
   overlay: HTMLDivElement,
   report: (stage: NeedleStage, pct: number, pending: boolean) => void,
   onPins: (pins: Pin[]) => void,
+  onVessels: (lesions: VesselStatus[], key?: number) => void,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -191,7 +193,46 @@ export function labEngine(
         preview?: ReturnType<typeof fluid.wound>;
       }
     | undefined;
-  const history: { id: number; before?: BufferGeometry; wound?: ReturnType<typeof fluid.wound> }[] = [];
+  let vesselKey = 0;
+  const history: {
+    vessel?: ReturnType<typeof vesselInjury>;
+    id: number;
+    before?: BufferGeometry;
+    wound?: ReturnType<typeof fluid.wound>;
+  }[] = [];
+  function reportVessels(key?: number) {
+    onVessels(
+      history.flatMap((h) => (h.vessel ? [{ ...h.vessel.status }] : [])),
+      key,
+    );
+  }
+  function toggleVessel(key: number) {
+    const injury = history.find((h) => h.vessel?.status.key === key)?.vessel;
+    if (!injury) return;
+    injury.status.clamped = !injury.status.clamped;
+    notice(injury.status.name + (injury.status.clamped ? " · Pinça aplicada" : " · Pinça retirada"));
+    reportVessels(key);
+    draw();
+  }
+  function nearVessel(e: PointerEvent) {
+    const rect = canvas.getBoundingClientRect();
+    let key: number | undefined,
+      distance = 23;
+    for (const { vessel } of history) {
+      if (!vessel || !vessel.mesh.visible || !vessel.mesh.layers.isEnabled(0)) continue;
+      const center = vessel.mesh.localToWorld(vessel.position.clone()).project(camera);
+      if (Math.abs(center.z) > 1) continue;
+      const d = Math.hypot(
+        ((center.x + 1) * rect.width) / 2 + rect.left - e.clientX,
+        ((1 - center.y) * rect.height) / 2 + rect.top - e.clientY,
+      );
+      if (d < distance) {
+        distance = d;
+        key = vessel.status.key;
+      }
+    }
+    return key;
+  }
   let targetPart: number | undefined;
   function slots() {
     return history.flatMap((h) =>
@@ -256,7 +297,8 @@ export function labEngine(
     do {
       const h = history.pop();
       if (!h) break;
-      if (h.before) {
+      if (h.vessel) h.vessel.dispose();
+      else if (h.before) {
         h.wound?.dispose();
         items[h.id].mesh.geometry.dispose();
         geometry(h.id, h.before);
@@ -265,6 +307,7 @@ export function labEngine(
         if (w) w.count.value--;
       }
     } while (all);
+    reportVessels();
     count();
     notice("");
     draw();
@@ -325,6 +368,7 @@ export function labEngine(
       stroke.preview.tick(dt, bleed && !flow, state.ventricular, source);
     }
     for (const h of history) {
+      if (h.vessel?.tick(dt, now / 1000, source, bleed && !inside, nozzle.get())) animating = true;
       if (!h.wound) continue;
       h.wound.ties.display(
         aid === "thread" && !sewing.pending() && (targetPart === undefined || targetPart === h.id),
@@ -607,7 +651,22 @@ export function labEngine(
     relight();
     draw();
   }
-  let drag: { id: number; x: number; y: number; moved: boolean } | undefined;
+  function openVessel(h: NonNullable<ReturnType<typeof hitAt>>) {
+    const part = items[h.object.userData.partId];
+    if (isVessel(part) && history.length < maxWindows) {
+      const vessel = vesselInjury(part, h, vesselKey + 1);
+      if (vessel) {
+        vesselKey++;
+        history.push({ id: part.id, vessel });
+        notice(part.name + (part.system === "artery" ? " · Fluxo pulsátil" : " · Fluxo contínuo"));
+        reportVessels(vesselKey);
+        count();
+        draw();
+      } else notice("Já há uma abertura neste trecho.");
+      return;
+    }
+  }
+  let drag: { vascular?: boolean; id: number; x: number; y: number; moved: boolean } | undefined;
   function down(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0 || drag) return;
     if (inside || blade) canvas.setPointerCapture(e.pointerId);
@@ -634,9 +693,24 @@ export function labEngine(
         notice("Limite de cortes atingido. Desfaça uma incisão para continuar.");
         return;
       }
+      if (grip) {
+        const key = nearVessel(e);
+        if (key !== undefined) {
+          toggleVessel(key);
+          return;
+        }
+      }
       const h = hitAt(e);
-      if (!h) return;
+      if (!h) {
+        if (!grip && isBody(s) && items.every((p) => !p.mesh.visible || isVessel(p)))
+          drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, vascular: true };
+        return;
+      }
       const part = items[h.object.userData.partId];
+      if (isVessel(part) && !grip) {
+        openVessel(h);
+        return;
+      }
       if (part.mesh.userData.bone) {
         notice(part.name + " · O bisturi para no osso. Oculte a estrutura para explorar abaixo.");
         return;
@@ -693,6 +767,21 @@ export function labEngine(
     }
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
+    if (drag.vascular) {
+      // Sweep across narrow exposed vessels. A stroke creates only one lesion.
+      const n = Math.min(16, Math.ceil(Math.hypot(dx, dy) / 3));
+      for (let k = 1; k <= n; k++) {
+        const hit = hitAt({ clientX: drag.x + (dx * k) / n, clientY: drag.y + (dy * k) / n });
+        if (hit) {
+          openVessel(hit);
+          drag = undefined;
+          return;
+        }
+      }
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      return;
+    }
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: true };
     if (grip) {
@@ -837,6 +926,11 @@ export function labEngine(
   function up(e: PointerEvent) {
     const pointer = drag;
     if (!pointer || pointer.id !== e.pointerId) return;
+    if (pointer.vascular) {
+      rotate(e);
+      drag = undefined;
+      return;
+    }
     if (aid === "thread") {
       rotate(e);
       sewing.release();
@@ -947,6 +1041,7 @@ export function labEngine(
   window.addEventListener("keydown", keydown, options);
   return {
     update,
+    toggleVessel,
 
     breathing(rate: number) {
       breathing = rate;
@@ -980,6 +1075,7 @@ export function labEngine(
       clamp.dispose();
 
       history.forEach((h) => {
+        h.vessel?.dispose();
         h.before?.dispose();
         h.wound?.dispose();
       });

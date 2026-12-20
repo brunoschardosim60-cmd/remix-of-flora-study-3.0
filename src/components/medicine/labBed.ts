@@ -112,7 +112,7 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
           geometry.computeBoundingBox();
           geometry.computeBoundingSphere();
           const [color, texture] = colors[type];
-          const windows = type === "muscle" ? cuttingSurface() : undefined;
+          const windows = ["muscle", "artery", "vein"].includes(type) ? cuttingSurface() : undefined;
           const mesh = new Mesh(geometry, biologicalMaterial(color, texture, 2, windows));
           const bounds = geometry.boundingBox!,
             id = items.length;

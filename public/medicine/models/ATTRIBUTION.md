@@ -23,9 +23,9 @@ SHA-256 dos arquivos distribuídos:
 
 ## Dissecção regional em pé
 
-zanatomy-dissection-v1.glb é uma adaptação das malhas locais zanatomy-musculoskeletal-hd-v2, zanatomy-cardiovascular-hd-v2 e zanatomy-nervous-hd-v2 do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D/DBCLS). Publicada sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Consulte as fontes HD abaixo. SHA-256 99e139f20a5473225c1a4baeb63678fd7f25b21f844b7779654545727d3833f2.
+zanatomy-dissection-v1.glb é uma adaptação das malhas locais zanatomy-musculoskeletal-hd-v2, zanatomy-cardiovascular-hd-v2 e zanatomy-nervous-hd-v2 do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D/DBCLS). Publicada sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Consulte as fontes HD abaixo. SHA-256 be2ac6ce8412f7fa6dd0c44448f16b17a498de51e15bbf603f6997d6e0256149.
 
-O script scripts/buildDissection.mjs seleciona estruturas, reduz polígonos, adapta escala e posição e agrupa 242 malhas de estudo com os nomes originais em extras.names. As regiões são estimadas pelo centro da estrutura. Uma estrutura longa pode cruzar várias regiões. A superfície e os órgãos usam os arquivos BodyParts3D creditados abaixo. A cobertura subcutânea é sintética. Os dois perfis compartilham anatomia interna. O registro entre fontes é ilustrativo e sem validação clínica.
+O script scripts/buildDissection.mjs seleciona estruturas, reduz polígonos, adapta escala e posição e agrupa 242 malhas de estudo com os nomes originais em extras.names. As regiões são estimadas pelo centro da estrutura. Uma estrutura longa pode cruzar várias regiões. A superfície e os órgãos usam os arquivos BodyParts3D creditados abaixo. Um campo de deslocamento em três escalas ajusta as estruturas à superfície do BodyParts3D. A cobertura subcutânea é sintética. Os dois perfis compartilham anatomia interna. O registro entre fontes é ilustrativo e sem validação clínica.
 
 ## Caixa torácica de referência
 

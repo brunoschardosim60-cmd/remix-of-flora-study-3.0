@@ -195,4 +195,12 @@ O laboratório abre no manequim masculino, com troca para o feminino. A consulta
 
 ## Dissecção de corpo inteiro
 
-A pele e a camada subcutânea agora envolvem o corpo todo. O laboratório combina osso, músculo, nervos e vasos da cabeça às extremidades. A caixa torácica mantém as 59 peças selecionáveis. O menu regional preserva a camada ativa ao trocar entre membros. A incisão identifica o tecido atingido. A pinça atua na borda do corte. Osso, nervos e vasos são protegidos contra o bisturi e podem ser ocultados. Há grupos de estruturas, simplificação geométrica, proporções compartilhadas e encaixe aproximado. A simulação não reproduz todas as fáscias nem lesões vasculares individuais.
+A pele e a camada subcutânea agora envolvem o corpo todo. O laboratório combina osso, músculo, nervos e vasos da cabeça às extremidades. A caixa torácica mantém as 59 peças selecionáveis. O menu regional preserva a camada ativa ao trocar entre membros. A incisão identifica o tecido atingido. A pinça atua na borda do corte. Ossos e nervos são protegidos contra o bisturi. Vasos aceitam aberturas locais. Há grupos de estruturas, simplificação geométrica, proporções compartilhadas e encaixe aproximado. A simulação não reproduz todas as fáscias nem a hemodinâmica de um paciente.
+
+## Registro anatômico e lesões vasculares
+
+O ajuste conjunto das malhas profundas reduziu de 61.733 para 28.715 as amostras classificadas como externas à pele de referência, em 169.641 vértices amostrados. A medição usa a orientação da face mais próxima e tolerância de 0,003 na escala interna. É uma verificação geométrica aproximada. Regiões entre dedos, dobras, limites de malha e estruturas muito finas ainda podem ter discrepâncias.
+
+No laboratório em pé, Artérias e Veias isolam as redes. Vasos mostra ambas. Com o bisturi, um toque em vaso exposto abre uma lesão local. No modo de vasos isolados também é possível iniciar o arraste no fundo e cruzar um vaso. Uma lesão por gesto. A pinça atua no ponto tocado ou na lesão selecionada. Soltar vaso permite retomar o fluxo. Pausar tudo atua no conjunto. O aspirador remove partículas sem fechar a lesão.
+
+Os padrões de cor e pulsatilidade são ilustrativos. Referência educacional [Hemorrhage Control, StatPearls](https://www.ncbi.nlm.nih.gov/sites/books/NBK535393/?report=reader). Não há cálculo de volume sanguíneo, circulação colateral, oclusão anatômica a montante ou transecção com dois cotos independentes.

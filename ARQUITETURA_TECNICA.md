@@ -75,3 +75,9 @@ O carregador labBed preserva o sistema de coordenadas local do BodyParts3D. A or
 ## Dissecção por sistemas
 
 O comando node scripts/buildDissection.mjs recompõe o GLB a partir do acervo local, usando draco3d e meshoptimizer já presentes no lockfile. O arquivo pronto é distribuído em public/medicine/models. Em labBed a superfície e o subcutâneo ocupam os índices 0 e 1. Os elementos seguintes têm a propriedade system e a interface usa bodyMask para alternar visibilidade sem remontar o modelo. O teste de profundidade e o stencil separam as coberturas do conteúdo profundo. A renderização pula as malhas sob uma cobertura íntegra. A espessura e o afastamento são parâmetros visuais, sem unidades clínicas.
+
+## Ajuste multiescala e vasos
+
+O gerador aplica uma grade compartilhada às malhas profundas usando a superfície da pele e a busca de vizinhança do three-mesh-bvh. Os passos da grade são 0,15, 0,09 e 0,055. O gerador verifica a redução da soma de distâncias externas em uma amostra a cada cinco vértices por grupo antes de gravar o GLB. Os dados permanecem locais.
+
+labVessel ancora cada abertura com coordenadas baricêntricas, acompanha a respiração e associa a pinça a uma entrada do histórico. A abertura usa o descarte de fragmentos compartilhado com a ferramenta Janela. Há até 48 partículas instanciadas por lesão e até 24 entradas no histórico. A pausa do fluxo e a pinça local interrompem a emissão, preservando a queda das gotas existentes. As partículas são visuais e não simulam dinâmica de fluido em superfícies. O descarte de recursos acompanha a reversão do histórico e a desmontagem do visualizador.
