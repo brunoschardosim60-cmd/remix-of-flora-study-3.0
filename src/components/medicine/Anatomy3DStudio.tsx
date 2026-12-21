@@ -5,6 +5,7 @@ import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
 import { LumenExplorer } from "./LumenExplorer";
 import { isRouteId } from "./lumenRoutes";
+import { isJourneyId, journeys } from "./lumenJourneys";
 import { translateAnatomyName } from "./anatomyNames";
 
 /**
@@ -16,8 +17,27 @@ export function Anatomy3DStudio({ focus }: { focus?: string }) {
   const [params, setParams] = useSearchParams();
   if (params.has("sistema")) return <SystemsExplorer translate={translateAnatomyName} />;
   const lumen = params.get("lumen");
-  if (isRouteId(lumen))
-    return <LumenExplorer key={lumen} route={lumen} start={params.get("trecho")} onRoute={(next) => setParams({ lumen: next }, { replace: true })} />;
+  const goRoute = (next: string, from?: string) => setParams(from ? { lumen: next, trecho: from } : { lumen: next }, { replace: true });
+  // Viagem completa: cada etapa é um trajeto, na ordem do caminho.
+  const trip = params.get("viagem");
+  if (isJourneyId(trip)) {
+    const legs = journeys[trip].legs;
+    const index = Math.min(legs.length - 1, Math.max(0, (Number(params.get("etapa")) || 1) - 1));
+    const alt = params.get("alt") === "1" && !!legs[index].alt;
+    const leg = legs[index];
+    const route = alt ? leg.alt! : leg.route;
+    return (
+      <LumenExplorer
+        key={`${trip}-${index}-${alt}`}
+        route={route}
+        start={leg.from}
+        reverse={leg.reverse}
+        journey={{ id: trip, leg: index, alt }}
+        onRoute={goRoute}
+      />
+    );
+  }
+  if (isRouteId(lumen)) return <LumenExplorer key={lumen} route={lumen} start={params.get("trecho")} onRoute={goRoute} />;
   const sample = params.get("lab");
   // `orgao` acompanha a régua de zoom: trocar de modelo ou voltar ao atlas mantém o órgão em estudo.
   const zoomOrgan = params.get("orgao");

@@ -501,6 +501,14 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "CC BY-NC-SA 4.0",
     attribution: "Access for free at openstax.org.",
   },
+  openstaxUrine: {
+    title: "Características físicas da urina",
+    organization: "OpenStax, Rice University",
+    url: "https://openstax.org/books/anatomy-and-physiology-2e/pages/25-1-physical-characteristics-of-urine",
+    reviewedAt: "2026-12-21",
+    license: "CC BY-NC-SA 4.0",
+    attribution: "Access for free at openstax.org.",
+  },
   openstaxBreathing: {
     title: "O processo da respiração",
     organization: "OpenStax, Rice University",

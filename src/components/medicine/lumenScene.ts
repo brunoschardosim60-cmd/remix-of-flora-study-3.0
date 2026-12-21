@@ -19,7 +19,30 @@ import {
 } from "./lumenRoutes";
 
 export type LumenLabel = { name: string; x: number; y: number };
-export type LumenFrame = { s: number; length: number; stop: number; breath: number; beat: number; labels: LumenLabel[] };
+export type LumenFrame = {
+  s: number;
+  length: number;
+  stop: number;
+  breath: number;
+  beat: number;
+  /** Quanto a deglutição está fechando a via aérea (0 a 1). */
+  swallow: number;
+  /** O trajeto é percorrido ao contrário, do fim para o começo. */
+  reverse: boolean;
+  /** Onde a viagem ao contrário termina: um pouco antes do começo, para a câmera ainda ver o tubo. */
+  floor: number;
+  labels: LumenLabel[];
+};
+
+/**
+ * Deglutição: uma a cada 5 s enquanto a função está ligada. A fase faríngea dura cerca de 1 s:
+ * a via aérea fecha, o bolo passa pela faringe e o esfíncter esofágico superior relaxa.
+ */
+export function swallowAt(t: number) {
+  const c = t % 5;
+  const ramp = (x: number) => Math.min(1, Math.max(0, x)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, x)));
+  return ramp(c / 0.35) * (1 - ramp((c - 1.15) / 0.45));
+}
 
 const RADIAL = 96;
 const up = {
@@ -95,8 +118,14 @@ export function lumenScene(
   route: LumenRoute,
   report: (frame: LumenFrame) => void,
   startRegion?: string | null,
+  options: { reverse?: boolean } = {},
 ) {
   const P: PreparedRoute = prepareRoute(route);
+  const reverse = !!options.reverse;
+  const sense = reverse ? -1 : 1;
+  const floor = reverse ? Math.min(1.2, P.stop * 0.15) : 0.05;
+  // Na volta a câmera não passa do fim: atrás do começo do tubo não há nada para ver.
+  const low = reverse ? floor : 0;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -217,6 +246,8 @@ vec4 tri(sampler2D t) {
   });
 
   const extras: T.Object3D[] = [];
+  // Lâminas que se movem na deglutição (epiglote e úvula).
+  const leaves: { shape: (fold: number) => void; built: number }[] = [];
   const keep = <O extends T.Object3D>(o: O) => {
     scene.add(o);
     extras.push(o);
@@ -250,41 +281,54 @@ vec4 tri(sampler2D t) {
           mesh.setMatrixAt(h, m);
         }
       } else if (f.kind === "leaf") {
-        // Epiglote: lâmina presa à parede anterior, com a ponta voltada para cima e para trás.
-        const s = P.sAt(region.id, f.at);
-        const i = Math.round(s / P.step),
+        // Epiglote (sobe da parede, ponta para trás no trajeto) ou úvula (`hang`: pende para o centro).
+        const s0 = P.sAt(region.id, f.at);
+        const i = Math.round(s0 / P.step),
           ring = P.rings[i];
-        const ant = angleOf(ring, up.anterior);
-        const rho = wallRadius(P, i, ant, state);
-        const base = pointOn(ring, ant, rho * 0.97);
-        const forward = pointOn(ring, ant, 1).sub(ring.c).normalize();
-        const lateral = new T.Vector3().crossVectors(ring.t, forward).normalize();
+        const theta = angleOf(ring, vectorOf(f.toward ?? { anterior: 1 }));
+        const rho = wallRadius(P, i, theta, state);
+        const base = pointOn(ring, theta, rho * 0.97);
+        const outward = pointOn(ring, theta, 1).sub(ring.c).normalize();
+        const lateral = new T.Vector3().crossVectors(ring.t, outward).normalize();
+        const main0 = f.hang ? outward.clone().negate() : ring.t.clone().negate();
+        const curl0 = f.hang ? ring.t.clone() : outward.clone().negate();
+        const bend = f.hang ? 0.12 : 0.5;
         const rows = 18,
           cols = 16;
-        const positions: number[] = [],
-          index2: number[] = [];
-        for (let a = 0; a <= rows; a++)
-          for (let b = 0; b <= cols; b++) {
-            const v = a / rows,
-              w = (b / cols) * 2 - 1;
-            const width = (f.width / 2) * Math.sin(Math.PI * (0.18 + 0.82 * v)) ** 0.7;
-            const p = base
-              .clone()
-              .addScaledVector(ring.t, -f.length * v)
-              .addScaledVector(forward, -(0.5 * rho * v * v + 0.12 * (1 - w * w) * v))
-              .addScaledVector(lateral, width * w);
-            positions.push(p.x, p.y, p.z);
-          }
+        const index2: number[] = [];
         for (let a = 0; a < rows; a++)
           for (let b = 0; b < cols; b++) {
             const p = a * (cols + 1) + b;
             index2.push(p, p + cols + 1, p + 1, p + cols + 1, p + cols + 2, p + 1);
           }
         const leaf = new T.BufferGeometry();
-        leaf.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+        leaf.setAttribute("position", new T.Float32BufferAttribute(new Float32Array((rows + 1) * (cols + 1) * 3), 3));
         leaf.setIndex(index2);
-        leaf.computeVertexNormals();
-        keep(new T.Mesh(leaf, new T.MeshPhysicalMaterial({ color: "#e7b3a2", roughness: 0.3, clearcoat: 0.8, side: T.DoubleSide })));
+        const shape = (fold: number) => {
+          const phi = fold * (f.swallow ?? 0);
+          const main = main0.clone().multiplyScalar(Math.cos(phi)).addScaledVector(curl0, Math.sin(phi));
+          const curl = curl0.clone().multiplyScalar(Math.cos(phi)).addScaledVector(main0, -Math.sin(phi));
+          const pos = leaf.getAttribute("position") as T.BufferAttribute;
+          let n = 0;
+          for (let a = 0; a <= rows; a++)
+            for (let b = 0; b <= cols; b++) {
+              const v = a / rows,
+                w = (b / cols) * 2 - 1;
+              const width = (f.width / 2) * Math.sin(Math.PI * (0.18 + 0.82 * v)) ** 0.7;
+              const p = base
+                .clone()
+                .addScaledVector(main, f.length * v)
+                .addScaledVector(curl, bend * rho * v * v + 0.12 * (1 - w * w) * v)
+                .addScaledVector(lateral, width * w);
+              pos.setXYZ(n++, p.x, p.y, p.z);
+            }
+          pos.needsUpdate = true;
+          leaf.computeVertexNormals();
+          leaf.computeBoundingSphere();
+        };
+        shape(0);
+        keep(new T.Mesh(leaf, new T.MeshPhysicalMaterial({ color: f.color ?? "#e7b3a2", roughness: 0.3, clearcoat: 0.8, side: T.DoubleSide })));
+        if (f.swallow) leaves.push({ shape, built: 0 });
       }
     }
 
@@ -435,7 +479,7 @@ vec4 tri(sampler2D t) {
     (region.features ?? []).flatMap((f) =>
       f.kind === "valve"
         ? [{ s: P.sAt(region.id, f.at), open: () => valveOpen(state.beat ?? 0, f.type) }]
-        : f.kind === "sphincter" && pump === "meal"
+        : f.kind === "sphincter" && (pump === "meal" || pump === "swallow")
           ? [{ s: P.sAt(region.id, f.at), open: () => state.voiding }]
           : [],
     ),
@@ -444,6 +488,7 @@ vec4 tri(sampler2D t) {
   const wave = route.regions.flatMap((r) => r.features ?? []).find((f): f is Wave => f.kind === "peristalsis");
   // No tubo digestivo cada trecho tem o próprio ritmo: a onda do esôfago não vale para o estômago.
   const local = route.mode === "chyme" || route.mode === "feces";
+  const contentEnd = route.contentUntil ? P.sAt(...route.contentUntil) : Infinity;
   const waveOf = route.regions.map((r) => r.features?.find((f): f is Wave => f.kind === "peristalsis"));
   const waveAt = (at: number) =>
     local ? waveOf[P.rings[Math.min(P.rings.length - 1, Math.max(0, Math.round(at / P.step)))].region] : wave;
@@ -497,7 +542,14 @@ vec4 tri(sampler2D t) {
   const orifices = route.landmarks.filter((m) => m.name.startsWith("Óstio ureteral"));
   const jetSeeds = Array.from({ length: 60 }, () => [rand() - 0.5, rand() - 0.5, rand()]);
 
-  const start = startRegion && P.spans[startRegion] ? Math.min(P.stop, P.spans[startRegion][0] + 0.15) : 0.05;
+  // Trecho inicial: "regiao" (logo depois do começo dela) ou "regiao:0.6" (nessa fração dela).
+  const [startId, startFrac] = (startRegion ?? "").split(":");
+  const start =
+    startId && P.spans[startId]
+      ? Math.min(P.stop, startFrac ? P.sAt(startId, Number(startFrac)) : P.spans[startId][0] + 0.15)
+      : reverse
+        ? P.stop
+        : 0.05;
   let s = start,
     target = start,
     yaw = 0,
@@ -506,6 +558,7 @@ vec4 tri(sampler2D t) {
     breathing = pump === "breath",
     voidingOn = false,
     working = pump === "beat" || pump === "steady",
+    swallowClock = 0,
     slow = true,
     beatTime = 0.48,
     flowTime = 0,
@@ -516,6 +569,7 @@ vec4 tri(sampler2D t) {
     disposed = false,
     reported = 0;
   const camUp = new T.Vector3(0, 1, 0);
+  const lastLook = new T.Vector3();
   let fresh = true;
   // Alcance da parede em cada anel: a luz e a névoa acompanham, como num endoscópio que se ajusta à cavidade.
   const reach = P.rings.map((_, i) => {
@@ -549,17 +603,25 @@ vec4 tri(sampler2D t) {
   function place() {
     const { a, b, k } = ringAt(s);
     const center = a.c.clone().lerp(b.c, k);
-    const ahead = ringAt(Math.min(P.length, s + 0.9));
+    const ahead = ringAt(Math.max(0, Math.min(P.length, s + 0.9 * sense)));
     const look = ahead.a.c.clone().lerp(ahead.b.c, ahead.k).sub(center);
-    if (look.lengthSq() < 1e-6) look.copy(a.t);
+    if (look.lengthSq() < 1e-6) look.copy(a.t).multiplyScalar(sense);
     look.normalize();
     const region = route.regions[a.region];
     const wanted = up[region.up].clone();
     wanted.sub(look.clone().multiplyScalar(wanted.dot(look)));
-    if (wanted.lengthSq() < 0.05) wanted.copy(up.superior).sub(look.clone().multiplyScalar(look.y));
-    // No primeiro quadro a orientação já começa certa; depois acompanha as curvas aos poucos.
-    if (fresh) camUp.copy(wanted.normalize());
-    else camUp.lerp(wanted.normalize(), 0.08).normalize();
+    // Olhando quase na direção do "para cima" do trecho, o alvo fica instável: a câmera só acompanha a curva.
+    const steady = wanted.lengthSq() > 0.12;
+    if (fresh) {
+      if (!steady) wanted.copy(up.superior).sub(look.clone().multiplyScalar(look.y));
+      camUp.copy(wanted.normalize());
+    } else {
+      // A orientação acompanha a curva do tubo (sem girar sozinha) e se ajeita devagar para o lado do trecho.
+      camUp.applyQuaternion(new T.Quaternion().setFromUnitVectors(lastLook, look));
+      camUp.sub(look.clone().multiplyScalar(camUp.dot(look))).normalize();
+      if (steady) camUp.lerp(wanted.normalize(), 0.035).normalize();
+    }
+    lastLook.copy(look);
     fresh = false;
     const right = new T.Vector3().crossVectors(look, camUp).normalize();
     const dir = look
@@ -579,14 +641,22 @@ vec4 tri(sampler2D t) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     time += dt;
-    if (playing) target = Math.min(P.stop, target + dt * 0.9);
+    if (playing) target = reverse ? Math.max(floor, target - dt * 0.9) : Math.min(P.stop, target + dt * 0.9);
     s += (target - s) * Math.min(1, dt * 4.5);
     if (Math.abs(target - s) > 0.02) {
       yaw *= 1 - Math.min(1, dt * 1.6);
       pitch *= 1 - Math.min(1, dt * 1.6);
     }
     state.breath = breathing ? breathAt(time) : 0.55;
-    state.voiding += ((voidingOn ? 1 : 0) - state.voiding) * Math.min(1, dt * 2.2);
+    if (pump === "swallow") {
+      if (working) swallowClock += dt;
+      state.voiding = working ? swallowAt(swallowClock) : 0;
+      for (const leaf of leaves)
+        if (Math.abs(leaf.built - state.voiding) > 0.01) {
+          leaf.shape(state.voiding);
+          leaf.built = state.voiding;
+        }
+    } else state.voiding += ((voidingOn ? 1 : 0) - state.voiding) * Math.min(1, dt * 2.2);
     if (pump === "beat" && working) beatTime += dt * (slow ? 0.3 : 1);
     state.beat = (beatTime / 0.8) % 1;
     if (pump === "steady" && working) flowTime += dt;
@@ -628,6 +698,10 @@ vec4 tri(sampler2D t) {
               : 0
             : pump === "meal"
               ? 0.5 + 1.6 * urine
+              : pump === "swallow"
+                ? working
+                  ? 0.15 + 7 * urine
+                  : 0
               : !working
                 ? 0
                 : wave && !local
@@ -661,7 +735,7 @@ vec4 tri(sampler2D t) {
           if (mote.s < lo) mote.s += ww.spacing;
         }
       }
-      const visible = showFlow && Math.abs(mote.s - s) > 0.7 && mote.s <= hi;
+      const visible = showFlow && Math.abs(mote.s - s) > 0.7 && mote.s <= hi && mote.s <= contentEnd;
       const { i, a } = ringAt(mote.s);
       const rho = wallRadius(P, i, mote.theta, state);
       pointOn(a, mote.theta, rho * mote.f, point);
@@ -760,7 +834,7 @@ vec4 tri(sampler2D t) {
           labels.push({ name: mark.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
         }
       }
-      report({ s, length: P.length, stop: P.stop, breath: state.breath, beat: state.beat ?? 0, labels });
+      report({ s, length: P.length, stop: P.stop, breath: state.breath, beat: state.beat ?? 0, swallow: pump === "swallow" ? state.voiding : 0, reverse, floor, labels });
     }
   }
   frame = requestAnimationFrame(tick);
@@ -795,7 +869,7 @@ vec4 tri(sampler2D t) {
     (e) => {
       e.preventDefault();
       playing = false;
-      target = Math.max(0, Math.min(P.stop, target - e.deltaY * 0.004));
+      target = Math.max(low, Math.min(P.stop, target - e.deltaY * 0.004 * sense));
     },
     { ...on, passive: false },
   );
@@ -803,20 +877,25 @@ vec4 tri(sampler2D t) {
   return {
     prepared: P,
     seek(value: number) {
-      target = Math.max(0, Math.min(P.stop, value));
+      target = Math.max(low, Math.min(P.stop, value));
     },
     step(delta: number) {
       playing = false;
-      target = Math.max(0, Math.min(P.stop, target + delta));
+      target = Math.max(low, Math.min(P.stop, target + delta * sense));
     },
     play(on: boolean) {
       playing = on;
-      if (on && target >= P.stop - 0.05) target = s = 0.05;
+      if (on && !reverse && target >= P.stop - 0.05) target = s = 0.05;
+      if (on && reverse && target <= floor + 0.05) target = s = P.stop;
     },
     /** Liga ou desliga a função do trajeto: respiração, micção, batimento, refeição ou fluxo. */
     work(on: boolean) {
       if (pump === "breath") breathing = on;
       else if (pump === "voiding" || pump === "meal") voidingOn = on;
+      else if (pump === "swallow") {
+        working = on;
+        swallowClock = 0;
+      }
       else working = on;
     },
     /** Câmera lenta do batimento. */

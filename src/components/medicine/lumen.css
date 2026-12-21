@@ -420,3 +420,58 @@
     font-size: 11px;
   }
 }
+
+/* Viagem completa: etapas no topo e cartão entre uma etapa e outra. */
+.lx-steps {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  padding: 4px 6px;
+  background: var(--lx-panel);
+  border: 1px solid #2f4747;
+  border-radius: 999px;
+  scrollbar-width: none;
+}
+.lx-steps b {
+  font-size: 12px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.lx-steps button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--lx-dim);
+  cursor: pointer;
+}
+.lx-steps button[data-done="true"] {
+  color: inherit;
+}
+.lx-steps button[aria-current="step"] {
+  border-color: #3b5a54;
+  background: #12201f;
+  color: inherit;
+}
+.lx-trip {
+  max-width: min(560px, calc(100% - 32px));
+}
+.lx-trip p {
+  width: 100%;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.lx-trip p a {
+  color: var(--lx-dim);
+  white-space: nowrap;
+}

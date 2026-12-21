@@ -174,3 +174,4 @@
 .ia-pathology a svg {width:13px;height:13px}
 .ia-pathology .path-pair {color:var(--ice)}
 .ia-pathology .study-actions button {border:1px solid var(--line)}
+.ia-panel .ia-trip {color:var(--mint);font-weight:600}

@@ -24,7 +24,8 @@ export type RouteId =
   | "rim"
   | "intestino-delgado"
   | "esofago-estomago"
-  | "intestino-grosso";
+  | "intestino-grosso"
+  | "boca-faringe";
 /**
  * Estado da função. `voiding` relaxa os esfíncteres (micção ou refeição), `beat` é a fase do ciclo
  * cardíaco (0 a 1) e `time` move as ondas de peristaltismo.
@@ -67,11 +68,23 @@ export type Feature =
   | { kind: "sphere" }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }
-  | { kind: "leaf"; at: number; length: number; width: number };
+  /**
+   * Lâmina presa à parede: a epiglote (sobe da parede anterior) ou a úvula (`hang`: pende para o centro).
+   * `swallow`: quanto ela gira na deglutição, em radianos (a epiglote se dobra sobre a glote; a úvula sobe).
+   */
+  | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; hang?: boolean; swallow?: number; color?: string };
 
 export type Region = { id: string; name: string; color: string; up: Dir; features?: Feature[] };
 export type Knot = { p: Vec; r: number; region: string; aspect?: number };
-export type Station = { at: [string, number]; title: string; text: string; observe: string; sourceId: string };
+export type Station = {
+  at: [string, number];
+  title: string;
+  text: string;
+  observe: string;
+  sourceId: string;
+  /** Título e texto para quem percorre o trajeto ao contrário, quando o original fala do sentido. */
+  back?: { title?: string; text?: string };
+};
 export type Landmark = { name: string; at: [string, number]; toward: Combo; depth?: number };
 export type Branch = { name: string; toward: Dir; angle: number; length: number };
 export type LumenRoute = {
@@ -86,7 +99,9 @@ export type LumenRoute = {
   /** Aviso no lugar dos centímetros quando o comprimento foi encurtado ou ampliado. */
   scaleNote?: string;
   /** O que o botão de função liga. Sem valor: respiração no ar, micção na urina. */
-  pump?: "breath" | "voiding" | "beat" | "meal" | "steady";
+  pump?: "breath" | "voiding" | "beat" | "meal" | "steady" | "swallow";
+  /** Até onde o conteúdo aparece. Depois disso a luz está fechada em repouso (canal anal). */
+  contentUntil?: [string, number];
   /** Velocidade do conteúdo, em cm/s, onde não há onda de peristaltismo. */
   drift?: number;
   /** Trajeto fora de escala, ampliado para caber na vista. */
@@ -98,7 +113,8 @@ export type LumenRoute = {
   landmarks: Landmark[];
   stop: [string, number];
   branches?: Branch[];
-  next?: { route: RouteId; label: string }[];
+  /** `from`: trecho onde o próximo trajeto começa, para a passagem de um para o outro ficar contínua. */
+  next?: { route: RouteId; label: string; from?: string }[];
   exits?: { label: string; href: string }[];
 };
 
@@ -199,7 +215,7 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
         at: ["laringofaringe", 0.25],
         title: "Epiglote",
         text: "Lâmina flexível de cartilagem elástica que cobre a entrada da traqueia durante a deglutição. Assim o alimento segue para o esôfago, atrás da laringe.",
-        observe: "A epiglote sobe da parede anterior. A entrada da laringe fica logo atrás dela.",
+        observe: "Na respiração ela fica erguida e parada, como aqui. Ela só se dobra quando você engole: veja no trajeto da boca e faringe.",
         sourceId: "openstaxRespiratoryAnatomy",
       },
       {
@@ -399,9 +415,12 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
       { p: [0, -10.4, 6.2], r: 0.36, region: "esponjosa" },
       { p: [0, -8.4, 6.1], r: 0.3, region: "esponjosa" },
       { p: [0, -5.6, 5.9], r: 0.3, region: "esponjosa" },
-      { p: [0, -2.8, 5.3], r: 0.3, region: "esponjosa" },
-      { p: [0, -1.9, 4], r: 0.32, region: "esponjosa" },
-      { p: [0, -3, 2.6], r: 0.42, region: "bulbar" },
+      { p: [0, -3.4, 5.35], r: 0.3, region: "esponjosa" },
+      // Curva da raiz do pênis em arco largo, para a câmera não virar de repente.
+      { p: [0, -2.15, 4.95], r: 0.31, region: "esponjosa" },
+      { p: [0, -1.7, 4.0], r: 0.32, region: "esponjosa" },
+      { p: [0, -2.15, 3.1], r: 0.38, region: "bulbar" },
+      { p: [0, -3.0, 2.65], r: 0.42, region: "bulbar" },
       { p: [0, -4, 1.3], r: 0.42, region: "membranosa" },
       { p: [0, -3.7, -0.3], r: 0.34, region: "prostatica" },
       { p: [0, -1, -1.2], r: 0.36, region: "colo-vesical" },
@@ -648,6 +667,11 @@ export function lumenForPart(name: string): { route: RouteId; trecho?: string } 
     };
   if (/bronchiole|bronquíolo|bronquiolo|alveol/.test(n)) return { route: "alveolos" };
   if (/muscle|músculo|artery|artéria|arteria|vein|veia|nerve|nervo|bone|osso|ligament|ligamento|lymph|linf|plexus|plexo|ganglion|gânglio|impression|impressão|mesocolon|mesocólon|mesenter|mesentér|omentum|omento|peritone/.test(n)) return;
+  if (/\btongue\b|^língua|^lingua\b|dorsum of tongue|\bpalate\b|palato|\buvula|úvula|palatine tonsil|tonsila palatina|oral cavity|cavidade oral|cavidade da boca|oropharyn|orofaring/.test(n))
+    return {
+      route: "boca-faringe",
+      trecho: /oropharyn|orofaring/.test(n) ? "orofaringe" : /soft palate|palato mole|uvula|úvula|tonsil/.test(n) ? "istmo" : "cavidade-oral",
+    };
   if (/esophag|esôfag|esofag|oesophag/.test(n))
     return { route: "esofago-estomago", trecho: /hiatus|hiato|lower|inferior|abdominal/.test(n) ? "esfincter-inferior" : "esofago" };
   if (/stomach|estômago|estomago|gastric|gástric|\bcardia\b|cárdia|fundus of stomach|fundo gástrico|pylor|pilor/.test(n))

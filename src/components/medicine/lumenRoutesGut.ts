@@ -1,12 +1,12 @@
 import type { LumenRoute } from "./lumenRoutes";
 
 /**
- * Trajetos do tubo digestivo: do esôfago ao piloro e do ceco ao canal anal.
+ * Trajetos do tubo digestivo: da boca ao esôfago (com a deglutição), do esôfago ao piloro e do ceco ao canal anal.
  * Medidas em centímetros. O esôfago tem o comprimento real; estômago e intestino grosso têm forma aproximada
  * e o intestino grosso foi encurtado para caber na vista.
  * Textos conferidos em OpenStax Anatomy and Physiology 2e (23.3, 23.4 e 23.5).
  */
-type GutId = "esofago-estomago" | "intestino-grosso";
+type GutId = "boca-faringe" | "esofago-estomago" | "intestino-grosso";
 
 const esophagus = "#e8b9ad",
   gastric = "#d9806d",
@@ -15,6 +15,151 @@ const esophagus = "#e8b9ad",
   rectum = "#e0a08f";
 
 export const gutRoutes: Record<GutId, LumenRoute> = {
+  "boca-faringe": {
+    id: "boca-faringe",
+    title: "Boca e faringe · da boca ao esôfago",
+    short: "Boca e faringe",
+    mode: "chyme",
+    pump: "swallow",
+    scaleNote: "forma aproximada",
+    view: "sagittal",
+    regions: [
+      { id: "labios", name: "Lábios", color: "#c98580", up: "superior" },
+      {
+        id: "cavidade-oral",
+        name: "Cavidade oral",
+        color: "#d98a86",
+        up: "superior",
+        features: [{ kind: "mound", at: 0.55, width: 0.55, toward: { inferior: 1 }, height: 0.55, spread: 1.1, color: "#d67c7a" }],
+      },
+      {
+        id: "istmo",
+        name: "Palato mole e úvula",
+        color: "#d98a86",
+        up: "superior",
+        features: [
+          { kind: "leaf", at: 0.5, length: 0.85, width: 0.42, toward: { superior: 1 }, hang: true, swallow: 1.15, color: "#dc8d86" },
+          { kind: "mound", at: 0.55, width: 0.3, toward: { right: 1 }, height: 0.35, spread: 0.5, color: "#cf7a70" },
+          { kind: "mound", at: 0.55, width: 0.3, toward: { left: 1 }, height: 0.35, spread: 0.5, color: "#cf7a70" },
+        ],
+      },
+      {
+        id: "orofaringe",
+        name: "Orofaringe",
+        color: "#d98a86",
+        up: "anterior",
+        features: [{ kind: "mound", at: 0.08, width: 0.12, toward: { superior: 1, posterior: 0.6 }, height: -0.8, spread: 0.6 }],
+      },
+      {
+        id: "laringofaringe",
+        name: "Laringofaringe",
+        color: "#d98a86",
+        up: "anterior",
+        features: [
+          { kind: "leaf", at: 0.28, length: 1.15, width: 1.1, swallow: 2.25 },
+          { kind: "mound", at: 0.56, width: 0.13, toward: { anterior: 1 }, height: -0.8, spread: 0.5 },
+        ],
+      },
+      {
+        id: "esfincter-superior",
+        name: "Esfíncter esofágico superior",
+        color: "#e3aa9e",
+        up: "anterior",
+        features: [
+          { kind: "folds", count: 5, depth: 0.25 },
+          { kind: "sphincter", at: 0.5, width: 0.3, closed: 0.75 },
+        ],
+      },
+      { id: "esofago", name: "Esôfago", color: esophagus, up: "anterior", features: [{ kind: "folds", count: 5, depth: 0.3 }] },
+    ],
+    knots: [
+      { p: [0, 0, 7.2], r: 0.9, aspect: 0.45, region: "labios" },
+      { p: [0, 0, 6.6], r: 1.4, aspect: 0.5, region: "labios" },
+      { p: [0, 0.1, 5.6], r: 2.2, aspect: 0.5, region: "cavidade-oral" },
+      { p: [0, 0.2, 3.6], r: 2.4, aspect: 0.5, region: "cavidade-oral" },
+      { p: [0, 0.1, 1.8], r: 2.1, aspect: 0.55, region: "cavidade-oral" },
+      { p: [0, -0.1, 0.5], r: 1.5, aspect: 0.75, region: "istmo" },
+      { p: [0, -1.0, -0.6], r: 1.4, region: "orofaringe" },
+      { p: [0, -2.6, -1.0], r: 1.35, region: "orofaringe" },
+      { p: [0, -4.0, -1.1], r: 1.35, region: "laringofaringe" },
+      { p: [0, -5.2, -1.2], r: 1.2, region: "laringofaringe" },
+      { p: [0, -6.2, -1.25], r: 0.9, region: "esfincter-superior" },
+      { p: [0, -7.6, -1.3], r: 0.95, region: "esofago" },
+      { p: [0, -9.0, -1.3], r: 0.95, region: "esofago" },
+    ],
+    stations: [
+      {
+        at: ["labios", 0.05],
+        title: "Lábios",
+        text: "Por fora os lábios são pele; por dentro viram mucosa. O músculo orbicular da boca controla o que entra e o que sai.",
+        observe: "Daqui para dentro a parede já é mucosa úmida.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["cavidade-oral", 0.08],
+        title: "Dentes e mastigação",
+        text: "Os dentes cortam, trituram e esmagam o alimento. O adulto tem 32 dentes permanentes: 8 incisivos, 4 caninos, 8 pré-molares e 12 molares. A criança tem 20 dentes de leite.",
+        observe: "Os dentes ficam nas bordas da boca, fora deste caminho pelo meio.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["cavidade-oral", 0.42],
+        title: "Língua e saliva",
+        text: "A língua junta o alimento num bolo. Por dia saem de 1 a 1,5 litro de saliva, quase toda água (99,4%), e a amilase salivar já começa a quebrar os carboidratos. As papilas filiformes dão aspereza; as fungiformes têm botões gustativos.",
+        observe: "A língua ocupa o assoalho da boca; o palato duro forma o teto.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["istmo", 0.15],
+        title: "Palato mole e úvula",
+        text: "O palato duro é formado pelas maxilas e pelos palatinos. O palato mole, atrás dele, é sobretudo músculo esquelético, e dele pende a úvula. As tonsilas palatinas ficam dos lados, entre os arcos palatoglosso e palatofaríngeo.",
+        observe: "Ligue a deglutição: a úvula e o palato mole sobem e fecham a passagem para o nariz.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["orofaringe", 0.15],
+        title: "Fase voluntária",
+        text: "Para engolir, a língua sobe e recua contra o palato e empurra o bolo para a orofaringe. Até aqui o movimento é voluntário. A orofaringe é passagem do ar e do alimento; a nasofaringe, acima, é só do ar.",
+        observe: "A abertura escura acima leva à nasofaringe.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["laringofaringe", 0.1],
+        title: "Epiglote",
+        text: "Na respiração a epiglote fica erguida e parada, e o ar entra na laringe. Ao engolir, a laringe sobe e a epiglote se dobra sobre a glote, fechando o caminho para a traqueia.",
+        observe: "Ligue a deglutição e veja a epiglote se dobrar sobre a entrada da laringe.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["laringofaringe", 0.62],
+        title: "Fase faríngea",
+        text: "Receptores da orofaringe avisam o centro da deglutição, no bulbo. A respiração para por um instante (apneia da deglutição) e os músculos constritores da faringe empurram o bolo. Essa fase é involuntária.",
+        observe: "A entrada da laringe fica na parede anterior, logo abaixo da epiglote.",
+        sourceId: "openstaxEsophagus",
+      },
+      {
+        at: ["esfincter-superior", 0.15],
+        title: "Esfíncter esofágico superior",
+        text: "Ele relaxa na deglutição e deixa o bolo entrar no esôfago. Ali a chegada do alimento dispara o peristaltismo.",
+        observe: "Na deglutição o anel abre; entre uma deglutição e outra fica fechado.",
+        sourceId: "openstaxEsophagus",
+      },
+    ],
+    landmarks: [
+      { name: "Língua", at: ["cavidade-oral", 0.5], toward: { inferior: 1 }, depth: 0.5 },
+      { name: "Palato duro", at: ["cavidade-oral", 0.35], toward: { superior: 1 } },
+      { name: "Úvula", at: ["istmo", 0.6], toward: { superior: 1 }, depth: 0.55 },
+      { name: "Tonsila palatina", at: ["istmo", 0.55], toward: { right: 1 }, depth: 0.7 },
+      { name: "Tonsila palatina", at: ["istmo", 0.56], toward: { left: 1 }, depth: 0.7 },
+      { name: "Para a nasofaringe", at: ["orofaringe", 0.08], toward: { superior: 1, posterior: 0.6 } },
+      { name: "Epiglote", at: ["laringofaringe", 0.4], toward: { anterior: 1 }, depth: 0.5 },
+      { name: "Entrada da laringe", at: ["laringofaringe", 0.6], toward: { anterior: 1 } },
+      { name: "Esfíncter esofágico superior", at: ["esfincter-superior", 0.5], toward: { posterior: 1 } },
+    ],
+    stop: ["esofago", 0.5],
+    next: [{ route: "esofago-estomago", label: "Seguir pelo esôfago até o estômago", from: "esofago" }],
+    exits: [{ label: "Ver a via aérea, que cruza aqui", href: "/medicina/anatomia/3d?lumen=via-aerea&trecho=laringofaringe" }],
+  },
   "esofago-estomago": {
     id: "esofago-estomago",
     title: "Esôfago e estômago · da faringe ao piloro",
@@ -209,6 +354,7 @@ export const gutRoutes: Record<GutId, LumenRoute> = {
     mode: "feces",
     pump: "steady",
     drift: 0.25,
+    contentUntil: ["reto", 0.92],
     magnified: true,
     scaleNote: "trechos encurtados",
     view: "frontal",

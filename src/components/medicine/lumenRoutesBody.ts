@@ -543,14 +543,14 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         name: "Ducto hepático comum",
         color: bile,
         up: "anterior",
-        features: [{ kind: "mound", at: 0.06, width: 0.08, toward: { left: 1 }, height: -0.16, spread: 0.45 }],
+        features: [{ kind: "mound", at: 0.06, width: 0.07, toward: { left: 1 }, height: -0.38, spread: 0.32 }],
       },
       {
         id: "cistico",
         name: "Junção com o ducto cístico",
         color: bile,
         up: "anterior",
-        features: [{ kind: "mound", at: 0.5, width: 0.16, toward: { right: 1, anterior: 0.3 }, height: -0.2, spread: 0.4 }],
+        features: [{ kind: "mound", at: 0.5, width: 0.1, toward: { right: 1, anterior: 0.3 }, height: -0.42, spread: 0.3 }],
       },
       { id: "coledoco", name: "Ducto colédoco", color: "#c69d80", up: "anterior", features: [{ kind: "folds", count: 4, depth: 0.12 }] },
       {
@@ -559,7 +559,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         color: "#c99a7f",
         up: "anterior",
         features: [
-          { kind: "mound", at: 0.3, width: 0.1, toward: { left: 1, posterior: 0.3 }, height: -0.14, spread: 0.4 },
+          { kind: "mound", at: 0.3, width: 0.07, toward: { left: 1, posterior: 0.3 }, height: -0.4, spread: 0.3 },
           { kind: "sphincter", at: 0.6, width: 0.16, closed: 0.75 },
         ],
       },
@@ -739,8 +739,8 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         up: "anterior",
         features: [
           { kind: "chamber", radius: 1.15 },
-          { kind: "mound", at: 0.42, width: 0.12, toward: { inferior: 1, right: 0.6, anterior: 0.3 }, height: -0.35, spread: 0.35 },
-          { kind: "mound", at: 0.66, width: 0.1, toward: { left: 1, posterior: 0.3 }, height: -0.3, spread: 0.32 },
+          { kind: "mound", at: 0.42, width: 0.09, toward: { inferior: 1, right: 0.6, anterior: 0.3 }, height: -1.0, spread: 0.26 },
+          { kind: "mound", at: 0.66, width: 0.08, toward: { left: 1, posterior: 0.3 }, height: -0.9, spread: 0.25 },
         ],
       },
       {
@@ -750,7 +750,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         up: "anterior",
         features: [
           { kind: "chamber", radius: 0.6 },
-          { kind: "mound", at: 0.55, width: 0.14, toward: { posterior: 1, right: 0.4 }, height: -0.22, spread: 0.32 },
+          { kind: "mound", at: 0.55, width: 0.1, toward: { posterior: 1, right: 0.4 }, height: -0.6, spread: 0.26 },
         ],
       },
       { id: "infundibulo", name: "Colo do cálice menor", color: "#e2aa9b", up: "anterior" },
@@ -784,6 +784,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         title: "Subindo pelo ureter",
         text: "Este trajeto sobe pelo ureter até dentro do rim, no sentido contrário ao da urina. O rim mede cerca de 11 a 14 cm de comprimento.",
         observe: "As gotas vêm na sua direção: a urina desce do rim para a bexiga.",
+        back: { title: "Descendo para o ureter", text: "Agora você vai no sentido da urina: da pelve renal para o ureter, que a leva até a bexiga. O rim mede cerca de 11 a 14 cm de comprimento." },
         sourceId: "openstaxKidneyAnatomy",
       },
       {
@@ -950,7 +951,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Esfíncter ileocecal", at: ["valva-ileocecal", 0.5], toward: { anterior: 1 } },
     ],
     stop: ["ceco", 0.35],
-    next: [{ route: "intestino-grosso", label: "Seguir pelo intestino grosso" }],
+    next: [{ route: "intestino-grosso", label: "Passar pela válvula para o intestino grosso", from: "ceco:0.6" }],
     exits: [{ label: "Ver a célula do intestino ao microscópio", href: "/medicina/anatomia/3d?lab=cell" }],
   },
 };

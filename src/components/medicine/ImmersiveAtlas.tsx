@@ -7,6 +7,7 @@ import { ZoomLadder } from "./ZoomLadder";
 import { inOrgan, isOrganKey, organForPart, organKeys, organLayer, zoomHref, zoomOrgans, type OrganKey } from "./zoomPath";
 import type { PathologyOrganId } from "@/lib/medicalPathology";
 import { lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
+import { journeyHref, journeyIds, journeys } from "./lumenJourneys";
 import { medicalSources } from "@/lib/medicineData";
 import "./immersive-atlas.css";
 
@@ -220,7 +221,8 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
           <button className="ia-organ" onClick={()=>setPathology(organView ? pathologyFor[organView] : "lungs")}>Patologia · sadio e doente<ChevronRight/></button>
           <details className="ia-more">
             <summary>Por dentro · percorra a luz dos órgãos</summary>
-            {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","esofago-estomago","vias-biliares","intestino-delgado","intestino-grosso","rim","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
+            {journeyIds.map(j=><button className="ia-organ ia-trip" key={j} onClick={()=>navigate(journeyHref(j))}>{journeys[j].title}<ChevronRight/></button>)}
+            {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","boca-faringe","esofago-estomago","vias-biliares","intestino-delgado","intestino-grosso","rim","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
           </details>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}><Microscope/>Laboratório · tecido, célula e molécula<ChevronRight/></button>
         </>}
