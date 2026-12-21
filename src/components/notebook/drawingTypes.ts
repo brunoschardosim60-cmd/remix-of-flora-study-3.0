@@ -39,6 +39,8 @@ export interface DrawingCanvasRef {
   deleteSelection?: () => void;
   /** Quantidade de traços incluídos na seleção. */
   getSelectedStrokeCount?: () => number;
+  /** Começa um traço a partir de um toque de caneta que nasceu fora da tela de desenho (no modo texto). */
+  beginStroke?: (event: PointerEvent) => void;
 }
 
 export const getStrokeBounds = (stroke: Stroke): StrokeBounds | null => {

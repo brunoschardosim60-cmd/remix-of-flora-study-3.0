@@ -45,6 +45,10 @@ interface KonvaDrawingCanvasProps {
   brush?: BrushKind;
   zoom?: number;
   onSelectionChange?: (bounds: StrokeBounds | null) => void;
+  /** Só a caneta (stylus) risca; o dedo rola a página, como no Samsung Notes com a S Pen. */
+  penOnly?: boolean;
+  /** Avisado no primeiro toque de caneta (stylus). */
+  onPenDetected?: () => void;
 }
 
 // Perfil de cada pincel (perfect-freehand options)
@@ -218,7 +222,9 @@ export function renderStrokesToDataUrl(strokes: Stroke[], width = 794, height = 
 }
 
 export const KonvaDrawingCanvas = forwardRef<DrawingCanvasRef, KonvaDrawingCanvasProps>(
-  ({ strokes, onStrokesChange, active, penColor, penWidth, tool, brush = "ballpoint", zoom = 1, onSelectionChange }, ref) => {
+  ({ strokes, onStrokesChange, active, penColor, penWidth, tool, brush = "ballpoint", zoom = 1, onSelectionChange, penOnly = false, onPenDetected }, ref) => {
+    // Dedo rolando a página quando só a caneta risca.
+    const fingerPanRef = useRef<{ y: number; x: number; scroller: HTMLElement | null } | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [size, setSize] = useState({ width: 800, height: 600 });
@@ -312,7 +318,23 @@ export const KonvaDrawingCanvas = forwardRef<DrawingCanvasRef, KonvaDrawingCanva
         onSelectionChange?.(null);
       },
       getSelectedStrokeCount: () => selectedIndexes().length,
+      beginStroke: (event: PointerEvent) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        handlePointerDown({
+          clientX: event.clientX, clientY: event.clientY, pressure: event.pressure, pointerId: event.pointerId,
+          pointerType: event.pointerType, width: event.width, target: canvas, preventDefault: () => event.preventDefault(),
+        } as unknown as React.PointerEvent<HTMLCanvasElement>);
+      },
     }));
+
+    const scrollerOf = (node: HTMLElement | null) => {
+      for (let el = node?.parentElement ?? null; el; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight) return el;
+      }
+      return (document.scrollingElement as HTMLElement | null) ?? null;
+    };
 
     useEffect(() => {
       const el = containerRef.current?.parentElement;
@@ -368,10 +390,16 @@ export const KonvaDrawingCanvas = forwardRef<DrawingCanvasRef, KonvaDrawingCanva
 
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (!active) return;
+      if (e.pointerType === "pen") onPenDetected?.();
       // Palm rejection: toque com área grande é palma da mão
       if (e.pointerType === "touch" && e.width > 40) return;
+      // Só a caneta risca: o dedo arrasta a página.
+      if (penOnly && e.pointerType === "touch") {
+        fingerPanRef.current = { x: e.clientX, y: e.clientY, scroller: scrollerOf(containerRef.current) };
+        return;
+      }
       e.preventDefault();
-      (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
+      try { (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId); } catch { /* ponteiro sintético ou já solto */ }
 
       const pos = getPos(e);
 
@@ -406,6 +434,13 @@ export const KonvaDrawingCanvas = forwardRef<DrawingCanvasRef, KonvaDrawingCanva
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const pan = fingerPanRef.current;
+      if (pan && e.pointerType === "touch") {
+        pan.scroller?.scrollBy(pan.x - e.clientX, pan.y - e.clientY);
+        pan.x = e.clientX;
+        pan.y = e.clientY;
+        return;
+      }
       if (!active || !isDrawingRef.current) return;
       if (e.pointerType === "touch" && e.width > 40) return;
       e.preventDefault();
@@ -471,6 +506,7 @@ export const KonvaDrawingCanvas = forwardRef<DrawingCanvasRef, KonvaDrawingCanva
     };
 
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (fingerPanRef.current && e.pointerType === "touch") { fingerPanRef.current = null; return; }
       if (!isDrawingRef.current) return;
       isDrawingRef.current = false;
       lastPointRef.current = null;

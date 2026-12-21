@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
+import { useState, useEffect, useRef, useCallback, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -354,6 +355,34 @@ export default function NotebookEditor() {
   );
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const [drawTool, setDrawTool] = useState<"pen" | "marker" | "eraser" | "select" | "line" | "rect" | "circle">("pen");
+  // Caneta (stylus) como a S Pen: escreve direto na folha e, depois de usada, o dedo passa a rolar a página.
+  // Guardado neste aparelho: "" (ainda não viu caneta), "on" ou "off".
+  const [penPref, setPenPref] = useState(() => {
+    try { return window.localStorage.getItem("flora.notebook.penOnly") ?? ""; } catch { return ""; }
+  });
+  const setPenOnly = (value: boolean) => {
+    const next = value ? "on" : "off";
+    setPenPref(next);
+    try { window.localStorage.setItem("flora.notebook.penOnly", next); } catch { /* sem armazenamento */ }
+  };
+  const handlePenDetected = () => {
+    if (penPref) return;
+    setPenOnly(true);
+    toast("Caneta detectada: agora só a caneta escreve e o dedo rola a página. Dá para trocar no botão \"Só caneta\".", { duration: 7000 });
+  };
+  // No modo texto, encostar a caneta na folha já começa a escrever à mão.
+  const penOnPaper = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "pen" || mode !== "text") return;
+    if ((event.target as HTMLElement).closest("button, input, textarea, select, [role='menu'], .nb-sticky-note")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    flushSync(() => {
+      setMode("draw");
+      if (drawTool === "eraser" || drawTool === "select") setDrawTool("pen");
+    });
+    handlePenDetected();
+    canvasRef.current?.beginStroke?.(event.nativeEvent);
+  };
   const [drawBrush, setDrawBrush] = useState<"ballpoint" | "gel" | "pencil" | "fineliner" | "marker">(() => {
     const stored = loadStringStorage(NOTEBOOK_BRUSH_STORAGE_KEY);
     return stored === "gel" || stored === "pencil" || stored === "fineliner" || stored === "marker" ? stored : "ballpoint";
@@ -2384,6 +2413,9 @@ export default function NotebookEditor() {
         onDuplicateSelection={() => canvasRef.current?.duplicateSelection?.()}
         onDeleteSelection={() => canvasRef.current?.deleteSelection?.()}
         mathStatus={mathStatus}
+        penOnly={penPref === "on"}
+        penSeen={!!penPref}
+        onPenOnlyChange={setPenOnly}
       />
 
       <ShareNotebookDialog
@@ -2403,6 +2435,7 @@ export default function NotebookEditor() {
           <div
             ref={editorContainerRef}
             className={`flex-1 overflow-auto w-full h-full`}
+            onPointerDownCapture={penOnPaper}
           >
             <div className="relative min-h-full">
               <RichEditor
@@ -2433,6 +2466,8 @@ export default function NotebookEditor() {
                     brush={drawBrush}
                     zoom={1}
                     onSelectionChange={setSelectionBounds}
+                    penOnly={penPref === "on"}
+                    onPenDetected={handlePenDetected}
                   />
                 }
               />
@@ -2472,6 +2507,7 @@ export default function NotebookEditor() {
           <div
             ref={editorContainerRef}
             className={`nb-paper-area ${expandedEditor ? "w-full h-full" : ""}`}
+            onPointerDownCapture={penOnPaper}
           >
             <div key={currentPage} className="relative min-h-full w-full flex-1 page-flip-anim">
               <RichEditor
@@ -2502,6 +2538,8 @@ export default function NotebookEditor() {
                     brush={drawBrush}
                     zoom={1}
                     onSelectionChange={setSelectionBounds}
+                    penOnly={penPref === "on"}
+                    onPenDetected={handlePenDetected}
                   />
                 }
               />
