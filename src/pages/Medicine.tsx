@@ -2,6 +2,7 @@ import {useTheme} from "next-themes";
 import {Moon,Sun} from "lucide-react";
 import { AcademicHome } from "@/components/medicine/AcademicHome";
 import { medicineStorage } from "@/lib/medicineStorage";
+import { medicineWriter, waitForMedicineSave } from "@/lib/medicineSync";
 import type { Json } from "@/integrations/supabase/types";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import "./roomTabs.css";
@@ -256,6 +257,11 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const [studyGoal, setStudyGoal] = useState(plan.studyGoal);
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState(false);
+  const writer = useMemo(() => medicineWriter(userId,
+    row => supabase.from("medicine_progress").upsert(row, { onConflict: "user_id" }),
+    setCloudSyncError,
+  ), [userId]);
+  useEffect(() => writer.connect(), [writer]);
   const [resumeSection, setResumeSection] = useState<MedicineSection>(() => loadMedicineState("last_section", "home"));
   const [initial3DStructureId, setInitial3DStructureId] = useState<string | null>(null);
   const [sectionMediaReady, setSectionMediaReady] = useState(() => (SECTION_IMAGE_WARMUPS[section] ?? []).every(isMedicalImageReady));
@@ -334,7 +340,10 @@ function MedicineWorkspace({ userId }: { userId: string }) {
 
   useEffect(() => {
     let active = true;
-    supabase.from("medicine_progress").select("*").eq("user_id", userId).maybeSingle().then(({ data, error }) => {
+    async function hydrate() {
+      await waitForMedicineSave(userId);
+      if (!active) return;
+      const { data, error } = await supabase.from("medicine_progress").select("*").eq("user_id", userId).maybeSingle();
       if (!active) return;
       // An unavailable row must never be treated as an empty profile.
       if (error) {
@@ -365,30 +374,28 @@ function MedicineWorkspace({ userId }: { userId: string }) {
         setCaseStep(Math.min(Math.max(savedStep, 0), savedCase.steps.length));
       }
       setCloudReady(true);
-    });
+    }
+    void hydrate().catch(() => { if (active) setCloudSyncError(true); });
     return () => { active = false; };
   }, [userId, loadMedicineState, saveMedicineState]);
 
   useEffect(() => {
-    if (!user || !cloudReady) return;
-    const timeout = window.setTimeout(() => {
-      void supabase.from("medicine_progress").upsert({
-        user_id: user.id,
+    if (user?.id !== userId || !cloudReady) return;
+    writer.schedule({
+        user_id: userId,
         level,
         study_hours: studyHours,
         study_goal: studyGoal,
         favorites: favoriteIds,
         answered,
         wrong_items: wrongIds,
-        case_step: caseStep,
+        case_step: Math.min(5, Math.max(0, caseProgress[medicalClinicalCase.id] ?? 0)),
         learning_state: learningState as unknown as Json,
         case_progress: caseProgress as unknown as Json,
         last_section: section === "home" ? resumeSection : section,
         content_version: "MED-2026.08.26",
-      }, { onConflict: "user_id" }).then(({ error }) => setCloudSyncError(Boolean(error)));
-    }, 650);
-    return () => window.clearTimeout(timeout);
-  }, [answered, caseProgress, caseStep, cloudReady, favoriteIds, learningState, level, resumeSection, section, studyGoal, studyHours, user, wrongIds]);
+    });
+  }, [answered, caseProgress, cloudReady, favoriteIds, learningState, level, resumeSection, section, studyGoal, studyHours, user?.id, userId, writer, wrongIds]);
 
   useEffect(() => {
     setCaseProgress((current) => {
