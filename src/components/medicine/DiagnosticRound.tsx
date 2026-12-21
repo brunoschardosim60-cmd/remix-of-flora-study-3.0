@@ -23,10 +23,10 @@ export function DiagnosticRound({
   const title = useRef<HTMLHeadingElement>(null);
   const c = casesByExam[index];
   const responses = runs[c.id] ?? [];
-  const [prompt, key, ...options] = c.decisions[stage];
+  const { prompt, answer: key, options } = c.decisions[stage];
   const selected = responses[stage];
   const answered = selected !== undefined;
-  const score = responses.filter((v, i) => v === c.decisions[i][1]).length;
+  const score = responses.filter((v, i) => v === c.decisions[i].answer).length;
   const done = responses.length === 3;
   const source = examSources["laudo-" + c.id];
   function move(i: number, s: number) {
@@ -72,7 +72,9 @@ export function DiagnosticRound({
       </header>
       <div className="dx-grid">
         <aside ref={vignette}>
-          <small>CASO 0{index + 1} / 06</small>
+          <small>
+            CASO {String(index + 1).padStart(2, "0")} / {String(casesByExam.length).padStart(2, "0")}
+          </small>
           <h3>{c.system}</h3>
           <p>{c.story}</p>
           {stage > 0 ? (
@@ -151,7 +153,7 @@ export function DiagnosticRound({
                       {score === 3
                         ? "Você integrou as três etapas."
                         : "Reveja " +
-                          stages.filter((_, i) => responses[i] !== c.decisions[i][1]).join(" e ") +
+                          stages.filter((_, i) => responses[i] !== c.decisions[i].answer).join(" e ") +
                           ". Use os botões acima para revisar."}
                     </p>
                     <p>{c.limit}</p>
@@ -179,9 +181,8 @@ export function DiagnosticRound({
                   <button
                     onClick={() => {
                       const next = (index + 1) % casesByExam.length;
-                      stage < 2
-                        ? move(index, stage + 1)
-                        : move(next, Math.min(2, runs[casesByExam[next].id]?.length ?? 0));
+                      if (stage < 2) move(index, stage + 1);
+                      else move(next, Math.min(2, runs[casesByExam[next].id]?.length ?? 0));
                     }}
                   >
                     {["Abrir laudo", "Reavaliar", "Próximo caso"][stage]} <ArrowRight size={16} />

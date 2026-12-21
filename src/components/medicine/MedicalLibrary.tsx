@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { medicalInstruments } from "@/lib/medicalInstruments";
-import { anatomyStructures, type AnatomyStructure, medicalSources } from "@/lib/medicineData";
+import { anatomyStructures, type AnatomyStructure, medicalSources, sourceReviewLabel } from "@/lib/medicineData";
 import { medicalPathologies } from "@/lib/medicalPathology";
 const portals = [
   [
@@ -40,7 +40,7 @@ type Entry = {
 const records: Entry[] = [
   ...casesByExam.map(c=>({
     caseId:c.id,kind:"Exames",title:c.test,author:examSources["laudo-"+c.id].organization,link:c.source,note:c.system,text:c.concept,
-    details:["Laudo simulado · "+c.result,"Interpretação · "+c.decisions[1][2+c.decisions[1][1]][1],"Limites · "+c.limit],
+    details:["Laudo simulado · "+c.result,"Interpretação · "+c.decisions[1].options[c.decisions[1].answer][1],"Limites · "+c.limit],
     fields:{"O que mede":c.concept,"Exemplo simulado":c.result,Limites:c.limit}
   })),
   ...portals.map(([kind, title, author, link]) => ({
@@ -137,7 +137,7 @@ const records: Entry[] = [
     title: s.title,
     author: s.organization,
     link: s.url,
-    note: "Revisão cadastrada · " + s.reviewedAt,
+    note: sourceReviewLabel(s),
     text: "",
   })),
 ];
