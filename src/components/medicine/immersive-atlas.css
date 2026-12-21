@@ -186,3 +186,8 @@
 .ia-region-tools button[aria-pressed="true"] {border-color:var(--mint);color:var(--mint)}
 .ia-region-tools label {display:flex;align-items:center;gap:8px}
 .ia-region-tools input {width:120px;accent-color:var(--mint)}
+.ia-pathology {width:min(380px,calc(100% - 28px))}
+.ia-twin-legend {font-size:13px;line-height:1.5;color:#d6e4e1;margin:10px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.ia-twin-legend b {color:var(--mint)}
+.ia-tissue {margin-top:12px}
+.ia-tissue summary {cursor:pointer;font:600 13px system-ui,sans-serif;color:var(--mint);margin-bottom:6px}

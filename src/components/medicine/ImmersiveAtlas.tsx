@@ -21,6 +21,7 @@ const side = ["Frente","Perfil esquerdo","Costas","Perfil direito"];
 const AtlasPathology = lazy(() => import("./AtlasPathology"));
 
 const pathologyFor: Record<OrganKey, PathologyOrganId> = { heart:"heart", lungs:"lungs", brain:"brain", liver:"liver", kidneys:"kidney" };
+const organOfPathology: Record<PathologyOrganId, OrganKey> = { heart:"heart", lungs:"lungs", brain:"brain", liver:"liver", kidney:"kidneys" };
 const organByName: Record<string, OrganKey> = { "Coração":"heart", "Pulmões":"lungs", "Encéfalo":"brain", "Cérebro":"brain", "Fígado":"liver", "Rins":"kidneys" };
 const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -111,7 +112,10 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     // Só enquadra de novo enquanto os arquivos do órgão ainda chegam.
     if (organIds.length) api.current?.organ(organIds,true);
   },[organIds]);
-  useEffect(()=>{ api.current?.move(moving && organView ? (organView==="heart" ? "heart" : "lung") : null); },[moving,organView,organIds]);
+  useEffect(()=>{ api.current?.move(moving && organView && !pathology ? (organView==="heart" ? "heart" : "lung") : null); },[moving,organView,organIds,pathology]);
+  // Patologia: o órgão sadio fica isolado no atlas e a cópia doente aparece ao lado dele.
+  useEffect(()=>{ if (pathology && organView!==organOfPathology[pathology]) showOrgan(organOfPathology[pathology]); },[pathology]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{ api.current?.pathology(pathology && organView===organOfPathology[pathology] && organIds?.length ? pathology : null); },[pathology,organView,organIds]);
   // Vindo do laboratório (`?orgao=`) ou do atlas 2D (`focus`), o atlas abre já no órgão ou na estrutura.
   const arrived = useRef(false);
   useEffect(()=>{
@@ -135,7 +139,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
   }
   function closeOrgan() {
     if (!organView) return;
-    setOrganView(null); setMoving(false);
+    setOrganView(null); setMoving(false); setPathology(null);
     const before = beforeOrgan.current;
     if (before) { setStack(before.stack); setDepth(before.depth); }
     api.current?.frame(region);
@@ -236,7 +240,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
         {panel==="organs" && <>
           <p>Toque num órgão para vê-lo sozinho, aqui mesmo. Gire, selecione as partes e veja em movimento.</p>
           {organKeys.map(key=><button className="ia-organ" key={key} aria-pressed={organView===key} onClick={()=>showOrgan(key)}>{zoomOrgans[key].name}<ChevronRight/></button>)}
-          <button className="ia-organ" onClick={()=>setPathology(organView ? pathologyFor[organView] : "lungs")}>Patologia · sadio e doente<ChevronRight/></button>
+          <button className="ia-organ" onClick={()=>setPathology(organView ? pathologyFor[organView] : "lungs")}>Patologia · sadio ao lado do doente<ChevronRight/></button>
           <details className="ia-more">
             <summary>Por dentro · percorra a luz dos órgãos</summary>
             {journeyIds.map(j=><button className="ia-organ ia-trip" key={j} onClick={()=>navigate(journeyHref(j))}>{journeys[j].title}<ChevronRight/></button>)}

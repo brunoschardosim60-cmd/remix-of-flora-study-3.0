@@ -6,10 +6,11 @@ import {activity,focusTissue,movingMaterial} from "./anatomyMotion";
 import {breathing,contraction} from "./lumenRoutes";
 import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
+import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
-  Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
+  MathUtils, Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
   Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -124,6 +125,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let embryo:ReturnType<typeof processScene>|undefined;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
+  // Patologia: cópia doente do órgão isolado, ao lado dele.
+  let twin: Group | undefined, twinKind: TwinKind | null = null;
   // Região vista sozinha e quanto as peças dela se afastam (0 a 1).
   let area: Region | null = null, spread = 0;
   // Órgão isolado no próprio atlas (todas as malhas do órgão) e, se ligado, o movimento dele.
@@ -151,12 +154,33 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     renderer.render(scene, camera);
     motionFrame = requestAnimationFrame(animateOrgan);
   }
+  function buildTwin() {
+    if (twin) { scene.remove(twin); disposeTwin(twin); twin = undefined; }
+    if (!twinKind || !group) return;
+    const parts = [...group].map(id => records.get(id)).filter((p): p is NativePart => !!p && p.mesh.visible && !twinSkip[twinKind!]?.test(p.raw));
+    if (!parts.length) return;
+    twin = diseaseTwin(twinKind, parts.map(p => ({ mesh: p.mesh, raw: p.raw, base: p.base })));
+    scene.add(twin);
+    renderer.shadowMap.needsUpdate = true;
+  }
   function fitGroup() {
     const area = new Box3();
-    for (const id of group ?? []) { const p = records.get(id); if (p) area.expandByObject(p.mesh); }
+    for (const id of group ?? []) { const p = records.get(id); if (p && p.mesh.visible) area.expandByObject(p.mesh); }
+    if (twin) area.expandByObject(twin);
     if (area.isEmpty()) return;
     const size = area.getSize(new Vector3());
-    focus(area.getCenter(new Vector3()), Math.max(.035, size.y, size.z, size.x / camera.aspect) * 2.3, camera.position.clone().sub(orbit.target));
+    const middle = area.getCenter(new Vector3());
+    if (twin) {
+      // Sadio e doente lado a lado, no espaço livre entre o painel de camadas e o de patologia.
+      const view = (twin.userData.view as Vector3).clone(), side = twin.userData.side as Vector3;
+      const wide = camera.aspect > 1.1, t = Math.tan(MathUtils.degToRad(camera.fov / 2));
+      const across = Math.abs(side.x) * size.x + Math.abs(side.z) * size.z, deep = Math.abs(side.x) * size.z + Math.abs(side.z) * size.x;
+      const distance = Math.max(size.y / (2 * t * .78), across / (2 * t * camera.aspect * (wide ? .46 : .92))) + deep / 2;
+      if (wide) middle.addScaledVector(side, .05 * 2 * distance * t * camera.aspect);
+      focus(middle, distance, view);
+      return;
+    }
+    focus(middle, Math.max(.035, size.y, size.z, size.x / camera.aspect) * 2.3, camera.position.clone().sub(orbit.target));
   }
   const target = new Vector3(), destination = new Vector3();
   let region: Region = "Tronco";
@@ -415,6 +439,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const ghost=!!subset && part.layer==="surface" && !subset.has(id);
       if (subset && !isolated) part.mesh.visible=ghost||subset.has(id);
       if (area && area!=="Corpo" && !isolated && !group && !subset && part.mesh.visible) part.mesh.visible=inRegion(area,part.raw,centerOf(part));
+      if (twinKind && group && twinSkip[twinKind]?.test(part.raw)) part.mesh.visible=false;
       // Com fáscias, pleura e omentos à vista, os vasos profundos não atravessam a fáscia: aparecem só fora da área coberta.
       const covered = coverings && !isolated && !group && !subset && part.layer==="vascular" && stack.muscular>0 && !isSuperficialVessel(part.raw);
       if (covered) {
@@ -554,6 +579,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       group = ids ? new Set(ids) : undefined;
       if (!group) { motion = undefined; cancelAnimationFrame(motionFrame); }
       paint();
+      buildTwin();
       if (group && reframe) fitGroup();
     },
     /** Liga o coração batendo ou o pulmão respirando no órgão isolado. */
@@ -569,6 +595,15 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       area = name; spread = name ? amount : 0;
       paint();
       if (name && moved) frame(name);
+    },
+    /** Mostra ao lado do órgão isolado a cópia com a doença (`null` tira a cópia). */
+    pathology(kind: TwinKind | null) {
+      twinKind = kind;
+      if (kind) { motion = undefined; cancelAnimationFrame(motionFrame); }
+      paint();
+      buildTwin();
+      if (group) fitGroup();
+      draw();
     },
     need(file: string) { void load(file); },
     retry() { for (const file of [...failed]) {failed.delete(file); void load(file);} },
@@ -596,6 +631,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       for (const part of records.values()) part.mesh.geometry.dispose();
       for (const mat of materials.values()) mat.dispose();
       for (const mat of deepUnderCover.values()) mat.dispose();
+      if (twin) disposeTwin(twin);
       for (const mat of motionMats.values()) mat.dispose();
       embryo?.dispose();contextMat.dispose();wombShell.dispose();follicle.geometry.dispose();follicle.material.dispose();
       outline.dispose();
