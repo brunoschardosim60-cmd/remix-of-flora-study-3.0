@@ -7,6 +7,7 @@ import {breathing,contraction} from "./lumenRoutes";
 import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
+import {heartWall,lookColors,paleTrunk} from "./organLook";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
@@ -125,6 +126,24 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let embryo:ReturnType<typeof processScene>|undefined;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
+  // Coração isolado com aparência de peça real; guarda o material original para desfazer.
+  const looked = new Map<NativePart, MeshStandardMaterial>();
+  function realLook(on: boolean) {
+    for (const [p, before] of looked) {
+      if (p.base !== before) p.base.dispose();
+      p.base = before;
+    }
+    looked.clear();
+    if (!on || !group) return;
+    for (const id of group) {
+      const p = records.get(id);
+      if (!p) continue;
+      const color = heartWall.test(p.raw) ? lookColors.myocardium : paleTrunk.test(p.raw) ? lookColors.trunk : "";
+      if (!color) continue;
+      looked.set(p, p.base);
+      p.base = biologicalMaterial(color, heartWall.test(p.raw) ? "muscle" : "vessel", 7);
+    }
+  }
   // Patologia: cópia doente do órgão isolado, ao lado dele.
   let twin: Group | undefined, twinKind: TwinKind | null = null;
   // Região vista sozinha e quanto as peças dela se afastam (0 a 1).
@@ -596,6 +615,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       paint();
       if (name && moved) frame(name);
     },
+    /** Coração isolado com aspecto de peça real: músculo vermelho escuro e grandes artérias de parede clara. */
+    look(on: boolean) { realLook(on); paint(); draw(); },
     /** Mostra ao lado do órgão isolado a cópia com a doença (`null` tira a cópia). */
     pathology(kind: TwinKind | null) {
       twinKind = kind;
@@ -632,6 +653,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       for (const mat of materials.values()) mat.dispose();
       for (const mat of deepUnderCover.values()) mat.dispose();
       if (twin) disposeTwin(twin);
+      realLook(false);
       for (const mat of motionMats.values()) mat.dispose();
       embryo?.dispose();contextMat.dispose();wombShell.dispose();follicle.geometry.dispose();follicle.material.dispose();
       outline.dispose();

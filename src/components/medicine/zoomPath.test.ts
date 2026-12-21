@@ -73,9 +73,16 @@ describe("órgão isolado no atlas", () => {
     expect(inOrgan("lungs", "Trachea")).toBe(true);
     expect(inOrgan("lungs", "Pleura")).toBe(false);
   });
-  it("não leva artérias, veias nem o ureter junto com os rins", () => {
+  it("leva com os rins o que passa pelo hilo, a aorta, a cava e as suprarrenais, mas não o ureter inteiro", () => {
     expect(inOrgan("kidneys", "Kidney.l")).toBe(true);
-    expect(inOrgan("kidneys", "Renal artery.l")).toBe(false);
-    expect(inOrgan("kidneys", "Ureter.l")).toBe(false);
+    for (const raw of ["Left renal artery", "Right renal vein", "Anterior branch of renal artery.l", "Suprarenal gland.r", "Abdominal aorta", "Inferior vena cava (abdominal part)"])
+      expect(inOrgan("kidneys", raw)).toBe(true);
+    for (const raw of ["Ureter.l", "Inferior suprarenal artery.l", "Splenic artery", "Thoracic aorta"]) expect(inOrgan("kidneys", raw)).toBe(false);
+  });
+
+  it("o coração isolado vem com os vasos que entram e saem dele", () => {
+    for (const raw of ["Superior vena cava", "Aortic arch", "Ascending aorta", "Pulmonary trunk", "Left superior pulmonary vein", "Anterior interventricular artery", "Circumflex artery of heart"])
+      expect(inOrgan("heart", raw)).toBe(true);
+    for (const raw of ["Inferior vena cava (thoracic part)", "Thoracic aorta", "Brachiocephalic trunk", "Pericardium"]) expect(inOrgan("heart", raw)).toBe(false);
   });
 });

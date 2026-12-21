@@ -5,8 +5,9 @@ import {
   ShieldCheck, Sparkles, Stethoscope, Syringe, TestTube2, Thermometer, Wrench, Wind, X, Zap,
   type LucideIcon,
 } from "lucide-react";
+import { SurgicalTable } from "./SurgicalTable";
 import {
-  instrumentQuizOptions, medicalInstrumentCategories, medicalInstruments,
+  instrumentQuizOptions, lookAlikesOf, medicalInstrumentCategories, medicalInstruments,
   type MedicalInstrument, type MedicalInstrumentCategory, type MedicalInstrumentIcon,
 } from "@/lib/medicalInstruments";
 import { medicalSources, type MedicineLevel } from "@/lib/medicineData";
@@ -60,7 +61,7 @@ export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurger
   onOpenSurgery?: (instrumentId: string) => void;
 }) {
   const initialQuiz=medicalInstruments.findIndex(item=>item.id===quizId);
-  const [mode, setMode] = useState<"catalog" | "quiz">(initialQuiz>=0?"quiz":"catalog");
+  const [mode, setMode] = useState<"catalog" | "quiz" | "table">(initialQuiz>=0?"quiz":"catalog");
   const [category, setCategory] = useState<MedicalInstrumentCategory | "Todos">("Todos");
   const [query, setQuery] = useState("");
   const [magnify,setMagnify]=useState(false);
@@ -122,7 +123,7 @@ export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurger
     <div className="med-page-heading"><span className="med-eyebrow">LABORATÓRIO VISUAL · {level}</span><h1>Instrumentos médicos</h1><p>Aprenda a reconhecer cada instrumento, entenda o que ele faz e depois teste sua memória sem ver o nome.</p></div>
 
     <section className="med-instrument-hero">
-      <div><span className="med-eyebrow">DO BOLSO AO CENTRO CIRÚRGICO</span><h2>{medicalInstruments.length} instrumentos.<br/><em>Uma função por vez.</em></h2><p>O formato ajuda a reconhecer; a função ajuda a escolher. O uso real exige treinamento, indicação e protocolo.</p><div><button className={mode === "catalog" ? "active" : ""} onClick={() => setMode("catalog")}><Search /> Explorar catálogo</button><button className={mode === "quiz" ? "active" : ""} onClick={() => setMode("quiz")}><Sparkles /> Tentar adivinhar</button></div></div>
+      <div><span className="med-eyebrow">DO BOLSO AO CENTRO CIRÚRGICO</span><h2>{medicalInstruments.length} instrumentos.<br/><em>Uma função por vez.</em></h2><p>O formato ajuda a reconhecer; a função ajuda a escolher. O uso real exige treinamento, indicação e protocolo.</p><div><button className={mode === "catalog" ? "active" : ""} onClick={() => setMode("catalog")}><Search /> Explorar catálogo</button><button className={mode === "table" ? "active" : ""} onClick={() => setMode("table")}><Scissors /> Montar a mesa cirúrgica</button><button className={mode === "quiz" ? "active" : ""} onClick={() => setMode("quiz")}><Sparkles /> Tentar adivinhar</button></div></div>
       <div className="med-instrument-hero-stats"><article><strong>{medicalInstruments.length}</strong><span>instrumentos descritos</span></article><article><strong>{learnedAtLevel}</strong><span>adequados ao seu nível</span></article><article><strong>{reviewIds.length}</strong><span>para revisar no quiz</span></article><ShieldCheck/><small>Conteúdo educacional. Não ensina execução autônoma de procedimentos invasivos.</small></div>
     </section>
 
@@ -131,7 +132,7 @@ export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurger
       <article><span className="med-eyebrow">REFERÊNCIA VISUAL LICENCIADA</span><h2>Forma, função e comparação</h2><p>As imagens de alta definição do catálogo continuam como referência principal. Esta prancha vetorial acrescenta uma leitura limpa do contorno e das partes externas.</p><a href={medicalSources.servierMedicalArt.url} target="_blank" rel="noreferrer"><ShieldCheck /> Servier Medical Art · CC BY 4.0 <ExternalLink/></a></article>
     </section>
 
-    {mode === "catalog" ? <>
+    {mode === "table" ? <SurgicalTable onOpen={(id) => { setQuery(""); setCategory("Todos"); setSelectedId(id); setMode("catalog"); }} /> : mode === "catalog" ? <>
       <section className="med-instrument-filters">
         <label><Search/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nome, apelido ou função…"/><span>{filtered.length} resultados</span></label>
         <div><button className={category === "Todos" ? "active" : ""} onClick={() => setCategory("Todos")}>Todos</button>{medicalInstrumentCategories.map((item) => <button key={item.id} className={category === item.id ? "active" : ""} style={{ "--instrument": item.color } as CSSProperties} onClick={() => setCategory(item.id)}><i />{item.id}<span>{medicalInstruments.filter((instrument) => instrument.category === item.id).length}</span></button>)}</div>
@@ -149,6 +150,12 @@ export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurger
           <div className="med-instrument-detail-visual" data-zoom={magnify&&!!selected.image} onPointerMove={e=>{if(!magnify)return;const el=e.currentTarget,rect=el.getBoundingClientRect();el.style.setProperty("--glass-x",100*(e.clientX-rect.left)/rect.width+"%");el.style.setProperty("--glass-y",100*(e.clientY-rect.top)/rect.height+"%")}}><InstrumentGlyph instrument={selected}/>{selected.image&&<button className="ms-lens" aria-pressed={magnify} onClick={()=>setMagnify(!magnify)}>{magnify?"Sair da lupa":"Lupa 2,5×"}</button>}<span>{selected.image ? "IMAGEM EDUCACIONAL EM ALTA DEFINIÇÃO · CONFIRA VARIAÇÕES NA FONTE" : "REPRESENTAÇÃO VETORIAL · IMAGEM DETALHADA EM PREPARAÇÃO"}</span></div>
           <div className="med-instrument-detail-copy"><span className="med-eyebrow">{selected.category} · {selected.level}</span><h2>{selected.name}</h2><p>{selected.function}</p>
             <section><h3>Como reconhecer</h3>{selected.recognition.map((clue) => <div key={clue}><CircleDot/><span>{clue}</span></div>)}</section>
+            {lookAlikesOf(selected.id).map(({ other, hint }) => {
+              const twin = medicalInstruments.find((item) => item.id === other)!;
+              return <section key={other} className="med-instrument-lookalike"><h3>Não confunda com</h3>
+                <button onClick={() => setSelectedId(other)}>{twin.image && <img src={twin.image} alt="" loading="lazy"/>}<span><strong>{twin.name}</strong><small>Ver no catálogo</small></span></button>
+                <p>{hint}</p></section>;
+            })}
             <aside><ShieldCheck/><div><strong>Cuidado essencial</strong><p>{selected.safety}</p></div></aside>
             <footer><div><small>TAMBÉM CHAMADO</small><strong>{selected.aliases.join(" · ")}</strong></div><a href={medicalSources[selected.sourceId].url} target="_blank" rel="noreferrer">Conferir fonte <ExternalLink/></a>{onOpenSurgery && <button onClick={() => onOpenSurgery(selected.id)}><Scissors /> Ver em simulações</button>}</footer>
           </div>

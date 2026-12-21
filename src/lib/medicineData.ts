@@ -501,6 +501,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "CC BY-NC-SA 4.0",
     attribution: "Access for free at openstax.org.",
   },
+  uspInstrumental: {
+    title: "Instrumental cirúrgico (Moriya, Vicente e Tazima, 2011)",
+    organization: "Medicina (Ribeirão Preto), FMRP-USP",
+    url: "https://revistas.usp.br/rmrp/article/download/47319/51055/57095",
+    reviewedAt: "2026-12-21",
+  },
   openstaxUrine: {
     title: "Características físicas da urina",
     organization: "OpenStax, Rice University",

@@ -304,3 +304,52 @@ export function instrumentQuizOptions(index: number, pool: MedicalInstrument[] =
   const shift = index % options.length;
   return [...options.slice(shift), ...options.slice(0, shift)];
 }
+
+/**
+ * Mesa cirúrgica: a cirurgia se faz em três operações fundamentais (diérese, hemostasia e síntese) e a mesa
+ * é dividida em quatro quadrantes, com os instrumentos auxiliares no quarto (Moriya, Vicente e Tazima, 2011).
+ */
+export type SurgicalTimeId = "dierese" | "hemostasia" | "sintese" | "auxiliares";
+export const surgicalTimes: Array<{ id: SurgicalTimeId; name: string; goal: string; ids: string[]; others: string }> = [
+  {
+    id: "dierese", name: "Diérese",
+    goal: "Separar os tecidos e expor os órgãos e as estruturas a tratar.",
+    ids: ["scalpel", "mayo-scissors", "metzenbaum-scissors"],
+    others: "Também: tesoura para fios, tesoura de Potts e ruginas.",
+  },
+  {
+    id: "hemostasia", name: "Hemostasia",
+    goal: "Estancar, de forma temporária ou definitiva, o sangramento dos vasos cortados na diérese.",
+    ids: ["kelly-forceps"],
+    others: "Também: pinças de Halsted, Crile, Rochester e Moynihan.",
+  },
+  {
+    id: "sintese", name: "Síntese",
+    goal: "Reconstruir os tecidos operados para que cicatrizem por primeira intenção.",
+    ids: ["needle-holder", "adson-forceps"],
+    others: "Também: porta-agulhas de Mathieu, pinças anatômica e dente de rato, agulhas e fios. A Adson é uma pinça de dissecção desse grupo.",
+  },
+  {
+    id: "auxiliares", name: "Auxiliares",
+    goal: "Expor e segurar estruturas; alguns procedimentos pedem instrumentos próprios.",
+    ids: [],
+    others: "Afastadores de Farabeuf, Doyen, Gosset, Finocchietto e Volkmann; pinças de Backhaus, Allis, Kocher e Mixter.",
+  },
+];
+export const surgicalTableSource = "uspInstrumental";
+/** Onde cada instrumento da mesa fica, pelos tempos cirúrgicos. */
+export function timeOf(id: string): SurgicalTimeId | undefined {
+  return surgicalTimes.find((time) => time.ids.includes(id))?.id;
+}
+
+/** Instrumentos que se parecem: a pista que separa um do outro, tirada das descrições do catálogo. */
+export const lookAlikes: Array<{ ids: [string, string]; hint: string }> = [
+  { ids: ["mayo-scissors", "metzenbaum-scissors"], hint: "A Mayo tem lâminas grossas e robustas, para tecido espesso e fios. A Metzenbaum tem lâminas curtas e finas em relação aos cabos longos, para dissecar tecido mole." },
+  { ids: ["kelly-forceps", "needle-holder"], hint: "Os dois têm anéis e cremalheira. A Kelly tem mandíbulas serrilhadas para pinçar vasos; o porta-agulhas tem mandíbulas curtas e espessas, feitas para segurar a agulha." },
+  { ids: ["otoscope", "ophthalmoscope"], hint: "O otoscópio termina num espéculo cônico, que entra no canal do ouvido. O oftalmoscópio tem a cabeça achatada, com abertura de visualização e disco de lentes." },
+  { ids: ["oropharyngeal-airway", "supraglottic-airway"], hint: "A cânula orofaríngea é uma peça rígida e curta que só afasta a língua. O dispositivo supraglótico é um tubo com conector e máscara distal que fica sobre a entrada da laringe." },
+  { ids: ["supraglottic-airway", "endotracheal-tube"], hint: "O supraglótico fica acima da laringe. O tubo endotraqueal passa pelas cordas vocais e tem marcações de profundidade e balão distal com balão piloto." },
+];
+export function lookAlikesOf(id: string) {
+  return lookAlikes.filter((pair) => pair.ids.includes(id)).map((pair) => ({ other: pair.ids[0] === id ? pair.ids[1] : pair.ids[0], hint: pair.hint }));
+}

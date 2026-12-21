@@ -39,12 +39,12 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Pinta a peça: mistura a cor base com `target` na proporção `w` do vértice. */
+/** Pinta a peça: mistura a cor que o vértice já tem com `target` na proporção `w`. */
 function paint(p: Piece, i: number, target: Color, w: number) {
   const k = Math.min(1, Math.max(0, w));
-  p.tint[i * 3] = (p.base.r + (target.r - p.base.r) * k) / Math.max(0.02, p.base.r);
-  p.tint[i * 3 + 1] = (p.base.g + (target.g - p.base.g) * k) / Math.max(0.02, p.base.g);
-  p.tint[i * 3 + 2] = (p.base.b + (target.b - p.base.b) * k) / Math.max(0.02, p.base.b);
+  p.tint[i * 3] = p.tint[i * 3] * (1 - k) + (target.r / Math.max(0.02, p.base.r)) * k;
+  p.tint[i * 3 + 1] = p.tint[i * 3 + 1] * (1 - k) + (target.g / Math.max(0.02, p.base.g)) * k;
+  p.tint[i * 3 + 2] = p.tint[i * 3 + 2] * (1 - k) + (target.b / Math.max(0.02, p.base.b)) * k;
 }
 
 function eachVertex(p: Piece, fn: (v: Vector3, i: number, n: Vector3) => void) {
@@ -190,7 +190,9 @@ export function diseaseTwin(kind: TwinKind, sources: TwinSource[]) {
       g.index.needsUpdate = true;
     }
     g.computeVertexNormals();
-    const tint = new Float32Array(g.getAttribute("position").count * 3).fill(1);
+    // Se a peça já tem cores por vértice (a gordura do coração isolado), a doença parte delas.
+    const had = g.getAttribute("color");
+    const tint = had ? Float32Array.from(had.array as ArrayLike<number>) : new Float32Array(g.getAttribute("position").count * 3).fill(1);
     return { g, raw: s.raw, base: s.base.color.clone(), tint };
   });
   const extra = new Group();

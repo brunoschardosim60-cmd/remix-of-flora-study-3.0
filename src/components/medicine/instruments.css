@@ -34,3 +34,46 @@
 .dark .med-instrument-reference article,.black .med-instrument-reference article{background:#18211d}.black .med-instrument-reference article{background:#0a0e0c}.dark .med-instrument-reference h2,.black .med-instrument-reference h2{color:#d7e7e1}
 @media(max-width:820px){.med-instrument-reference{grid-template-columns:1fr}.med-instrument-reference>div{min-height:230px}.med-instrument-reference img{height:205px}}
 @media(max-width:560px){.med-instrument-reference article{padding:22px 20px}}
+
+/* Não confunda com: o instrumento parecido e a pista que separa os dois. */
+.med-instrument-detail-copy>section.med-instrument-lookalike>button{display:flex;width:100%;align-items:center;gap:10px;margin-top:10px;padding:8px;border:1px solid var(--med-line);border-radius:12px;background:#f8faf8;text-align:left}
+.med-instrument-lookalike img{width:56px;height:44px;object-fit:contain;border-radius:8px;background:#fbf7f0}
+.med-instrument-lookalike span{display:flex;flex-direction:column}.med-instrument-lookalike strong{color:#35584e;font-size:12.5px}.med-instrument-lookalike small{color:#7b8f88;font-size:11px}
+.med-instrument-detail-copy>section.med-instrument-lookalike>p{margin-top:8px;color:#5e746c;font-size:12px;line-height:1.55}
+
+/* Mesa cirúrgica */
+.med-surgical-table{margin-top:16px;padding:24px;border:1px solid var(--med-line);border-radius:24px;background:#fff;box-shadow:0 20px 58px rgba(32,67,56,.08)}
+.med-surgical-table>header{display:flex;justify-content:space-between;gap:24px}
+.med-surgical-table>header h2{margin-top:6px;color:#1f4037;font-family:Georgia,serif;font-size:30px;font-weight:500}
+.med-surgical-table>header p{max-width:680px;margin-top:8px;color:#5e746c;font-size:13px;line-height:1.65}
+.med-surgical-table>header p b{color:#315f52}
+.med-surgical-score{display:flex;align-items:flex-start;gap:7px}
+.med-surgical-score span{display:flex;min-width:92px;flex-direction:column;padding:9px 11px;border:1px solid var(--med-line);border-radius:11px;color:#7d8e88;font-size:11.5px}
+.med-surgical-score strong{color:#3c6b5e;font-family:Georgia,serif;font-size:19px;font-weight:500}
+.med-surgical-score button{display:flex;min-height:44px;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--med-line);border-radius:11px;color:#4d7a6d;font-size:11.5px;font-weight:900}
+.med-surgical-score svg{width:13px}
+.med-surgical-tray{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding:12px;border:1px dashed #c9d8d1;border-radius:16px;background:#f7faf8}
+.med-surgical-tray>button{display:flex;min-height:64px;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:1px solid var(--med-line);border-radius:13px;background:#fff;color:#3c5a51;font-size:12px;font-weight:800;transition:.15s}
+.med-surgical-tray>button img{width:62px;height:50px;object-fit:contain;border-radius:9px;background:#fbf7f0}
+.med-surgical-tray>button[aria-pressed="true"]{border-color:#4f8173;box-shadow:0 0 0 3px rgba(79,129,115,.22);transform:translateY(-2px)}
+.med-surgical-done{display:flex;align-items:center;gap:8px;color:#386951;font-size:13px;font-weight:800}.med-surgical-done svg{width:16px}
+.med-surgical-message{margin-top:10px;padding:11px 14px;border-radius:12px;font-size:12.5px;line-height:1.5}
+.med-surgical-message.ok{background:#e8f4ec;color:#386951}.med-surgical-message.retry{background:#f7eedf;color:#795c31}
+.med-surgical-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.med-surgical-quadrant{display:flex;min-height:190px;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--med-line);border-radius:18px;background:linear-gradient(160deg,#f9fbfa,#eef4f1)}
+.med-surgical-quadrant.ready{border-color:#9cc1b3;box-shadow:inset 0 0 0 1px #9cc1b3}
+.med-surgical-drop{display:flex;width:100%;flex-direction:column;align-items:flex-start;padding:8px 10px;border:1px dashed transparent;border-radius:12px;text-align:left}
+.med-surgical-quadrant.ready .med-surgical-drop{border-color:#7aa596;background:#fff;cursor:copy}
+.med-surgical-drop strong{color:#24483e;font-family:Georgia,serif;font-size:20px;font-weight:500}
+.med-surgical-drop small{margin-top:3px;color:#6a7f78;font-size:12px;line-height:1.45}
+.med-surgical-quadrant>div{display:flex;flex-wrap:wrap;gap:6px}
+.med-surgical-quadrant>div button{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border:1px solid #cfe0d8;border-radius:11px;background:#fff;color:#3c5a51;font-size:11.5px;font-weight:800}
+.med-surgical-quadrant>div img{width:44px;height:34px;object-fit:contain;border-radius:7px;background:#fbf7f0}
+.med-surgical-quadrant>em{color:#6f837c;font-size:11.5px;font-style:normal;line-height:1.5}
+.med-surgical-table>footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--med-line);color:#7b8d87;font-size:11.5px}
+.med-surgical-table>footer a{display:flex;align-items:center;gap:6px;color:#397262;font-weight:850}.med-surgical-table>footer svg{width:12px}
+.dark .med-surgical-table,.black .med-surgical-table{background:#18211d}.dark .med-surgical-quadrant,.black .med-surgical-quadrant,.dark .med-surgical-tray,.black .med-surgical-tray{background:#202a25}.dark .med-surgical-drop strong,.black .med-surgical-drop strong,.dark .med-surgical-table>header h2,.black .med-surgical-table>header h2{color:#d9e6e1}
+@media(max-width:820px){.med-surgical-table>header{flex-direction:column}.med-surgical-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.med-surgical-table{padding:18px 14px}.med-surgical-score{flex-wrap:wrap}.med-surgical-score span{flex:1}}
+/* O painel fixo ficava mais alto que a tela e escondia o fim; agora rola por dentro. */
+@media(min-width:1051px){.med-instrument-detail{max-height:calc(100vh - 100px);overflow-y:auto;scrollbar-width:thin}}

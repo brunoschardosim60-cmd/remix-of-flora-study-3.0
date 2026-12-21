@@ -113,6 +113,9 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     if (organIds.length) api.current?.organ(organIds,true);
   },[organIds]);
   useEffect(()=>{ api.current?.move(moving && organView && !pathology ? (organView==="heart" ? "heart" : "lung") : null); },[moving,organView,organIds,pathology]);
+  // Coração isolado com aspecto de peça real; o resto do atlas mantém as cores de estudo.
+  const heartReady = organView==="heart" && (organIds?.length ?? 0) > 20;
+  useEffect(()=>{ api.current?.look(heartReady); },[heartReady,organIds]);
   // Patologia: o órgão sadio fica isolado no atlas e a cópia doente aparece ao lado dele.
   useEffect(()=>{ if (pathology && organView!==organOfPathology[pathology]) showOrgan(organOfPathology[pathology]); },[pathology]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ api.current?.pathology(pathology && organView===organOfPathology[pathology] && organIds?.length ? pathology : null); },[pathology,organView,organIds]);

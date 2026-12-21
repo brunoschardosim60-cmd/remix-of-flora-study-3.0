@@ -231,8 +231,13 @@ export function zoomHref(level: ZoomLevel, organ?: OrganKey) {
 // Órgão isolado no atlas: a camada que precisa estar carregada e o que entra junto ou sai do conjunto.
 export const organLayer: Record<OrganKey, "vascular" | "organs" | "nervous"> = { heart:"vascular", lungs:"organs", brain:"nervous", liver:"organs", kidneys:"organs" };
 const organExtra: Partial<Record<OrganKey, RegExp>> = {
-  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|pulmonary trunk/i,
+  // O coração isolado leva junto os vasos que chegam e saem dele, como numa peça de anatomia: sem eles as
+  // câmaras pareciam peças soltas (aorta cortada, átrios sem as veias cavas e pulmonares).
+  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,
   lungs: /trachea|\bbronch/i,
+  // Rins com o que entra e sai pelo hilo (artérias, veias e pelve), a aorta e a veia cava de onde esses vasos
+  // saem e chegam, e as glândulas suprarrenais em cima.
+  kidneys: /\brenal (artery|vein)|branch of renal artery|suprarenal gland|renal pelvis|abdominal aorta|inferior vena cava \(abdominal/i,
 };
 const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i, kidneys: /ureter/i };
 export function inOrgan(key: OrganKey, raw: string) {

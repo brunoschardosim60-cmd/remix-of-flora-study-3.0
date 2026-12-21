@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import * as T from "three";
-import { eyeControl, eyeModel } from "./eyeModel";
+import { eyeControl, eyeModel, irisGeometry } from "./eyeModel";
 
 // O jsdom não desenha em canvas: a textura da íris recebe um contexto falso.
 HTMLCanvasElement.prototype.getContext = vi.fn(() =>
-  new Proxy({}, { get: (_, key) => (key === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}) }),
+  new Proxy({}, { get: (_, key) => (key === "createRadialGradient" || key === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}) }),
 ) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
 function build() {
@@ -91,5 +91,32 @@ describe("Olho em corte", () => {
     vitreous.userData.tick(1 / 60, 0.02);
     expect((image.material as T.MeshBasicMaterial).opacity).toBeLessThan(0.1);
     eyeControl.near = false;
+  });
+
+  it("a borda escura da textura da íris acompanha a pupila quando ela abre e fecha", () => {
+    for (const radius of [0.1, 0.27]) {
+      const g = irisGeometry(radius);
+      const pos = g.getAttribute("position"),
+        uv = g.getAttribute("uv");
+      let inner = Infinity,
+        vAtInner = 0;
+      for (let i = 0; i < pos.count; i++) {
+        // Depois do giro do olho, o eixo óptico é x: o raio fica no plano y-z.
+        const r = Math.hypot(pos.getY(i), pos.getZ(i));
+        if (r < inner) {
+          inner = r;
+          vAtInner = uv.getY(i);
+        }
+      }
+      expect(inner).toBeCloseTo(radius, 3);
+      expect(vAtInner).toBe(1);
+    }
+  });
+
+  it("tem vasos finos na esclera, por fora dela", () => {
+    const vessels = build().find((p) => p.name === "Vasos episclerais")!;
+    expect(vessels).toBeTruthy();
+    const pos = vessels.mesh.geometry.getAttribute("position");
+    for (let i = 0; i < pos.count; i += 97) expect(new T.Vector3().fromBufferAttribute(pos, i).length()).toBeGreaterThan(0.99);
   });
 });

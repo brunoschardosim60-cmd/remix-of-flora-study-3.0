@@ -84,41 +84,89 @@ function glass(color: string, opacity: number) {
     side: T.DoubleSide,
   });
 }
+/**
+ * Textura polar da íris: x é a volta em torno da pupila e y vai da borda da pupila (0) até a raiz da íris (1).
+ * Assim o colarete e as criptas acompanham a pupila quando ela abre e fecha, como o tecido de verdade.
+ */
 function irisTexture() {
-  const size = 256,
+  const w = 1024,
+    h = 256,
     c = document.createElement("canvas");
-  c.width = c.height = size;
+  c.width = w;
+  c.height = h;
   const g = c.getContext("2d")!;
-  const mid = size / 2;
-  const fill = g.createRadialGradient(mid, mid, 0, mid, mid, mid);
-  fill.addColorStop(0, "#2b1a10");
-  fill.addColorStop(0.3, "#7a5230");
-  fill.addColorStop(0.55, "#5d3d22");
-  fill.addColorStop(1, "#3a2414");
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  // Faixas: borda escura da pupila, zona pupilar mais clara, colarete, zona ciliar e anel da raiz.
+  const fill = g.createLinearGradient(0, 0, 0, h);
+  fill.addColorStop(0, "#160b05");
+  fill.addColorStop(0.04, "#3a2210");
+  fill.addColorStop(0.08, "#8f6036");
+  fill.addColorStop(0.3, "#7d5230");
+  fill.addColorStop(0.36, "#a7774a");
+  fill.addColorStop(0.42, "#6a4426");
+  fill.addColorStop(0.85, "#5a391f");
+  fill.addColorStop(1, "#2a1a0e");
   g.fillStyle = fill;
-  g.fillRect(0, 0, size, size);
-  // Fibras radiais e o colarete, a linha que separa a parte da pupila da parte ciliar.
-  for (let k = 0; k < 220; k++) {
-    const a = (k / 220) * Math.PI * 2 + Math.sin(k * 7.3) * 0.02;
-    g.strokeStyle = k % 3 ? "rgba(196,150,96,0.22)" : "rgba(30,16,8,0.3)";
-    g.lineWidth = 1 + (k % 4 === 0 ? 1 : 0);
-    g.beginPath();
-    g.moveTo(mid + Math.cos(a) * mid * 0.2, mid + Math.sin(a) * mid * 0.2);
-    g.lineTo(mid + Math.cos(a + 0.03) * mid * 0.98, mid + Math.sin(a + 0.03) * mid * 0.98);
-    g.stroke();
+  g.fillRect(0, 0, w, h);
+  const wrap = (draw: (dx: number) => void) => [0, -w, w].forEach(draw);
+  // Fibras radiais (trabéculas do estroma), com leve ondulação.
+  for (let k = 0; k < 900; k++) {
+    const x = rnd() * w,
+      light = rnd() < 0.55,
+      top = 0.06 + rnd() * 0.2,
+      bottom = 0.6 + rnd() * 0.38;
+    g.strokeStyle = light ? `rgba(214,170,112,${0.1 + rnd() * 0.18})` : `rgba(28,14,6,${0.12 + rnd() * 0.2})`;
+    g.lineWidth = 0.6 + rnd() * 1.6;
+    wrap((dx) => {
+      g.beginPath();
+      g.moveTo(x + dx, top * h);
+      g.bezierCurveTo(x + dx + (rnd() - 0.5) * 10, h * 0.35, x + dx + (rnd() - 0.5) * 12, h * 0.6, x + dx + (rnd() - 0.5) * 8, bottom * h);
+      g.stroke();
+    });
   }
-  g.strokeStyle = "rgba(210,170,110,0.45)";
+  // Colarete: a linha em zigue-zague que separa a zona pupilar da ciliar.
+  g.strokeStyle = "rgba(222,184,124,0.55)";
   g.lineWidth = 3;
   g.beginPath();
-  for (let k = 0; k <= 64; k++) {
-    const a = (k / 64) * Math.PI * 2,
-      r = mid * (0.42 + 0.03 * Math.sin(a * 9));
-    if (k) g.lineTo(mid + Math.cos(a) * r, mid + Math.sin(a) * r);
-    else g.moveTo(mid + r, mid);
+  for (let x = 0; x <= w; x += 4) {
+    const y = h * (0.36 + 0.025 * Math.sin(x * 0.07) + 0.012 * Math.sin(x * 0.23));
+    if (x) g.lineTo(x, y);
+    else g.moveTo(x, y);
   }
   g.stroke();
+  // Criptas: aberturas escuras perto do colarete, alongadas no sentido radial.
+  for (let k = 0; k < 46; k++) {
+    const x = rnd() * w,
+      y = h * (0.4 + rnd() * 0.16),
+      rx = 4 + rnd() * 7,
+      ry = 7 + rnd() * 14;
+    wrap((dx) => {
+      const spot = g.createRadialGradient(x + dx, y, 0, x + dx, y, ry);
+      spot.addColorStop(0, "rgba(20,9,3,0.75)");
+      spot.addColorStop(1, "rgba(20,9,3,0)");
+      g.fillStyle = spot;
+      g.beginPath();
+      g.ellipse(x + dx, y, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+  // Sulcos de contração: arcos interrompidos na zona ciliar.
+  for (const band of [0.62, 0.73, 0.83]) {
+    g.strokeStyle = "rgba(24,12,5,0.35)";
+    g.lineWidth = 1.6;
+    for (let x = 0; x < w; x += 40 + rnd() * 60) {
+      const len = 30 + rnd() * 70;
+      g.beginPath();
+      g.moveTo(x, band * h);
+      g.quadraticCurveTo(x + len / 2, band * h + (rnd() - 0.5) * 6, x + len, band * h);
+      g.stroke();
+    }
+  }
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = T.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -141,8 +189,70 @@ function lensGeometry(near: number) {
   }
   return lathe(pts, 64);
 }
-function irisGeometry(radius: number) {
-  return toWorld(new T.RingGeometry(radius, irisOuter, 96, 3).translate(0, 0, irisZ));
+/**
+ * Íris como um anel levemente abaulado para a frente (ela se apoia no cristalino), com coordenadas polares
+ * de textura: a margem da pupila fica sempre na borda escura da textura.
+ */
+export function irisGeometry(radius: number) {
+  const around = 128,
+    rows = 12;
+  const pos: number[] = [],
+    uv: number[] = [],
+    index: number[] = [];
+  for (let i = 0; i <= rows; i++) {
+    const f = i / rows,
+      r = radius + (irisOuter - radius) * f,
+      z = irisZ + 0.03 * (1 - f) ** 1.6;
+    for (let j = 0; j <= around; j++) {
+      const a = (j / around) * Math.PI * 2;
+      pos.push(r * Math.cos(a), r * Math.sin(a), z);
+      uv.push(j / around, 1 - f);
+    }
+  }
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < around; j++) {
+      const a = i * (around + 1) + j,
+        b = a + around + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return toWorld(geo);
+}
+
+/** Vasos finos na superfície da esclera, do equador até perto do limbo. */
+function scleralVessels() {
+  let seed = 31;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const top = Math.asin(Math.sqrt(1 - 0.48 * 0.48)) - 0.06;
+  const onSphere = (lat: number, az: number) => v(Math.cos(lat) * Math.cos(az), Math.cos(lat) * Math.sin(az), Math.sin(lat)).multiplyScalar(1.004);
+  const parts: T.BufferGeometry[] = [];
+  for (let k = 0; k < 16; k++) {
+    const az0 = (k / 16) * Math.PI * 2 + rnd() * 0.3,
+      wiggle = 0.08 + rnd() * 0.1,
+      start = 0.15 + rnd() * 0.25;
+    const pts: T.Vector3[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10,
+        lat = start + (top - start) * u;
+      pts.push(onSphere(lat, az0 + wiggle * Math.sin(u * 5 + k)));
+    }
+    const path = new T.CatmullRomCurve3(pts);
+    parts.push(new T.TubeGeometry(path, 40, 0.0055 - 0.0015 * (k % 3) * 0.5, 5, false));
+    // Um ramo que sai do meio e se afasta.
+    const mid = start + (top - start) * (0.35 + rnd() * 0.3),
+      side = rnd() < 0.5 ? -1 : 1;
+    const branch: T.Vector3[] = [];
+    for (let i = 0; i <= 6; i++) {
+      const u = i / 6;
+      branch.push(onSphere(mid + (top - mid) * u * 0.8, az0 + wiggle * Math.sin(k) + side * 0.18 * u));
+    }
+    parts.push(new T.TubeGeometry(new T.CatmullRomCurve3(branch), 24, 0.0035, 5, false));
+  }
+  return mergeGeometries(parts);
 }
 
 /** Onde a linha que sai de `from` na direção `dir` encontra a retina. */
@@ -199,12 +309,19 @@ export function eyeModel(add: Add) {
     corneaPts.push([cornea.inner * Math.cos(a), cornea.center + cornea.inner * Math.sin(a)]);
   }
   corneaPts.push(corneaPts[0]);
+  part(
+    "Vasos episclerais",
+    "Vasos finos na superfície da esclera, que levam sangue à parede externa do olho.",
+    "#b2352e",
+    scleralVessels(),
+    "vessel",
+  );
   clear(
     "Córnea",
     "Parte transparente da túnica fibrosa, na frente do olho. É ela que mais desvia a luz: cerca de dois terços do poder de foco do olho.",
-    "#d9f1ff",
+    "#f1faff",
     lathe(corneaPts),
-    0.32,
+    0.18,
   );
 
   // Túnica vascular.
@@ -235,7 +352,10 @@ export function eyeModel(add: Add) {
   );
   const iris = new T.Mesh(
     irisGeometry(live.pupil),
-    new T.MeshStandardMaterial({ map: irisTexture(), roughness: 0.6, side: T.DoubleSide }),
+    (() => {
+      const map = irisTexture();
+      return new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.6, roughness: 0.72, side: T.DoubleSide });
+    })(),
   );
   add(
     iris,
@@ -365,7 +485,7 @@ export function eyeModel(add: Add) {
     aqueous.push([cornea.inner * Math.cos(a), cornea.center + cornea.inner * Math.sin(a)]);
   }
   aqueous.push([irisOuter, irisZ], [0.3, irisZ + 0.005], [0.12, 0.72], [0, 0.71], [0, cornea.center + cornea.inner]);
-  clear("Humor aquoso", "Líquido da cavidade anterior, entre a córnea e o cristalino.", "#cfe7ff", lathe(aqueous), 0.12);
+  clear("Humor aquoso", "Líquido da cavidade anterior, entre a córnea e o cristalino.", "#e3f1ff", lathe(aqueous), 0.06);
   const vitreousPts: [number, number][] = [];
   for (let i = 0; i <= 32; i++) {
     const a = -Math.PI / 2 + ((Math.asin(0.5 / retinaR) + Math.PI / 2) * i) / 32;
