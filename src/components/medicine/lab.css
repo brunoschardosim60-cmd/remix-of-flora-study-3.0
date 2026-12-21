@@ -1006,3 +1006,9 @@
     max-width: 96px;
   }
 }
+
+.fl-eye { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 4px; }
+.fl-eye .fg-start { margin: 0; }
+.fl-eye .fg-start[aria-pressed="true"] { outline: 1px solid currentColor; }
+.fl-eye small { grid-column: 1 / -1; opacity: 0.75; line-height: 1.35; }
+.fl-eye small a { color: inherit; text-decoration: underline; }

@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronUp, Crosshair, Pause, Play, Tag, Wind, Droplets } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Crosshair, Droplets, Gauge, HeartPulse, Pause, Play, Tag, Utensils, Waves, Wind } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
-import { lumenRoutes, routeIds, type RouteId } from "./lumenRoutes";
+import { cardiac, lumenRoutes, pumpOf, routeIds, type RouteId } from "./lumenRoutes";
 import { lumenScene, type LumenFrame } from "./lumenScene";
 import "./lumen.css";
 
-/** Endoscopia virtual: percorre por dentro a via aérea e as uretras, com a função ligada. */
+/** Fase do ciclo cardíaco para o rótulo do botão. */
+function phaseName(beat: number) {
+  if (beat < cardiac.atrial[1]) return "Sístole atrial";
+  if (beat < cardiac.ventricular[1]) return "Sístole ventricular";
+  return "Diástole";
+}
+
+/** Endoscopia virtual: percorre por dentro vias aéreas, coração, vias urinárias, biliares e o líquor, com a função ligada. */
 export function LumenExplorer({
   route: id,
   start,
@@ -21,9 +28,12 @@ export function LumenExplorer({
   const route = lumenRoutes[id];
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof lumenScene> | null>(null);
-  const [frame, setFrame] = useState<LumenFrame>({ s: 0, length: 1, stop: 1, breath: 0, labels: [] });
+  const [frame, setFrame] = useState<LumenFrame>({ s: 0, length: 1, stop: 1, breath: 0, beat: 0, labels: [] });
   const [playing, setPlaying] = useState(false);
-  const [working, setWorking] = useState(route.mode === "air");
+  const pump = pumpOf(route);
+  const startsOn = pump === "breath" || pump === "beat" || pump === "steady";
+  const [working, setWorking] = useState(startsOn);
+  const [slow, setSlow] = useState(true);
   const [names, setNames] = useState(true);
   const [failed, setFailed] = useState(false);
   // No celular o cartão começa recolhido para não cobrir a cena; um toque abre o texto.
@@ -31,7 +41,7 @@ export function LumenExplorer({
 
   useEffect(() => {
     setPlaying(false);
-    setWorking(route.mode === "air");
+    setWorking(startsOn);
     try {
       engine.current = lumenScene(canvas.current!, route, setFrame, start);
     } catch {
@@ -44,10 +54,8 @@ export function LumenExplorer({
     // O trecho inicial só vale na abertura do trajeto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
-  useEffect(() => {
-    if (route.mode === "air") engine.current?.breathe(working);
-    else engine.current?.void(working);
-  }, [working, route]);
+  useEffect(() => engine.current?.work(working), [working, route]);
+  useEffect(() => engine.current?.slow(slow), [slow, route]);
   useEffect(() => engine.current?.names(names), [names]);
   useEffect(() => engine.current?.play(playing), [playing]);
   useEffect(() => {
@@ -190,7 +198,7 @@ export function LumenExplorer({
 
         {atEnd && (route.next || route.exits) && (
           <div className="lx-next">
-            <b>{route.mode === "air" ? "Escolha o caminho" : "Fim do trajeto"}</b>
+            <b>{route.branches || route.mode === "air" ? "Escolha o caminho" : "Fim do trajeto"}</b>
             {route.next?.map((n) => (
               <button key={n.route} onClick={() => onRoute(n.route)}>
                 {n.label}
@@ -236,19 +244,44 @@ export function LumenExplorer({
             ))}
           </div>
         </div>
-        <span className="lx-cm">{frame.s.toFixed(1)} cm</span>
+        {route.magnified ? (
+          <span className="lx-cm" title="Trajeto ampliado: as medidas não estão em escala">
+            fora de escala
+          </span>
+        ) : (
+          <span className="lx-cm">{frame.s.toFixed(1)} cm</span>
+        )}
         <button aria-pressed={working} onClick={() => setWorking(!working)}>
-          {route.mode === "air" ? <Wind /> : <Droplets />}
-          {route.mode === "air"
+          {pump === "breath" ? <Wind /> : pump === "beat" ? <HeartPulse /> : pump === "meal" ? <Utensils /> : pump === "steady" ? <Waves /> : <Droplets />}
+          {pump === "breath"
             ? working
               ? frame.breath > 0.5
                 ? "Inspiração"
                 : "Expiração"
               : "Respirar"
-            : working
-              ? "Micção"
-              : "Repouso"}
+            : pump === "beat"
+              ? working
+                ? phaseName(frame.beat)
+                : "Parado"
+              : pump === "meal"
+                ? working
+                  ? "Refeição"
+                  : "Jejum"
+                : pump === "steady"
+                  ? working
+                    ? route.mode === "urine"
+                      ? "Peristaltismo"
+                      : "Fluxo"
+                    : "Parado"
+                  : working
+                    ? "Micção"
+                    : "Repouso"}
         </button>
+        {pump === "beat" && (
+          <button aria-pressed={slow} title="Câmera lenta do batimento" onClick={() => setSlow(!slow)}>
+            <Gauge /> {slow ? "Lento" : "Real"}
+          </button>
+        )}
         <button aria-pressed={names} onClick={() => setNames(!names)}>
           <Tag /> Nomes
         </button>

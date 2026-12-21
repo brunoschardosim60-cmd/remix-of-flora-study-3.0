@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { medicalSources } from "@/lib/medicineData";
-import { angleOf, landmarkPoint, lumenForPart, lumenHref, lumenRoutes, prepareRoute, routeIds, wallRadius, vectorOf } from "./lumenRoutes";
+import {
+  angleOf,
+  contraction,
+  landmarkPoint,
+  lumenForPart,
+  lumenHref,
+  lumenRoutes,
+  prepareRoute,
+  routeIds,
+  valveOpen,
+  wallRadius,
+  vectorOf,
+} from "./lumenRoutes";
 
 const prepared = Object.fromEntries(routeIds.map((id) => [id, prepareRoute(lumenRoutes[id], 0.1)])) as Record<
   (typeof routeIds)[number],
@@ -124,6 +136,114 @@ describe("Por dentro · trajetos", () => {
       if (hit.trecho) expect(lumenRoutes[hit.route].regions.map((r) => r.id)).toContain(hit.trecho);
     }
     expect(lumenHref("via-aerea", "traqueia")).toBe("/medicina/anatomia/3d?lumen=via-aerea&trecho=traqueia");
-    for (const id of routeIds) for (const exit of lumenRoutes[id].exits ?? []) expect(exit.href).toMatch(/^\/medicina\/anatomia\/3d\?lab=(alveolus|nephron)&orgao=/);
+    for (const id of routeIds)
+      for (const exit of lumenRoutes[id].exits ?? []) {
+        expect(exit.href).toMatch(/^\/medicina\/anatomia\/3d\?(lab=[a-z]+&orgao=[a-z]+|lumen=[a-z-]+(&trecho=[a-z-]+)?|sistema=[a-z]+)$/);
+        const lumen = new URLSearchParams(exit.href.split("?")[1]);
+        if (lumen.has("lumen")) {
+          const target = lumenRoutes[lumen.get("lumen") as (typeof routeIds)[number]];
+          expect(target, exit.href).toBeDefined();
+          if (lumen.has("trecho")) expect(target.regions.map((r) => r.id)).toContain(lumen.get("trecho"));
+        }
+      }
+  });
+
+  // Raio mínimo e médio da parede num ponto do trajeto, em vários ângulos.
+  const wall = (id: (typeof routeIds)[number], region: string, u: number, state: Parameters<typeof wallRadius>[3]) => {
+    const P = prepared[id];
+    const i = Math.round(P.sAt(region, u) / P.step);
+    const all = Array.from({ length: 48 }, (_, k) => wallRadius(P, i, (k / 48) * Math.PI * 2, state));
+    return { min: Math.min(...all), mean: all.reduce((a, b) => a + b, 0) / all.length, all };
+  };
+
+  it("segue o ciclo cardíaco de OpenStax 19.3", () => {
+    // Sístole atrial, depois ventricular; valvas AV abertas na diástole, semilunares na ejeção.
+    expect(contraction(0.06, "atrial")).toBeGreaterThan(0.5);
+    expect(contraction(0.3, "atrial")).toBe(0);
+    expect(contraction(0.3, "ventricular")).toBeGreaterThan(0.5);
+    expect(contraction(0.7, "ventricular")).toBe(0);
+    expect(valveOpen(0.7, "av")).toBeGreaterThan(0.9);
+    expect(valveOpen(0.3, "av")).toBeLessThan(0.05);
+    expect(valveOpen(0.3, "semilunar")).toBeGreaterThan(0.9);
+    expect(valveOpen(0.7, "semilunar")).toBeLessThan(0.05);
+    // Nunca as duas abertas ao mesmo tempo.
+    for (let b = 0; b < 1; b += 0.005) expect(Math.min(valveOpen(b, "av"), valveOpen(b, "semilunar"))).toBeLessThan(0.2);
+  });
+
+  it("abre e fecha as valvas com o batimento, sem fechar a passagem da câmera", () => {
+    const diastole = { breath: 0, voiding: 0, beat: 0.7 },
+      systole = { breath: 0, voiding: 0, beat: 0.3 };
+    for (const [id, av, semi] of [
+      ["coracao-direito", "tricuspide", "valva-pulmonar"],
+      ["coracao-esquerdo", "mitral", "valva-aortica"],
+    ] as const) {
+      expect(wall(id, av, 0.5, systole).mean).toBeLessThan(0.35 * wall(id, av, 0.5, diastole).mean);
+      expect(wall(id, semi, 0.5, diastole).mean).toBeLessThan(0.35 * wall(id, semi, 0.5, systole).mean);
+      for (const state of [diastole, systole]) {
+        const P = prepared[id];
+        for (let i = 0; i < P.rings.length && P.rings[i].s <= P.stop; i += 2)
+          for (let k = 0; k < 32; k++) expect(wallRadius(P, i, (k / 32) * Math.PI * 2, state)).toBeGreaterThan(0.02);
+      }
+    }
+    // A tricúspide fecha em três linhas de contato; a mitral, em duas.
+    const lobes = (id: "coracao-direito" | "coracao-esquerdo", region: string) => {
+      const { all } = wall(id, region, 0.5, systole);
+      return all.filter((v, k) => v > all[(k + 47) % 48] && v >= all[(k + 1) % 48]).length;
+    };
+    expect(lobes("coracao-direito", "tricuspide")).toBe(3);
+    expect(lobes("coracao-esquerdo", "mitral")).toBe(2);
+    // A câmara contrai na sua sístole.
+    expect(wall("coracao-direito", "ventriculo-direito", 0.5, systole).mean).toBeLessThan(wall("coracao-direito", "ventriculo-direito", 0.5, diastole).mean);
+  });
+
+  it("mede o ureter como em OpenStax 25.2 e move as ondas de peristaltismo", () => {
+    const P = prepared.ureter;
+    const length = P.spans.bexiga[0] - P.spans.abdominal[0];
+    expect(length).toBeGreaterThan(26);
+    expect(length).toBeLessThan(32);
+    // Num ponto fixo, a passagem de uma onda aperta a luz e depois solta.
+    const over = Array.from({ length: 16 }, (_, k) => wall("ureter", "abdominal", 0.5, { breath: 0, voiding: 0, time: k * 0.25 }).mean);
+    expect(Math.min(...over)).toBeLessThan(0.6 * Math.max(...over));
+  });
+
+  it("estreita no aqueduto e fecha o esfíncter da ampola em jejum", () => {
+    const P = prepared.ventriculos;
+    const narrowest = (region: string) => {
+      const [a, b] = P.spans[region];
+      let low = Infinity;
+      for (let i = Math.ceil(a / P.step); i <= b / P.step; i++) low = Math.min(low, P.rings[i].r);
+      return low;
+    };
+    for (const region of ["corpo-lateral", "terceiro", "quarto", "subaracnoide"]) expect(narrowest("aqueduto")).toBeLessThan(narrowest(region));
+    const fasting = wall("vias-biliares", "ampola", 0.6, { breath: 0, voiding: 0 }).mean;
+    const meal = wall("vias-biliares", "ampola", 0.6, { breath: 0, voiding: 1 }).mean;
+    expect(fasting).toBeLessThan(0.6 * meal);
+  });
+
+  it("marca o trajeto dos alvéolos como ampliado e mostra as cavidades na parede", () => {
+    expect(lumenRoutes.alveolos.magnified).toBe(true);
+    const sac = wall("alveolos", "saco", 0.5, { breath: 0.5, voiding: 0 }).all;
+    const plain = wall("alveolos", "terminal", 0.5, { breath: 0.5, voiding: 0 }).all;
+    const spread = (v: number[]) => Math.max(...v) / Math.min(...v);
+    expect(spread(sac)).toBeGreaterThan(spread(plain) + 0.1);
+  });
+
+  it("leva as estruturas do atlas aos novos trajetos", () => {
+    expect(lumenForPart("Right atrium")).toEqual({ route: "coracao-direito", trecho: "atrio-direito" });
+    expect(lumenForPart("Valva tricúspide")?.trecho).toBe("tricuspide");
+    expect(lumenForPart("Pulmonary trunk")).toEqual({ route: "coracao-direito", trecho: "tronco-pulmonar" });
+    expect(lumenForPart("Mitral valve")).toEqual({ route: "coracao-esquerdo", trecho: "mitral" });
+    expect(lumenForPart("Arch of aorta")?.trecho).toBe("arco");
+    expect(lumenForPart("Heart")?.route).toBe("coracao-direito");
+    expect(lumenForPart("Cerebral aqueduct")).toEqual({ route: "ventriculos", trecho: "aqueduto" });
+    expect(lumenForPart("Common bile duct")).toEqual({ route: "vias-biliares", trecho: "coledoco" });
+    expect(lumenForPart("Gallbladder")?.trecho).toBe("cistico");
+    expect(lumenForPart("Left ureter")?.route).toBe("ureter");
+    expect(lumenForPart("Bronchiole")?.route).toBe("alveolos");
+    for (const name of ["right atrium", "left ventricle", "aortic valve", "third ventricle", "fourth ventricle", "hepatopancreatic ampulla", "renal pelvis"]) {
+      const hit = lumenForPart(name)!;
+      expect(hit, name).toBeDefined();
+      if (hit.trecho) expect(lumenRoutes[hit.route].regions.map((r) => r.id)).toContain(hit.trecho);
+    }
   });
 });

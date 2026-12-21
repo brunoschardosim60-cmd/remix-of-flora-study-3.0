@@ -1,3 +1,4 @@
+import { eyeModel } from "./eyeModel";
 import {microModel} from "./microModels";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { regionalName } from "./labRegions";
@@ -369,6 +370,11 @@ export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal) 
   if (s === "male" || s === "female") return bedside(s === "female", signal);
   if (isBacterium(s)) return Promise.resolve(bacteria(s === "coccus"));
   if (isMicro(s)){const model=makeGroup();microModel(s,model.add);return Promise.resolve(model.finish())}
+  if (s === "eye") {
+    const model = makeGroup();
+    eyeModel(model.add);
+    return Promise.resolve(model.finish());
+  }
   if (isMolecule(s)) return molecule(specimens[s][1], signal);
   return organ(s, translate, signal);
 }

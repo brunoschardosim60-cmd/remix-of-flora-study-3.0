@@ -2,19 +2,24 @@ import * as T from "three";
 import {
   airflowAt,
   angleOf,
+  bloodPush,
   breathAt,
   landmarkPoint,
+  pumpOf,
+  valveOpen,
+  vectorOf,
   pointOn,
   prepareRoute,
   wallColor,
   wallRadius,
+  type Feature,
   type FlowState,
   type LumenRoute,
   type PreparedRoute,
 } from "./lumenRoutes";
 
 export type LumenLabel = { name: string; x: number; y: number };
-export type LumenFrame = { s: number; length: number; stop: number; breath: number; labels: LumenLabel[] };
+export type LumenFrame = { s: number; length: number; stop: number; breath: number; beat: number; labels: LumenLabel[] };
 
 const RADIAL = 96;
 const up = {
@@ -73,7 +78,15 @@ function mucosaTexture() {
   return texture;
 }
 
-type Chunk = { mesh: T.Mesh; from: number; to: number; dynamic: "breath" | "voiding" | false; built: string };
+type Chunk = { mesh: T.Mesh; from: number; to: number; dynamic: "breath" | "voiding" | "beat" | "wave" | false; built: string };
+/** Partículas de cada função: tamanho, cor e brilho. */
+const flowLook = {
+  air: { radius: 0.006, color: "#dff3ff", emissive: "#6c8fa6", opacity: 0.42, count: 110 },
+  urine: { radius: 0.02, color: "#f2cf5b", emissive: "#6e5410", opacity: 0.85, count: 110 },
+  blood: { radius: 0.05, color: "#a3121b", emissive: "#3b0306", opacity: 0.95, count: 220 },
+  bile: { radius: 0.016, color: "#9a9a32", emissive: "#3b3a08", opacity: 0.9, count: 140 },
+  csf: { radius: 0.006, color: "#eef7ff", emissive: "#7f95a8", opacity: 0.4, count: 120 },
+} as const;
 
 export function lumenScene(
   canvas: HTMLCanvasElement,
@@ -132,7 +145,8 @@ vec4 tri(sampler2D t) {
       .replace("#include <map_fragment>", "#ifdef USE_MAP\n  diffuseColor *= tri( map );\n#endif");
   };
 
-  const state: FlowState = { breath: 0.5, voiding: 0 };
+  const pump = pumpOf(route);
+  const state: FlowState = { breath: 0.5, voiding: 0, beat: 0.6, time: 0 };
   const color = new T.Color(),
     point = new T.Vector3();
 
@@ -185,11 +199,16 @@ vec4 tri(sampler2D t) {
     const from = Math.max(0, rows[0][1] - 1),
       to = rows[rows.length - 1][1];
     const kinds = (region.features ?? []).map((f) => f.kind);
+    const beating = (region.features ?? []).some((f) => f.kind === "valve" || (f.kind === "chamber" && !!f.squeeze));
     const dynamic = kinds.includes("glottis")
       ? "breath"
-      : kinds.some((k) => k === "sphincter" || k === "folds" || k === "rugae")
-        ? "voiding"
-        : false;
+      : beating
+        ? "beat"
+        : kinds.includes("peristalsis")
+          ? "wave"
+          : kinds.some((k) => k === "sphincter" || k === "folds" || k === "rugae")
+            ? "voiding"
+            : false;
     const mesh = new T.Mesh(buildChunk(from, to), material);
     scene.add(mesh);
     chunks.push({ mesh, from, to, dynamic, built: "" });
@@ -291,25 +310,93 @@ vec4 tri(sampler2D t) {
       keep(new T.Mesh(cap, new T.MeshBasicMaterial({ color: "#050304" })));
     }
 
-  // Partículas que mostram a função: ar indo e voltando ou urina descendo.
-  const flowCount = 110;
-  const droplet = new T.SphereGeometry(route.mode === "air" ? 0.006 : 0.02, 8, 6);
+  // Partículas que mostram a função: ar indo e voltando, urina, bile, líquor ou hemácias.
+  const style = flowLook[route.mode];
+  const flowCount = style.count;
+  const droplet = new T.SphereGeometry(style.radius, 8, 6);
+  // Hemácia: disco bicôncavo, mais fino no centro. Fora de escala, para ser vista dentro do coração.
+  const outline: T.Vector2[] = [];
+  for (let k = 0; k <= 12; k++) {
+    const x = k / 12;
+    outline.push(new T.Vector2(style.radius * x, style.radius * 0.3 * (0.35 + 1.4 * x * x) * Math.sqrt(1 - x * x) + 0.001));
+  }
+  for (let k = 12; k >= 0; k--) outline.push(new T.Vector2(outline[k].x, -outline[k].y));
+  const cell = new T.LatheGeometry(outline, 18);
   const flow = keep(
     new T.InstancedMesh(
-      droplet,
+      route.mode === "blood" ? cell : droplet,
       new T.MeshStandardMaterial({
-        color: route.mode === "air" ? "#dff3ff" : "#f2cf5b",
-        emissive: route.mode === "air" ? "#6c8fa6" : "#6e5410",
-        transparent: true,
-        opacity: route.mode === "air" ? 0.42 : 0.85,
-        roughness: 0.2,
+        color: style.color,
+        emissive: style.emissive,
+        transparent: style.opacity < 1,
+        opacity: style.opacity,
+        roughness: route.mode === "blood" ? 0.45 : 0.2,
+        side: T.DoubleSide,
       }),
       flowCount,
     ),
   );
   let seed = 3;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const motes = Array.from({ length: flowCount }, () => ({ s: rand() * P.length, theta: rand() * Math.PI * 2, f: rand() * 0.7, speed: 0.7 + rand() * 0.6 }));
+  const motes = Array.from({ length: flowCount }, () => ({
+    s: rand() * P.length,
+    theta: rand() * Math.PI * 2,
+    f: rand() * 0.7,
+    speed: 0.7 + rand() * 0.6,
+    spin: new T.Quaternion().setFromEuler(new T.Euler(rand() * 6.3, rand() * 6.3, 0)),
+    bolus: 0.3 + rand() * 0.4,
+  }));
+  // Onde o fluxo pode ser barrado: valvas cardíacas e o esfíncter da ampola.
+  const gates = route.regions.flatMap((region) =>
+    (region.features ?? []).flatMap((f) =>
+      f.kind === "valve"
+        ? [{ s: P.sAt(region.id, f.at), open: () => valveOpen(state.beat ?? 0, f.type) }]
+        : f.kind === "sphincter" && pump === "meal"
+          ? [{ s: P.sAt(region.id, f.at), open: () => state.voiding }]
+          : [],
+    ),
+  );
+  const wave = route.regions
+    .flatMap((r) => r.features ?? [])
+    .find((f): f is Extract<Feature, { kind: "peristalsis" }> => f.kind === "peristalsis");
+
+  // Cordas tendíneas: fios dos folhetos das valvas atrioventriculares até a ponta dos músculos papilares.
+  type Chord = { valveRing: number; tipRing: number; theta: number; tipTheta: number };
+  const chords: Chord[] = [];
+  route.regions.forEach((region, index) =>
+    (region.features ?? []).forEach((f) => {
+      if (f.kind !== "valve" || !f.papillary) return;
+      const valveRing = Math.round(P.sAt(region.id, f.at) / P.step);
+      const next = route.regions[index + 1];
+      for (const combo of f.papillary) {
+        const mound = next?.features?.find((m) => m.kind === "mound" && m.height > 0 && JSON.stringify(m.toward) === JSON.stringify(combo));
+        if (!next || !mound || mound.kind !== "mound") continue;
+        const tipRing = Math.round(P.sAt(next.id, mound.at) / P.step);
+        const tipTheta = angleOf(P.rings[tipRing], vectorOf(combo));
+        const theta0 = angleOf(P.rings[valveRing], vectorOf(combo));
+        for (const d of [-0.42, -0.2, 0, 0.2, 0.42]) chords.push({ valveRing, tipRing, theta: theta0 + d, tipTheta: tipTheta + d * 0.15 });
+      }
+    }),
+  );
+  const strand = new T.CylinderGeometry(0.014, 0.014, 1, 5, 1).translate(0, 0.5, 0);
+  const tendons = chords.length
+    ? keep(new T.InstancedMesh(strand, new T.MeshStandardMaterial({ color: "#f0dfd2", roughness: 0.35 }), chords.length))
+    : undefined;
+
+  // Troca de gases no saco alveolar: oxigênio do ar para a parede, gás carbônico da parede para o ar.
+  const sac = route.regions.find((r) => r.features?.some((f) => f.kind === "alveoli") && r.features.some((f) => f.kind === "sphere"));
+  const gasCount = sac ? 90 : 0;
+  const gas = sac
+    ? keep(new T.InstancedMesh(new T.SphereGeometry(0.018, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), gasCount))
+    : undefined;
+  const gasSeeds = Array.from({ length: gasCount }, (_, n) => ({
+    oxygen: n % 2 === 0,
+    s: sac ? P.spans[sac.id][0] + rand() * (P.spans[sac.id][1] - P.spans[sac.id][0]) : 0,
+    theta: rand() * Math.PI * 2,
+    phase: rand(),
+  }));
+  if (gas)
+    gasSeeds.forEach((g, n) => gas.setColorAt(n, new T.Color(g.oxygen ? "#59b8ff" : "#c08cff")));
   const jets = keep(
     new T.InstancedMesh(
       droplet,
@@ -326,8 +413,12 @@ vec4 tri(sampler2D t) {
     yaw = 0,
     pitch = 0,
     playing = false,
-    breathing = route.mode === "air",
+    breathing = pump === "breath",
     voidingOn = false,
+    working = pump === "beat" || pump === "steady",
+    slow = true,
+    beatTime = 0.48,
+    flowTime = 0,
     names = true,
     time = 0,
     last = performance.now(),
@@ -406,9 +497,20 @@ vec4 tri(sampler2D t) {
     }
     state.breath = breathing ? breathAt(time) : 0.55;
     state.voiding += ((voidingOn ? 1 : 0) - state.voiding) * Math.min(1, dt * 2.2);
+    if (pump === "beat" && working) beatTime += dt * (slow ? 0.3 : 1);
+    state.beat = (beatTime / 0.8) % 1;
+    if (pump === "steady" && working) flowTime += dt;
+    state.time = flowTime;
     for (const c of chunks) {
       if (!c.dynamic) continue;
-      const k = c.dynamic === "breath" ? state.breath.toFixed(3) : state.voiding.toFixed(2);
+      const k =
+        c.dynamic === "breath"
+          ? state.breath.toFixed(3)
+          : c.dynamic === "beat"
+            ? (state.beat ?? 0).toFixed(3)
+            : c.dynamic === "wave"
+              ? String(Math.round(flowTime * 30))
+              : state.voiding.toFixed(2);
       if (c.built === k) continue;
       const near = s > P.rings[c.from].s - 6 && s < P.rings[c.to].s + 3;
       if (!near && c.built) continue;
@@ -422,23 +524,85 @@ vec4 tri(sampler2D t) {
       q = new T.Quaternion();
     const airflow = breathing ? airflowAt(time) : 0;
     const urine = state.voiding;
+    // Velocidade do fluxo em cm/s (o sinal diz o sentido) e se as partículas aparecem.
+    const speed =
+      pump === "breath"
+        ? airflow * 5
+        : pump === "voiding"
+          ? -urine * 6.5
+          : pump === "beat"
+            ? working
+              ? bloodPush(state.beat ?? 0) * (slow ? 1.2 : 4)
+              : 0
+            : pump === "meal"
+              ? 0.5 + 1.6 * urine
+              : working
+                ? wave
+                  ? wave.speed
+                  : 0.6
+                : 0;
+    const showFlow = pump === "breath" ? breathing : pump === "voiding" ? urine > 0.15 : true;
+    const lo = Math.max(0, s - 1.5),
+      hi = Math.min(P.length, s + 7);
     let shown = 0;
     for (const mote of motes) {
-      const v = route.mode === "air" ? airflow * 5 : -urine * 6.5;
-      mote.s += v * mote.speed * dt;
-      const lo = Math.max(0, s - 1.5),
-        hi = Math.min(P.length, s + 7);
+      let next = mote.s + speed * (wave ? 1 : mote.speed) * dt;
+      // Uma valva fechada ou o esfíncter em jejum seguram o que chega até eles.
+      for (const gate of gates)
+        if (mote.s < gate.s && next >= gate.s - 0.12 && gate.open() < 0.35) next = Math.min(next, Math.max(mote.s, gate.s - 0.12 - mote.f * 0.4));
+      mote.s = next;
       if (mote.s < lo) mote.s = hi - rand() * 0.5;
-      if (mote.s > hi) mote.s = lo + rand() * 0.5;
-      const visible = (route.mode === "air" ? breathing : urine > 0.15) && Math.abs(mote.s - s) > 0.7;
+      if (mote.s > hi) {
+        mote.s = lo + rand() * 0.5;
+        // No ureter, a urina viaja em bolos entre duas ondas de contração.
+        if (wave) {
+          const phase = (((mote.s - flowTime * wave.speed) % wave.spacing) + wave.spacing) % wave.spacing;
+          mote.s += mote.bolus * wave.spacing - phase;
+          if (mote.s < lo) mote.s += wave.spacing;
+        }
+      }
+      const visible = showFlow && Math.abs(mote.s - s) > 0.7 && mote.s <= hi;
       const { i, a } = ringAt(mote.s);
       const rho = wallRadius(P, i, mote.theta, state);
       pointOn(a, mote.theta, rho * mote.f, point);
       scale.setScalar(visible ? 1 : 0);
-      m.compose(point, q, scale);
+      m.compose(point, route.mode === "blood" ? mote.spin : q, scale);
       flow.setMatrixAt(shown++, m);
     }
     flow.instanceMatrix.needsUpdate = true;
+
+    if (tendons) {
+      const from = new T.Vector3(),
+        to = new T.Vector3(),
+        y = new T.Vector3(0, 1, 0);
+      chords.forEach((c, n) => {
+        const vr = P.rings[c.valveRing],
+          tr = P.rings[c.tipRing];
+        pointOn(vr, c.theta, wallRadius(P, c.valveRing, c.theta, state) * 0.96, from);
+        pointOn(tr, c.tipTheta, wallRadius(P, c.tipRing, c.tipTheta, state) * 0.97, to);
+        const d = to.sub(from);
+        q.setFromUnitVectors(y, d.clone().normalize());
+        m.compose(from, q, scale.set(1, d.length(), 1));
+        tendons.setMatrixAt(n, m);
+      });
+      tendons.instanceMatrix.needsUpdate = true;
+      scale.set(1, 1, 1);
+    }
+
+    if (gas && sac) {
+      gasSeeds.forEach((g, n) => {
+        const life = (time * 0.35 + g.phase) % 1;
+        const near = Math.abs(g.s - s) < 4;
+        const i = Math.round(g.s / P.step);
+        const rho = wallRadius(P, i, g.theta, state);
+        const f = g.oxygen ? 0.25 + 0.75 * life : 1 - 0.75 * life;
+        pointOn(P.rings[i], g.theta, rho * f, point);
+        m.compose(point, q, scale.setScalar(near ? Math.sin(Math.PI * life) : 0));
+        gas.setMatrixAt(n, m);
+      });
+      gas.instanceMatrix.needsUpdate = true;
+      scale.setScalar(1);
+    }
 
     // Jatos de urina pelos óstios ureterais, alternando os lados.
     const inBladder = route.mode === "urine" && s > P.sAt("bexiga", 0.02);
@@ -465,7 +629,8 @@ vec4 tri(sampler2D t) {
 
     const room = ahead[ringAt(s).i];
     glow += (Math.min(1, Math.max(0, (room - 0.7) / 2)) - glow) * Math.min(1, dt * 3);
-    fill.intensity = 3 * glow;
+    // No coração as câmaras são grandes, mas a valva fechada fica perto da lâmpada: luz de apoio mais fraca.
+    fill.intensity = (route.mode === "blood" ? 1.8 : 3) * glow;
     (scene.fog as T.FogExp2).density = 0.07 * (1 - 0.8 * glow);
     place();
     renderer.render(scene, camera);
@@ -495,7 +660,7 @@ vec4 tri(sampler2D t) {
           labels.push({ name: mark.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
         }
       }
-      report({ s, length: P.length, stop: P.stop, breath: state.breath, labels });
+      report({ s, length: P.length, stop: P.stop, breath: state.breath, beat: state.beat ?? 0, labels });
     }
   }
   frame = requestAnimationFrame(tick);
@@ -548,11 +713,15 @@ vec4 tri(sampler2D t) {
       playing = on;
       if (on && target >= P.stop - 0.05) target = s = 0.05;
     },
-    breathe(on: boolean) {
-      breathing = on;
+    /** Liga ou desliga a função do trajeto: respiração, micção, batimento, refeição ou fluxo. */
+    work(on: boolean) {
+      if (pump === "breath") breathing = on;
+      else if (pump === "voiding" || pump === "meal") voidingOn = on;
+      else working = on;
     },
-    void(on: boolean) {
-      voidingOn = on;
+    /** Câmera lenta do batimento. */
+    slow(on: boolean) {
+      slow = on;
     },
     names(on: boolean) {
       names = on;

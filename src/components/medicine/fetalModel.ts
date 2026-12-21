@@ -24,9 +24,67 @@ export function material(color: string, opacity = 1) {
     depthWrite: opacity === 1,
   });
 }
+/** Quanto de lanugo e de verniz caseoso a pele mostra em cada semana (0 a 1). */
+export function skinCover(week: number) {
+  const ramp = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+  // OpenStax 28.3: o lanugo surge entre as semanas 17 e 20 e é perdido depois; o verniz caseoso protege
+  // e hidrata a pele a partir do mesmo período; a gordura subcutânea se acumula da semana 31 ao parto.
+  return {
+    lanugo: ramp(week, 16.5, 20) * (1 - 0.75 * ramp(week, 32, 40)),
+    vernix: 0.7 * ramp(week, 19, 24),
+    fat: ramp(week, 31, 40),
+  };
+}
+/**
+ * Pele do feto: brilho úmido do líquido amniótico, lanugo como um véu claro nas bordas (sheen) e
+ * placas esbranquiçadas de verniz caseoso desenhadas no próprio sombreador.
+ */
+export function skinMaterial(week: number) {
+  const { lanugo, vernix, fat } = skinCover(week);
+  const color = new T.Color(week < 10 ? "#d67e69" : "#e9a08b").lerp(new T.Color("#efb29b"), fat * 0.6);
+  const skin = new T.MeshPhysicalMaterial({
+    color,
+    roughness: 0.58 - 0.12 * fat,
+    clearcoat: week < 10 ? 0.15 : 0.32,
+    clearcoatRoughness: 0.42,
+    sheen: 0.9 * lanugo,
+    sheenRoughness: 0.55,
+    sheenColor: new T.Color("#ffe8da"),
+  });
+  const amount = { value: vernix };
+  skin.userData.vernix = amount;
+  skin.onBeforeCompile = (shader) => {
+    shader.uniforms.vernixAmount = amount;
+    shader.vertexShader =
+      "varying vec3 vSkin;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkin = position;");
+    shader.fragmentShader =
+      `uniform float vernixAmount;
+varying vec3 vSkin;
+float skinHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float skinNoise(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(skinHash(i), skinHash(i + vec3(1,0,0)), f.x), mix(skinHash(i + vec3(0,1,0)), skinHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(skinHash(i + vec3(0,0,1)), skinHash(i + vec3(1,0,1)), f.x), mix(skinHash(i + vec3(0,1,1)), skinHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+` +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+  float skinN = 0.7 * skinNoise(vSkin * 7.0) + 0.3 * skinNoise(vSkin * 19.0);
+  float vernixPatch = vernixAmount * smoothstep(0.6, 0.78, skinN);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.9, 0.83), vernixPatch);
+  diffuseColor.rgb *= 0.97 + 0.05 * skinNoise(vSkin * 45.0);`,
+        )
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.92, vernixPatch);")
+        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n  material.clearcoat *= 1.0 - vernixPatch;");
+  };
+  skin.customProgramCacheKey = () => "flora-fetal-skin";
+  return skin;
+}
 export function fetalModel(week: number) {
   const model = new T.Group();
-  const flesh = material(week < 10 ? "#d67e69" : "#e9a08b"),
+  const flesh = skinMaterial(week),
     crease = material("#854532"),
     lip = material("#bd6b5a");
   if (week < 5) {
@@ -134,7 +192,10 @@ export function fetalModel(week: number) {
     volume([dx + 0.7 * h, dy - 0.922 * h, 0], [0.056, 0.042, 0.074], 0.028);
     const flex = { value: 0 };
     model.userData.flex = flex;
-    flesh.onBeforeCompile = (shader) => {
+    const skin = flesh.onBeforeCompile.bind(flesh);
+    flesh.customProgramCacheKey = () => "flora-fetal-skin-flex";
+    flesh.onBeforeCompile = (shader, renderer) => {
+      skin(shader, renderer);
       shader.uniforms.flexClock = flex;
       shader.vertexShader =
         "uniform float flexClock;\n" +

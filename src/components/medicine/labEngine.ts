@@ -397,6 +397,9 @@ export function labEngine(
       sewing.draw(slots());
     }
     for (const volume of volumes.values()) volume?.update();
+    // Peças com animação própria (pupila, cristalino, raios de luz) pedem novos quadros enquanto se movem.
+    for (const p of items)
+      if (p.mesh.visible && (p.mesh.userData.tick as ((dt: number, t: number) => boolean) | undefined)?.(dt, now / 1000)) animating = true;
     if (outline?.morphTargetInfluences) outline.morphTargetInfluences[0] = state.breath;
     renderer.render(scene, camera);
     markLabels();
@@ -476,13 +479,15 @@ export function labEngine(
         material.stencilZPass = ReplaceStencilOp;
       }
       const context = !!opt.guided && opt.selected !== null && id !== opt.selected;
-      const translucent = context || (flow && !inside);
+      // Partes transparentes do próprio modelo (córnea, cristalino, humores) guardam a opacidade em userData.glass.
+      const glass = mesh.userData.glass as number | undefined;
+      const translucent = context || (flow && !inside) || glass !== undefined;
       if (material.transparent !== translucent) {
         material.transparent = translucent;
         material.depthWrite = !translucent;
         material.needsUpdate = true;
       }
-      material.opacity = context ? 0.14 : translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1;
+      material.opacity = context ? 0.14 : glass ?? (translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1);
       material.emissive.set(id === opt.selected && !opt.solo ? 0x5b311a : 0x000000);
       mesh.position
         .copy(p.center)
@@ -907,6 +912,8 @@ export function labEngine(
     );
     if (stacked)
       hits.sort((a, b) => Number(a.object.userData.partId >= 2) - Number(b.object.userData.partId >= 2));
+    // Um clique atravessa as partes transparentes e escolhe o que está atrás delas.
+    hits.sort((a, b) => Number(a.object.userData.glass !== undefined) - Number(b.object.userData.glass !== undefined));
     return hits.find((h) => {
       const { mesh, windows } = items[h.object.userData.partId];
       if (
@@ -1044,6 +1051,8 @@ export function labEngine(
   return {
     update,
     toggleVessel,
+    /** Pede um novo quadro, por exemplo depois de um botão mudar o estado de um modelo animado. */
+    wake: () => draw(),
 
     breathing(rate: number) {
       breathing = rate;

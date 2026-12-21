@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { OrganKey } from "./zoomPath";
+import { bodyRoutes } from "./lumenRoutesBody";
 
 /**
  * Trajetos do "Por dentro": endoscopia virtual por estruturas tubulares.
@@ -7,10 +8,25 @@ import type { OrganKey } from "./zoomPath";
  * Unidades em centímetros. Eixos: x = esquerda do paciente, y = superior, z = anterior.
  */
 export type Dir = "posterior" | "anterior" | "inferior" | "superior" | "right" | "left";
-export type RouteId = "via-aerea" | "bronquio-direito" | "bronquio-esquerdo" | "uretra-masculina" | "uretra-feminina";
-export type FlowState = { breath: number; voiding: number };
-type Vec = [number, number, number];
-type Combo = Partial<Record<Dir, number>>;
+export type RouteId =
+  | "via-aerea"
+  | "bronquio-direito"
+  | "bronquio-esquerdo"
+  | "alveolos"
+  | "uretra-masculina"
+  | "uretra-feminina"
+  | "ureter"
+  | "coracao-direito"
+  | "coracao-esquerdo"
+  | "vias-biliares"
+  | "ventriculos";
+/**
+ * Estado da função. `voiding` relaxa os esfíncteres (micção ou refeição), `beat` é a fase do ciclo
+ * cardíaco (0 a 1) e `time` move as ondas de peristaltismo.
+ */
+export type FlowState = { breath: number; voiding: number; beat?: number; time?: number };
+export type Vec = [number, number, number];
+export type Combo = Partial<Record<Dir, number>>;
 
 export type Feature =
   | { kind: "rings"; count: number; height: number }
@@ -20,7 +36,21 @@ export type Feature =
   | { kind: "ventricle"; at: number; width: number }
   | { kind: "glottis"; at: number; width: number }
   | { kind: "sphincter"; at: number; width: number; closed: number }
-  | { kind: "mound"; at: number; width: number; toward: Combo; height: number; spread: number }
+  | { kind: "mound"; at: number; width: number; toward: Combo; height: number; spread: number; color?: string; frill?: number }
+  | { kind: "chamber"; radius: number; squeeze?: "atrial" | "ventricular" }
+  | {
+      kind: "valve";
+      at: number;
+      width: number;
+      cusps: 2 | 3;
+      type: "av" | "semilunar";
+      toward?: Combo;
+      papillary?: Combo[];
+    }
+  | { kind: "ridges"; count: number; depth: number; toward?: Combo; spread?: number }
+  | { kind: "peristalsis"; speed: number; spacing: number; depth: number; width: number }
+  | { kind: "plicae"; count: number; height: number }
+  | { kind: "alveoli"; around: number; spacing: number; depth: number }
   | { kind: "split"; axis: Dir; child: number }
   | { kind: "sphere" }
   | { kind: "rugae"; depth: number }
@@ -37,7 +67,11 @@ export type LumenRoute = {
   title: string;
   short: string;
   organ: OrganKey;
-  mode: "air" | "urine";
+  mode: "air" | "urine" | "blood" | "bile" | "csf";
+  /** O que o botão de função liga. Sem valor: respiração no ar, micção na urina. */
+  pump?: "breath" | "voiding" | "beat" | "meal" | "steady";
+  /** Trajeto fora de escala, ampliado para caber na vista. */
+  magnified?: boolean;
   view: "sagittal" | "frontal";
   regions: Region[];
   knots: Knot[];
@@ -242,7 +276,7 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
       { name: "Brônquio intermédio", toward: "left", angle: 0.25, length: 2.4 },
     ],
     next: [{ route: "bronquio-esquerdo", label: "Comparar com o brônquio esquerdo" }],
-    exits: [{ label: "Até os alvéolos", href: "/medicina/anatomia/3d?lab=alveolus&orgao=lungs" }],
+    exits: [{ label: "Até os alvéolos", href: "/medicina/anatomia/3d?lumen=alveolos" }],
   },
   "bronquio-esquerdo": {
     id: "bronquio-esquerdo",
@@ -288,7 +322,7 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
       { name: "Brônquio lobar inferior", toward: "inferior", angle: 0.45, length: 2.4 },
     ],
     next: [{ route: "bronquio-direito", label: "Comparar com o brônquio direito" }],
-    exits: [{ label: "Até os alvéolos", href: "/medicina/anatomia/3d?lab=alveolus&orgao=lungs" }],
+    exits: [{ label: "Até os alvéolos", href: "/medicina/anatomia/3d?lumen=alveolos" }],
   },
   "uretra-masculina": {
     id: "uretra-masculina",
@@ -416,7 +450,10 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
       { name: "Músculo detrusor", at: ["bexiga", 0.55], toward: { anterior: 1 } },
     ],
     stop: ["bexiga", 0.42],
-    exits: [{ label: "Subir pelo ureter até o néfron", href: "/medicina/anatomia/3d?lab=nephron&orgao=kidneys" }],
+    exits: [
+      { label: "Descer pelo ureter desde o rim", href: "/medicina/anatomia/3d?lumen=ureter" },
+      { label: "Ver o néfron", href: "/medicina/anatomia/3d?lab=nephron&orgao=kidneys" },
+    ],
     next: [{ route: "uretra-feminina", label: "Comparar com a uretra feminina" }],
   },
   "uretra-feminina": {
@@ -509,11 +546,35 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
       { name: "Músculo detrusor", at: ["bexiga", 0.55], toward: { anterior: 1 } },
     ],
     stop: ["bexiga", 0.42],
-    exits: [{ label: "Subir pelo ureter até o néfron", href: "/medicina/anatomia/3d?lab=nephron&orgao=kidneys" }],
+    exits: [
+      { label: "Descer pelo ureter desde o rim", href: "/medicina/anatomia/3d?lumen=ureter" },
+      { label: "Ver o néfron", href: "/medicina/anatomia/3d?lab=nephron&orgao=kidneys" },
+    ],
     next: [{ route: "uretra-masculina", label: "Comparar com a uretra masculina" }],
   },
+  ...bodyRoutes,
 };
 export const routeIds = Object.keys(lumenRoutes) as RouteId[];
+export const pumpOf = (route: LumenRoute) => route.pump ?? (route.mode === "air" ? "breath" : "voiding");
+
+/** Ciclo cardíaco a 75 batimentos por minuto: sístole atrial de cerca de 100 ms e ventricular de cerca de 270 ms. */
+export const cardiac = { period: 0.8, atrial: [0, 0.125], ventricular: [0.125, 0.4625] } as const;
+/** Quanto a câmara está contraída (0 a 1) na fase do ciclo. */
+export function contraction(beat: number, chamber: "atrial" | "ventricular") {
+  const [a, b] = cardiac[chamber];
+  if (beat < a || beat > b) return 0;
+  return Math.sin((Math.PI * (beat - a)) / (b - a)) ** 0.8;
+}
+/** Abertura da valva (0 a 1): as atrioventriculares abrem na diástole; as semilunares, na ejeção ventricular. */
+export function valveOpen(beat: number, type: "av" | "semilunar") {
+  const [a, b] = cardiac.ventricular;
+  const edge = 0.025;
+  // Entre o fechamento de uma e a abertura da outra há fases em que as quatro ficam fechadas.
+  if (type === "av") return beat < (a + b) / 2 ? 1 - smooth((beat - a) / edge) : smooth((beat - b - 0.04) / edge);
+  return smooth((beat - a - 0.06) / edge) * (1 - smooth((beat - b + edge) / edge));
+}
+/** Velocidade relativa do sangue: picos na ejeção, fluxo menor na diástole. */
+export const bloodPush = (beat: number) => 0.35 + 1.6 * valveOpen(beat, "semilunar") + 0.5 * contraction(beat, "atrial");
 export const isRouteId = (value: string | null | undefined): value is RouteId => !!value && value in lumenRoutes;
 
 /** Endereço do percurso por dentro, opcionalmente começando num trecho. */
@@ -526,6 +587,30 @@ export const lumenHref = (route: RouteId, trecho?: string) =>
  */
 export function lumenForPart(name: string): { route: RouteId; trecho?: string } | undefined {
   const n = name.toLowerCase();
+  // Câmaras, valvas e grandes vasos do coração vêm antes do filtro de vasos.
+  if (/superior vena cava|inferior vena cava|veia cava|right atrium|átrio direito|tricuspid|tricúspide|right ventricle|ventrículo direito|pulmonary valve|valva pulmonar|pulmonary trunk|tronco pulmonar/.test(n))
+    return {
+      route: "coracao-direito",
+      trecho: /atri|átrio|cava/.test(n) ? "atrio-direito" : /tricusp|tricúsp/.test(n) ? "tricuspide" : /ventric/.test(n) ? "ventriculo-direito" : /valv/.test(n) ? "valva-pulmonar" : "tronco-pulmonar",
+    };
+  if (/pulmonary vein|veia pulmonar|left atrium|átrio esquerdo|mitral|left ventricle|ventrículo esquerdo|aortic valve|valva aórtica|ascending aorta|aorta ascendente|arch of aorta|aortic arch|arco da aorta/.test(n))
+    return {
+      route: "coracao-esquerdo",
+      trecho: /atri|átrio/.test(n) ? "atrio-esquerdo" : /mitral/.test(n) ? "mitral" : /ventric/.test(n) ? "ventriculo-esquerdo" : /valv/.test(n) ? "valva-aortica" : /arch|arco/.test(n) ? "arco" : /aort/.test(n) ? "aorta-ascendente" : undefined,
+    };
+  if (/^heart\b|^coração\b/.test(n)) return { route: "coracao-direito" };
+  if (/lateral ventricle|ventrículo lateral|third ventricle|terceiro ventrículo|fourth ventricle|quarto ventrículo|cerebral aqueduct|aqueduto|choroid plexus|plexo corioide|interventricular foramen|forame interventricular/.test(n))
+    return {
+      route: "ventriculos",
+      trecho: /third|terceiro/.test(n) ? "terceiro" : /fourth|quarto/.test(n) ? "quarto" : /aqued/.test(n) ? "aqueduto" : /foram/.test(n) ? "forame" : undefined,
+    };
+  if (/bile duct|colédoco|coledoco|hepatic duct|ducto hepático|cystic duct|ducto cístico|gallbladder|vesícula biliar|hepatopancreatic|ampola/.test(n))
+    return {
+      route: "vias-biliares",
+      trecho: /cystic|cístico|gallbladder|vesícula/.test(n) ? "cistico" : /common bile|colédoco|coledoco/.test(n) ? "coledoco" : /ampull|ampola|hepatopancreatic/.test(n) ? "ampola" : undefined,
+    };
+  if (/\bureter|renal pelvis|pelve renal/.test(n)) return { route: "ureter", trecho: /pelvi|pelve/.test(n) ? "pelve" : undefined };
+  if (/bronchiole|bronquíolo|bronquiolo|alveol/.test(n)) return { route: "alveolos" };
   if (/muscle|músculo|artery|artéria|arteria|vein|veia|nerve|nervo|bone|osso|ligament|ligamento|lymph|linf/.test(n)) return;
   if (/bronch|brônq|bronq/.test(n)) {
     if (/right|direit/.test(n)) return { route: "bronquio-direito" };
@@ -556,6 +641,24 @@ export const vectorOf = (combo: Combo) => {
   return v.normalize();
 };
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const hash = (a: number, b = 0) => {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+/**
+ * Alvéolos como taças rasas separadas por septos finos. Cada fileira é deslocada e cada taça tem
+ * profundidade e tamanho próprios, para não formar uma grade regular. Devolve 0 no septo e até 1 no fundo.
+ */
+function alveolusCup(s: number, theta: number, around: number, spacing: number) {
+  const row = Math.floor(s / spacing);
+  const v = s / spacing - row;
+  const turn = ((theta / (2 * Math.PI)) * around + hash(row) * around) % around;
+  const col = Math.floor(turn);
+  const w = turn - col;
+  const size = 0.78 + 0.22 * hash(row, col);
+  const d = ((v - 0.5) / (0.5 * size)) ** 2 + ((w - 0.5) / (0.5 * size)) ** 2;
+  return d >= 1 ? 0 : Math.sqrt(1 - d) * (0.65 + 0.35 * hash(col, row));
+}
 const wrap = (x: number) => x - Math.PI * 2 * Math.floor((x + Math.PI) / (Math.PI * 2));
 const bump = (u: number, at: number, width: number) => Math.exp(-(((u - at) / width) ** 2));
 
@@ -724,7 +827,37 @@ export function wallRadius(P: PreparedRoute, i: number, theta: number, state: Fl
       rho *= 1 - f.closed * bump(u, f.at, f.width) * (1 - voiding);
     } else if (f.kind === "mound") {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
-      rho -= f.height * bump(u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2));
+      // Franjas (plexo corioide) dão textura de cacho ao relevo.
+      const ruffle = f.frill ? 0.55 + 0.45 * Math.sin(f.frill * d) * Math.cos(f.frill * 2.3 * u) : 1;
+      rho -= f.height * bump(u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)) * ruffle;
+    } else if (f.kind === "chamber") {
+      const squeeze = f.squeeze ? contraction(state.beat ?? 0.6, f.squeeze) : 0;
+      const swell = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) ** 0.6;
+      const R = f.radius * (1 - 0.2 * squeeze);
+      rho += (Math.max(rho, R) - rho) * swell;
+    } else if (f.kind === "valve") {
+      const g = bump(u, f.at, f.width);
+      const open = valveOpen(state.beat ?? 0.6, f.type);
+      const d = theta - angleOf(ring, vectorOf(f.toward ?? { anterior: 1 }));
+      // Fechada, a valva vira uma cúpula com as linhas de contato entre os folhetos.
+      const lobes = 0.035 + 0.07 * Math.abs(Math.cos((f.cusps * d) / 2));
+      rho += (rho * (0.88 * open + (1 - open) * lobes) - rho) * g;
+    } else if (f.kind === "ridges") {
+      const reach = f.toward ? Math.exp(-((wrap(theta - angleOf(ring, vectorOf(f.toward))) / (f.spread ?? 1.2)) ** 2)) : 1;
+      const edge = smooth(u / 0.12) * smooth((1 - u) / 0.12);
+      rho -= f.depth * Math.max(0, Math.sin(f.count * theta + 2.2 * Math.sin(1.7 * ring.s))) ** 3 * reach * edge * Math.min(1, rho / 0.6);
+    } else if (f.kind === "peristalsis") {
+      const ahead = (((ring.s - (state.time ?? 0) * f.speed) % f.spacing) + f.spacing) % f.spacing;
+      const near = Math.min(ahead, f.spacing - ahead);
+      rho *= 1 - f.depth * Math.exp(-((near / f.width) ** 2)) * smooth(u / 0.05) * smooth((1 - u) / 0.05);
+    } else if (f.kind === "plicae") {
+      const [s0, s1] = P.spans[region.id];
+      const phase = (((ring.s - s0) / ((s1 - s0) / f.count) + 0.08 * Math.sin(2 * theta)) % 1 + 1) % 1;
+      const ridge = (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 10 * (0.55 + 0.45 * Math.sin(1.5 * theta + ring.s));
+      rho -= f.height * r * ridge * smooth(u / 0.1);
+    } else if (f.kind === "alveoli") {
+      const pit = alveolusCup(ring.s, theta, f.around, f.spacing);
+      rho += f.depth * Math.min(1, rho / 0.5) * pit * smooth(u / 0.12) * (1 - smooth((u - 0.85) / 0.12));
     } else if (f.kind === "split") {
       const along = smooth(u) ** 1.1;
       const child = r + (f.child - r) * u;
@@ -764,6 +897,14 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
       out.lerp(new T.Color("#f1dcd2"), 0.55 * ridge);
     } else if (f.kind === "glottis") {
       out.lerp(new T.Color("#f4ece4"), 0.85 * bump(ring.u, f.at, f.width * 0.8));
+    } else if (f.kind === "mound" && f.color) {
+      const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
+      out.lerp(new T.Color(f.color), 0.85 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
+    } else if (f.kind === "valve") {
+      out.lerp(new T.Color("#d29a8b"), 0.6 * bump(ring.u, f.at, f.width * 0.9));
+    } else if (f.kind === "alveoli") {
+      const pit = alveolusCup(ring.s, theta, f.around, f.spacing);
+      out.lerp(new T.Color("#b8484c"), 0.4 * pit * smooth(ring.u / 0.12));
     } else if (f.kind === "mound" && f.height > 0) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color("#efc7bb"), 0.5 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));

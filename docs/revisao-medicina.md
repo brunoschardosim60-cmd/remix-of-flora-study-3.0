@@ -32,33 +32,86 @@ A régua de zoom usa essas unidades no nível de tecido ou de célula do órgão
 
 ### Por dentro
 
-`?lumen=` abre uma endoscopia virtual. Há cinco trajetos:
+`?lumen=` abre uma endoscopia virtual. Há onze trajetos:
 
-| Trajeto | Do início ao fim |
-| --- | --- |
-| Via aérea | Do vestíbulo nasal, com pelos, até a carina, passando por conchas, nasofaringe, epiglote, pregas vocais e 18 anéis traqueais |
-| Brônquio direito e brônquio esquerdo | Até a divisão lobar |
-| Uretra masculina | Do óstio externo à bexiga, passando pelo esfíncter externo, o colículo seminal e o trígono, com os óstios ureterais |
-| Uretra feminina | Até a bexiga |
+| Trajeto | Do início ao fim | Função ligada |
+| --- | --- | --- |
+| Via aérea | Do vestíbulo nasal, com pelos, até a carina, passando por conchas, nasofaringe, epiglote, pregas vocais e 18 anéis traqueais | Respiração |
+| Brônquio direito e brônquio esquerdo | Até a divisão lobar | Respiração |
+| Até os alvéolos | Do brônquio segmentar ao saco alveolar, ampliado e marcado "fora de escala" | Respiração e troca de O₂ e CO₂ |
+| Coração direito | Veia cava superior, átrio direito, valva tricúspide, ventrículo direito, valva pulmonar e tronco pulmonar | Batimento |
+| Coração esquerdo | Veia pulmonar, átrio esquerdo, valva mitral, ventrículo esquerdo, valva aórtica e arco da aorta com os três ramos | Batimento |
+| Ventrículos do encéfalo | Ventrículo lateral, forame interventricular, terceiro ventrículo, aqueduto, quarto ventrículo e espaço subaracnóideo | Fluxo do líquor |
+| Ureter | Da pelve renal à bexiga, com o trajeto oblíquo na parede da bexiga | Peristaltismo |
+| Vias biliares | Ductos hepáticos, ducto cístico, colédoco, ampola hepatopancreática e duodeno | Refeição ou jejum |
+| Uretra masculina | Do óstio externo à bexiga, passando pelo esfíncter externo, o colículo seminal e o trígono, com os óstios ureterais | Micção |
+| Uretra feminina | Até a bexiga | Micção |
 
-`&trecho=` começa num segmento, por exemplo `traqueia` ou `bexiga`.
+`&trecho=` começa num segmento, por exemplo `traqueia`, `tricuspide` ou `aqueduto`.
 
 Ao percorrer o trajeto:
 
 - **Respirar** abre e fecha a glote a 15 ciclos por minuto e move o ar.
-- **Micção** relaxa os esfíncteres e faz a urina descer.
-- Os ureteres lançam jatos em ondas.
+- **Micção** relaxa os esfíncteres e faz a urina descer. Os ureteres lançam jatos em ondas.
+- **Batendo** segue o ciclo de OpenStax 19.3 a 75 batimentos por minuto, com sístole atrial de cerca de 100 ms e ventricular de cerca de 270 ms. As câmaras contraem e as valvas abrem e fecham. As hemácias param diante de uma valva fechada. As cordas tendíneas ligam os folhetos aos músculos papilares. **Lento** mostra o ciclo a 0,3 da velocidade real.
+- **Peristaltismo** faz ondas de contração descerem o ureter. A urina viaja em bolos entre elas.
+- **Jejum** fecha o esfíncter da ampola e a bile se acumula; **Refeição** o relaxa.
 - Os nomes só aparecem quando o ponto está visível para a câmera.
 
-A geometria e as medidas ficam em `lumenRoutes.ts` e são testadas: a uretra masculina tem cerca de 20 cm e a feminina cerca de 4 cm. A traqueia tem cerca de 11 cm, com 16 a 20 anéis. O brônquio direito é mais curto, mais largo e mais vertical que o esquerdo. O renderizador fica em `lumenScene.ts`.
+A geometria e as medidas ficam em `lumenRoutes.ts` e `lumenRoutesBody.ts` e são testadas:
+
+- A uretra masculina tem cerca de 20 cm, a feminina cerca de 4 cm e o ureter entre 26 e 32 cm.
+- A traqueia tem cerca de 11 cm, com 16 a 20 anéis. O brônquio direito é mais curto, mais largo e mais vertical que o esquerdo.
+- A tricúspide fecha em três linhas de contato e a mitral em duas. As valvas atrioventriculares e as semilunares nunca ficam abertas ao mesmo tempo.
+- O aqueduto é o trecho mais estreito do caminho do líquor.
+
+O renderizador fica em `lumenScene.ts`.
 
 As entradas para o Por dentro são:
 
 - O painel Órgãos do atlas.
-- O botão **Ver por dentro**, que aparece ao selecionar traqueia, laringe, faringe, cavidade nasal, brônquios, uretra ou bexiga.
-- O Flora Lab, a partir de pulmão, alvéolos, rins e néfron.
+- O botão **Ver por dentro**, que aparece ao selecionar via aérea, bronquíolos, câmaras e valvas do coração, veias cavas, aorta, tronco pulmonar, ventrículos do encéfalo, ductos biliares, vesícula, ureter, uretra ou bexiga.
+- O Flora Lab, a partir de coração, cardiomiócito, pulmão, alvéolo, encéfalo, neurônio, fígado, lóbulo, rins e néfron.
 
-Os textos citam o OpenStax Anatomy and Physiology 2e e os capítulos do StatPearls sobre brônquios e cistoscopia.
+Os textos citam o OpenStax Anatomy and Physiology 2e (13.3, 19.1, 19.3, 20.5, 22.1, 23.6 e 25.2) e os capítulos do StatPearls sobre brônquios e cistoscopia.
+
+### Olho em corte
+
+`?lab=eye` abre um olho direito procedural, visto pelo lado e já cortado ao meio. Ele tem 20 estruturas:
+
+- As três túnicas: esclera e córnea, coroide, corpo ciliar e íris, e retina com fóvea, disco óptico e vasos.
+- O cristalino com as fibras da zônula, os humores aquoso e vítreo e o nervo óptico.
+- Os seis músculos extraoculares.
+
+**Olhar de perto** engrossa o cristalino. Enquanto ele muda, o foco cai atrás da retina; depois volta a ela. **Luz forte** fecha a pupila. Os raios do topo e da base do objeto cruzam no eixo e formam na retina uma imagem real e invertida. As fontes são OpenStax 14.1 e College Physics 2e 26.1. O modelo não usa o termo "mácula", porque as fontes conferidas não o citam.
+
+O motor do laboratório aceita duas extensões por peça:
+
+- `userData.tick(dt, t)` anima a peça e pede novos quadros.
+- `userData.glass` define uma opacidade própria. Um clique atravessa as partes transparentes.
+
+### Gestação
+
+A pele do feto usa material físico:
+
+- Brilho úmido.
+- Lanugo como um véu claro, das semanas 17 a 20, mais fraco perto do termo.
+- Placas de verniz caseoso a partir da semana 19.
+- Tom mais rosado com a gordura subcutânea, a partir da semana 31.
+
+As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
+
+### Revisão dos modelos
+
+| Modelo | Estado | Nesta camada | Próximo passo |
+| --- | --- | --- | --- |
+| Órgãos do Human Reference Atlas (coração, pulmão, encéfalo, fígado e rins) | Segmentados e com nomes | Cada um leva ao trajeto por dentro correspondente | Animar as valvas no modelo externo do coração com o mesmo ciclo do Por dentro |
+| Unidades dos órgãos | Procedurais desde a camada 2 | Alvéolo e néfron ganharam saídas para os trajetos | Mostrar a troca de gases no alvéolo do laboratório |
+| Olho | Novo | Corte, foco, pupila e imagem na retina | Pálpebras, glândula lacrimal e caminho até o córtex visual |
+| Gestação | O útero ainda é feito de ovais translúcidos | Pele com lanugo, verniz e gordura | Camadas do útero (endométrio, miométrio e perimétrio) e o líquido amniótico com volume |
+| Célula, sangue, ribossomo e vírus | São os modelos mais simples: esferas e tubos | Sem mudança | Organelas com membranas duplas e cristas, e hemácias bicôncavas em fluxo |
+| Corpo, regiões e moléculas | Vêm de BodyParts3D, Z-Anatomy e PDB | Sem mudança | Ampliar os testes de contato para mais regiões |
+| Trajetos por dentro | Onze trajetos | Coração, encéfalo, ureter, vias biliares e alvéolos | Rim por dentro (cálices e papilas) e intestino delgado com vilosidades |
 
 ## Prioridades por área
 

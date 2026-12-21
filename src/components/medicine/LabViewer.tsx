@@ -57,6 +57,7 @@ import { labEngine, disposeModel, type Settings } from "./labEngine";
 import { ZoomLadder } from "./ZoomLadder";
 import { slideHref, zoomContextForLab, zoomOrgans } from "./zoomPath";
 import { lumenHref } from "./lumenRoutes";
+import { eyeControl } from "./eyeModel";
 import "./lab.css";
 
 function defaults(s: Specimen): Settings {
@@ -64,7 +65,8 @@ function defaults(s: Specimen): Settings {
     selected: null,
     hidden: [],
     solo: false,
-    cut: s==="blood"?33:s==="cell"||s==="virus"||isBacterium(s)?45:0,
+    // O olho abre já cortado ao meio, como nas figuras de livro.
+    cut: s==="blood"?33:s==="eye"?50:s==="cell"||s==="virus"||isBacterium(s)?45:0,
     axis: 0,
     spread: 0,
     light: 100,
@@ -131,6 +133,12 @@ export function LabViewer({
   const [atom, setAtom] = useState<Atom>();
   const [open, setOpen] = useState(false);
   const [cuts, setCuts] = useState(0);
+  const [eyeState, setEyeState] = useState({ ...eyeControl });
+  const steerEye = (next: Partial<typeof eyeControl>) => {
+    Object.assign(eyeControl, next);
+    setEyeState({ ...eyeControl });
+    engine.current?.wake();
+  };
   const [lesions, setLesions] = useState<VesselStatus[]>([]);
   const [vesselKey, selectVessel] = useState(0);
   const injury = lesions.find((l) => l.key === vesselKey) ?? lesions.at(-1);
@@ -465,8 +473,39 @@ export function LabViewer({
             </button>
           )}
           {((isMicro(s) && !["myocyte", "neuron", "alveolus"].includes(s)) || s === "heart") && <button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
+          {s === "eye" && (
+            <div className="fl-eye">
+              <button className="fg-start" aria-pressed={eyeState.near} onClick={() => steerEye({ near: !eyeState.near })}>
+                {eyeState.near ? "Olhar ao longe" : "Olhar de perto"}
+              </button>
+              <button className="fg-start" aria-pressed={eyeState.bright} onClick={() => steerEye({ bright: !eyeState.bright })}>
+                {eyeState.bright ? "Luz fraca" : "Luz forte"}
+              </button>
+              <small>
+                De perto, o cristalino engrossa até o foco cair na retina; na luz forte, a íris fecha a pupila. Óptica:{" "}
+                <a href="https://openstax.org/books/college-physics-2e/pages/26-1-physics-of-the-eye" target="_blank" rel="noreferrer">
+                  OpenStax · Física do olho ↗
+                </a>
+              </small>
+            </div>
+          )}
           {(s === "lung" || s === "alveolus") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("via-aerea"))}>Percorrer a via aérea por dentro</button>
+          )}
+          {(s === "lung" || s === "alveolus") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("alveolos"))}>Descer até os alvéolos</button>
+          )}
+          {(s === "heart" || s === "myocyte") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("coracao-direito"))}>Entrar no coração · átrios, valvas e ventrículos</button>
+          )}
+          {(s === "brain" || s === "neuron") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("ventriculos"))}>Percorrer os ventrículos do encéfalo</button>
+          )}
+          {(s === "liver" || s === "lobule") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("vias-biliares"))}>Seguir a bile até o duodeno</button>
+          )}
+          {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("ureter"))}>Descer pelo ureter até a bexiga</button>
           )}
           {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("uretra-masculina", "bexiga"))}>Ver a bexiga e a uretra por dentro</button>

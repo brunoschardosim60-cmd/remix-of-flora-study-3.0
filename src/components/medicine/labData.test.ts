@@ -11,7 +11,8 @@ describe("Flora Lab", () => {
     for (const key of ["constructor", "__proto__", "", null, "../"]) expect(validSpecimen(key)).toBe(false);
   });
   it("preserva as estruturas segmentadas nos seis GLBs locais", () => {
-    const counts = collections[0].items.map((s) => {
+    // O olho é procedural (sem GLB); os outros órgãos vêm do Human Reference Atlas.
+    const counts = collections[0].items.filter((s) => specimens[s][1]).map((s) => {
       const data = readFileSync("public/medicine/models/nih-hra-" + specimens[s][1] + "-v1.glb");
       const json = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12)));
       return json.nodes.filter((n: { mesh?: number }) => n.mesh !== undefined).length;

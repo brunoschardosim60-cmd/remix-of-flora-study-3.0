@@ -90,6 +90,11 @@ export const specimens = {
     "",
     "Lâminas de hepatócitos entre a veia central e as seis tríades portais. Esquema sem escala; no fígado humano os limites do lóbulo são pouco nítidos.",
   ],
+  eye: [
+    "Olho em corte",
+    "",
+    "Olho direito visto pelo lado, cortado ao meio: as três túnicas, o cristalino, os humores e os seis músculos que movem o olho. Os raios de luz e o objeto não estão em escala.",
+  ],
   nephron: [
     "Néfron",
     "",
@@ -114,7 +119,7 @@ export const specimens = {
 
 export type Specimen = keyof typeof specimens;
 export const collections: { title: string; items: Specimen[] }[] = [
-  { title: "Órgãos", items: ["heart", "lung", "brain", "liver", "left", "right"] },
+  { title: "Órgãos", items: ["heart", "lung", "brain", "eye", "liver", "left", "right"] },
   { title: "Unidades dos órgãos", items: ["myocyte", "alveolus", "lobule", "nephron", "neuron"] },
   { title: "Microscopia", items: ["cell", "blood", "ribosome", "bacillus", "coccus", "virus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
@@ -135,6 +140,7 @@ const unitSources: Partial<Record<Specimen, [string, string]>> = {
   lobule: ["OpenStax · Fígado ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-6-accessory-organs-in-digestion-the-liver-pancreas-and-gallbladder"],
   nephron: ["OpenStax · Néfron ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/25-4-microscopic-anatomy-of-the-kidney"],
   neuron: ["OpenStax · Tecido nervoso ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/12-2-nervous-tissue"],
+  eye: ["OpenStax · Os sentidos: visão ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/14-1-sensory-perception"],
 };
 export function validSpecimen(key: string | null): key is Specimen {
   return !!key && Object.prototype.hasOwnProperty.call(specimens, key);
