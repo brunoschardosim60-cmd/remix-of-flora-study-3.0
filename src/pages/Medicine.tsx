@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BodyAtlas } from "@/components/medicine/BodyAtlas";
+import { ZoomLadder } from "@/components/medicine/ZoomLadder";
+import { isOrganKey } from "@/components/medicine/zoomPath";
 import { IntegratedJourneyContextBar } from "@/components/medicine/IntegratedJourneyContextBar";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -83,8 +85,8 @@ const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> 
   { id:"cards", label:"Flashcards", Icon: Layers },
   { id:"library", label:"Biblioteca médica", Icon: BookOpen },
   { id: "home", label: "Agenda e desempenho", Icon: Activity },
-  { id: "atlas", label: "Pranchas", Icon: Search },
-  { id: "atlas3d", label: "Atlas 3D", Icon: Rotate3D },
+  { id: "atlas", label: "Órgãos e camadas", Icon: Search },
+  { id: "atlas3d", label: "Explorar 3D", Icon: Rotate3D },
   { id: "histology", label: "Histologia e Sentidos", Icon: Microscope },
   { id: "instruments", label: "Instrumentos", Icon: Wrench },
   { id: "surgery", label: "Cenários cirúrgicos", Icon: Scissors },
@@ -127,6 +129,20 @@ const SECTION_PATHS: Record<MedicineSection, string> = {
   notebook: "/notebooks",
   sources: "/medicina/fontes",
 };
+
+/**
+ * Anatomia em duas telas. Cada seção antiga continua com sua rota, mas pertence a uma das telas:
+ * Corpo reúne as pranchas, os sistemas e a gestação; Explorar reúne o 3D, o microscópio e a patologia.
+ */
+const ANATOMY_SCREENS: Array<{ id: string; label: string; sections: MedicineSection[] }> = [
+  { id: "corpo", label: "Corpo", sections: ["atlas", "systems", "development"] },
+  { id: "explorar", label: "Explorar 3D", sections: ["atlas3d", "histology", "pathology"] },
+];
+const BODY_MODES: Array<{ id: MedicineSection; label: string }> = [
+  { id: "atlas", label: "Órgãos e camadas" },
+  { id: "systems", label: "Sistemas" },
+  { id: "development", label: "Gestação e desenvolvimento" },
+];
 
 const SECTION_FROM_PATH = Object.fromEntries(Object.entries(SECTION_PATHS).map(([section, path]) => [path, section])) as Record<string, MedicineSection>;
 
@@ -228,6 +244,11 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const reviewJourney=reviewKind==="histologia"&&(reviewTarget==="eye"||reviewTarget==="oral"||reviewTarget==="cell")?reviewTarget:undefined;
   const { user } = useAuth();
   const [section, setSection] = useState<MedicineSection>(() => sectionForPath(location.pathname));
+  // Régua de zoom: o Explorar 3D abre o microscópio com a lâmina do órgão em estudo.
+  const zoomParams = new URLSearchParams(location.search);
+  const zoomTissue = zoomParams.get("amostra");
+  const zoomOrganParam = zoomParams.get("orgao");
+  const zoomOrganKey = isOrganKey(zoomOrganParam) ? zoomOrganParam : undefined;
   const [mobileNav, setMobileNav] = useState(false);
   const {resolvedTheme,setTheme}=useTheme();
   const night=resolvedTheme==="dark"||resolvedTheme==="black";
@@ -553,11 +574,17 @@ function MedicineWorkspace({ userId }: { userId: string }) {
 
         <main className="med-main">
         <nav className="room-tabs" aria-label="Ferramentas desta área">
-         {NAV_GROUPS.find(group=>group.items.includes(section))?.items.map(id=>{
+         {NAV_GROUPS.find(group=>group.items.includes(section))?.id==="anatomy"
+          ? ANATOMY_SCREENS.map(screen=><button key={screen.id} aria-current={screen.sections.includes(section)?"page":undefined} onClick={()=>go(screen.sections[0])}>{screen.label}</button>)
+          : NAV_GROUPS.find(group=>group.items.includes(section))?.items.map(id=>{
           const entry=NAV.find(item=>item.id===id)!;
           return <button key={id} aria-current={section===id?"page":undefined} onClick={()=>go(id)}>{entry.label}</button>
          })}
         </nav>
+        {BODY_MODES.some(mode=>mode.id===section) && <nav className="med-body-modes" aria-label="Modos da tela Corpo">
+          {BODY_MODES.map(mode=><button key={mode.id} aria-pressed={section===mode.id} onClick={()=>go(mode.id)}>{mode.label}</button>)}
+          <button className="med-body-explore" onClick={()=>go("atlas3d")}><Rotate3D/> Explorar em 3D</button>
+        </nav>}
           {!sectionMediaReady && <div className="med-media-loading" role="status" aria-live="polite"><span><Sparkles /></span><div><strong>Preparando imagens em alta definição</strong><small>Os arquivos originais estão sendo carregados sem compressão nem redução de qualidade.</small></div></div>}
           {integratedContext && section !== "atlas3d" && <IntegratedJourneyContextBar context={integratedContext} onReturnTo3D={returnIntegratedJourneyTo3D} onOpenStep={openIntegratedStep} />}
           <Suspense fallback={<div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
@@ -566,7 +593,8 @@ function MedicineWorkspace({ userId }: { userId: string }) {
             tutor={openFlora} ready={cloudReady && !cloudSyncError} />}
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={(structureId) => { setInitial3DStructureId(structureId); go("atlas3d"); }} />{selectedStructure && <div className="med-atlas-actions"><button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button><button onClick={() => go("questions")}><ListChecks /> Questões relacionadas</button><button onClick={() => go("pathology")}><Microscope /> Comparar alterações</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}; relações: ${selectedStructure.relations}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
           {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio level={level} initialStructureId={integratedContext?.structure.source3DId ?? initial3DStructureId} journeyContext={integratedContext} journeyVisitedStepIds={integratedVisitedIds} onOpenJourneyStep={openIntegratedStep} /></Suspense>}
-          {section === "histology" && <Suspense fallback={<div className="med-3d-route-loading"><Microscope /><strong>Preparando o laboratório visual…</strong><span>Carregando as imagens licenciadas sem reduzir a resolução.</span></div>}><HistologyMicroscope level={level} initialJourney={reviewJourney??(activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.journeyId : undefined)} initialDepth={reviewJourney?(reviewStage==="micro"?85:reviewStage==="meso"?50:8):activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.depth : undefined} initialSpecimenId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.specimenId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "histologia", competency: "fisiologia", sourceSection: "histology" })} onOpenNotebook={(context) => sendToNotebook({ section: "histology", ...context })} /></Suspense>}
+          {section === "histology" && zoomOrganKey && <div className="med-zoom-bar"><ZoomLadder current="tecido" organ={zoomOrganKey} tone="light" /></div>}
+          {section === "histology" && <Suspense fallback={<div className="med-3d-route-loading"><Microscope /><strong>Preparando o laboratório visual…</strong><span>Carregando as imagens licenciadas sem reduzir a resolução.</span></div>}><HistologyMicroscope key={zoomTissue ?? "histology"} level={level} initialJourney={zoomTissue ? "cell" : (reviewJourney??(activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.journeyId : undefined))} initialDepth={zoomTissue ? 85 : (reviewJourney?(reviewStage==="micro"?85:reviewStage==="meso"?50:8):activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.depth : undefined)} initialSpecimenId={zoomTissue ?? (activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.specimenId : undefined)} onLearningEvent={(event) => recordLearning({ ...event, category: "histologia", competency: "fisiologia", sourceSection: "histology" })} onOpenNotebook={(context) => sendToNotebook({ section: "histology", ...context })} /></Suspense>}
           {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} onOpenSurgery={(instrumentId) => { saveMedicineState("surgery_instrument", instrumentId); go("surgery"); }} />}
           {section === "surgery" && <SurgerySimulator level={level} initialInstrumentId={loadMedicineState("surgery_instrument", null)} onLearningEvent={(event) => recordLearning({ ...event, category: "cirurgia", competency: "seguranca", sourceSection: "surgery" })} onOpenInstruments={() => go("instruments")} />}
           {section === "systems" && <SystemsSection level={level} initialSystemId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "systems" ? activeIntegratedStep.target.systemId : undefined} onOpenAtlas={(layer, structure) => { setActiveLayer(layer); if (structure) setSelectedStructure(structure); go("atlas"); }} onOpen3D={(structure) => { setInitial3DStructureId(structure.id); go("atlas3d"); }} onOpenQuestions={() => go("questions")} onOpenNotebook={(context) => sendToNotebook({ section: "systems", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "questoes", competency: "fisiologia", sourceSection: "systems" })} />}

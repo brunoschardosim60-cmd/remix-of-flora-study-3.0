@@ -7,6 +7,25 @@ import { clearAppStorage, clearAuthStorage } from "@/lib/storage";
 
 type Profile = Tables<"profiles">;
 
+/**
+ * Modo visitante para testar telas localmente sem conta.
+ * Só existe em `npm run dev` com VITE_DEV_GUEST=true (por exemplo em `.env.development.local`).
+ * No build de produção `import.meta.env.DEV` é falso e este usuário nunca é criado.
+ * O visitante não tem sessão no Supabase: leituras e gravações remotas falham pelas regras de acesso
+ * e as telas usam apenas o armazenamento local.
+ */
+export const devGuestEnabled = import.meta.env.DEV && import.meta.env.VITE_DEV_GUEST === "true";
+const devGuestUser: User | null = devGuestEnabled
+  ? ({
+      id: "dev-guest",
+      email: "visitante@flora.localhost",
+      aud: "authenticated",
+      app_metadata: {},
+      user_metadata: { full_name: "Visitante local" },
+      created_at: new Date(0).toISOString(),
+    } as User)
+  : null;
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -138,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user: user ?? devGuestUser,
         session,
         profile,
         isAdmin: Boolean(profile?.is_admin),

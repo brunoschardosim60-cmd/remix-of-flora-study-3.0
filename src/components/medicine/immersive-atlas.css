@@ -127,3 +127,26 @@
 }
 
 @media(max-width:380px){.ia-top .ia-brand span{display:none}.ia-top .ia-brand{margin-right:auto}}
+.ia-top .zl {margin-right:auto}
+.ia-top:has(.zl) .ia-brand {margin-right:14px}
+.ia-organ-info {border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.ia-organ-info small {color:var(--mint);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.ia-organ-info p {color:var(--ice);margin:6px 0 8px}
+.ia-organ-info a {display:block;color:var(--sub);font-size:11px;margin-bottom:10px;text-decoration:underline;text-underline-offset:2px}
+.ia-lab .ia-enter {width:100%;justify-content:space-between;background:#97ead01f;color:var(--mint);border:1px solid #97ead040}
+.ia-top .zl {flex-wrap:nowrap}
+.ia-brand {white-space:nowrap}
+@media(max-width:1180px){.ia-top nav span{display:none}}
+@media(max-width:700px){
+ .ia-top:has(.zl) .ia-brand{display:none}
+ .ia-top .zl-organ select{max-width:96px}
+ .ia-top .zl ol li + li::before{display:none}
+}
+.med-app .ia-lab {grid-template-columns:minmax(0,1fr)}
+.ia-top {min-width:0}
+@media(max-width:700px){
+ .med-app .ia-lab:has(.ia-top .zl) {grid-template-rows:auto minmax(0,1fr) 96px}
+ .ia-top:has(.zl) {flex-wrap:wrap;row-gap:4px;padding-block:6px}
+ .ia-top .zl {order:10;width:100%;justify-content:space-between;margin-right:0}
+ .ia-top:has(.zl) nav {margin-left:auto}
+}

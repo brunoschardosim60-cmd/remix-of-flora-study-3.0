@@ -141,3 +141,45 @@
     min-height: 270px;
   }
 }
+
+.med-app .med-body-modes,
+.med-app .med-zoom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px clamp(12px, 2.6vw, 34px) 10px;
+}
+.med-app .med-body-modes button {
+  padding: 7px 12px;
+  border: 1px solid #82958e55;
+  border-radius: 999px;
+  font: 600 12.5px system-ui;
+  color: inherit;
+  opacity: 0.85;
+}
+.med-app .med-body-modes button[aria-pressed="true"] {
+  border-color: #24534b;
+  background: #24534b14;
+  opacity: 1;
+}
+.med-app .med-body-modes .med-body-explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  background: #24534b;
+  border-color: #24534b;
+  color: #fcfcf9;
+  opacity: 1;
+}
+.med-app .med-body-modes .med-body-explore svg {
+  width: 15px;
+  height: 15px;
+}
+.dark .med-app .med-body-modes .med-body-explore,
+.black .med-app .med-body-modes .med-body-explore {
+  background: #b6e6d6;
+  border-color: #b6e6d6;
+  color: #183d36;
+}

@@ -15,7 +15,7 @@ const pretty = (date: string, pattern: string) => format(parseLocalDate(date), p
 const duration = (minutes: number) => Math.round(minutes) < 60 ? Math.round(minutes) + " min" :
   Math.floor(Math.round(minutes) / 60) + "h" + (Math.round(minutes) % 60 ? " " + Math.round(minutes) % 60 + " min" : "");
 const shortcuts = [
-  ["atlas3d","Atlas 3D",Layers],["cards","Revisão visual",BookOpen],["exam","Simulado",ClipboardCheck],["osce","Estação OSCE",Stethoscope],
+  ["atlas3d","Explorar 3D",Layers],["cards","Revisão visual",BookOpen],["exam","Simulado",ClipboardCheck],["osce","Estação OSCE",Stethoscope],
 ] as const;
 type Destination = typeof shortcuts[number][0] | "review" | "plan";
 

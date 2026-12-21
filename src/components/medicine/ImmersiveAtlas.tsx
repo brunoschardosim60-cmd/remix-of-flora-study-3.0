@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
 import { challenges, emptyStack, layers, matches, peel, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
+import { ZoomLadder } from "./ZoomLadder";
+import { isOrganKey, organForPart, organKeys, zoomHref, zoomOrgans } from "./zoomPath";
+import { medicalSources } from "@/lib/medicineData";
 import "./immersive-atlas.css";
 
 type Engine = ReturnType<typeof createAtlas>;
 type Translate = Parameters<typeof createAtlas>[1]["translate"];
 const presets = ["Pele", "Músculos", "Esqueleto", "Vísceras"];
-const organs = [["Coração","organ-heart"],["Pulmões","organ-lungs"],["Encéfalo","organ-brain"],["Fígado","organ-liver"],["Rins","organ-kidneys"]];
 const regions = Object.keys(views) as Region[];
 const startDepth = 1.5;
 const label = (layer:LayerId) => layers.find(l=>l.id===layer)?.label;
@@ -16,6 +18,8 @@ const side = ["Frente","Perfil esquerdo","Costas","Perfil direito"];
 
 export function ImmersiveAtlas({ translate, studio }: { translate: Translate; studio:(id?:string)=>void }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const organParam = params.get("orgao");
   const canvas = useRef<HTMLCanvasElement>(null);
   const lab = useRef<HTMLDivElement>(null);
   const api = useRef<Engine>();
@@ -39,6 +43,10 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
   const [score,setScore] = useState(0);
   const [attempts,setAttempts] = useState(0);
   const task = quiz===null ? null : challenges[quiz];
+  const partOrgan = part ? organForPart(part.raw) : undefined;
+  const organ = partOrgan ?? (isOrganKey(organParam) ? organParam : undefined);
+  const organInfo = partOrgan ? zoomOrgans[partOrgan] : undefined;
+  const organSource = organInfo ? medicalSources[organInfo.sourceId] : undefined;
   const correct = !!(task && guess && task.pattern.test(guess.raw));
   const picker = useRef<(p:Part|null)=>void>(()=>{});
   picker.current = p => {
@@ -74,6 +82,18 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
   },[translate]);
   useEffect(()=>{ api.current?.show(stack,(guess ?? part)?.id ?? "",solo,hidden,coverings); },[stack,part,solo,hidden,guess,coverings]);
   useEffect(()=>{ api.current?.rotate(spin); },[spin]);
+  const returned = useRef(false);
+  useEffect(()=>{
+    if (returned.current || !isOrganKey(organParam) || !catalog.length) return;
+    const viscera = peel(3);
+    const target = zoomOrgans[organParam];
+    const visible = catalog.filter(p=>viscera[p.layer]>0 && target.match.test(p.raw));
+    const match = visible.find(p=>target.landmark.test(p.raw)) ?? visible[0];
+    if (!match) return;
+    returned.current = true;
+    setStack(viscera); setDepth(3); setSolo(false);
+    setPart(match);
+  },[catalog,organParam]);
   function clearSelection() {
     if (solo) api.current?.frame(region);
     setSolo(false); setPart(null);
@@ -116,12 +136,12 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
     <header className="ia-top">
       <button aria-label="Voltar à Medicina" title="Voltar à Medicina" onClick={()=>navigate("/medicina")}><ArrowLeft/></button>
       <div className="ia-brand"><HeartPulse/><span>Flora <em>Atlas</em></span></div>
+      {!task && <ZoomLadder current="corpo" organ={organ} compact />}
       <nav aria-label="Ferramentas do atlas">
         {!task && <>
           <button aria-pressed={panel==="layers"} aria-label="Camadas" onClick={()=>choosePanel("layers")}><Layers/><span>Camadas</span></button>
           <button aria-pressed={panel==="search"} aria-label="Buscar estrutura" onClick={()=>choosePanel("search")}><Search/><span>Buscar</span></button>
           <button aria-pressed={panel==="organs"} aria-label="Estudar órgãos" onClick={()=>choosePanel("organs")}><BookOpen/><span>Órgãos</span></button>
-          <button aria-label="Laboratório" onClick={()=>navigate("?lab=male")}><Microscope/><span>Laboratório</span></button>
         </>}
         <button aria-pressed={!!task} aria-label={task ? "Sair do teste":"Teste prático"} onClick={()=>{if(task)reset();else{setScore(0);setAttempts(0);startQuiz(0);}}}><CircleHelp/><span>{task?"Sair do teste":"Teste prático"}</span></button>
       </nav>
@@ -158,8 +178,9 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <button className="ia-organ" onClick={()=>navigate("?lab=skull")}>Regiões com setas e nomes<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}>Explorar por dentro<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=bacillus")}>Bactérias e moléculas<ChevronRight/></button>
-          <p>Abra o modelo detalhado no estúdio para estudar o órgão isolado e em corte.</p>
-          {organs.map(([name,id])=><button className="ia-organ" key={id} onClick={()=>studio(id)}>{name}<ChevronRight/></button>)}
+          <p>Entre num órgão para isolar, separar as partes e ver o funcionamento. Depois desça até o tecido, a célula e a molécula.</p>
+          {organKeys.map(key=><button className="ia-organ" key={key} onClick={()=>navigate(zoomHref("orgao",key))}>{zoomOrgans[key].name}<ChevronRight/></button>)}
+          <button className="ia-organ" onClick={()=>navigate("?lab=male")}><Microscope/>Corpo inteiro no laboratório<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("/medicina/anatomia/patologia")}>Comparar patologias<ChevronRight/></button>
         </>}
       </aside>}
@@ -175,6 +196,12 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
       {!task && part && <aside className="ia-info">
         <div className="ia-line"><small>{label(part.layer)} · {solo?"Isolado":"Seleção"}</small><button aria-label="Limpar seleção" onClick={clearSelection}><X/></button></div>
         <h2>{part.title}</h2><p>{part.raw}</p>
+        {organInfo && <div className="ia-organ-info">
+          <small>Parte de: {organInfo.name}</small>
+          <p>{organInfo.function}</p>
+          {organSource && <a href={organSource.url} target="_blank" rel="noreferrer">{organSource.organization} · {organSource.title}</a>}
+          <button className="ia-enter" onClick={()=>navigate(zoomHref("orgao",partOrgan))}>Entrar {organInfo.inside} <ChevronRight/></button>
+        </div>}
         <div className="ia-actions">
           <button onClick={()=>{if(solo){setSolo(false);api.current?.frame(region);}else isolate(part);}}><Focus/>{solo?"Voltar ao corpo":"Isolar"}</button>
           {!solo && <button onClick={()=>api.current?.fit(part.id)}>Ampliar</button>}

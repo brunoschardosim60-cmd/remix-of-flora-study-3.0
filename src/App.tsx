@@ -7,7 +7,7 @@ import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { AuthProvider, devGuestEnabled, useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { initNotifications } from "@/lib/notifications";
@@ -157,6 +157,17 @@ function NotificationInit() {
   return null;
 }
 
+// Aviso visível enquanto o modo visitante local estiver ativo (somente em desenvolvimento).
+function DevGuestBadge() {
+  const { session } = useAuth();
+  if (!devGuestEnabled || session) return null;
+  return (
+    <div role="status" className="fixed bottom-2 left-2 z-[100] rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900 shadow">
+      Modo visitante local · sem conta
+    </div>
+  );
+}
+
 // Não logado vai direto para /auth — sem tela de apresentação intermediária
 function LandingOrDashboard() {
   const { user, loading } = useAuth();
@@ -206,6 +217,7 @@ const App = () => (
         <Sonner />
         <AuthProvider>
           <NotificationInit />
+          <DevGuestBadge />
           <BrowserRouter
           >
             <GlobalFocusMiniPlayer />

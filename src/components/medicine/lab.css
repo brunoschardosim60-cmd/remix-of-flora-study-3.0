@@ -990,3 +990,19 @@
 .fl-lab .fl-vessel select{min-width:0;width:0;flex:1;color:var(--mint);background:#13252a;padding:6px;border-radius:7px}
 .fl-lab .fl-vessel small{flex:1 0 100%;font:11px/1.4 system-ui;color:#e7eceb}
 .fl-lab .fl-vessel a{color:var(--mint)}
+
+.fl-header .zl {
+  flex-wrap: nowrap;
+  margin-right: 8px;
+}
+@media (max-width: 700px) {
+  .fl-header .fl-brand {
+    display: none;
+  }
+  .fl-header .zl ol li + li::before {
+    display: none;
+  }
+  .fl-header .zl-organ select {
+    max-width: 96px;
+  }
+}

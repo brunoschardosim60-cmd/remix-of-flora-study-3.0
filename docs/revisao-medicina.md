@@ -8,6 +8,14 @@ Os seis casos em `src/lib/diagnosticCases.ts` alimentam a Biblioteca, a aba Laud
 
 Para verificar o fluxo, abra a ficha de espirometria, pratique o caso, erre uma decisão e use Revisar no caderno de erros. O caso respiratório deve reabrir desde a história. O seletor de casos preserva as respostas enquanto a atividade está aberta. O registro de acertos e erros usa o histórico de Medicina.
 
+## Anatomia em duas telas
+
+A área de Anatomia tem duas abas. **Corpo** reúne as pranchas por camadas, os sistemas e a gestação. **Explorar 3D** reúne o atlas tridimensional, o Flora Lab, o microscópio e a patologia. As rotas antigas continuam válidas, e a revisão de erros abre cada módulo no mesmo endereço.
+
+No Explorar, a régua de zoom liga cinco níveis do mesmo órgão: corpo, órgão, tecido, célula e molécula. As teclas 1 a 5 também mudam de nível. O parâmetro `orgao` da URL mantém o órgão ao subir e descer. Ao voltar ao corpo, o atlas mostra as vísceras com uma estrutura grande do órgão selecionada. Os dados ficam em `src/components/medicine/zoomPath.ts`. Quando o nível usa um modelo geral, por exemplo a célula humana genérica do fígado, a tela mostra o aviso "modelo geral".
+
+Para testar sem conta, crie `.env.development.local` com `VITE_DEV_GUEST=true` e rode `npm run dev`. O modo visitante só existe no servidor de desenvolvimento e não acessa dados do Supabase.
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |

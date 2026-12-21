@@ -211,7 +211,10 @@ export function Anatomy3DStudio(props: Anatomy3DStudioProps) {
   const [params,setParams]=useSearchParams();
   const sample=params.get("lab");
   if(immersive && params.has("sistema"))return <SystemsExplorer translate={translateAnatomyName}/>;
-  if (immersive && validSpecimen(sample)) return <LabViewer key={sample} specimen={sample} study={params.get("estudo")==="1"} onStudy={(next,active)=>setParams(active?{lab:next,estudo:"1"}:{lab:next},{replace:true})} translate={translateAnatomyName} change={next=>setParams(next?{lab:next}:{},{replace:true})}/>;
+  // `orgao` acompanha a régua de zoom: trocar de modelo ou voltar ao atlas mantém o órgão em estudo.
+  const zoomOrgan=params.get("orgao");
+  const keep=zoomOrgan?{orgao:zoomOrgan}:{};
+  if (immersive && validSpecimen(sample)) return <LabViewer key={sample} specimen={sample} zoomOrgan={zoomOrgan} study={params.get("estudo")==="1"} onStudy={(next,active)=>setParams(active?{lab:next,estudo:"1",...keep}:{lab:next,...keep},{replace:true})} translate={translateAnatomyName} change={next=>setParams(next?{lab:next,...keep}:keep,{replace:true})}/>;
   if (immersive) return <ImmersiveAtlas translate={translateAnatomyName} studio={id => {setOrgan(id); setImmersive(false);}} />;
   return <StudyStudio {...props} initialStructureId={organ ?? props.initialStructureId} onImmerse={()=>setImmersive(true)} />;
 }

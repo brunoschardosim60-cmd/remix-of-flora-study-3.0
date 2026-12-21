@@ -6,7 +6,6 @@ import { GuidedStudy, type PickHandler } from "./GuidedStudy";
 import { guidedRoutes } from "./guidedRoutes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  PersonStanding,
   ArrowLeft,
   Atom as AtomIcon,
   ChevronDown,
@@ -16,10 +15,8 @@ import {
   Eye,
   EyeOff,
   Focus,
-  HeartPulse,
   Layers,
   Maximize,
-  Microscope,
   Minus,
   Plus,
   RotateCcw,
@@ -55,9 +52,10 @@ import { beats } from "./labMotion";
 import { maxWindows } from "./labTissue";
 import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
+import { ZoomLadder } from "./ZoomLadder";
+import { zoomContextForLab } from "./zoomPath";
 import "./lab.css";
 
-const icons = [HeartPulse, Microscope, AtomIcon, PersonStanding, Layers];
 function defaults(s: Specimen): Settings {
   return {
     selected: null,
@@ -94,7 +92,10 @@ export function LabViewer({
   change,
   bedside,
   backLabel,
+  zoomOrgan,
 }: {
+  /** Órgão em estudo na régua de zoom (parâmetro `orgao` da URL). */
+  zoomOrgan?: string | null;
   study?: boolean;
   onStudy?: (s: Specimen, active: boolean) => void;
   specimen: Specimen;
@@ -369,25 +370,10 @@ export function LabViewer({
         <div className="fl-brand">
           Flora <em>Lab</em>
         </div>
-        {!bedside && !backLabel && (
-          <nav aria-label="Escala de estudo">
-            {collections.map((c, i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={c.title}
-                  aria-pressed={group === c}
-                  onClick={() => {
-                    if (c !== group) change(c.items[0]);
-                  }}
-                >
-                  <Icon />
-                  {c.title}
-                </button>
-              );
-            })}
-          </nav>
-        )}
+        {!bedside && !backLabel && (() => {
+          const zoom = zoomContextForLab(s, zoomOrgan);
+          return <ZoomLadder current={zoom.level} organ={zoom.organ} compact />;
+        })()}
         {document.fullscreenEnabled && (
           <button
             aria-label="Alternar tela cheia"
@@ -417,11 +403,21 @@ export function LabViewer({
             aria-label="Modelo"
             onChange={(e) => change(e.target.value as Specimen)}
           >
-            {group.items.map((k) => (
-              <option key={k} value={k}>
-                {specimens[k][0]}
-              </option>
-            ))}
+            {bedside || backLabel
+              ? group.items.map((k) => (
+                  <option key={k} value={k}>
+                    {specimens[k][0]}
+                  </option>
+                ))
+              : collections.map((c) => (
+                  <optgroup key={c.title} label={c.title}>
+                    {c.items.map((k) => (
+                      <option key={k} value={k}>
+                        {specimens[k][0]}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
           </select>
           <button className="fl-mobile" onClick={() => setOpen(!open)}>
             <Layers /> {open ? "Fechar" : "Estruturas"}
