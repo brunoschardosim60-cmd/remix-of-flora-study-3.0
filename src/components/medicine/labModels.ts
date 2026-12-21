@@ -1,3 +1,4 @@
+import {microModel} from "./microModels";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { regionalName } from "./labRegions";
 import { bedside } from "./labBed";
@@ -28,7 +29,7 @@ import {
   specimens,
   isRegion,
   isMolecule,
-  isBacterium,
+  isBacterium,isMicro,
   type Specimen,
   type PartInfo,
   type Atom,
@@ -206,7 +207,7 @@ function bacteria(round: boolean) {
     const geom = round
       ? new SphereGeometry(r, 96, 64)
       : new CapsuleGeometry(r, half * 2, 32, 72).rotateZ(Math.PI / 2);
-    model.add(new Mesh(geom, biologicalMaterial(color, "cell")), name, "Envoltório celular", color, step);
+    model.add(new Mesh(geom, biologicalMaterial(color, "cell")), name, name==="Membrana externa"?"Barreira adicional deste bacilo Gram-negativo. Contém lipopolissacarídeos na face externa.":name.includes("Parede")?"A malha de peptidoglicano sustenta a forma e resiste à pressão osmótica.":"Bicamada que regula trocas e abriga proteínas envolvidas no metabolismo energético.", color, step);
   };
   if (!round) shell(radius, "Membrana externa", "#368f92", -0.28);
   shell(radius - (round ? 0 : 0.037), "Parede de peptidoglicano", round ? "#8960ac" : "#dd9963", -0.16);
@@ -224,7 +225,7 @@ function bacteria(round: boolean) {
   model.add(
     new Mesh(tube(points, 0.012, true), biologicalMaterial("#97a6ff", "cell")),
     "Nucleoide · DNA",
-    "Traçado ilustrativo do cromossomo",
+    "Região que concentra o DNA cromossômico, sem envoltório nuclear.",
     "#97a6ff",
     0.23,
   );
@@ -247,7 +248,7 @@ function bacteria(round: boolean) {
     marker.updateMatrix();
     particles.setMatrixAt(i, marker.matrix);
   }
-  model.add(particles, "Ribossomos", "Quantidade e distribuição ilustrativas", "#ffcf7b", 0.18);
+  model.add(particles, "Ribossomos", "Ribossomos bacterianos 70S. As subunidades 30S e 50S traduzem o RNA mensageiro.", "#ffcf7b", 0.18);
   if (!round) {
     const hairs = Array.from({ length: 170 }, () => {
       const a = rand() * Math.PI * 2;
@@ -270,7 +271,7 @@ function bacteria(round: boolean) {
     model.add(
       new Mesh(mergeGeometries(hairs), biologicalMaterial("#7ec9c1", "cell")),
       "Fímbrias",
-      "Projeções de superfície ilustrativas",
+      "Projeções curtas que podem mediar adesão a superfícies.",
       "#7ec9c1",
       -0.29,
     );
@@ -284,7 +285,7 @@ function bacteria(round: boolean) {
     model.add(
       new Mesh(tube(tail, 0.012), biologicalMaterial("#68b6b1", "cell")),
       "Flagelo",
-      "Apêndice ilustrativo",
+      "Estrutura de motilidade. A rotação do filamento ajuda a deslocar a bactéria.",
       "#68b6b1",
       0.2,
     );
@@ -367,6 +368,7 @@ async function molecule(id: string, signal: AbortSignal) {
 export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal) {
   if (s === "male" || s === "female") return bedside(s === "female", signal);
   if (isBacterium(s)) return Promise.resolve(bacteria(s === "coccus"));
+  if (isMicro(s)){const model=makeGroup();microModel(s,model.add);return Promise.resolve(model.finish())}
   if (isMolecule(s)) return molecule(specimens[s][1], signal);
   return organ(s, translate, signal);
 }

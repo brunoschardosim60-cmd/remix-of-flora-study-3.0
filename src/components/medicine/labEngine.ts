@@ -39,6 +39,7 @@ import type { Atom, Specimen } from "./labData";
 export type Settings = {
   selected: number | null;
   hidden: number[];
+  guided?: boolean;
   labels?: boolean;
   threadPart?: number;
   solo: boolean;
@@ -474,13 +475,14 @@ export function labEngine(
         material.stencilRef = id < 2 ? 3 : 0;
         material.stencilZPass = ReplaceStencilOp;
       }
-      const translucent = flow && !inside;
+      const context = !!opt.guided && opt.selected !== null && id !== opt.selected;
+      const translucent = context || (flow && !inside);
       if (material.transparent !== translucent) {
         material.transparent = translucent;
         material.depthWrite = !translucent;
         material.needsUpdate = true;
       }
-      material.opacity = translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1;
+      material.opacity = context ? 0.14 : translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1;
       material.emissive.set(id === opt.selected && !opt.solo ? 0x5b311a : 0x000000);
       mesh.position
         .copy(p.center)

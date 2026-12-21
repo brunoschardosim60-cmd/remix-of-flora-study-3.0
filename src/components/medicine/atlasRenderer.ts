@@ -1,6 +1,12 @@
+import {fitProfile} from "./atlasFit";
+import {bloodStreams} from "./vascularFlow";
+import {labelPass,type Pin} from "./labLabels";
+import {activity,focusTissue,movingMaterial} from "./anatomyMotion";
+import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
+import {processScene} from "./processScene";
 import { biologicalMaterial } from "./labTissue";
 import {
-  AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
+  Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
   Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
   Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
 } from "three";
@@ -15,6 +21,8 @@ type Callbacks = {
   catalog: (parts: Part[]) => void;
   status: (pending: number, failed: string[]) => void;
   pick: (part: Part | null) => void;
+  living?:boolean; pins?:(pins:(Pin&{key:string})[])=>void;
+  onPoint?:(name:string)=>void;
   lost: () => void;
 };
 
@@ -82,6 +90,36 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const draco = new DRACOLoader().setDecoderPath("/medicine/models/draco/").setWorkerLimit(3);
   const loader = new GLTFLoader().setDRACOLoader(draco);
   const pending = new Set<string>(), failed = new Set<string>(), loaded = new Set<string>();
+  const outline=new MeshStandardMaterial({color:"#80a5b9",transparent:true,opacity:.145,depthWrite:false,roughness:.85});
+  let subset:Set<string>|undefined;
+  let live:LivingSettings|undefined;
+  let focusIds=new Set<string>();
+  const streams=callbacks.living?bloodStreams():undefined;
+  if(streams)scene.add(streams.markers)
+  let pass:ReturnType<typeof labelPass>|undefined, pinTimer=0, pinKeys:string[]=[];
+  function updatePins(){
+    clearTimeout(pinTimer)
+    if(!live?.labels||disposed||!callbacks.pins)return
+    pinTimer=window.setTimeout(()=>{
+      if(disposed||!live?.labels)return
+      const shown=[...records.values()].filter(p=>p.mesh.visible&&subset?.has(p.id)&&(live?.view!=="Ampliar"||focusIds.has(p.id)))
+      if(!shown.length)return
+      if(!pass||shown.length!==pinKeys.length||shown.some((p,i)=>pinKeys[i]!==p.id)){
+        pass?.dispose();pinKeys=shown.map(p=>p.id)
+        pass=labelPass(shown.map(({mesh},id)=>({id,mesh})),renderer,camera)
+      }
+      callbacks.pins?.(pass.read(pinKeys.findIndex(id=>focusIds.has(id))).map(p=>({...p,key:pinKeys[p.id]})))
+    },95)
+  }
+  orbit.addEventListener("change",updatePins)
+  const clock=new Vector4();
+  const implant=new Group();
+  implant.visible=false;implant.position.set(-.004,.883,.008);implant.scale.setScalar(.007);
+  const contextMat=new MeshStandardMaterial({color:"#be8e86",transparent:true,opacity:.12,depthWrite:false,roughness:.85});
+  const wombShell=new MeshStandardMaterial({color:"#ec8484",transparent:true,opacity:.27,depthWrite:false,roughness:.65});
+  const follicle=new Mesh(new SphereGeometry(1,18,14),new MeshStandardMaterial({color:"#ffca8c",emissive:"#7a430d"}));
+  follicle.visible=false;scene.add(implant,follicle);
+  let embryo:ReturnType<typeof processScene>|undefined;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
   const target = new Vector3(), destination = new Vector3();
@@ -118,7 +156,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   function frame(view: Region) {
     region = view;
     const [x,y,height,width] = views[view];
-    focus(new Vector3(x,y,0),Math.max(height, width/camera.aspect)/.61,new Vector3(.04,.035,1));
+    focus(new Vector3(x,y,0),Math.max(view==="Corpo" && subset ? 1.93 : height,width/camera.aspect)/.61,new Vector3(.04,.035,1));
   }
   function fit(id: string) {
     const part = records.get(id);
@@ -135,18 +173,163 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
     camera.updateProjectionMatrix();
-    if (isolated) fit(current); else frame(region);
+    if(live)positionView();else if (isolated) fit(current); else frame(region);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
+  function renalFocus(){
+    return live?.view==="Ampliar" && live.key==="heart" && live.context &&
+      live.targets.some(id=>/renal (artery|vein)/i.test(records.get(id)?.raw??""))
+  }
+  function positionView(){
+    if(!live)return;
+    const {view,growth}=live;
+    if(view==="Corpo"){frame("Corpo");return}
+    if(growth){
+      focus(implant.position, (.052/Math.min(1,camera.aspect))*(view==="Região"?4:1.5),new Vector3(0,.15,1));return;
+    }
+    const area=regionBounds(live);
+    if(renalFocus()){
+      for(const p of records.values())if(/^kidney[.]/i.test(p.raw))area.expandByObject(p.mesh)
+    }
+    if(area.isEmpty())return;
+    const size=area.getSize(new Vector3());
+    const span=Math.max(size.y,size.z,size.x/camera.aspect,.038);
+    focus(area.getCenter(new Vector3()),span*(view==="Região"?2.45:2.27),new Vector3(.05,.045,1))
+  }
+  function regionBounds(live:LivingSettings){
+    const {view,key}=live;
+    const area=new Box3();
+    const group=view==="Região"?live.ids:live.targets;
+    for(const id of group){
+      const p=records.get(id);if(!p)continue;
+      if(view==="Região"&&key==="ovary"&&!/ovary|uterus|fallopian|uterine|cervix|Flora_/i.test(p.raw))continue;
+      if(view==="Região"&&key==="kidney"&&!/kidney|renal_pyramid/.test(p.raw))continue;
+      if(view==="Região"&&key==="heart"&&!/ventricle|atrium|leaflet/i.test(p.raw))continue;
+      area.expandByObject(p.mesh);
+    }
+    return area;
+  }
+
+  function arrange(next:LivingSettings,layer:LayerId,reset:boolean){
+    if(live?.female!==next.female){
+      for(const p of records.values())fitProfile(p.mesh,p.raw,next.female)
+      streams?.invalidate()
+    }
+    live=next;
+    subset=new Set(next.ids);
+    focusIds=new Set(next.targets);
+    updatePins()
+    if(streams){
+      streams.markers.visible=next.flow;
+      if(next.flow)streams.build([...records.values()].filter(p=>subset?.has(p.id)))
+    }
+    stack={...emptyStack,[layer]:1};
+    isolated=false;
+    current=next.targets[0]??"";
+    outline.opacity=next.skin/100;
+    renderer.clippingPlanes=[];
+    if(next.slice&&!next.growth){
+      const b=regionBounds(next);
+      if(!b.isEmpty())renderer.clippingPlanes=[new Plane(new Vector3(0,0,-1),b.max.z-(b.max.z-b.min.z)*next.slice/100)];
+    }
+    implant.visible=next.growth;
+    if(next.growth&&!embryo)embryo=processScene(canvas,n=>callbacks.onPoint?.(n),{root:implant,camera,render:draw});
+    if(next.key==="placenta"){
+      void load("hra-placenta");paint();if(reset)positionView();return
+    }
+    if(next.female&&(next.key==="ovary"||next.key==="kidney"))void load("hra-pelvic");
+    if(next.key==="kidney")void load("hra-renal");
+    if(next.key==="bone"||next.key==="nerve")void load("hra-spine");
+    if(next.female || next.growth)void load("hra-female");
+    else void load("surface");
+    void load("hra-extras");
+    if(!next.growth){
+      void load(layers.find(l=>l.id===layer)!.file);
+      if(next.context||layer==="organs") {void load("organs");void load("supplement")}
+      if(next.context) void load("cardiovascular");
+    }
+    paint();
+    if(reset)positionView()
+  }
+
+  function livingPaint(part:NativePart){
+    const {female,growth,key,view,context,skin}=live!;
+    const {id,raw,layer,mesh}=part;
+    const isHra=id.startsWith("hra-female:");
+    const selectedPart=focusIds.has(id);
+    const active=subset!.has(id);
+    const surface=layer==="surface";
+    const isUterus=isHra&&/uterus|uterine|ovary|fallopian|cervix|cornua/i.test(raw);
+    let mat=part.base;
+    let visible=active;
+    if(surface){
+      const match=(female||growth)===isHra;
+      visible=match && (skin>0 || (active&&!growth)) && view!=="Isolar";
+      if(isHra&&active&&!growth&&view!=="Isolar"){mat=outline;visible=skin>0}
+      else if(!active||growth)mat=outline;
+      else if(view==="Isolar") visible=selectedPart;
+    }else if(growth){
+      visible=(isUterus||isHra&&/_compact_bone|_sacrum/.test(raw)) && view!=="Isolar";
+      mat=isUterus?wombShell:contextMat;
+    }else if(view==="Isolar"){
+      visible=selectedPart
+    }else if(!active&&context){
+      visible=(contextOrgan.test(raw)&&(!female||raw!=="Urinary bladder"))||(female&&femaleContext.test(raw));
+      const renal=/^kidney[.]/i.test(raw)&&renalFocus()
+      mat=view==="Corpo"||renal?part.base:contextMat;
+    }
+    if(!growth&&isHra&&!female)visible=false;
+    if(!growth&&female&&/testis|^urethra|^prostate|penis|deferens|seminal gland|ejaculatory|epididymis/i.test(raw))visible=false;
+    if(visible&&!growth&&active&&mat!==outline){
+      if(selectedPart)mat=mesh.userData.focusMat;
+      else if((view==="Ampliar"||key==="ovary"&&/_compact_bone|_sacrum|_coccyx/.test(raw)))mat=contextMat;
+    }
+    if(/^abdominal aorta$/i.test(raw)&&renalFocus()){visible=true;mat=part.base}
+    if(key==="placenta"){
+      visible=active&&(view!=="Isolar"||selectedPart);
+      if(view!=="Isolar"&&/amnion|umbilical_cord|chorionic_plate/.test(raw)&&!(view==="Ampliar"&&selectedPart))mat=contextMat;
+    }
+    if(key==="kidney"&&!growth){
+      if(/^kidney[.]|^ureter[.]/i.test(raw))visible=false;
+      if(view==="Região"&&/kidney_capsule|hilum_of_kidney/.test(raw))mat=contextMat;
+      if(view==="Região"&&/urinary_bladder|ureteral_orifice|^urethra/i.test(raw))visible=false;
+    }
+    mesh.visible=visible;mesh.material=mat;
+    mesh.castShadow=false;mesh.receiveShadow=false;
+  }
+
+  function tick(time:number,level:number){
+    if(!live)return;
+    const {key,growth}=live;
+    const ease=(n:number)=>{const p=Math.min(1,Math.max(0,n));return p*p*(3-2*p)};
+    const vent=1-ease(time*4)+ease((time-.5)*4);
+    const air=.5-.5*Math.cos(2*Math.PI*time);
+    clock.set(time,level, key==="heart"?level*vent:.8*(.5-.5*Math.cos(2*Math.PI*time*4)),key==="lung"?air*level:.74*air);
+    follicle.visible=key==="ovary"&&!growth&&live.view!=="Isolar";
+    if(follicle.visible){
+      const released=time>=.5&&time<.75;
+      follicle.material.color.set(time>=.75?"#ffb14d":"#fff4cf");
+      follicle.scale.setScalar(released?.0016:.0017+.004*level*Math.min(time*2,1));
+      const u=released?(time-.5)*4:0;
+      follicle.position.set(.052-.012*u,.909+.006*Math.sin(Math.PI*u),.021-.008*u);
+    }
+    if(live.flow)streams?.tick(time,level,live.view==="Corpo",live.view==="Ampliar"?focusIds:undefined);
+    if(growth)embryo?.paint(key,true,time,level);
+    draw()
+  }
+
   function paint() {
     const updated = new Set<MeshStandardMaterial>();
     for (const [id,part] of records) {
+      if(live){livingPaint(part);continue;}
       const amount = stack[part.layer];
       const cover = /\bfascia\b|aponeuros|rectus sheath|^pleura$|omentum/i.test(part.raw);
       part.mesh.visible = isolated ? current===id : amount>0 && !hidden.includes(id) && (!cover || coverings);
-      const mat = !isolated && id===current ? selected : part.base;
+      const ghost=!!subset && part.layer==="surface" && !subset.has(id);
+      if (subset && !isolated) part.mesh.visible=ghost||subset.has(id);
+      const mat = ghost ? outline : !isolated && id===current ? selected : part.base;
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
       updated.add(mat);
@@ -173,19 +356,26 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     pending.add(file);
     status();
     try {
-      const { scene:root } = await loader.loadAsync("/medicine/models/zanatomy-"+file+"-hd-v2.glb");
+      const supplement=file==="supplement";
+      const hra=file.startsWith("hra-");
+      const { scene:root } = await loader.loadAsync(hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/vayu-human-internal-systems-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
+      if(hra)root.position.set(.009,.846,.060);
       root.traverse(object => {
         if (!(object instanceof Mesh)) return;
         const mesh = object;
         mesh.material.dispose();
         if (disposed) { mesh.geometry.dispose(); return; }
-        const raw = String(mesh.userData.anatomyName || mesh.name);
-        const layer: LayerId = ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
+        const raw = String(mesh.userData.anatomyName || mesh.userData.structureId || mesh.name);
+        if(supplement && !/^(Kidney[.][lr]|Spleen|(Left|Right) lobe of thymus)$/i.test(raw)){ mesh.visible=false;mesh.geometry.dispose();return;}
+        if(hra&&!mesh.geometry.attributes.normal)mesh.geometry.computeVertexNormals();
+        const layer: LayerId = hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
         if (!layers.some(l => l.id===layer)) { mesh.visible=false; return; }
         const id = file + ":" + mesh.name;
-        const color = pigment(layer,raw);
-        const key = layer+color;
-        if (!materials.has(key)) materials.set(key,tissue(layer,color));
+        const color = hra||supplement?tissueTint(raw):pigment(layer,raw);
+        const kind=callbacks.living?activity(raw,layer):0;
+        const key = layer+color+kind;
+        if (!materials.has(key)){const base=tissue(layer,color); materials.set(key,callbacks.living?movingMaterial(base,kind,clock,false):base)}
+        if(callbacks.living){const focusKey=key+"-focus";if(!materials.has(focusKey))materials.set(focusKey,focusTissue(color,kind,clock));mesh.userData.focusMat=materials.get(focusKey)}
         const base = materials.get(key)!;
         const term = raw.replace(/\.[lr]$/i,"").replace(/[()]/g,"");
         const names:Record<string,string> = {
@@ -204,7 +394,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
           "Inferior lobe of right lung":"Lobo inferior do pulmão direito",
           "Body of sternum":"Corpo do esterno","Manubrium of sternum":"Manúbrio do esterno",
         };
-        const title = names[term] ? names[term]+(raw.endsWith(".r")?" · lado direito":raw.endsWith(".l")?" · lado esquerdo":"") :
+        const title = hra?raw:names[term] ? names[term]+(raw.endsWith(".r")?" · lado direito":raw.endsWith(".l")?" · lado esquerdo":"") :
           callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.atlasId = id;
@@ -213,6 +403,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       });
       if (disposed) return;
       scene.add(root);
+      root.updateMatrixWorld(true);
+      if(live)for(const p of records.values())if(p.id.startsWith(file+":"))fitProfile(p.mesh,p.raw,live.female);
       loaded.add(file);
       callbacks.catalog([...records.values()].map(({title,id,layer,raw})=>({title,id,layer,raw})));
       paint();
@@ -231,13 +423,14 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     start = event.isPrimary && event.button===0 ? new Vector2(event.clientX,event.clientY) : null;
   }
   function up(event: PointerEvent) {
+    if(live?.growth)return;
     if (!start || start.distanceTo(new Vector2(event.clientX,event.clientY))>5) return;
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(new Vector2((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2),camera);
-    const visible = [...records.values()].filter(p=>p.mesh.visible).map(p=>p.mesh);
+    const visible = [...records.values()].filter(p=>p.mesh.visible && (p.mesh.material!==outline||live?.key==="skin") && (!live||subset?.has(p.id))).map(p=>p.mesh);
     const hit = ray.intersectObjects(visible,false).find(item => {
       const material = (item.object as Mesh).material as MeshStandardMaterial;
-      return !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
+      return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
     });
     callbacks.pick(hit ? records.get(hit.object.userData.atlasId) ?? null : null);
     start = null;
@@ -246,7 +439,17 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   canvas.addEventListener("pointerup",up);
   canvas.addEventListener("webglcontextlost",callbacks.lost);
   return {
-    frame,fit,
+    frame,fit,arrange,tick,positionView,
+    system(layer:LayerId, ids:string[], selectedId:string, isolate:boolean){
+      subset=new Set(ids);
+      current=selectedId;
+      isolated=isolate && !!selectedId;
+      stack={...emptyStack,[layer]:1};
+      void load("surface");
+      if(layer==="organs")void load("supplement");
+      void load(layers.find(l=>l.id===layer)!.file);
+      paint();
+    },
     show(next:Stack, id:string, solo:boolean, removed:string[], membranes:boolean) {
       coverings=membranes;
       stack=next; current=id; isolated=solo; hidden=removed;
@@ -271,10 +474,13 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("webglcontextlost",callbacks.lost);
+      clearTimeout(pinTimer);pass?.dispose();streams?.dispose();orbit.removeEventListener("change",updatePins);
       orbit.dispose();
       if (!pending.size) draco.dispose();
       for (const part of records.values()) part.mesh.geometry.dispose();
       for (const mat of materials.values()) mat.dispose();
+      embryo?.dispose();contextMat.dispose();wombShell.dispose();follicle.geometry.dispose();follicle.material.dispose();
+      outline.dispose();
       selected.dispose();
       key.shadow.dispose();
       renderer.dispose();

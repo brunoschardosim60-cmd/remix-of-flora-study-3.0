@@ -24,11 +24,7 @@ export const specimens = {
     "musculoskeletal",
     "Vértebras, sacro e cóccix. Use a separação para explorar peças adjacentes.",
   ],
-  chest: [
-    "Caixa torácica",
-    "musculoskeletal",
-    "Costelas, cartilagens costais, esterno e vértebras torácicas.",
-  ],
+  chest: ["Caixa torácica", "musculoskeletal", "Costelas, cartilagens costais, esterno e vértebras torácicas."],
   male: ["Homem em pé", "male", "Z-Anatomy · Encaixe aproximado. D e E indicam os lados do corpo."],
   female: [
     "Mulher em pé",
@@ -49,6 +45,26 @@ export const specimens = {
   liver: ["Fígado", "liver-female", "Segmentos, superfícies, impressões e ligamentos."],
   left: ["Rim esquerdo", "kidney-left-female", "Cápsula, córtex, coluna, hilo e pirâmides renais."],
   right: ["Rim direito", "kidney-right-female", "Cápsula, córtex, coluna, hilo e pirâmides renais."],
+  cell: [
+    "Célula humana",
+    "",
+    "Célula animal nucleada em corte. Selecione uma organela para ver sua função e use Isolar para examiná-la.",
+  ],
+  ribosome: [
+    "Ribossomo 80S",
+    "",
+    "Tradução no citosol humano. Compare as subunidades, os três sítios com RNA transportador e a proteína nascente.",
+  ],
+  virus: [
+    "Vírus de RNA envelopado",
+    "",
+    "Exemplo esquemático de vírion. Remova o envelope e o capsídeo para encontrar o genoma. A arquitetura varia entre vírus.",
+  ],
+  blood: [
+    "Sangue periférico",
+    "",
+    "Hemácias, neutrófilo em corte e plaquetas. A quantidade e a escala são ilustrativas.",
+  ],
   bacillus: [
     "Bacilo Gram-negativo",
     "",
@@ -74,7 +90,7 @@ export const specimens = {
 export type Specimen = keyof typeof specimens;
 export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Órgãos", items: ["heart", "lung", "brain", "liver", "left", "right"] },
-  { title: "Bactérias", items: ["bacillus", "coccus"] },
+  { title: "Microscopia", items: ["cell", "blood", "ribosome", "bacillus", "coccus", "virus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
   { title: "Corpo", items: ["male", "female"] },
   { title: "Regiões", items: ["skull", "face", "hand", "foot", "spine", "chest"] },
@@ -84,24 +100,42 @@ export type BodySystem = "skin" | "fat" | "muscle" | "bone" | "nervous" | "arter
 export type PartInfo = { system?: BodySystem; name: string; raw: string; color: string; id: number };
 export const isMolecule = (s: Specimen) => s === "dna" || s === "hb";
 export const isBacterium = (s: Specimen) => s === "bacillus" || s === "coccus";
+export const isMicro = (s: Specimen) => isBacterium(s) || ["cell", "blood", "ribosome", "virus"].includes(s);
 export function validSpecimen(key: string | null): key is Specimen {
   return !!key && Object.prototype.hasOwnProperty.call(specimens, key);
 }
 export const isBody = (s: Specimen) => s === "male" || s === "female";
 export const isRegion = (s: Specimen) => ["musculoskeletal", "surface"].includes(specimens[s][1]);
 export const sourceFor = (s: Specimen) =>
-  isRegion(s)
-    ? ["Z-Anatomy · CC BY-SA ↗", "/medicine/models/ATTRIBUTION.md"]
-    : isBody(s)
-      ? ["BodyParts3D · DBCLS e Z-Anatomy ↗", "/medicine/models/ATTRIBUTION.md"]
-      : isMolecule(s)
-        ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
-        : isBacterium(s)
+  s === "cell"
+    ? [
+        "OpenStax · Células ↗",
+        "https://openstax.org/books/microbiology/pages/3-4-unique-characteristics-of-eukaryotic-cells",
+      ]
+    : s === "ribosome"
+      ? [
+          "OpenStax · Tradução ↗",
+          "https://openstax.org/books/biology-2e/pages/15-5-ribosomes-and-protein-synthesis",
+        ]
+      : s === "virus"
+        ? ["OpenStax · Vírus ↗", "https://openstax.org/books/microbiology/pages/6-1-viruses"]
+        : s === "blood"
           ? [
-              "OpenStax · 3.3 ↗",
-              "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
+              "OpenStax · Sangue ↗",
+              "https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood",
             ]
-          : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
+          : isRegion(s)
+            ? ["Z-Anatomy · CC BY-SA ↗", "/medicine/models/ATTRIBUTION.md"]
+            : isBody(s)
+              ? ["BodyParts3D · DBCLS e Z-Anatomy ↗", "/medicine/models/ATTRIBUTION.md"]
+              : isMolecule(s)
+                ? ["PDB · " + specimens[s][1] + " ↗", "https://www.rcsb.org/structure/" + specimens[s][1]]
+                : isBacterium(s)
+                  ? [
+                      "OpenStax · 3.3 ↗",
+                      "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
+                    ]
+                  : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
 
 export const elements: Record<string, string> = {
   C: "Carbono",
@@ -136,8 +170,7 @@ export function parseAtoms(text: string) {
         y: Number(line.slice(38, 46)),
         z: Number(line.slice(46, 54)),
       };
-      if (!atom.element || ![atom.x, atom.y, atom.z].every(Number.isFinite))
-        throw Error("Coordenadas inválidas");
+      if (!atom.element || ![atom.x, atom.y, atom.z].every(Number.isFinite)) throw Error("Coordenadas inválidas");
       return atom;
     });
 }

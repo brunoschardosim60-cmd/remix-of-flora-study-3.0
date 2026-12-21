@@ -1,3 +1,4 @@
+import { SystemsExplorer } from "./SystemsExplorer";
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, Lightformer, OrbitControls, useGLTF } from "@react-three/drei";
@@ -209,7 +210,8 @@ export function Anatomy3DStudio(props: Anatomy3DStudioProps) {
   const [organ, setOrgan] = useState<string>();
   const [params,setParams]=useSearchParams();
   const sample=params.get("lab");
-  if (immersive && validSpecimen(sample)) return <LabViewer key={sample} specimen={sample} translate={translateAnatomyName} change={next=>setParams(next?{lab:next}:{},{replace:true})}/>;
+  if(immersive && params.has("sistema"))return <SystemsExplorer translate={translateAnatomyName}/>;
+  if (immersive && validSpecimen(sample)) return <LabViewer key={sample} specimen={sample} study={params.get("estudo")==="1"} onStudy={(next,active)=>setParams(active?{lab:next,estudo:"1"}:{lab:next},{replace:true})} translate={translateAnatomyName} change={next=>setParams(next?{lab:next}:{},{replace:true})}/>;
   if (immersive) return <ImmersiveAtlas translate={translateAnatomyName} studio={id => {setOrgan(id); setImmersive(false);}} />;
   return <StudyStudio {...props} initialStructureId={organ ?? props.initialStructureId} onImmerse={()=>setImmersive(true)} />;
 }

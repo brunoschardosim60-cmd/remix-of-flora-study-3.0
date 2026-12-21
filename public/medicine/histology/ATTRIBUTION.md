@@ -86,3 +86,5 @@ O módulo reutiliza `../models/zanatomy-organ-eye-v1.glb` e o perfil `eye` de `s
 ## Uso educacional
 
 O material é destinado ao estudo. Ele não substitui lâminas de laboratório, atlas histológico validado, supervisão docente, avaliação clínica ou diagnóstico.
+
+- [Renal corpuscle.jpg](https://commons.wikimedia.org/wiki/File:Renal_corpuscle.jpg) — Ed Uthman, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). Arquivo original sem alterações em `commons/renal-corpuscle.jpg`.

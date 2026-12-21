@@ -1,7 +1,10 @@
+import { useNavigate } from "react-router-dom";
 import type { VesselStatus } from "./labVessel";
 import type { Pin } from "./labLabels";
 import type { NeedleStage } from "./labNeedle";
-import { useEffect, useRef, useState } from "react";
+import { GuidedStudy, type PickHandler } from "./GuidedStudy";
+import { guidedRoutes } from "./guidedRoutes";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   PersonStanding,
   ArrowLeft,
@@ -43,7 +46,7 @@ import {
   sourceFor,
   sectionAxes,
   isMolecule,
-  isBacterium,
+  isBacterium,isMicro,
   type Atom,
   type PartInfo,
   type Specimen,
@@ -60,7 +63,7 @@ function defaults(s: Specimen): Settings {
     selected: null,
     hidden: [],
     solo: false,
-    cut: isBacterium(s) ? 45 : 0,
+    cut: s==="blood"?33:s==="cell"||s==="virus"||isBacterium(s)?45:0,
     axis: 0,
     spread: 0,
     light: 100,
@@ -85,12 +88,15 @@ const normalize = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "");
 
 export function LabViewer({
+  study, onStudy,
   specimen: s,
   translate,
   change,
   bedside,
   backLabel,
 }: {
+  study?: boolean;
+  onStudy?: (s: Specimen, active: boolean) => void;
   specimen: Specimen;
   backLabel?: string;
   bedside?: {
@@ -104,13 +110,14 @@ export function LabViewer({
   translate: Parameters<typeof loadLab>[1];
   change: (key?: Specimen) => void;
 }) {
+  const navigate=useNavigate();
   const room = useRef(bedside);
   room.current = bedside;
   const canvas = useRef<HTMLCanvasElement>(null),
     lab = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof labEngine> | null>(null);
   const [pins, setPins] = useState<Pin[]>([]);
-  const [names, setNames] = useState<"off" | "all" | "quiz">(isRegion(s) ? "all" : "off");
+  const [names, setNames] = useState<"off" | "all" | "quiz">(isRegion(s)||isMicro(s) ? "all" : "off");
   const [exceptions, setExceptions] = useState<number[]>([]);
   const [parts, setParts] = useState<PartInfo[]>([]);
   const [failed, setFailed] = useState(false);
@@ -153,6 +160,16 @@ export function LabViewer({
   const current = opt.selected === null ? null : parts[opt.selected];
   const ready = !!parts.length && !failed;
   const selectedName = current?.name ?? label;
+  const route = onStudy && guidedRoutes[s];
+  const guided = !!(study && route && ready);
+  const pick = useRef<PickHandler>(null);
+  const guidedRef = useRef(false);
+  guidedRef.current = guided;
+  const showStep = useCallback((name?: string, solo = false) => {
+    const selected = parts.find(p => p.name === name)?.id ?? null;
+    setOpt(old => ({ ...old, selected, solo: solo && selected !== null, hidden: [], cut: 0, spread: 0, flow: false }));
+    engine.current?.focus(solo ? selected : null);
+  }, [parts]);
   const hidden = (id: number) => (opt.solo ? id !== opt.selected : opt.hidden.includes(id));
   function patch(changes: Partial<Settings>) {
     setOpt((old) => ({ ...old, ...changes }));
@@ -170,7 +187,7 @@ export function LabViewer({
     patch({ selected: null, flow: false });
   }
   const showLabels =
-    names !== "off" && !inside && !tools && !practice && !opt.flow && !cuts && !bedside?.inline;
+    !guided && names !== "off" && !inside && !tools && !practice && !opt.flow && !cuts && !bedside?.inline;
   const hideKey = showLabels && names === "quiz";
   const target = practice?.targets[practice.attempts.length];
   function select(id: number | null, atom?: Atom) {
@@ -215,6 +232,11 @@ export function LabViewer({
                             ? "Tórax"
                             : "Abdome",
                   );
+                return;
+              }
+              if (guidedRef.current) {
+                const name = id === null ? null : model.items[id]?.name;
+                if (name) pick.current?.(name);
                 return;
               }
               select(id, atom);
@@ -290,8 +312,8 @@ export function LabViewer({
     return () => cancelAnimationFrame(frame);
   }, [bedside?.inline, ready, s]);
   useEffect(() => {
-    engine.current?.update({ ...opt, labels: showLabels });
-  }, [opt, parts, showLabels]);
+    engine.current?.update({ ...opt, guided, labels: showLabels });
+  }, [opt, parts, showLabels, guided]);
   function leave() {
     engine.current?.exit();
     setInside(false);
@@ -333,7 +355,7 @@ export function LabViewer({
   }
   const matches = parts.filter((p) => normalize(p.name + " " + p.raw).includes(normalize(query)));
   return (
-    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab}>
+    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided}>
       <header className="fl-header">
         <button
           aria-label={
@@ -379,7 +401,16 @@ export function LabViewer({
         )}
       </header>
       <aside className="fl-rail" data-open={open}>
+        {guided && route && onStudy ? (
+          <GuidedStudy specimen={s} route={route} pick={pick} show={showStep}
+            close={() => { showStep(); onStudy(s, false); }} change={id => onStudy(id, true)} />
+        ) : <>
         <div className="fl-pick">
+          {route && ready && !tools && !cuts && !inside && <button className="fg-start" onClick={() => {
+            setPractice(undefined);
+            setOpen(false);
+            onStudy?.(s, true);
+          }}>Estudo guiado</button>}
           <select
             disabled={!!bedside || !!backLabel}
             value={s}
@@ -397,7 +428,11 @@ export function LabViewer({
           </button>
         </div>
         <div className="fl-catalog">
+          {!bedside && !backLabel && !tools && !cuts && !isMicro(s) && <button className="fg-start" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas</button>}
           <p>{description}</p>
+          {(isMicro(s)||s==="heart")&&<button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
+          {s==="blood"&&<button className="fg-start" onClick={()=>change("hb")}>Dentro da hemácia · Hemoglobina</button>}
+          {(s==="cell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{s==="cell"?"Ampliar ribossomo 80S":"Comparar com o 80S humano"}</button>}
           {isBody(s) && ready && (
             <div className="fl-steps">
               {bodyViews.map(({ title, systems }) => {
@@ -530,12 +565,13 @@ export function LabViewer({
             <small>
               {isMolecule(s)
                 ? "Sem águas e hidrogênios. Raios ilustrativos."
-                : isBacterium(s)
+                : isMicro(s)
                   ? "Modelo esquemático sem escala."
                   : "Texturas ilustrativas sobre superfícies segmentadas."}
             </small>
           </div>
         </div>
+        </>}
       </aside>
       <main
         className="fl-stage"
@@ -581,13 +617,12 @@ export function LabViewer({
                   style={{ top: p.row * 100 + "%", ...(p.left ? { left: "1.5%" } : { right: "8%" }) }}
                   aria-expanded={shown}
                   aria-label={
-                    shown ? "Ocultar nome de " + parts[p.id]?.name : "Revelar estrutura " + (p.id + 1)
+                    shown ? (isMicro(s)&&names==="all"&&opt.selected!==p.id?"Estudar ":"Ocultar nome de ") + parts[p.id]?.name : "Revelar estrutura " + (p.id + 1)
                   }
-                  onClick={() =>
-                    setExceptions((old) =>
-                      old.includes(p.id) ? old.filter((i) => i !== p.id) : [...old, p.id],
-                    )
-                  }
+                  onClick={() => {
+                    if(isMicro(s)&&shown&&names==="all"&&opt.selected!==p.id){select(p.id);return}
+                    setExceptions((old) => old.includes(p.id) ? old.filter((i) => i !== p.id) : [...old, p.id])
+                  }}
                 >
                   <b>{String(p.id + 1).padStart(2, "0")}</b>
                   {shown ? parts[p.id]?.name : "?"}
@@ -659,7 +694,7 @@ export function LabViewer({
                 </button>
               </div>
             )}
-            <div className="fl-view">
+            {!guided && <div className="fl-view">
               <button
                 className="fl-enter"
                 onClick={() => {
@@ -671,7 +706,7 @@ export function LabViewer({
                 {inside ? <ArrowLeft /> : <DoorOpen />}
                 {inside ? "Sair do interior" : "Entrar no modelo"}
               </button>
-              {!inside && !tools && !practice && !opt.flow && !cuts && !isMolecule(s) && !isBacterium(s) && (
+              {!inside && !tools && !practice && !opt.flow && !cuts && !isMolecule(s) && (
                 <>
                   <button
                     aria-pressed={names !== "off"}
@@ -765,7 +800,7 @@ export function LabViewer({
                   {opt.filled ? "Reduzir átomos" : "Raio completo"}
                 </button>
               )}
-            </div>
+            </div>}
             {moving && (
               <div className="fl-motion">
                 <button
@@ -1013,6 +1048,10 @@ export function LabViewer({
                 aria-label="Restaurar modelo"
                 title="Restaurar modelo"
                 onClick={() => {
+                  if (guided) {
+                    showStep(current?.name, opt.solo);
+                    return;
+                  }
                   if (
                     !cuts ||
                     window.confirm("Restaurar o modelo e remover todos os cortes e pontos desta sessão?")
@@ -1045,7 +1084,7 @@ export function LabViewer({
               </button>
             </div>
             {inside && <div className="fl-reticle" aria-hidden="true" />}
-            {current && !tools && (
+            {current && !guided && !tools && (
               <div className="fl-card">
                 <div>
                   <strong>{selectedName}</strong>
@@ -1059,6 +1098,7 @@ export function LabViewer({
                     <X />
                   </button>
                 </div>
+                {isMicro(s)&&!hideKey&&<small>{current.raw}</small>}
                 {atom && (
                   <small>
                     {elements[atom.element] ?? atom.element} · {atom.name} · {atom.residue} {atom.number} ·{" "}
@@ -1084,7 +1124,7 @@ export function LabViewer({
               </div>
             )}
             <div className="fl-hint">
-              {tools
+              {guided ? (opt.selected === null ? "Gire e toque na estrutura" : "Arraste para girar · Use a roda ou a pinça para ampliar") : tools
                 ? extra
                   ? notice ||
                     (opt.aid === "suction"

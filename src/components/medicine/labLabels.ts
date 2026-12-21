@@ -1,4 +1,5 @@
 import {
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -11,13 +12,7 @@ import type { LabPart } from "./labModels";
 export type Pin = { id: number; x: number; y: number; row: number; left: boolean; narrow: boolean };
 // Read the front-most object ID at low resolution. Anchors lie on real
 // visible fragments even for a concave part whose centroid lies outside it.
-export function pinsFromPixels(
-  bytes: Uint8Array,
-  w: number,
-  h: number,
-  selected: number | null,
-  limit: number,
-) {
+export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected: number | null, limit: number) {
   const regions = new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     const id = bytes[4 * i] + 256 * bytes[4 * i + 1] - 1;
@@ -48,9 +43,7 @@ export function pinsFromPixels(
       let radius = 0;
       for (let d = 1; d <= 4; d++) {
         if (u < d || u + d >= w || v < d || v + d >= h) break;
-        if (
-          [i - d, i + d, i - d * w, i + d * w].some((k) => bytes[4 * k] + 256 * bytes[4 * k + 1] !== id + 1)
-        )
+        if ([i - d, i + d, i - d * w, i + d * w].some((k) => bytes[4 * k] + 256 * bytes[4 * k + 1] !== id + 1))
           break;
         radius = d;
       }
@@ -75,13 +68,24 @@ export function pinsFromPixels(
   }
   return pins;
 }
-export function labelPass(items: LabPart[], renderer: WebGLRenderer, camera: PerspectiveCamera) {
+export function labelPass(
+  items: Pick<LabPart, "id" | "mesh" | "system">[],
+  renderer: WebGLRenderer,
+  camera: PerspectiveCamera,
+) {
   const scene = new Scene(),
     target = new WebGLRenderTarget(1, 1, { stencilBuffer: items[0]?.system === "skin" });
   const copies = items.map(({ mesh, id }) => {
     const mat = new MeshBasicMaterial({ side: (mesh.material as MeshStandardMaterial).side });
     mat.color.setRGB(((id + 1) % 256) / 255, Math.floor((id + 1) / 256) / 255, 0);
-    const copy = new Mesh(mesh.geometry, mat);
+    const copy =
+      mesh instanceof InstancedMesh
+        ? new InstancedMesh(mesh.geometry, mat, mesh.count)
+        : new Mesh(mesh.geometry, mat);
+    if (copy instanceof InstancedMesh && mesh instanceof InstancedMesh) {
+      copy.instanceMatrix.copy(mesh.instanceMatrix);
+      copy.frustumCulled = false;
+    }
     copy.matrixAutoUpdate = false;
     scene.add(copy);
     return copy;
@@ -122,7 +126,10 @@ export function labelPass(items: LabPart[], renderer: WebGLRenderer, camera: Per
     read,
     dispose() {
       target.dispose();
-      copies.forEach((c) => c.material.dispose());
+      copies.forEach((c) => {
+        if (c instanceof InstancedMesh) c.dispose();
+        c.material.dispose();
+      });
     },
   };
 }

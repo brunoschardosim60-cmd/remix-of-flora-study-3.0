@@ -135,6 +135,8 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
         <div className="ia-line"><strong>{panel==="layers"?"Camadas":panel==="search"?"Estruturas":"Estudo de órgãos"}</strong>
           <button aria-label="Fechar painel" onClick={()=>setPanel(null)}><X/></button></div>
         {panel==="layers" && <>
+          <button className="ia-organ" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue<ChevronRight/></button>
+          <button className="ia-organ" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas<ChevronRight/></button>
           <p>Use o olho para combinar. Toque no nome para ver apenas um sistema.</p>
           {layers.map(l=><div key={l.id} className="ia-layer" data-on={!!stack[l.id]}>
             <button title={"Somente "+l.label} onClick={()=>setLayer(l.id,true)}><i style={{background:l.tint}}/>{l.label}</button>
@@ -150,6 +152,9 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <div className="ia-results">{found.map(p=><button key={p.id} onClick={()=>isolate(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
         </>}
         {panel==="organs" && <>
+          <button className="ia-organ" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue<ChevronRight/></button>
+          <button className="ia-organ" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas<ChevronRight/></button>
+          <button className="ia-organ" onClick={()=>navigate("?lab=heart&estudo=1")}>Estudo guiado em 3D<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=skull")}>Regiões com setas e nomes<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}>Explorar por dentro<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("?lab=bacillus")}>Bactérias e moléculas<ChevronRight/></button>
