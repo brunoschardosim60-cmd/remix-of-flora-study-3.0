@@ -138,6 +138,8 @@
 .ia-top .zl {flex-wrap:nowrap}
 .ia-brand {white-space:nowrap}
 @media(max-width:1180px){.ia-top nav span{display:none}}
+/* Com o botão "Em movimento" a barra fica mais larga: só o texto dele some antes dos outros. */
+@media(max-width:1440px){.ia-top nav button[aria-label="Ver o corpo em movimento"] span,.ia-top nav button[aria-label="Teste prático"] span{display:none}}
 @media(max-width:700px){
  .ia-top:has(.zl) .ia-brand{display:none}
  .ia-top .zl-organ select{max-width:96px}

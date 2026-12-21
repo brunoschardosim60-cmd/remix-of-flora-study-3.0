@@ -198,6 +198,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
           <button aria-pressed={panel==="layers"} aria-label="Camadas" onClick={()=>choosePanel("layers")}><Layers/><span>Camadas</span></button>
           <button aria-pressed={panel==="search"} aria-label="Buscar estrutura" onClick={()=>choosePanel("search")}><Search/><span>Buscar</span></button>
           <button aria-pressed={panel==="organs"} aria-label="Estudar órgãos" onClick={()=>choosePanel("organs")}><BookOpen/><span>Órgãos</span></button>
+          <button aria-label="Ver o corpo em movimento" title="Corpo em ação: os sistemas funcionando" onClick={()=>navigate("?sistema=heart")}><Play/><span>Em movimento</span></button>
         </>}
         <button aria-pressed={!!task} aria-label={task ? "Sair do teste":"Teste prático"} onClick={()=>{if(task)reset();else{setScore(0);setAttempts(0);startQuiz(0);}}}><CircleHelp/><span>{task?"Sair do teste":"Teste prático"}</span></button>
       </nav>

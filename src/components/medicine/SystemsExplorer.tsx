@@ -1,7 +1,7 @@
 import {BloodJourney} from "./BloodJourney";
 import { Pregnancy } from "./Pregnancy";
 import { placenta } from "./placentalStudy";
-import { LivingViewport } from "./LivingViewport";
+import { LivingViewport, type Pane } from "./LivingViewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -80,7 +80,7 @@ function BodyMap({
     if (view !== "Corpo" && active) atlas.fit(active.id);
   }, [program, groups, view, active]);
   return (
-    <section className="sx-body">
+    <section className="sx-body" data-pane="estruturas">
       <div className="sx-space">
         <canvas ref={canvas} aria-label="Anatomia do corpo inteiro" />
         <div className="sx-float">
@@ -147,7 +147,9 @@ function Mechanism({
   open,
   female,
   live,
+  show,
 }: {
+  show: (pane: Pane) => void;
   program: BodyProgram;
   growth: boolean;
   choose: (key: string) => void;
@@ -265,6 +267,7 @@ function Mechanism({
           level={level}
           pause={() => run(false)}
           open={open}
+          show={show}
         >
           {controls}
         </LivingViewport>
@@ -295,7 +298,7 @@ function Mechanism({
           </section>
         </>
       )}
-      <section className="sx-guide">
+      <section className="sx-guide" data-pane="etapas">
         {["gut", "liver", "repro", "ovary"].includes(program.key) && (
           <div className="sx-related">
             {(["gut", "liver"].includes(program.key)
@@ -383,6 +386,8 @@ export function SystemsExplorer({ translate }: { translate: Translate }) {
   const specimen = program === placenta;
   const growth = !specimen && params.get("fase") === "desenvolvimento";
   const [inBody, setLive] = useState(true);
+  // Um painel só, com abas, no lugar das três colunas de antes.
+  const [tab, setTab] = useState<Pane>("etapas");
   if (params.get("sistema") === "viagem")return <BloodJourney/>;
   if (params.get("sistema") === "gestacao") return <Pregnancy />;
   const live = specimen || inBody;
@@ -429,11 +434,16 @@ export function SystemsExplorer({ translate }: { translate: Translate }) {
           <option value="homem">Homem</option>
         </select>
         <nav>
-          <button onClick={()=>change({sistema:"viagem"})}>Viajar pelo sangue</button>
-          <button onClick={() => change({ lab: "cell" })}>Microscopia</button>
-          {(specimen || program.key === "ovary") && (
-            <button onClick={() => change({ sistema: "gestacao" })}>Gestação 3D</button>
-          )}
+          <details className="sx-more">
+            <summary>Mais</summary>
+            <div>
+              <button onClick={() => change({ sistema: "viagem" })}>Viajar pelo sangue</button>
+              <button onClick={() => change({ lab: "cell" })}>Microscopia</button>
+              {(specimen || program.key === "ovary") && (
+                <button onClick={() => change({ sistema: "gestacao" })}>Gestação 3D</button>
+              )}
+            </div>
+          </details>
           {specimen ? (
             <button
               onClick={() => {
@@ -460,10 +470,28 @@ export function SystemsExplorer({ translate }: { translate: Translate }) {
           )}
         </nav>
       </header>
-      <main>
+      <main data-tab={!live && tab === "ajustes" ? "etapas" : tab}>
+        <div className="sx-tabs" role="tablist" aria-label="Painel">
+          {(
+            [
+              ["etapas", "Etapas"],
+              ["estruturas", "Estruturas"],
+              ...(live ? [["ajustes", "Ajustes"]] : []),
+            ] as [Pane, string][]
+          ).map(([id, name]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={(!live && tab === "ajustes" ? "etapas" : tab) === id}
+              onClick={() => setTab(id)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         {!live &&
           (program.key === "ovary" ? (
-            <section className="sx-female">
+            <section className="sx-female" data-pane="estruturas">
               <b>Reprodutor feminino</b>
               <h2>Ovário, tuba e útero</h2>
               <p>
@@ -488,6 +516,7 @@ export function SystemsExplorer({ translate }: { translate: Translate }) {
           female={female}
           live={live}
           open={(lab) => change({ lab, estudo: "1" })}
+          show={setTab}
           program={program}
           growth={growth}
           choose={(key) => route(key, growth)}

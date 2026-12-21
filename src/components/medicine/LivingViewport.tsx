@@ -7,6 +7,8 @@ import type { Part } from "./atlasLayers";
 import { createAtlas } from "./atlasRenderer";
 import "./livingViewport.css";
 
+/** Abas do painel único do Corpo em ação. */
+export type Pane = "etapas" | "estruturas" | "ajustes";
 type Params = {
   translate: Parameters<typeof createAtlas>[1]["translate"];
   program: BodyProgram;
@@ -17,8 +19,9 @@ type Params = {
   children: ReactNode;
   pause: () => void;
   open: (id: string) => void;
+  show: (pane: Pane) => void;
 };
-export function LivingViewport({ translate, program, female, growth, t, level, children, pause, open }: Params) {
+export function LivingViewport({ translate, program, female, growth, t, level, children, pause, open, show }: Params) {
   const studio = useRef<ReturnType<typeof createAtlas>>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [catalog, setCatalog] = useState<Part[]>([]);
@@ -68,6 +71,7 @@ export function LivingViewport({ translate, program, female, growth, t, level, c
       [options[i], options[k]] = [options[k], options[i]];
     }
     setQuiz({ options, hits: testing?.hits ?? 0, total: testing?.total ?? 0 });
+    show("estruturas");
     pause();
     choose(target);
     frame("Isolar");
@@ -82,6 +86,7 @@ export function LivingViewport({ translate, program, female, growth, t, level, c
       .sort((a, b) => a.g.length - b.g.length)[0];
     if (match) {
       choose(match.i);
+      show("estruturas");
       pause();
     }
   };
@@ -150,9 +155,7 @@ export function LivingViewport({ translate, program, female, growth, t, level, c
     : ["Corpo", "Região", "Ampliar", "Isolar"];
   return (
     <>
-      <section className="lv-panel">
-        <b>{growth ? "Desenvolvimento no útero" : "Anatomia em contexto"}</b>
-        <h2>{growth ? "Ambiente uterino" : program.title}</h2>
+      <section className="lv-panel" data-pane="estruturas">
         {growth ? (
           <>
             <p>
@@ -226,11 +229,18 @@ export function LivingViewport({ translate, program, female, growth, t, level, c
               ))}
             </select>
             <p>{item?.info}</p>
-            {item?.lab && (
-              <button className="lv-study" onClick={() => open(item.lab!)}>
-                <Box /> Estudo detalhado <ArrowUpRight />
-              </button>
-            )}
+            <div className="lv-actions">
+              {item?.lab && (
+                <button className="lv-study" onClick={() => open(item.lab!)}>
+                  <Box /> Estudo detalhado <ArrowUpRight />
+                </button>
+              )}
+              {!loading && entries.length > 1 && (
+                <button className="lv-study" onClick={challenge}>
+                  Praticar: qual é a estrutura?
+                </button>
+              )}
+            </div>
             <div className="lv-list">
               {entries.map((e, i) => (
                 <button
@@ -250,6 +260,8 @@ export function LivingViewport({ translate, program, female, growth, t, level, c
             </div>
           </>
         )}
+      </section>
+      <section className="lv-panel" data-pane="ajustes">
         {cardio && (
           <>
             <label className="lv-toggle">
@@ -328,11 +340,6 @@ export function LivingViewport({ translate, program, female, growth, t, level, c
             {!growth && !testing && (
               <button aria-pressed={names} onClick={() => setNames(!names)}>
                 {names ? "Ocultar nomes" : "Mostrar nomes"}
-              </button>
-            )}
-            {!growth && !loading && entries.length > 1 && !testing && (
-              <button className="lv-study" onClick={challenge}>
-                Praticar
               </button>
             )}
             {testing ? (
