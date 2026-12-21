@@ -220,7 +220,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
           <button className="ia-organ" onClick={()=>setPathology(organView ? pathologyFor[organView] : "lungs")}>Patologia · sadio e doente<ChevronRight/></button>
           <details className="ia-more">
             <summary>Por dentro · percorra a luz dos órgãos</summary>
-            {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","vias-biliares","intestino-delgado","rim","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
+            {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","esofago-estomago","vias-biliares","intestino-delgado","intestino-grosso","rim","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
           </details>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}><Microscope/>Laboratório · tecido, célula e molécula<ChevronRight/></button>
         </>}

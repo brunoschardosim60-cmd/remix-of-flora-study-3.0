@@ -125,6 +125,13 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 - Cabeça do laboratório: olhos com as medidas do próprio Z-Anatomy (bulbo de ~26 mm, íris de ~12 mm, pupila de ~3,4 mm, córnea com raio de 7,8 mm).
 - Saíram do menu: Histologia e sentidos, Desenvolvimento 2D, Patologia (agora no atlas), Semiologia, Consulta 3D, Casos clínicos e Cirurgia. O nível "tecido" da régua abre o modelo 3D da unidade.
 
+## Camada 5 (21/12)
+
+- **Esôfago e estômago por dentro:** esôfago de cerca de 25 cm com a onda de peristaltismo, esfíncteres superior e inferior, cárdia com o fundo acima e à esquerda, pregas gástricas ao longo da curvatura maior, antro com ondas de mistura a cada 20 segundos e esfíncter pilórico. Segue direto para o intestino delgado (OpenStax 23.3 e 23.4).
+- **Intestino grosso por dentro:** do ceco ao canal anal, com o óstio do apêndice, a válvula ileocecal, haustros entre as três tênias (luz quase triangular no colo transverso), flexuras, três válvulas retais, colunas anais e os dois esfíncteres. Reto e canal anal sem haustros, como na fonte (OpenStax 23.5).
+- **Sangue de perto:** as cinco classes de leucócitos, hemácias e plaquetas na mesma escala, com tamanho, proporção e função de cada uma (OpenStax 18.3 e 18.4). A contagem de plaquetas não aparece porque a fonte dá uma faixa diferente da usada na clínica.
+- **Mitose:** intérfase, prófase, prometáfase, metáfase, anáfase, telófase e citocinese animadas, com 4 dos 46 cromossomos, fuso, cinetócoros, envoltório nuclear que se desfaz e se refaz e o sulco de clivagem (OpenStax 3.5).
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |

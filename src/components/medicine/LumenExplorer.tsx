@@ -271,7 +271,7 @@ export function LumenExplorer({
                   ? working
                     ? route.regions.some((r) => r.features?.some((f) => f.kind === "peristalsis"))
                       ? "Peristaltismo"
-                      : route.mode === "chyme"
+                      : route.mode === "chyme" || route.mode === "feces"
                         ? "Motilidade"
                         : "Fluxo"
                     : "Parado"

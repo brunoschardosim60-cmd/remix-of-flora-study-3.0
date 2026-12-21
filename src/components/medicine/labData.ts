@@ -50,6 +50,11 @@ export const specimens = {
     "",
     "Célula animal nucleada em corte. Selecione uma organela para ver sua função e use Isolar para examiná-la.",
   ],
+  mitosis: [
+    "Mitose",
+    "",
+    "Uma célula humana se dividindo em duas. Deixe a animação seguir ou escolha uma fase; toque numa peça para ver o nome.",
+  ],
   ribosome: [
     "Ribossomo 80S",
     "",
@@ -63,7 +68,7 @@ export const specimens = {
   blood: [
     "Sangue periférico",
     "",
-    "Hemácias, neutrófilo em corte e plaquetas. A quantidade e a escala são ilustrativas.",
+    "Hemácias, os cinco tipos de leucócito e plaquetas na mesma escala. A quantidade é ilustrativa: no sangue há cerca de 500 a 1.000 hemácias para cada leucócito. Cores como no esfregaço corado.",
   ],
   bacillus: [
     "Bacilo Gram-negativo",
@@ -121,7 +126,7 @@ export type Specimen = keyof typeof specimens;
 export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Órgãos", items: ["heart", "lung", "brain", "eye", "liver", "left", "right"] },
   { title: "Unidades dos órgãos", items: ["myocyte", "alveolus", "lobule", "nephron", "neuron"] },
-  { title: "Microscopia", items: ["cell", "blood", "ribosome", "bacillus", "coccus", "virus"] },
+  { title: "Microscopia", items: ["cell", "mitosis", "blood", "ribosome", "bacillus", "coccus", "virus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
   { title: "Corpo", items: ["male", "female"] },
   { title: "Regiões", items: ["skull", "face", "hand", "foot", "spine", "chest"] },
@@ -133,13 +138,14 @@ export const isMolecule = (s: Specimen) => s === "dna" || s === "hb";
 export const isBacterium = (s: Specimen) => s === "bacillus" || s === "coccus";
 export const isUnit = (s: Specimen) => ["myocyte", "alveolus", "lobule", "nephron", "neuron"].includes(s);
 export const isMicro = (s: Specimen) =>
-  isBacterium(s) || isUnit(s) || ["cell", "blood", "ribosome", "virus"].includes(s);
+  isBacterium(s) || isUnit(s) || ["cell", "mitosis", "blood", "ribosome", "virus"].includes(s);
 const unitSources: Partial<Record<Specimen, [string, string]>> = {
   myocyte: ["OpenStax · Músculo cardíaco ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-2-cardiac-muscle-and-electrical-activity"],
   alveolus: ["OpenStax · Sistema respiratório ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/22-1-organs-and-structures-of-the-respiratory-system"],
   lobule: ["OpenStax · Fígado ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-6-accessory-organs-in-digestion-the-liver-pancreas-and-gallbladder"],
   nephron: ["OpenStax · Néfron ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/25-4-microscopic-anatomy-of-the-kidney"],
   neuron: ["OpenStax · Tecido nervoso ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/12-2-nervous-tissue"],
+  mitosis: ["OpenStax · Divisão celular ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/3-5-cell-growth-and-division"],
   eye: ["OpenStax · Os sentidos: visão ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/14-1-sensory-perception"],
 };
 export function validSpecimen(key: string | null): key is Specimen {
@@ -163,8 +169,8 @@ export const sourceFor = (s: Specimen) =>
         ? ["OpenStax · Vírus ↗", "https://openstax.org/books/microbiology/pages/6-1-viruses"]
         : s === "blood"
           ? [
-              "OpenStax · Sangue ↗",
-              "https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood",
+              "OpenStax · Leucócitos e plaquetas ↗",
+              "https://openstax.org/books/anatomy-and-physiology-2e/pages/18-4-leukocytes-and-platelets",
             ]
           : isRegion(s)
             ? ["Z-Anatomy · CC BY-SA ↗", "/medicine/models/ATTRIBUTION.md"]

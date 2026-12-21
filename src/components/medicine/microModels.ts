@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { biologicalMaterial } from "./labTissue";
 import { isUnit, unitModel } from "./unitModels";
+import { mitosisModel } from "./mitosisModel";
 type Vec = [number, number, number];
 type Add = (mesh: T.Mesh, name: string, detail: string, color: string, step: number) => void;
 const ball = (x: number, y: number, z: number, a: number, b = a, c = a) =>
@@ -46,9 +47,15 @@ export function microModel(kind: string, add: Add) {
     unitModel(kind, add);
     return;
   }
+  if (kind === "mitosis") {
+    mitosisModel(add);
+    return;
+  }
   function part(name: string, info: string, color: string, geos: T.BufferGeometry[], step = 0) {
     const geom = geos.length === 1 ? geos[0] : mergeGeometries(geos);
-    add(new T.Mesh(geom, biologicalMaterial(color, "cell")), name, info, color, step);
+    const mesh = new T.Mesh(geom, biologicalMaterial(color, "cell"));
+    add(mesh, name, info, color, step);
+    return mesh;
   }
   if (kind === "cell") {
     part(
@@ -486,61 +493,190 @@ export function microModel(kind: string, add: Add) {
       0.22,
     );
   } else if (kind === "blood") {
-    const red = (x: number, y: number, z: number, angle: number) => {
-      const geo = new T.SphereGeometry(1, 44, 32),
-        p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (0.12 + 0.62 * (p.getX(i) ** 2 + p.getY(i) ** 2)));
-      geo.computeVertexNormals();
-      return geo.scale(0.255, 0.255, 0.255).rotateY(angle).translate(x, y, z);
-    };
-    part(
-      "Hemácias",
-      "Discos bicôncavos. Na circulação humana, as hemácias maduras transportam oxigênio pela hemoglobina e não têm núcleo.",
-      "#c1253a",
-      [red(-0.64, 0.28, 0.1, 0.52), red(-0.63, -0.32, 0, 1.06), red(0.63, -0.35, 0.02, -0.42)],
-      -0.3,
-    );
-    part(
-      "Neutrófilo",
-      "Leucócito da imunidade inata. O núcleo segmentado e os grânulos ajudam a reconhecê-lo.",
-      "#af92ca",
-      [ball(0.11, 0.125, 0, 0.425)],
-      0,
-    );
-    part(
-      "Núcleo multilobulado",
-      "Os lobos pertencem ao mesmo núcleo, unidos por pontes estreitas.",
-      "#673779",
-      [
-        ball(-0.064, 0.17, 0.02, 0.13),
-        ball(0.14, 0.275, 0, 0.14),
-        ball(0.243, 0.04, 0.01, 0.14),
-        curve(
-          [
-            [-0.064, 0.17, 0.02],
-            [0.14, 0.275, 0],
-            [0.243, 0.04, 0.01],
-          ],
-          0.039,
-        ),
-      ],
-      0.19,
-    );
-    part(
-      "Grânulos",
-      "Compartimentos com proteínas e enzimas que participam da defesa.",
-      "#f5c5c0",
-      series(50, (i) =>
-        ball(0.11 + 0.327 * Math.sin(i * 2.4), 0.125 + 0.316 * Math.cos(i * 2.4), 0.155 * Math.sin(i), 0.018),
-      ),
-      0.24,
-    );
-    part(
-      "Plaquetas",
-      "Fragmentos derivados de megacariócitos. Participam da formação do tampão hemostático.",
-      "#d7a867",
-      series(6, (i) => ball(0.72 + 0.108 * Math.sin(i * 2), 0.19 + 0.072 * i, 0.035, 0.073, 0.041, 0.052)),
-      0.3,
-    );
+    bloodSmear(part);
   }
 }
+
+/**
+ * Sangue periférico com todas as células na mesma escala: 1 μm vale 0,068 (hemácia de 7,5 μm).
+ * Tamanhos, proporções e funções de OpenStax A&P 2e, 18.3 e 18.4. A quantidade de cada célula é ilustrativa.
+ */
+const um = 0.068;
+function bloodSmear(part: (name: string, info: string, color: string, geos: T.BufferGeometry[], step?: number) => T.Mesh) {
+  const disc = (x: number, y: number, z: number, rx: number, ry: number) => {
+    const geo = new T.SphereGeometry(1, 40, 28),
+      p = geo.attributes.position;
+    // Disco bicôncavo: grosso na borda e fino no centro.
+    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (0.12 + 0.62 * (p.getX(i) ** 2 + p.getY(i) ** 2)));
+    geo.computeVertexNormals();
+    return geo
+      .scale(3.75 * um, 3.75 * um, 3.75 * um)
+      .rotateX(rx)
+      .rotateY(ry)
+      .translate(x, y, z);
+  };
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const ring = (n: number, cx: number, cy: number, r: number, size: number, spread: number) =>
+    series(n, (i) => {
+      const a = i * 2.39996,
+        d = r * Math.sqrt((i + 0.5) / n);
+      return ball(cx + d * Math.cos(a), cy + d * Math.sin(a), spread * Math.sin(i * 1.7), size);
+    });
+  const lobes = (centers: Vec[], size: number) => [
+    ...centers.map(([x, y, z]) => ball(x, y, z, size, size * 0.82, size * 0.7)),
+    curve(centers, size * 0.32),
+  ];
+
+  const white: [number, number, number][] = [
+    [-1.02, 0.46, 5.5],
+    [0.04, 0.56, 5.5],
+    [0.98, 0.5, 4.5],
+    [-0.62, -0.52, 3.75],
+    [0.56, -0.56, 8],
+  ];
+  // Hemácias espalhadas entre os leucócitos, sem atravessá-los.
+  const reds: T.BufferGeometry[] = [];
+  for (let tries = 0; reds.length < 24 && tries < 900; tries++) {
+    const x = -1.75 + rand() * 3.5,
+      y = -1.25 + rand() * 2.5,
+      z = -0.35 + rand() * 0.5;
+    const clear = white.every(([cx, cy, r]) => Math.hypot(x - cx, y - cy) > r * um + 0.3);
+    const taken = reds.some((g) => {
+      g.computeBoundingSphere();
+      return g.boundingSphere!.center.distanceTo(new T.Vector3(x, y, z)) < 0.5;
+    });
+    if (clear && !taken) reds.push(disc(x, y, z, (rand() - 0.5) * 1.8, (rand() - 0.5) * 1.8));
+  }
+  part(
+    "Hemácias",
+    "Discos bicôncavos de 7 a 8 μm, grossos na borda e finos no centro, o que aumenta a superfície para as trocas de gases. Não têm núcleo nem mitocôndrias. Cada uma leva cerca de 300 milhões de moléculas de hemoglobina e vive até 120 dias.",
+    "#c1253a",
+    reds,
+  );
+
+  const [nx, ny] = white[0];
+  part(
+    "Neutrófilo",
+    "O leucócito mais comum: 50 a 70% dos leucócitos, com 10 a 12 μm. Chega primeiro às infecções e fagocita, sobretudo bactérias.",
+    "#d9c7e4",
+    [ball(nx, ny, 0, 5.5 * um, 5.5 * um, 4.6 * um)],
+  ).userData.glass = 0.36;
+  part(
+    "Núcleo do neutrófilo",
+    "Núcleo de 2 a 5 lobos unidos por pontes finas; os lobos aumentam com a idade da célula.",
+    "#5d2e7a",
+    lobes(
+      [
+        [nx - 0.16, ny + 0.06, 0.02],
+        [nx - 0.02, ny + 0.17, 0],
+        [nx + 0.14, ny + 0.06, 0.02],
+        [nx + 0.08, ny - 0.13, 0],
+      ],
+      0.085,
+    ),
+  );
+  part(
+    "Grânulos do neutrófilo",
+    "Grânulos finos, lilás-claros, com lisozima, peróxido de hidrogênio e defensinas.",
+    "#e9b7d0",
+    ring(70, nx, ny, 0.3, 0.014, 0.18),
+  );
+
+  const [ex, ey] = white[1];
+  part(
+    "Eosinófilo",
+    "2 a 4% dos leucócitos, com 10 a 12 μm. Aumenta nas alergias, nas infecções por vermes parasitas e em algumas doenças autoimunes.",
+    "#f2d4c6",
+    [ball(ex, ey, 0, 5.5 * um, 5.5 * um, 4.6 * um)],
+  ).userData.glass = 0.36;
+  part(
+    "Núcleo do eosinófilo",
+    "Núcleo de 2 a 3 lobos, menos segmentado que o do neutrófilo.",
+    "#5a2d74",
+    lobes(
+      [
+        [ex - 0.13, ey + 0.05, 0.02],
+        [ex + 0.13, ey + 0.05, 0.02],
+      ],
+      0.1,
+    ),
+  );
+  part(
+    "Grânulos do eosinófilo",
+    "Grânulos grandes, vermelho-alaranjados na coloração com eosina. Contêm moléculas anti-histamínicas e toxinas contra vermes parasitas.",
+    "#e8613c",
+    ring(46, ex, ey - 0.03, 0.3, 0.03, 0.18),
+  );
+
+  const [bx, by] = white[2];
+  part(
+    "Basófilo",
+    "Menos de 1% dos leucócitos, com 8 a 10 μm. Libera histamina e heparina e intensifica a inflamação.",
+    "#cbc6e6",
+    [ball(bx, by, 0, 4.5 * um, 4.5 * um, 3.8 * um)],
+  ).userData.glass = 0.36;
+  part(
+    "Núcleo do basófilo",
+    "Núcleo de dois lobos, difícil de ver porque os grânulos o cobrem.",
+    "#4a2a6c",
+    lobes(
+      [
+        [bx - 0.09, by + 0.03, 0],
+        [bx + 0.09, by - 0.02, 0],
+      ],
+      0.08,
+    ),
+  );
+  part(
+    "Grânulos do basófilo",
+    "Grânulos grandes, azul-escuros a roxos na coloração básica. São tantos que escondem o núcleo.",
+    "#2f2370",
+    ring(34, bx, by, 0.25, 0.036, 0.16),
+  );
+
+  const [lx, ly] = white[3];
+  part(
+    "Linfócito",
+    "20 a 30% dos leucócitos. Os pequenos medem 6 a 9 μm, os grandes 10 a 14 μm. Há três tipos, NK, B e T, e as células de memória vivem por muitos anos.",
+    "#b8cdee",
+    [ball(lx, ly, 0, 3.75 * um, 3.75 * um, 3.3 * um)],
+  ).userData.glass = 0.36;
+  part(
+    "Núcleo do linfócito",
+    "Núcleo simples, sem lobos. No linfócito pequeno ele ocupa quase toda a célula, e o citoplasma fica como um halo.",
+    "#3f2768",
+    [ball(lx + 0.015, ly + 0.01, 0, 0.2, 0.195, 0.17)],
+  );
+
+  const [mx, my] = white[4];
+  part(
+    "Monócito",
+    "O maior leucócito: 12 a 20 μm e 2 a 8% do total. Nos tecidos, vira macrófago.",
+    "#c4c8de",
+    [ball(mx, my, 0, 8 * um, 7.6 * um, 6.4 * um)],
+  ).userData.glass = 0.36;
+  part(
+    "Núcleo do monócito",
+    "Núcleo recortado, em forma de ferradura.",
+    "#674a8c",
+    [new T.TorusGeometry(0.2, 0.105, 18, 40, 4.2).scale(1, 0.92, 0.72).rotateZ(2.2).translate(mx + 0.04, my - 0.02, 0)],
+  );
+
+  const plates: Vec[] = [
+    [1.5, -0.2, 0.1],
+    [1.62, -0.38, -0.05],
+    [1.42, -0.46, 0.12],
+    [-1.55, -0.95, 0.05],
+    [-0.05, -1.08, 0.15],
+    [-1.62, 1.02, -0.1],
+    [1.18, 1.12, 0.08],
+  ];
+  part(
+    "Plaquetas",
+    "Não são células: são fragmentos do citoplasma de megacariócitos, com 2 a 4 μm. Vivem cerca de 10 dias, atuam na hemostasia e liberam fatores de crescimento para o reparo dos tecidos.",
+    "#d9b07e",
+    plates.map(([x, y, z], i) => new T.SphereGeometry(1, 18, 12).scale(1.6 * um, 1.3 * um, 0.55 * um).rotateZ(i).rotateX(0.5 * Math.sin(i)).translate(x, y, z)),
+  );
+}
+

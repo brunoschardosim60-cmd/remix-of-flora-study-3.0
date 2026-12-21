@@ -1012,3 +1012,12 @@
 .fl-eye .fg-start[aria-pressed="true"] { outline: 1px solid currentColor; }
 .fl-eye small { grid-column: 1 / -1; opacity: 0.75; line-height: 1.35; }
 .fl-eye small a { color: inherit; text-decoration: underline; }
+.fl-mitosis { display: grid; gap: 6px; margin: 6px 0 4px; }
+.fl-mitosis .fg-start { margin: 0; }
+.fl-phases { display: flex; flex-wrap: wrap; gap: 4px; }
+.fl-phases button { flex: 1 0 auto; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; padding: 3px 8px; font-size: 11.5px; background: transparent; color: inherit; cursor: pointer; }
+.fl-phases button[aria-pressed="true"] { background: #9fe3c8; color: #0d2b24; border-color: #9fe3c8; font-weight: 600; }
+.fl-mitosis p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; }
+.fl-mitosis p b { display: block; margin-bottom: 2px; }
+.fl-mitosis small { opacity: 0.75; line-height: 1.35; }
+.fl-mitosis small a { color: inherit; text-decoration: underline; }

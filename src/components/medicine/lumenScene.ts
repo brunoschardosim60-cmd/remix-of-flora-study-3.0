@@ -87,6 +87,7 @@ const flowLook = {
   bile: { radius: 0.016, color: "#9a9a32", emissive: "#3b3a08", opacity: 0.9, count: 140 },
   csf: { radius: 0.006, color: "#eef7ff", emissive: "#7f95a8", opacity: 0.4, count: 120 },
   chyme: { radius: 0.026, color: "#c8ae6e", emissive: "#3e3210", opacity: 0.9, count: 170 },
+  feces: { radius: 0.034, color: "#8f6a3e", emissive: "#2c1d0b", opacity: 0.92, count: 150 },
 } as const;
 
 export function lumenScene(
@@ -439,9 +440,15 @@ vec4 tri(sampler2D t) {
           : [],
     ),
   );
-  const wave = route.regions
-    .flatMap((r) => r.features ?? [])
-    .find((f): f is Extract<Feature, { kind: "peristalsis" }> => f.kind === "peristalsis");
+  type Wave = Extract<Feature, { kind: "peristalsis" }>;
+  const wave = route.regions.flatMap((r) => r.features ?? []).find((f): f is Wave => f.kind === "peristalsis");
+  // No tubo digestivo cada trecho tem o próprio ritmo: a onda do esôfago não vale para o estômago.
+  const local = route.mode === "chyme" || route.mode === "feces";
+  const waveOf = route.regions.map((r) => r.features?.find((f): f is Wave => f.kind === "peristalsis"));
+  const waveAt = (at: number) =>
+    local ? waveOf[P.rings[Math.min(P.rings.length - 1, Math.max(0, Math.round(at / P.step)))].region] : wave;
+  // O bolo vai logo à frente da onda (esôfago) ou entre duas ondas (ureter).
+  const bolusAt = (w: Wave, mote: { bolus: number }) => (w.lead ? w.lead * (mote.bolus + 0.3) : mote.bolus * w.spacing);
 
   // Cordas tendíneas: fios dos folhetos das valvas atrioventriculares até a ponta dos músculos papilares.
   type Chord = { valveRing: number; tipRing: number; theta: number; tipTheta: number };
@@ -623,9 +630,11 @@ vec4 tri(sampler2D t) {
               ? 0.5 + 1.6 * urine
               : !working
                 ? 0
-                : wave
+                : wave && !local
                   ? wave.speed
-                  : route.mode === "chyme"
+                  : route.drift !== undefined
+                    ? route.drift
+                    : route.mode === "chyme"
                     ? // Segmentação: vai e volta; peristaltismo: avança devagar.
                       0.3 + 1.1 * Math.sin(flowTime * 1.4)
                     : (route.upstream ? -1 : 1) * 0.6;
@@ -634,7 +643,9 @@ vec4 tri(sampler2D t) {
       hi = Math.min(P.length, s + 7);
     let shown = 0;
     for (const mote of motes) {
-      let next = mote.s + speed * (wave ? 1 : mote.speed) * dt;
+      const w = waveAt(mote.s);
+      const pace = local && working && pump === "steady" && w ? w.speed : speed;
+      let next = mote.s + pace * (w ? 1 : mote.speed) * dt;
       // Uma valva fechada ou o esfíncter em jejum seguram o que chega até eles.
       for (const gate of gates)
         if (mote.s < gate.s && next >= gate.s - 0.12 && gate.open() < 0.35) next = Math.min(next, Math.max(mote.s, gate.s - 0.12 - mote.f * 0.4));
@@ -643,10 +654,11 @@ vec4 tri(sampler2D t) {
       if (mote.s > hi) {
         mote.s = lo + rand() * 0.5;
         // No ureter, a urina viaja em bolos entre duas ondas de contração.
-        if (wave) {
-          const phase = (((mote.s - flowTime * wave.speed) % wave.spacing) + wave.spacing) % wave.spacing;
-          mote.s += mote.bolus * wave.spacing - phase;
-          if (mote.s < lo) mote.s += wave.spacing;
+        const ww = waveAt(mote.s);
+        if (ww) {
+          const phase = (((mote.s - flowTime * ww.speed) % ww.spacing) + ww.spacing) % ww.spacing;
+          mote.s += bolusAt(ww, mote) - phase;
+          if (mote.s < lo) mote.s += ww.spacing;
         }
       }
       const visible = showFlow && Math.abs(mote.s - s) > 0.7 && mote.s <= hi;

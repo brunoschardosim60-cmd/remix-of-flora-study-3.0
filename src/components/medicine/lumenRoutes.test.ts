@@ -280,6 +280,84 @@ describe("Por dentro · trajetos", () => {
   });
 });
 
+describe("tubo digestivo por dentro", () => {
+  const wallAt = (id: (typeof routeIds)[number], region: string, u: number, state: Parameters<typeof wallRadius>[3], theta: number) => {
+    const P = prepared[id];
+    const i = Math.round(P.sAt(region, u) / P.step);
+    return wallRadius(P, i, theta, state);
+  };
+
+  it("mede o esôfago com cerca de 25 cm e desce a onda de peristaltismo, como em OpenStax 23.3", () => {
+    const P = prepared["esofago-estomago"];
+    const length = P.spans["esfincter-inferior"][1] - P.spans["esfincter-superior"][0];
+    expect(length).toBeGreaterThan(24);
+    expect(length).toBeLessThan(27.5);
+    const over = Array.from({ length: 16 }, (_, k) => wallAt("esofago-estomago", "esofago", 0.5, { breath: 0, voiding: 0, time: k * 0.5 }, 0.3));
+    expect(Math.min(...over)).toBeLessThan(0.6 * Math.max(...over));
+    // Ondas de mistura do antro a cada 20 segundos.
+    const antro = lumenRoutes["esofago-estomago"].regions.find((r) => r.id === "antro")!.features!.find((f) => f.kind === "peristalsis")!;
+    expect(antro.kind === "peristalsis" && antro.spacing / antro.speed).toBe(20);
+    expect(lumenRoutes["esofago-estomago"].next?.[0].route).toBe("intestino-delgado");
+  });
+
+  it("tem as quatro regiões do estômago, pregas e o esfíncter pilórico", () => {
+    const ids = lumenRoutes["esofago-estomago"].regions.map((r) => r.id);
+    for (const id of ["cardia", "corpo", "antro", "canal-pilorico"]) expect(ids).toContain(id);
+    const corpo = lumenRoutes["esofago-estomago"].regions.find((r) => r.id === "corpo")!;
+    expect(corpo.features!.some((f) => f.kind === "ridges")).toBe(true);
+    const pylorus = lumenRoutes["esofago-estomago"].regions.find((r) => r.id === "canal-pilorico")!;
+    expect(pylorus.features!.some((f) => f.kind === "sphincter")).toBe(true);
+    // O corpo é bem mais largo que o esôfago.
+    const mean = (region: string) => {
+      const all = Array.from({ length: 32 }, (_, k) => wallAt("esofago-estomago", region, 0.5, { breath: 0, voiding: 0 }, (k / 32) * Math.PI * 2));
+      return all.reduce((a, b) => a + b, 0) / all.length;
+    };
+    expect(mean("corpo")).toBeGreaterThan(3 * mean("esofago"));
+  });
+
+  it("põe haustros no colo, mas não no reto nem no canal anal, como em OpenStax 23.5", () => {
+    const gut = lumenRoutes["intestino-grosso"];
+    const has = (id: string, kind: string) => gut.regions.find((r) => r.id === id)!.features?.some((f) => f.kind === kind) ?? false;
+    for (const id of ["ceco", "ascendente", "transverso", "descendente", "sigmoide"]) expect(has(id, "haustra"), id).toBe(true);
+    expect(has("reto", "haustra")).toBe(false);
+    expect(has("canal-anal", "haustra")).toBe(false);
+    // Três válvulas retais e dois esfíncteres no canal anal.
+    expect(gut.regions.find((r) => r.id === "reto")!.features!.filter((f) => f.kind === "mound" && f.height > 0)).toHaveLength(3);
+    expect(gut.regions.find((r) => r.id === "canal-anal")!.features!.filter((f) => f.kind === "sphincter")).toHaveLength(2);
+    expect(gut.scaleNote).toBeTruthy();
+  });
+
+  it("deixa a luz do colo transverso quase triangular, com as tênias nos cantos", () => {
+    const P = prepared["intestino-grosso"];
+    // No meio de um haustro (6 no colo transverso), longe das pregas em meia-lua.
+    const i = Math.round(P.sAt("transverso", 0.5 + 1 / 12) / P.step);
+    const front = angleOf(P.rings[i], vectorOf({ anterior: 1 }));
+    const at = (theta: number) => wallRadius(P, i, theta, { breath: 0, voiding: 0 });
+    const bands = [0, 1, 2].map((k) => at(front + (k * 2 * Math.PI) / 3));
+    const between = [0, 1, 2].map((k) => at(front + ((k + 0.5) * 2 * Math.PI) / 3));
+    expect(Math.max(...bands)).toBeLessThan(Math.min(...between));
+  });
+
+  it("liga o atlas aos novos trajetos sem confundir nomes parecidos", () => {
+    expect(lumenForPart("Esophagus")).toEqual({ route: "esofago-estomago", trecho: "esofago" });
+    expect(lumenForPart("Abdominal part of esophagus")?.trecho).toBe("esfincter-inferior");
+    expect(lumenForPart("Stomach")).toEqual({ route: "esofago-estomago", trecho: "corpo" });
+    expect(lumenForPart("Pyloric antrum")?.trecho).toBe("antro");
+    expect(lumenForPart("Fundus of stomach")?.trecho).toBe("cardia");
+    expect(lumenForPart("Cecum")).toEqual({ route: "intestino-grosso", trecho: "ceco" });
+    expect(lumenForPart("Vermiform appendix")?.trecho).toBe("ceco");
+    expect(lumenForPart("Transverse colon")?.trecho).toBe("transverso");
+    expect(lumenForPart("Left colic flexure")?.trecho).toBe("flexura-esquerda");
+    expect(lumenForPart("Sigmoid colon")?.trecho).toBe("sigmoide");
+    expect(lumenForPart("Rectum")?.trecho).toBe("reto");
+    expect(lumenForPart("Anal canal")?.trecho).toBe("canal-anal");
+    for (const other of ["Colo do fêmur", "Rectus abdominis", "Gastric impression", "Transverse pericardial sinus", "Sigmoid artery", "Transverse mesocolon", "Esophageal plexus"])
+      expect(lumenForPart(other), other).toBeUndefined();
+    for (const id of ["esofago-estomago", "intestino-grosso"] as const)
+      for (const station of lumenRoutes[id].stations) expect(medicalSources[station.sourceId], station.title).toBeDefined();
+  });
+});
+
 describe("respiração do pulmão isolado", () => {
   it("enche em 2 s e esvazia em 3 s, 12 vezes por minuto", () => {
     expect(breathing(0)).toBe(0);

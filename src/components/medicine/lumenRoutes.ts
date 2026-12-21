@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { OrganKey } from "./zoomPath";
 import { bodyRoutes } from "./lumenRoutesBody";
+import { gutRoutes } from "./lumenRoutesGut";
 
 /**
  * Trajetos do "Por dentro": endoscopia virtual por estruturas tubulares.
@@ -21,7 +22,9 @@ export type RouteId =
   | "vias-biliares"
   | "ventriculos"
   | "rim"
-  | "intestino-delgado";
+  | "intestino-delgado"
+  | "esofago-estomago"
+  | "intestino-grosso";
 /**
  * Estado da função. `voiding` relaxa os esfíncteres (micção ou refeição), `beat` é a fase do ciclo
  * cardíaco (0 a 1) e `time` move as ondas de peristaltismo.
@@ -50,7 +53,10 @@ export type Feature =
       papillary?: Combo[];
     }
   | { kind: "ridges"; count: number; depth: number; toward?: Combo; spread?: number }
-  | { kind: "peristalsis"; speed: number; spacing: number; depth: number; width: number }
+  /** `lead`: o bolo viaja logo à frente da onda, até essa distância em cm. */
+  | { kind: "peristalsis"; speed: number; spacing: number; depth: number; width: number; lead?: number }
+  /** Haustros do colo: bolsas entre pregas em meia-lua, interrompidas pelas três tênias. `taeniae` puxa a luz para a forma triangular. */
+  | { kind: "haustra"; count: number; depth: number; taeniae?: number }
   | { kind: "plicae"; count: number; height: number }
   | { kind: "alveoli"; around: number; spacing: number; depth: number }
   /** Papila renal: domo que entra no cálice, desenhado como peça à parte no fim do trajeto. */
@@ -74,13 +80,15 @@ export type LumenRoute = {
   short: string;
   /** Órgão do zoom ligado ao trajeto, quando há um. */
   organ?: OrganKey;
-  mode: "air" | "urine" | "blood" | "bile" | "csf" | "chyme";
+  mode: "air" | "urine" | "blood" | "bile" | "csf" | "chyme" | "feces";
   /** O trajeto sobe contra o fluxo, como numa ureteroscopia: as partículas vêm na direção da câmera. */
   upstream?: boolean;
   /** Aviso no lugar dos centímetros quando o comprimento foi encurtado ou ampliado. */
   scaleNote?: string;
   /** O que o botão de função liga. Sem valor: respiração no ar, micção na urina. */
   pump?: "breath" | "voiding" | "beat" | "meal" | "steady";
+  /** Velocidade do conteúdo, em cm/s, onde não há onda de peristaltismo. */
+  drift?: number;
   /** Trajeto fora de escala, ampliado para caber na vista. */
   magnified?: boolean;
   view: "sagittal" | "frontal";
@@ -564,6 +572,7 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
     next: [{ route: "uretra-masculina", label: "Comparar com a uretra masculina" }],
   },
   ...bodyRoutes,
+  ...gutRoutes,
 };
 export const routeIds = Object.keys(lumenRoutes) as RouteId[];
 export const pumpOf = (route: LumenRoute) => route.pump ?? (route.mode === "air" ? "breath" : "voiding");
@@ -638,7 +647,37 @@ export function lumenForPart(name: string): { route: RouteId; trecho?: string } 
       trecho: /duoden/.test(n) ? "duodeno" : /jejun/.test(n) ? "jejuno" : /ileocecal/.test(n) ? "valva-ileocecal" : /ileum|íleo|ileo/.test(n) ? "ileo" : undefined,
     };
   if (/bronchiole|bronquíolo|bronquiolo|alveol/.test(n)) return { route: "alveolos" };
-  if (/muscle|músculo|artery|artéria|arteria|vein|veia|nerve|nervo|bone|osso|ligament|ligamento|lymph|linf/.test(n)) return;
+  if (/muscle|músculo|artery|artéria|arteria|vein|veia|nerve|nervo|bone|osso|ligament|ligamento|lymph|linf|plexus|plexo|ganglion|gânglio|impression|impressão|mesocolon|mesocólon|mesenter|mesentér|omentum|omento|peritone/.test(n)) return;
+  if (/esophag|esôfag|esofag|oesophag/.test(n))
+    return { route: "esofago-estomago", trecho: /hiatus|hiato|lower|inferior|abdominal/.test(n) ? "esfincter-inferior" : "esofago" };
+  if (/stomach|estômago|estomago|gastric|gástric|\bcardia\b|cárdia|fundus of stomach|fundo gástrico|pylor|pilor/.test(n))
+    return {
+      route: "esofago-estomago",
+      trecho: /pyloric canal|canal pilórico|pyloric sphincter|esfíncter pilórico|^pylorus|^piloro/.test(n) ? "canal-pilorico" : /antrum|antro/.test(n) ? "antro" : /\bcardia\b|cárdia|fundus|fundo/.test(n) ? "cardia" : "corpo",
+    };
+  if (/cecum|caecum|ceco|apêndice vermiforme|vermiform|colon|cólon|colo (ascendente|transverso|descendente|sigmoide)|colic flexure|flexura cólica|rectum|anal canal|canal anal|large intestine|intestino grosso/.test(n))
+    return {
+      route: "intestino-grosso",
+      trecho: /cecum|caecum|ceco|apêndice|vermiform/.test(n)
+        ? "ceco"
+        : /right colic flexure|hepatic flexure|flexura cólica direita/.test(n)
+          ? "flexura-direita"
+          : /left colic flexure|splenic flexure|flexura cólica esquerda/.test(n)
+            ? "flexura-esquerda"
+            : /ascending|ascendente/.test(n)
+              ? "ascendente"
+              : /transverse|transverso/.test(n)
+                ? "transverso"
+                : /descending|descendente/.test(n)
+                  ? "descendente"
+                  : /sigmoid|sigmoide/.test(n)
+                    ? "sigmoide"
+                    : /rectum/.test(n)
+                      ? "reto"
+                      : /anal/.test(n)
+                        ? "canal-anal"
+                        : undefined,
+    };
   if (/bronch|brônq|bronq/.test(n)) {
     if (/right|direit/.test(n)) return { route: "bronquio-direito" };
     if (/left|esquerd/.test(n)) return { route: "bronquio-esquerdo" };
@@ -882,6 +921,17 @@ export function wallRadius(P: PreparedRoute, i: number, theta: number, state: Fl
       const phase = (((ring.s - s0) / ((s1 - s0) / f.count) + 0.08 * Math.sin(2 * theta)) % 1 + 1) % 1;
       const ridge = (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 10 * (0.55 + 0.45 * Math.sin(1.5 * theta + ring.s));
       rho -= f.height * r * ridge * smooth(u / 0.1);
+    } else if (f.kind === "haustra") {
+      const [s0, s1] = P.spans[region.id];
+      const phase = ((((ring.s - s0) / ((s1 - s0) / f.count)) % 1) + 1) % 1;
+      const front = angleOf(ring, directions.anterior);
+      let band = 0;
+      for (let k = 0; k < 3; k++) band = Math.max(band, Math.exp(-((wrap(theta - front - (k * 2 * Math.PI) / 3) / 0.24) ** 2)));
+      // Pregas em meia-lua nas bordas de cada haustro, mais fundas entre as tênias; a bolsa abaula no meio.
+      const fold = (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 14;
+      const pouch = Math.sin(Math.PI * phase) ** 2;
+      const edge = smooth(u / 0.06) * smooth((1 - u) / 0.06);
+      rho += r * edge * (0.1 * pouch * (1 - band) - f.depth * fold * (1 - 0.9 * band) - (f.taeniae ?? 0.07) * band);
     } else if (f.kind === "alveoli") {
       const pit = alveolusCup(ring.s, theta, f.around, f.spacing);
       rho += f.depth * Math.min(1, rho / 0.5) * pit * smooth(u / 0.12) * (1 - smooth((u - 0.85) / 0.12));

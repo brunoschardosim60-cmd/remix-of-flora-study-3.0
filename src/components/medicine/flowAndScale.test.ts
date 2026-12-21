@@ -3,7 +3,7 @@ import { CylinderGeometry, Mesh } from "three";
 import { vesselPath } from "./vascularFlow";
 import { loadLab } from "./labModels";
 
-it.each(["cell", "virus", "ribosome", "blood", "bacillus", "coccus"] as const)(
+it.each(["cell", "mitosis", "virus", "ribosome", "blood", "bacillus", "coccus"] as const)(
   "oferece identificação, geometria e explicação para cada parte de %s",
   async (id) => {
     const { items } = await loadLab(id, (name) => name, new AbortController().signal);

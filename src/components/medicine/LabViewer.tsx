@@ -58,6 +58,7 @@ import { ZoomLadder } from "./ZoomLadder";
 import { zoomContextForLab, zoomOrgans } from "./zoomPath";
 import { lumenHref } from "./lumenRoutes";
 import { eyeControl } from "./eyeModel";
+import { mitosisControl, mitosisPhases, phaseAt, phaseMoments } from "./mitosisModel";
 import "./lab.css";
 
 function defaults(s: Specimen): Settings {
@@ -66,7 +67,7 @@ function defaults(s: Specimen): Settings {
     hidden: [],
     solo: false,
     // O olho abre já cortado ao meio, como nas figuras de livro.
-    cut: s==="blood"?33:s==="eye"?50:s==="cell"||s==="virus"||isBacterium(s)?45:0,
+    cut: s==="eye"?50:s==="cell"||s==="virus"||isBacterium(s)?45:0,
     axis: 0,
     spread: 0,
     light: 100,
@@ -134,6 +135,18 @@ export function LabViewer({
   const [open, setOpen] = useState(false);
   const [cuts, setCuts] = useState(0);
   const [eyeState, setEyeState] = useState({ ...eyeControl });
+  // A animação da mitose corre no motor; a tela só acompanha a fase atual.
+  const [mitosis, setMitosis] = useState({ phase: phaseAt(mitosisControl.t), playing: mitosisControl.playing });
+  useEffect(() => {
+    if (s !== "mitosis") return;
+    const read = () => setMitosis({ phase: phaseAt(mitosisControl.t), playing: mitosisControl.playing });
+    const timer = window.setInterval(read, 250);
+    return () => window.clearInterval(timer);
+  }, [s]);
+  const steerMitosis = (next: Partial<typeof mitosisControl>) => {
+    Object.assign(mitosisControl, next);
+    setMitosis({ phase: phaseAt(mitosisControl.t), playing: mitosisControl.playing });
+  };
   const steerEye = (next: Partial<typeof eyeControl>) => {
     Object.assign(eyeControl, next);
     setEyeState({ ...eyeControl });
@@ -484,6 +497,33 @@ export function LabViewer({
               </small>
             </div>
           )}
+          {s === "mitosis" && (
+            <div className="fl-mitosis">
+              <div className="fl-phases" role="group" aria-label="Fases da mitose">
+                {mitosisPhases.map((phase, i) => (
+                  <button
+                    key={phase.name}
+                    aria-pressed={mitosis.phase === i}
+                    onClick={() => steerMitosis({ t: phaseMoments[i], playing: false })}
+                  >
+                    {phase.name.split(" · ")[0]}
+                  </button>
+                ))}
+              </div>
+              <button className="fg-start" onClick={() => steerMitosis({ playing: !mitosis.playing })}>
+                {mitosis.playing ? "Pausar" : "Continuar a divisão"}
+              </button>
+              <p>
+                <b>{mitosisPhases[mitosis.phase].name}</b> {mitosisPhases[mitosis.phase].text}
+              </p>
+              <small>
+                Na célula, a mitose toda leva de 1 a 2 horas, e a anáfase, poucos minutos.{" "}
+                <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/3-5-cell-growth-and-division" target="_blank" rel="noreferrer">
+                  OpenStax · Divisão celular ↗
+                </a>
+              </small>
+            </div>
+          )}
           {(s === "lung" || s === "alveolus") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("via-aerea"))}>Percorrer a via aérea por dentro</button>
           )}
@@ -645,8 +685,12 @@ export function LabViewer({
             <small>
               {isMolecule(s)
                 ? "Sem águas e hidrogênios. Raios ilustrativos."
-                : isMicro(s)
-                  ? "Modelo esquemático sem escala."
+                : s === "blood"
+                  ? "Todas as células na mesma escala."
+                  : s === "mitosis"
+                    ? "Esquema com 4 dos 46 cromossomos. As fases aparecem com a mesma duração."
+                    : isMicro(s)
+                      ? "Modelo esquemático sem escala."
                   : "Texturas ilustrativas sobre superfícies segmentadas."}
             </small>
           </div>

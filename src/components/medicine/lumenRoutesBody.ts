@@ -950,6 +950,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Esfíncter ileocecal", at: ["valva-ileocecal", 0.5], toward: { anterior: 1 } },
     ],
     stop: ["ceco", 0.35],
+    next: [{ route: "intestino-grosso", label: "Seguir pelo intestino grosso" }],
     exits: [{ label: "Ver a célula do intestino ao microscópio", href: "/medicina/anatomia/3d?lab=cell" }],
   },
 };
