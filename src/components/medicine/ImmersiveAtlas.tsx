@@ -2,13 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal, Play } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
-import { challenges, emptyStack, layers, matches, peel, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
+import { challenges, emptyStack, layers, matches, peel, regionPhrase, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 import { ZoomLadder } from "./ZoomLadder";
 import { inOrgan, isOrganKey, organForPart, organKeys, organLayer, zoomHref, zoomOrgans, type OrganKey } from "./zoomPath";
 import type { PathologyOrganId } from "@/lib/medicalPathology";
 import { lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
 import { journeyHref, journeyIds, journeys } from "./lumenJourneys";
-import { medicalSources } from "@/lib/medicineData";
+import { atlasCoverageByLayer, medicalSources } from "@/lib/medicineData";
 import "./immersive-atlas.css";
 
 type Engine = ReturnType<typeof createAtlas>;
@@ -43,6 +43,9 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
   const [solo,setSolo] = useState(false);
   const [spin,setSpin] = useState(false);
   const [region,setRegion] = useState<Region>("Tronco");
+  // Só a região escolhida, com as peças afastadas do centro (0 = juntas).
+  const [only,setOnly] = useState(false);
+  const [spread,setSpread] = useState(0);
   const [panel,setPanel] = useState<"layers"|"search"|"organs"|null>(()=>window.innerWidth>820 ? "layers" : null);
   const [query,setQuery] = useState("");
   const [full,setFull] = useState(false);
@@ -100,6 +103,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     };
   },[translate]);
   useEffect(()=>{ api.current?.show(stack,(guess ?? part)?.id ?? "",solo,hidden,coverings); },[stack,part,solo,hidden,guess,coverings]);
+  useEffect(()=>{ api.current?.region(only && !solo && !organView ? region : null, spread); },[only,region,spread,solo,organView]);
   useEffect(()=>{ api.current?.rotate(spin); },[spin]);
   const organIds = useMemo(()=>organView ? catalog.filter(p=>inOrgan(organView,p.raw)).map(p=>p.id) : null,[catalog,organView]);
   useEffect(()=>{
@@ -174,6 +178,8 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     compose(next);
   }
   const found = useMemo(()=>catalog.filter(p=>matches(p,query)).sort((a,b)=>a.title.localeCompare(b.title,"pt-BR")),[catalog,query]);
+  // Peças do modelo por camada: o lado direito e o esquerdo são peças diferentes, mas o mesmo nome.
+  const tally = useMemo(()=>layers.map(l=>{const parts=catalog.filter(p=>p.layer===l.id);return {layer:l,pieces:parts.length,names:new Set(parts.map(p=>p.raw.replace(/[.](l|r)$/i,"").trim())).size}}).filter(t=>t.pieces>0),[catalog]);
   const count = layers.filter(l=>stack[l.id]>0).length;
   const active = depth===null ? (count===1 ? label(layers.find(l=>stack[l.id])!.id) : "Combinação manual") : Number.isInteger(depth) ? presets[depth] :
     presets[Math.floor(depth)] + " → " + presets[Math.ceil(depth)];
@@ -195,7 +201,11 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     </header>
     <div className="ia-scene">
       <canvas ref={canvas} aria-label="Modelo tridimensional. Arraste para girar, use a roda ou pinça para ampliar." />
-      <div className="ia-regions">{regions.map(r=><button key={r} aria-pressed={region===r && !solo && !organView} onClick={()=>focus(r)}>{r}</button>)}</div>
+      <div className="ia-regions">{regions.map(r=><button key={r} aria-pressed={region===r && !solo && !organView} onClick={()=>{setSpread(0);focus(r);}}>{r}</button>)}</div>
+      {!solo && !organView && region!=="Corpo" && <div className="ia-region-tools">
+        <button aria-pressed={only} onClick={()=>{setOnly(!only);if(only)setSpread(0);}}>{only?"Mostrar o corpo todo":"Ver só "+regionPhrase[region]}</button>
+        <label>Separar peças<input type="range" min={0} max={1} step={0.01} value={spread} aria-label={"Separar as peças: "+region} onChange={e=>{setOnly(true);setSpread(Number(e.target.value));}}/></label>
+      </div>}
       {panel && !task && <aside className="ia-panel">
         <div className="ia-line"><strong>{panel==="layers"?"Camadas":panel==="search"?"Estruturas":"Estudo de órgãos"}</strong>
           <button aria-label="Fechar painel" onClick={()=>setPanel(null)}><X/></button></div>
@@ -212,7 +222,15 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
         </>}
         {panel==="search" && <>
           <input autoFocus type="search" placeholder="Nome em português ou inglês" aria-label="Nome da estrutura" value={query} onChange={e=>setQuery(e.target.value)}/>
-          <p>{found.length} resultados nas camadas carregadas. Ative outras para ampliar a busca.</p>
+          <p>{found.length} {query.trim()?"resultados":"peças do modelo 3D"} nas camadas carregadas. Ative outras para ampliar a busca.</p>
+          {!query.trim() && <details className="ia-tally"><summary>O que esse número significa</summary>
+            <p>É a quantidade de peças do modelo, não de estruturas do corpo. Os lados direito e esquerdo contam separados, e uma estrutura pode vir em mais de uma peça.</p>
+            {tally.map(t=>{const ref=atlasCoverageByLayer[t.layer.id];return <div key={t.layer.id}>
+              <strong>{t.layer.label}: {t.pieces} peças · {t.names} nomes</strong>
+              <span>{ref.humanReference}{" "}{ref.sourceIds.slice(0,1).map(id=>medicalSources[id]&&<a key={id} href={medicalSources[id].url} target="_blank" rel="noreferrer">Fonte ↗</a>)}</span>
+              {t.layer.id==="skeletal"&&<span>No modelo, o esqueleto inclui 28 dentes e 31 cartilagens (como as costais e as da laringe), que não são ossos.</span>}
+            </div>})}
+          </details>}
           <div className="ia-results">{found.map(p=><button key={p.id} onClick={()=>isolate(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
         </>}
         {panel==="organs" && <>

@@ -175,3 +175,14 @@
 .ia-pathology .path-pair {color:var(--ice)}
 .ia-pathology .study-actions button {border:1px solid var(--line)}
 .ia-panel .ia-trip {color:var(--mint);font-weight:600}
+.ia-tally {font-size:12px;color:var(--ice);margin:0 0 8px}
+.ia-tally summary {cursor:pointer;color:var(--mint);font-weight:600;margin-bottom:6px}
+.ia-tally p {margin:0 0 6px;line-height:1.45}
+.ia-tally div {display:flex;flex-direction:column;gap:2px;padding:6px 0;border-top:1px solid var(--line)}
+.ia-tally span {opacity:.82;line-height:1.4}
+.ia-tally a {color:var(--mint)}
+.ia-region-tools {position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:5px 10px;background:var(--plate);border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ice);white-space:nowrap}
+.ia-region-tools button {padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--ice)}
+.ia-region-tools button[aria-pressed="true"] {border-color:var(--mint);color:var(--mint)}
+.ia-region-tools label {display:flex;align-items:center;gap:8px}
+.ia-region-tools input {width:120px;accent-color:var(--mint)}

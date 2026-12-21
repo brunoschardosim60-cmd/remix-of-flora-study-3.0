@@ -9,13 +9,13 @@ import {processScene} from "./processScene";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
-  Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
+  Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
   Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { cutPosition, emptyStack, layers, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
+import { cutPosition, emptyStack, inRegion, isSuperficialVessel, layers, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 
 type NativePart = Part & { mesh: Mesh; base: MeshStandardMaterial };
 type Callbacks = {
@@ -124,6 +124,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let embryo:ReturnType<typeof processScene>|undefined;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
+  // Região vista sozinha e quanto as peças dela se afastam (0 a 1).
+  let area: Region | null = null, spread = 0;
   // Órgão isolado no próprio atlas (todas as malhas do órgão) e, se ligado, o movimento dele.
   let group: Set<string> | undefined, motion: "heart" | "lung" | undefined, motionFrame = 0;
   const ventricles = new Vector4(), atria = new Vector4(), lungs = new Vector4();
@@ -190,7 +192,9 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   function frame(view: Region) {
     region = view;
     const [x,y,height,width] = views[view];
-    focus(new Vector3(x,y,0),Math.max(view==="Corpo" && subset ? 1.93 : height,width/camera.aspect)/.61,new Vector3(.04,.035,1));
+    // Com as peças afastadas, a câmera recua na mesma proporção para caber tudo.
+    const room = area===view ? 1 + 1.5*spread : 1;
+    focus(new Vector3(x,y,0),room*Math.max(view==="Corpo" && subset ? 1.93 : height,width/camera.aspect)/.61,new Vector3(.04,.035,1));
   }
   function fit(id: string) {
     const part = records.get(id);
@@ -354,6 +358,53 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     draw()
   }
 
+  // Região em estudo: só as peças dela aparecem e podem ser afastadas do centro para ver cada uma separada.
+  const homes = new Map<string, Vector3>(), centers = new Map<string, Vector3>();
+  function centerOf(part: NativePart) {
+    let c = centers.get(part.id);
+    if (!c) {
+      homes.set(part.id, part.mesh.position.clone());
+      c = new Box3().setFromObject(part.mesh).getCenter(new Vector3());
+      centers.set(part.id, c);
+    }
+    return c;
+  }
+  function applySpread() {
+    const list = [...records.values()].filter(p => area && area !== "Corpo" && spread > 0 && p.mesh.visible);
+    const moving = new Set(list);
+    // Centro de cada lado nos membros (os dois braços se abrem cada um a partir do seu meio); no resto, um centro só.
+    const limb = area === "Braço" || area === "Perna";
+    const hub = (sign: number) => {
+      const own = list.filter(p => !limb || Math.sign(centerOf(p).x || 1) === sign);
+      const sum = own.reduce((acc, p) => acc.add(centerOf(p)), new Vector3());
+      return own.length ? sum.divideScalar(own.length) : sum;
+    };
+    const hubs = { [-1]: hub(-1), [1]: hub(1) } as Record<number, Vector3>;
+    const linear = new Matrix3();
+    for (const part of records.values()) {
+      const home = homes.get(part.id);
+      if (!moving.has(part)) { if (home) part.mesh.position.copy(home); continue; }
+      centerOf(part);
+      const c = centers.get(part.id)!;
+      const from = limb ? hubs[Math.sign(c.x || 1)] : hubs[1];
+      const away = c.clone().sub(from).multiplyScalar(1.5 * spread);
+      part.mesh.parent?.updateWorldMatrix(true, false);
+      if (part.mesh.parent) away.applyMatrix3(linear.setFromMatrix4(part.mesh.parent.matrixWorld).invert());
+      part.mesh.position.copy(homes.get(part.id)!).add(away);
+    }
+  }
+  // Vasos profundos sob as fáscias: cópia do material que só desenha o lado sem músculos.
+  const deepUnderCover = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+  function beneath(base: MeshStandardMaterial, cut: number) {
+    let mat = deepUnderCover.get(base);
+    if (!mat) {
+      mat = base.clone();
+      mat.clippingPlanes = [new Plane(new Vector3(1, 0, 0), 0)];
+      deepUnderCover.set(base, mat);
+    }
+    mat.clippingPlanes![0].constant = -cut;
+    return mat;
+  }
   function paint() {
     const updated = new Set<MeshStandardMaterial>();
     for (const [id,part] of records) {
@@ -363,6 +414,13 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       part.mesh.visible = isolated ? current===id : group ? group.has(id) && !hidden.includes(id) : amount>0 && !hidden.includes(id) && (!cover || coverings);
       const ghost=!!subset && part.layer==="surface" && !subset.has(id);
       if (subset && !isolated) part.mesh.visible=ghost||subset.has(id);
+      if (area && area!=="Corpo" && !isolated && !group && !subset && part.mesh.visible) part.mesh.visible=inRegion(area,part.raw,centerOf(part));
+      // Com fáscias, pleura e omentos à vista, os vasos profundos não atravessam a fáscia: aparecem só fora da área coberta.
+      const covered = coverings && !isolated && !group && !subset && part.layer==="vascular" && stack.muscular>0 && !isSuperficialVessel(part.raw);
+      if (covered) {
+        if (stack.muscular>=1) part.mesh.visible=false;
+        else if (part.mesh.visible && id!==current) { part.mesh.material=beneath(part.base,cutPosition(stack.muscular)); continue; }
+      }
       const mat = ghost ? outline : !isolated && id===current ? selected : motion && group?.has(id) ? motionMaterial(part) : part.base;
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
@@ -379,6 +437,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         mat.needsUpdate = true;
       }
     }
+    applySpread();
     renderer.shadowMap.needsUpdate = true;
     draw();
   }
@@ -504,6 +563,13 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       paint();
       if (motion) motionFrame = requestAnimationFrame(animateOrgan);
     },
+    /** Mostra só a região (ou `null` para o corpo todo) e afasta as peças dela do centro (`amount` de 0 a 1). */
+    region(name: Region | null, amount: number) {
+      const moved = name !== area || (name ? amount : 0) !== spread;
+      area = name; spread = name ? amount : 0;
+      paint();
+      if (name && moved) frame(name);
+    },
     need(file: string) { void load(file); },
     retry() { for (const file of [...failed]) {failed.delete(file); void load(file);} },
     rotate(value:boolean) {orbit.autoRotate=value; draw();},
@@ -529,6 +595,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if (!pending.size) draco.dispose();
       for (const part of records.values()) part.mesh.geometry.dispose();
       for (const mat of materials.values()) mat.dispose();
+      for (const mat of deepUnderCover.values()) mat.dispose();
       for (const mat of motionMats.values()) mat.dispose();
       embryo?.dispose();contextMat.dispose();wombShell.dispose();follicle.geometry.dispose();follicle.material.dispose();
       outline.dispose();
