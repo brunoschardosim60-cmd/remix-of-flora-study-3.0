@@ -86,6 +86,7 @@ const flowLook = {
   blood: { radius: 0.05, color: "#a3121b", emissive: "#3b0306", opacity: 0.95, count: 220 },
   bile: { radius: 0.016, color: "#9a9a32", emissive: "#3b3a08", opacity: 0.9, count: 140 },
   csf: { radius: 0.006, color: "#eef7ff", emissive: "#7f95a8", opacity: 0.4, count: 120 },
+  chyme: { radius: 0.026, color: "#c8ae6e", emissive: "#3e3210", opacity: 0.9, count: 170 },
 } as const;
 
 export function lumenScene(
@@ -310,6 +311,88 @@ vec4 tri(sampler2D t) {
       keep(new T.Mesh(cap, new T.MeshBasicMaterial({ color: "#050304" })));
     }
 
+  // Papila renal: domo de tecido que entra no cálice, com a ponta voltada para quem chega pelo cálice.
+  route.regions.forEach((region) =>
+    (region.features ?? []).forEach((f) => {
+      if (f.kind !== "papilla") return;
+      const ring = P.rings[Math.round(P.sAt(region.id, f.at) / P.step)];
+      const profile: T.Vector2[] = [];
+      for (let k = 0; k <= 16; k++) {
+        const x = 1 - k / 16;
+        // Cone de ponta arredondada, como a ponta de uma pirâmide renal.
+        profile.push(new T.Vector2(f.radius * x, f.height * (1 - x ** 1.5) ** 0.85));
+      }
+      const dome = new T.LatheGeometry(profile, 48);
+      dome.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), ring.t.clone().negate()));
+      dome.translate(ring.c.x, ring.c.y, ring.c.z);
+      // Mesma mucosa das paredes (textura e capilares), num tom um pouco mais claro.
+      const tint = new T.Color("#e7ab98");
+      const colors = new Float32Array(dome.attributes.position.count * 3);
+      for (let k = 0; k < dome.attributes.position.count; k++) colors.set([tint.r, tint.g, tint.b], k * 3);
+      dome.setAttribute("color", new T.BufferAttribute(colors, 3));
+      keep(new T.Mesh(dome, material));
+    }),
+  );
+
+  // Vilosidades: dedos instanciados só perto da câmera; a janela é refeita quando a câmera anda.
+  type Villi = Extract<Feature, { kind: "villi" }>;
+  const villusOf = route.regions.map((r) => r.features?.find((f): f is Villi => f.kind === "villi"));
+  const villusCap = villusOf.some(Boolean) ? 16000 : 0;
+  const finger: T.Vector2[] = [];
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8;
+    finger.push(new T.Vector2(0.5 * (1 - t ** 5) ** 0.5 + 0.001, t));
+  }
+  const villusGeo = new T.LatheGeometry(finger, 7);
+  const tone = new Float32Array(villusGeo.attributes.position.count * 3);
+  const baseTone = new T.Color("#cf8069"),
+    tipTone = new T.Color("#f7cbb6");
+  for (let k = 0; k < villusGeo.attributes.position.count; k++) {
+    const c = baseTone.clone().lerp(tipTone, villusGeo.attributes.position.getY(k));
+    tone.set([c.r, c.g, c.b], k * 3);
+  }
+  villusGeo.setAttribute("color", new T.BufferAttribute(tone, 3));
+  const villi = villusCap
+    ? keep(new T.InstancedMesh(villusGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }), villusCap))
+    : undefined;
+  let villiAt = -99;
+  const hashOf = (a: number, b: number) => {
+    const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  function placeVilli(at: number) {
+    if (!villi) return;
+    villiAt = at;
+    const m = new T.Matrix4(),
+      q = new T.Quaternion(),
+      y = new T.Vector3(0, 1, 0),
+      root = new T.Vector3(),
+      size = new T.Vector3();
+    let n = 0;
+    const from = Math.max(0, Math.floor((at - 0.8) / P.step)),
+      to = Math.min(P.rings.length - 1, Math.ceil((at + 5.5) / P.step));
+    for (let i = from; i <= to && n < villusCap; i++) {
+      const ring = P.rings[i];
+      const f = villusOf[ring.region];
+      if (!f) continue;
+      const around = Math.round((2 * Math.PI * ring.r) / f.spacing);
+      for (let k = 0; k < around && n < villusCap; k++) {
+        const h = hashOf(i, k);
+        if (h > (f.density ?? 1)) continue;
+        const theta = ((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2;
+        const rho = wallRadius(P, i, theta, state);
+        pointOn(ring, theta, rho * 0.996, root).addScaledVector(ring.t, (h - 0.5) * P.step);
+        const inward = ring.c.clone().sub(root).normalize().addScaledVector(ring.t, (hashOf(i + 7, k) - 0.5) * 0.5).normalize();
+        q.setFromUnitVectors(y, inward);
+        const length = f.length[0] + (f.length[1] - f.length[0]) * hashOf(k + 3, i);
+        m.compose(root, q, size.set(0.042, length, 0.042));
+        villi.setMatrixAt(n++, m);
+      }
+    }
+    villi.count = n;
+    villi.instanceMatrix.needsUpdate = true;
+  }
+
   // Partículas que mostram a função: ar indo e voltando, urina, bile, líquor ou hemácias.
   const style = flowLook[route.mode];
   const flowCount = style.count;
@@ -518,6 +601,8 @@ vec4 tri(sampler2D t) {
       c.built = k;
     }
 
+    if (villi && Math.abs(s - villiAt) > 0.5) placeVilli(s);
+
     // Fluxo ao longo do trajeto.
     const m = new T.Matrix4(),
       scale = new T.Vector3(1, 1, 1),
@@ -536,11 +621,14 @@ vec4 tri(sampler2D t) {
               : 0
             : pump === "meal"
               ? 0.5 + 1.6 * urine
-              : working
-                ? wave
+              : !working
+                ? 0
+                : wave
                   ? wave.speed
-                  : 0.6
-                : 0;
+                  : route.mode === "chyme"
+                    ? // Segmentação: vai e volta; peristaltismo: avança devagar.
+                      0.3 + 1.1 * Math.sin(flowTime * 1.4)
+                    : (route.upstream ? -1 : 1) * 0.6;
     const showFlow = pump === "breath" ? breathing : pump === "voiding" ? urine > 0.15 : true;
     const lo = Math.max(0, s - 1.5),
       hi = Math.min(P.length, s + 7);
@@ -605,7 +693,7 @@ vec4 tri(sampler2D t) {
     }
 
     // Jatos de urina pelos óstios ureterais, alternando os lados.
-    const inBladder = route.mode === "urine" && s > P.sAt("bexiga", 0.02);
+    const inBladder = route.mode === "urine" && !!P.spans.bexiga && s > P.sAt("bexiga", 0.02);
     jetSeeds.forEach(([dx, dy, delay], n) => {
       const side = orifices[n % 2];
       const cycle = ((time + (n % 2) * 3.2) / 6.4) % 1;

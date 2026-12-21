@@ -505,7 +505,13 @@ export function LabViewer({
             <button className="fg-start" onClick={() => navigate(lumenHref("vias-biliares"))}>Seguir a bile até o duodeno</button>
           )}
           {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("rim"))}>Entrar no rim · cálices e papila</button>
+          )}
+          {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("ureter"))}>Descer pelo ureter até a bexiga</button>
+          )}
+          {(s === "liver" || s === "lobule") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("intestino-delgado"))}>Percorrer o intestino delgado</button>
           )}
           {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("uretra-masculina", "bexiga"))}>Ver a bexiga e a uretra por dentro</button>

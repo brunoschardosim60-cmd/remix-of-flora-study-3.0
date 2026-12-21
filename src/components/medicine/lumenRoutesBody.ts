@@ -3,9 +3,9 @@ import type { LumenRoute } from "./lumenRoutes";
 /**
  * Trajetos por dentro do coração, do encéfalo, do ureter, das vias biliares e dos alvéolos.
  * Medidas em centímetros, exceto no trajeto dos alvéolos, que é ampliado.
- * Textos conferidos em OpenStax Anatomy and Physiology 2e (13.3, 19.1, 19.3, 22.1, 23.6 e 25.2).
+ * Textos conferidos em OpenStax Anatomy and Physiology 2e (13.3, 19.1, 19.3, 20.5, 22.1, 23.5, 23.6, 25.2 e 25.3).
  */
-type BodyId = "alveolos" | "ureter" | "coracao-direito" | "coracao-esquerdo" | "vias-biliares" | "ventriculos";
+type BodyId = "alveolos" | "ureter" | "coracao-direito" | "coracao-esquerdo" | "vias-biliares" | "ventriculos" | "rim" | "intestino-delgado";
 
 const vein = "#b5686a",
   endocardium = "#c05a55",
@@ -525,6 +525,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { label: "Sair pela uretra", href: "/medicina/anatomia/3d?lumen=uretra-masculina&trecho=bexiga" },
       { label: "Ver o néfron", href: "/medicina/anatomia/3d?lab=nephron&orgao=kidneys" },
     ],
+    next: [{ route: "rim", label: "Subir até dentro do rim" }],
   },
 
   "vias-biliares": {
@@ -623,6 +624,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Esfíncter da ampola", at: ["ampola", 0.6], toward: { anterior: 1 } },
     ],
     stop: ["duodeno", 0.5],
+    next: [{ route: "intestino-delgado", label: "Seguir pelo intestino delgado" }],
     exits: [{ label: "Ver o lóbulo hepático", href: "/medicina/anatomia/3d?lab=lobule&orgao=liver" }],
   },
 
@@ -716,5 +718,238 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
     ],
     stop: ["saco", 0.45],
     exits: [{ label: "Ver o alvéolo no laboratório", href: "/medicina/anatomia/3d?lab=alveolus&orgao=lungs" }],
+  },
+
+  rim: {
+    id: "rim",
+    title: "Rim por dentro · do ureter até a papila",
+    short: "Rim por dentro",
+    organ: "kidneys",
+    mode: "urine",
+    pump: "steady",
+    upstream: true,
+    view: "frontal",
+    regions: [
+      { id: "ureter-superior", name: "Ureter superior", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 5, depth: 0.2 }] },
+      { id: "juncao", name: "Junção com a pelve", color: urothelium, up: "anterior" },
+      {
+        id: "pelve",
+        name: "Pelve renal",
+        color: "#e2a99b",
+        up: "anterior",
+        features: [
+          { kind: "chamber", radius: 1.15 },
+          { kind: "mound", at: 0.42, width: 0.12, toward: { inferior: 1, right: 0.6, anterior: 0.3 }, height: -0.35, spread: 0.35 },
+          { kind: "mound", at: 0.66, width: 0.1, toward: { left: 1, posterior: 0.3 }, height: -0.3, spread: 0.32 },
+        ],
+      },
+      {
+        id: "calice-maior",
+        name: "Cálice maior",
+        color: "#e3ad9f",
+        up: "anterior",
+        features: [
+          { kind: "chamber", radius: 0.6 },
+          { kind: "mound", at: 0.55, width: 0.14, toward: { posterior: 1, right: 0.4 }, height: -0.22, spread: 0.32 },
+        ],
+      },
+      { id: "infundibulo", name: "Colo do cálice menor", color: "#e2aa9b", up: "anterior" },
+      {
+        id: "calice-menor",
+        name: "Cálice menor",
+        color: "#e6b2a3",
+        up: "anterior",
+        features: [
+          { kind: "chamber", radius: 0.72 },
+          { kind: "papilla", at: 0.86, radius: 0.5, height: 0.42 },
+        ],
+      },
+    ],
+    knots: [
+      { p: [0, -6.2, 0], r: 0.24, region: "ureter-superior" },
+      { p: [0.2, -3.2, 0.1], r: 0.25, region: "ureter-superior" },
+      { p: [0.4, -1.2, 0.2], r: 0.3, region: "juncao" },
+      { p: [0.7, 0.2, 0.4], r: 0.5, region: "pelve" },
+      { p: [1.0, 1.6, 0.6], r: 0.55, region: "pelve" },
+      { p: [1.1, 2.7, 0.9], r: 0.4, region: "calice-maior" },
+      { p: [0.9, 3.7, 1.3], r: 0.38, region: "calice-maior" },
+      { p: [0.6, 4.3, 1.8], r: 0.26, region: "infundibulo" },
+      { p: [0.45, 4.8, 2.3], r: 0.4, region: "calice-menor" },
+      { p: [0.35, 5.25, 2.85], r: 0.55, region: "calice-menor" },
+      { p: [0.3, 5.5, 3.3], r: 0.5, region: "calice-menor" },
+    ],
+    stations: [
+      {
+        at: ["ureter-superior", 0.1],
+        title: "Subindo pelo ureter",
+        text: "Este trajeto sobe pelo ureter até dentro do rim, no sentido contrário ao da urina. O rim mede cerca de 11 a 14 cm de comprimento.",
+        observe: "As gotas vêm na sua direção: a urina desce do rim para a bexiga.",
+        sourceId: "openstaxKidneyAnatomy",
+      },
+      {
+        at: ["pelve", 0.1],
+        title: "Pelve renal",
+        text: "A pelve renal é formada pelos cálices maiores e menores e leva a urina para o ureter.",
+        observe: "As aberturas escuras nas paredes são as entradas de outros cálices.",
+        sourceId: "openstaxKidneyAnatomy",
+      },
+      {
+        at: ["calice-maior", 0.15],
+        title: "Cálice maior",
+        text: "Colunas renais de tecido conjuntivo separam as pirâmides e dividem o rim em 6 a 8 lobos. Os cálices recolhem a urina de cada região.",
+        observe: "Mais uma abertura lateral leva a outro cálice menor.",
+        sourceId: "openstaxKidneyAnatomy",
+      },
+      {
+        at: ["calice-menor", 0.1],
+        title: "Papila renal",
+        text: "As papilas renais são feixes de ductos coletores. Por elas, a urina formada nos néfrons chega aos cálices.",
+        observe: "O domo à frente é a papila. Ligue e desligue o fluxo para ver as gotas saindo dela.",
+        sourceId: "openstaxKidneyAnatomy",
+      },
+    ],
+    landmarks: [
+      { name: "Entrada do cálice maior inferior", at: ["pelve", 0.42], toward: { inferior: 1, right: 0.6, anterior: 0.3 }, depth: 0.2 },
+      { name: "Entrada de outro cálice", at: ["pelve", 0.66], toward: { left: 1, posterior: 0.3 }, depth: 0.2 },
+      { name: "Outro cálice menor", at: ["calice-maior", 0.55], toward: { posterior: 1, right: 0.4 }, depth: 0.2 },
+      { name: "Papila renal", at: ["calice-menor", 0.7], toward: { anterior: 1 }, depth: 0.55 },
+      { name: "Fórnice do cálice", at: ["calice-menor", 0.62], toward: { superior: 1 } },
+    ],
+    stop: ["calice-menor", 0.42],
+    next: [{ route: "ureter", label: "Descer pelo ureter até a bexiga" }],
+    exits: [{ label: "Ver o néfron, onde a urina se forma", href: "/medicina/anatomia/3d?lab=nephron&orgao=kidneys" }],
+  },
+
+  "intestino-delgado": {
+    id: "intestino-delgado",
+    title: "Intestino delgado · do duodeno à válvula ileocecal",
+    short: "Intestino delgado",
+    mode: "chyme",
+    pump: "steady",
+    magnified: true,
+    scaleNote: "trechos encurtados",
+    view: "frontal",
+    regions: [
+      {
+        id: "duodeno",
+        name: "Duodeno",
+        color: "#e2a183",
+        up: "anterior",
+        features: [
+          { kind: "plicae", count: 9, height: 0.16 },
+          { kind: "mound", at: 0.45, width: 0.06, toward: { left: 1, posterior: 0.5 }, height: 0.16, spread: 0.3, color: "#d48f74" },
+          { kind: "mound", at: 0.45, width: 0.02, toward: { left: 1, posterior: 0.5 }, height: -0.06, spread: 0.08 },
+          { kind: "villi", length: [0.05, 0.09], spacing: 0.05 },
+        ],
+      },
+      {
+        id: "jejuno",
+        name: "Jejuno",
+        color: "#e59e86",
+        up: "anterior",
+        features: [
+          { kind: "plicae", count: 14, height: 0.22 },
+          { kind: "villi", length: [0.06, 0.1], spacing: 0.048 },
+        ],
+      },
+      {
+        id: "ileo",
+        name: "Íleo",
+        color: "#df9a84",
+        up: "anterior",
+        features: [
+          { kind: "plicae", count: 8, height: 0.12 },
+          { kind: "villi", length: [0.05, 0.08], spacing: 0.052 },
+        ],
+      },
+      {
+        id: "ileo-distal",
+        name: "Íleo distal",
+        color: "#dc9883",
+        up: "anterior",
+        features: [
+          { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.07, spread: 0.45, color: "#ecd2c0" },
+          { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.06, spread: 0.4, color: "#ecd2c0" },
+          { kind: "villi", length: [0.05, 0.075], spacing: 0.065, density: 0.8 },
+        ],
+      },
+      {
+        id: "valva-ileocecal",
+        name: "Válvula ileocecal",
+        color: "#d98f7c",
+        up: "anterior",
+        features: [{ kind: "sphincter", at: 0.5, width: 0.35, closed: 0.6 }],
+      },
+      { id: "ceco", name: "Ceco", color: "#d9a18c", up: "anterior", features: [{ kind: "chamber", radius: 2.4 }] },
+    ],
+    knots: [
+      { p: [-3.6, 5.2, 0.4], r: 1.25, region: "duodeno" },
+      { p: [-4.6, 2.2, 0.2], r: 1.25, region: "duodeno" },
+      { p: [-3.4, -0.6, 0.6], r: 1.25, region: "duodeno" },
+      { p: [-0.4, -1.4, 1.0], r: 1.25, region: "jejuno" },
+      { p: [2.6, -0.2, 1.6], r: 1.2, region: "jejuno" },
+      { p: [4.4, -2.8, 1.2], r: 1.2, region: "jejuno" },
+      { p: [2.4, -5.4, 0.6], r: 1.15, region: "ileo" },
+      { p: [-0.6, -5.6, 1.2], r: 1.15, region: "ileo" },
+      { p: [-2.8, -7.6, 1.0], r: 1.1, region: "ileo-distal" },
+      { p: [-3.4, -10.4, 0.6], r: 1.1, region: "ileo-distal" },
+      { p: [-4.0, -12.0, 0.4], r: 0.9, region: "valva-ileocecal" },
+      { p: [-4.8, -13.2, 0.2], r: 1.4, region: "ceco" },
+      { p: [-5.6, -15.0, 0.0], r: 1.6, region: "ceco" },
+    ],
+    stations: [
+      {
+        at: ["duodeno", 0.06],
+        title: "Duodeno",
+        text: "O duodeno mede cerca de 25 cm. A bile e o suco pancreático chegam pela papila duodenal maior, onde o esfíncter de Oddi regula a passagem.",
+        observe: "A elevação com um orifício na parede esquerda é a papila duodenal maior.",
+        sourceId: "openstaxIntestines",
+      },
+      {
+        at: ["duodeno", 0.6],
+        title: "Pregas circulares e vilosidades",
+        text: "As pregas circulares são cristas de mucosa e submucosa. Sobre elas, vilosidades de 0,5 a 1 mm, cada uma com capilares e um vaso linfático, o lácteo.",
+        observe: "O aspecto aveludado são as vilosidades. As microvilosidades, de cerca de 1 μm, formam a borda em escova e não aparecem nesta escala.",
+        sourceId: "openstaxIntestines",
+      },
+      {
+        at: ["jejuno", 0.1],
+        title: "Jejuno",
+        text: "O jejuno mede cerca de 0,9 m e não tem limite nítido com o íleo. Pregas, vilosidades e microvilosidades são mais abundantes nos dois terços iniciais do intestino delgado.",
+        observe: "Repare como as pregas aqui são altas e próximas umas das outras.",
+        sourceId: "openstaxIntestines",
+      },
+      {
+        at: ["ileo", 0.1],
+        title: "Íleo e motilidade",
+        text: "O íleo mede cerca de 1,8 m; o intestino delgado todo, cerca de 3 m na pessoa viva. A segmentação mistura o quimo e o peristaltismo o empurra adiante.",
+        observe: "O quimo vai e volta (segmentação) e avança aos poucos (peristaltismo).",
+        sourceId: "openstaxIntestines",
+      },
+      {
+        at: ["ileo-distal", 0.1],
+        title: "Placas de Peyer",
+        text: "As pregas circulares vão do início do duodeno até cerca do meio do íleo. No íleo distal ficam as placas de Peyer, agregados de tecido linfoide.",
+        observe: "As áreas claras e lisas são placas de Peyer.",
+        sourceId: "openstaxIntestines",
+      },
+      {
+        at: ["valva-ileocecal", 0.1],
+        title: "Esfíncter ileocecal",
+        text: "O esfíncter ileocecal, ou válvula ileocecal, fica entre o íleo e o ceco, o começo do intestino grosso.",
+        observe: "Depois dele, a luz se abre no ceco.",
+        sourceId: "openstaxIntestines",
+      },
+    ],
+    landmarks: [
+      { name: "Papila duodenal maior", at: ["duodeno", 0.45], toward: { left: 1, posterior: 0.5 } },
+      { name: "Prega circular", at: ["jejuno", 0.4], toward: { anterior: 1 } },
+      { name: "Vilosidades", at: ["jejuno", 0.62], toward: { posterior: 1 } },
+      { name: "Placa de Peyer", at: ["ileo-distal", 0.35], toward: { posterior: 1 } },
+      { name: "Placa de Peyer", at: ["ileo-distal", 0.72], toward: { right: 1, anterior: 0.4 } },
+      { name: "Esfíncter ileocecal", at: ["valva-ileocecal", 0.5], toward: { anterior: 1 } },
+    ],
+    stop: ["ceco", 0.35],
+    exits: [{ label: "Ver a célula do intestino ao microscópio", href: "/medicina/anatomia/3d?lab=cell" }],
   },
 };

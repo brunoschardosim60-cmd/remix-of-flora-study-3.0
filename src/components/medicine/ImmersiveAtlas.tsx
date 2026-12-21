@@ -186,7 +186,7 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <p>Entre num órgão para isolar, separar as partes e ver o funcionamento. Depois desça até o tecido, a célula e a molécula.</p>
           {organKeys.map(key=><button className="ia-organ" key={key} onClick={()=>navigate(zoomHref("orgao",key))}>{zoomOrgans[key].name}<ChevronRight/></button>)}
           <p>Por dentro: percorra a luz dos órgãos como numa endoscopia, com a função ligada.</p>
-          {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","vias-biliares","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
+          {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","vias-biliares","intestino-delgado","rim","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
           <button className="ia-organ" onClick={()=>navigate("?lab=male")}><Microscope/>Corpo inteiro no laboratório<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("/medicina/anatomia/patologia")}>Comparar patologias<ChevronRight/></button>
         </>}

@@ -245,8 +245,8 @@ export function LumenExplorer({
           </div>
         </div>
         {route.magnified ? (
-          <span className="lx-cm" title="Trajeto ampliado: as medidas não estão em escala">
-            fora de escala
+          <span className="lx-cm" title="As medidas deste trajeto não estão em escala">
+            {route.scaleNote ?? "fora de escala"}
           </span>
         ) : (
           <span className="lx-cm">{frame.s.toFixed(1)} cm</span>
@@ -269,9 +269,11 @@ export function LumenExplorer({
                   : "Jejum"
                 : pump === "steady"
                   ? working
-                    ? route.mode === "urine"
+                    ? route.regions.some((r) => r.features?.some((f) => f.kind === "peristalsis"))
                       ? "Peristaltismo"
-                      : "Fluxo"
+                      : route.mode === "chyme"
+                        ? "Motilidade"
+                        : "Fluxo"
                     : "Parado"
                   : working
                     ? "Micção"

@@ -138,7 +138,7 @@ describe("Por dentro · trajetos", () => {
     expect(lumenHref("via-aerea", "traqueia")).toBe("/medicina/anatomia/3d?lumen=via-aerea&trecho=traqueia");
     for (const id of routeIds)
       for (const exit of lumenRoutes[id].exits ?? []) {
-        expect(exit.href).toMatch(/^\/medicina\/anatomia\/3d\?(lab=[a-z]+&orgao=[a-z]+|lumen=[a-z-]+(&trecho=[a-z-]+)?|sistema=[a-z]+)$/);
+        expect(exit.href).toMatch(/^\/medicina\/anatomia\/3d\?(lab=[a-z]+(&orgao=[a-z]+)?|lumen=[a-z-]+(&trecho=[a-z-]+)?|sistema=[a-z]+)$/);
         const lumen = new URLSearchParams(exit.href.split("?")[1]);
         if (lumen.has("lumen")) {
           const target = lumenRoutes[lumen.get("lumen") as (typeof routeIds)[number]];
@@ -245,5 +245,36 @@ describe("Por dentro · trajetos", () => {
       expect(hit, name).toBeDefined();
       if (hit.trecho) expect(lumenRoutes[hit.route].regions.map((r) => r.id)).toContain(hit.trecho);
     }
+  });
+
+  it("sobe até a papila renal no sentido contrário ao da urina", () => {
+    const rim = lumenRoutes.rim;
+    expect(rim.upstream).toBe(true);
+    expect(rim.regions.at(-1)!.features!.some((f) => f.kind === "papilla")).toBe(true);
+    // A câmera para antes da papila, que fica no fim do cálice menor.
+    const P = prepared.rim;
+    const papilla = rim.regions.at(-1)!.features!.find((f) => f.kind === "papilla")!;
+    expect(papilla.kind === "papilla" && P.stop < P.sAt("calice-menor", papilla.at) - 0.3).toBe(true);
+    expect(lumenForPart("Renal pelvis")).toEqual({ route: "rim", trecho: "pelve" });
+    expect(lumenForPart("Minor calyx")?.trecho).toBe("calice-menor");
+    expect(lumenForPart("Kidney")?.route).toBe("rim");
+  });
+
+  it("mostra vilosidades de 0,5 a 1 mm e pregas só até o íleo, como em OpenStax 23.5", () => {
+    const gut = lumenRoutes["intestino-delgado"];
+    for (const region of gut.regions)
+      for (const f of region.features ?? [])
+        if (f.kind === "villi") {
+          expect(f.length[0]).toBeGreaterThanOrEqual(0.05);
+          expect(f.length[1]).toBeLessThanOrEqual(0.1);
+        }
+    const plicae = (id: string) => gut.regions.find((r) => r.id === id)!.features?.find((f) => f.kind === "plicae");
+    expect(plicae("duodeno")).toBeDefined();
+    expect(plicae("jejuno")).toBeDefined();
+    expect(plicae("ileo-distal")).toBeUndefined();
+    expect(gut.scaleNote).toBeTruthy();
+    expect(lumenForPart("Jejunum")).toEqual({ route: "intestino-delgado", trecho: "jejuno" });
+    expect(lumenForPart("Ileocecal valve")?.trecho).toBe("valva-ileocecal");
+    expect(lumenRoutes["vias-biliares"].next?.[0].route).toBe("intestino-delgado");
   });
 });

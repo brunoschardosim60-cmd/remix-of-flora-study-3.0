@@ -58,12 +58,30 @@ export function microModel(kind: string, add: Add) {
       [new T.SphereGeometry(1, 96, 72).scale(0.99, 0.87, 0.79)],
       0,
     );
+    // Envoltório nuclear: duas bicamadas, com um espaço estreito entre elas. No corte aparecem as duas.
     part(
       "Envoltório nuclear",
       "Duas membranas separam o nucleoplasma do citosol. Os poros controlam a passagem de RNA e proteínas.",
       "#867cc7",
-      [ball(-0.12, 0.06, 0, 0.34, 0.32, 0.32)],
+      [ball(-0.12, 0.06, 0, 0.34, 0.32, 0.32), ball(-0.12, 0.06, 0, 0.325, 0.305, 0.305)],
       0,
+    );
+    // Poros: anéis espalhados de modo uniforme pela superfície (espiral de Fibonacci).
+    part(
+      "Poros nucleares",
+      "Aberturas que atravessam as duas membranas do envoltório nuclear e controlam o que entra e sai do núcleo.",
+      "#c9c2f2",
+      series(70, (i) => {
+        const y = 1 - (2 * (i + 0.5)) / 70,
+          r = Math.sqrt(1 - y * y),
+          a = i * 2.39996;
+        const n = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+        const at = n.clone().multiply(new T.Vector3(0.334, 0.314, 0.314)).add(new T.Vector3(-0.12, 0.06, 0));
+        return new T.TorusGeometry(0.016, 0.006, 6, 14)
+          .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), n))
+          .translate(at.x, at.y, at.z);
+      }),
+      0.05,
     );
     part("Nucléolo", "Local de processamento do RNA ribossômico e montagem inicial das subunidades.", "#e28ac1", [
       ball(-0.13, 0.07, -0.07, 0.119),
@@ -163,9 +181,9 @@ export function microModel(kind: string, add: Add) {
     ];
     part(
       "Mitocôndrias",
-      "A membrana interna abriga a cadeia respiratória. Acompanhe suas dobras em Cristas.",
+      "Têm duas membranas: a externa, lisa, e a interna, dobrada em cristas. É nelas que se produz a maior parte do ATP da célula.",
       "#df7842",
-      mito.map(([x, y, z]) => ball(x, y, z, 0.185, 0.108, 0.125)),
+      mito.flatMap(([x, y, z]) => [ball(x, y, z, 0.185, 0.108, 0.125), ball(x, y, z, 0.172, 0.097, 0.113)]),
       -0.098,
     );
     part(
@@ -195,6 +213,131 @@ export function microModel(kind: string, add: Add) {
       "#bed45f",
       [ball(0.14, -0.39, -0.14, 0.075), ball(-0.777, 0.217, -0.097, 0.071)],
       0.21,
+    );
+    part(
+      "Peroxissomos",
+      "Pequenas vesículas com enzimas do metabolismo de lipídios e da desintoxicação, como a que desfaz o peróxido de hidrogênio.",
+      "#9fd17a",
+      [
+        ball(-0.42, -0.2, 0.22, 0.05),
+        ball(0.4, 0.12, 0.3, 0.045),
+        ball(-0.3, 0.5, 0.2, 0.048),
+        ball(0.6, -0.05, 0.05, 0.04),
+        ball(0.4, 0.12, 0.3, 0.018, 0.018, 0.022),
+        ball(-0.42, -0.2, 0.22, 0.02, 0.02, 0.024),
+      ],
+      0.2,
+    );
+
+    // Citoesqueleto: as três famílias de filamentos, cada uma como peça própria.
+    let seed = 17;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const shell = (n: T.Vector3, k: number) => new T.Vector3(n.x * 0.99 * k, n.y * 0.87 * k, n.z * 0.79 * k);
+    const direction = () => {
+      const y = rand() * 2 - 1,
+        a = rand() * Math.PI * 2,
+        r = Math.sqrt(1 - y * y);
+      return new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+    };
+    const nucleus = new T.Vector3(-0.12, 0.06, 0);
+    const centre = new T.Vector3(0.36, -0.02, 0.1);
+    part(
+      "Microtúbulos",
+      "Os filamentos mais grossos do citoesqueleto. Partem da região dos centríolos e servem de trilho para vesículas e organelas.",
+      "#b9e7ff",
+      series(24, () => {
+        const end = shell(direction(), 0.93);
+        const mid = centre.clone().lerp(end, 0.5);
+        // Contorna o núcleo em vez de atravessá-lo.
+        const away = mid.clone().sub(nucleus);
+        if (away.length() < 0.42) mid.add(away.normalize().multiplyScalar(0.42 - away.length() + 0.04));
+        return curve([centre.toArray(), mid.toArray(), end.toArray()] as Vec[], 0.0055);
+      }),
+      0.08,
+    );
+    part(
+      "Filamentos intermediários",
+      "Cabos resistentes do citoesqueleto que dão sustentação mecânica e ligam o envoltório nuclear à periferia.",
+      "#d7c6a8",
+      series(14, () => {
+        const n = direction();
+        const from = nucleus.clone().add(n.clone().multiply(new T.Vector3(0.35, 0.33, 0.33)));
+        const to = shell(n, 0.92);
+        const side = new T.Vector3().crossVectors(n, new T.Vector3(0.3, 1, 0.2)).normalize();
+        return curve(
+          series(9, (j) => {
+            const t = j / 8;
+            return from.clone().lerp(to, t).addScaledVector(side, 0.025 * Math.sin(t * 9 + rand())).toArray() as Vec;
+          }),
+          0.004,
+        );
+      }),
+      0.1,
+    );
+    part(
+      "Microfilamentos",
+      "Os filamentos mais finos do citoesqueleto. Formam uma malha logo abaixo da membrana e participam da forma e do movimento da célula.",
+      "#f2a0a0",
+      series(150, () => {
+        const n = direction();
+        const tangent = new T.Vector3().crossVectors(n, direction()).normalize();
+        const a = shell(n, 0.955);
+        const b = shell(n.clone().addScaledVector(tangent, 0.16).normalize(), 0.955);
+        const c = shell(n.clone().addScaledVector(tangent, 0.32).normalize(), 0.955);
+        return new T.TubeGeometry(new T.CatmullRomCurve3([a, b, c]), 8, 0.0028, 4, false);
+      }),
+      0.02,
+    );
+    // Dois centríolos perpendiculares, cada um com nove grupos de três microtúbulos.
+    const centriole = (axis: T.Vector3, at: T.Vector3) =>
+      series(27, (i) => {
+        const group = Math.floor(i / 3),
+          lane = i % 3;
+        const a = (group / 9) * Math.PI * 2 + lane * 0.09;
+        const r = 0.03 - lane * 0.0035;
+        return new T.CylinderGeometry(0.0045, 0.0045, 0.09, 6)
+          .translate(Math.cos(a) * r, 0, Math.sin(a) * r)
+          .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis))
+          .translate(at.x, at.y, at.z);
+      });
+    part(
+      "Centríolos",
+      "Dois centríolos idênticos ficam perto do núcleo, perpendiculares entre si. Organizam os microtúbulos.",
+      "#9fe3d8",
+      [...centriole(new T.Vector3(0, 1, 0), centre), ...centriole(new T.Vector3(1, 0, 0), centre.clone().add(new T.Vector3(0.05, 0.06, 0)))],
+      0.06,
+    );
+
+    // Secreção: vesículas saem do Golgi, seguem até a membrana e se fundem a ela.
+    const golgiExit = new T.Vector3(0.62, 0.47, -0.12);
+    const exits = series(8, (i) => shell(new T.Vector3(0.6 + 0.3 * Math.cos(i * 1.7), 0.55 + 0.35 * Math.sin(i * 2.3), 0.2 * Math.sin(i)).normalize(), 0.965));
+    const secretory = new T.InstancedMesh(new T.SphereGeometry(0.028, 14, 10), biologicalMaterial("#ffb3c1", "cell"), exits.length);
+    const place = (t: number) => {
+      const m = new T.Matrix4(),
+        q = new T.Quaternion(),
+        p = new T.Vector3(),
+        size = new T.Vector3();
+      exits.forEach((end, i) => {
+        const life = (t * 0.12 + i / exits.length) % 1;
+        // Nos últimos 15% do caminho a vesícula achata contra a membrana, como na fusão.
+        const fuse = Math.max(0, (life - 0.85) / 0.15);
+        p.copy(golgiExit).lerp(end, Math.min(1, life / 0.85));
+        m.compose(p, q, size.set(1 + fuse * 0.6, 1 - fuse * 0.85, 1 + fuse * 0.6));
+        secretory.setMatrixAt(i, m);
+      });
+      secretory.instanceMatrix.needsUpdate = true;
+    };
+    place(0);
+    secretory.userData.tick = (_dt: number, t: number) => {
+      place(t);
+      return true;
+    };
+    add(
+      secretory,
+      "Vesículas de secreção",
+      "Brotam do complexo de Golgi, levam a carga até a membrana plasmática e se fundem a ela para liberar o conteúdo fora da célula.",
+      "#ffb3c1",
+      0.28,
     );
   } else if (kind === "virus") {
     part(

@@ -19,7 +19,9 @@ export type RouteId =
   | "coracao-direito"
   | "coracao-esquerdo"
   | "vias-biliares"
-  | "ventriculos";
+  | "ventriculos"
+  | "rim"
+  | "intestino-delgado";
 /**
  * Estado da função. `voiding` relaxa os esfíncteres (micção ou refeição), `beat` é a fase do ciclo
  * cardíaco (0 a 1) e `time` move as ondas de peristaltismo.
@@ -51,6 +53,10 @@ export type Feature =
   | { kind: "peristalsis"; speed: number; spacing: number; depth: number; width: number }
   | { kind: "plicae"; count: number; height: number }
   | { kind: "alveoli"; around: number; spacing: number; depth: number }
+  /** Papila renal: domo que entra no cálice, desenhado como peça à parte no fim do trajeto. */
+  | { kind: "papilla"; at: number; radius: number; height: number }
+  /** Vilosidades: dedos de 0,5 a 1 mm sobre a parede, desenhados perto da câmera. */
+  | { kind: "villi"; length: [number, number]; spacing: number; density?: number }
   | { kind: "split"; axis: Dir; child: number }
   | { kind: "sphere" }
   | { kind: "rugae"; depth: number }
@@ -66,8 +72,13 @@ export type LumenRoute = {
   id: RouteId;
   title: string;
   short: string;
-  organ: OrganKey;
-  mode: "air" | "urine" | "blood" | "bile" | "csf";
+  /** Órgão do zoom ligado ao trajeto, quando há um. */
+  organ?: OrganKey;
+  mode: "air" | "urine" | "blood" | "bile" | "csf" | "chyme";
+  /** O trajeto sobe contra o fluxo, como numa ureteroscopia: as partículas vêm na direção da câmera. */
+  upstream?: boolean;
+  /** Aviso no lugar dos centímetros quando o comprimento foi encurtado ou ampliado. */
+  scaleNote?: string;
   /** O que o botão de função liga. Sem valor: respiração no ar, micção na urina. */
   pump?: "breath" | "voiding" | "beat" | "meal" | "steady";
   /** Trajeto fora de escala, ampliado para caber na vista. */
@@ -609,7 +620,14 @@ export function lumenForPart(name: string): { route: RouteId; trecho?: string } 
       route: "vias-biliares",
       trecho: /cystic|cístico|gallbladder|vesícula/.test(n) ? "cistico" : /common bile|colédoco|coledoco/.test(n) ? "coledoco" : /ampull|ampola|hepatopancreatic/.test(n) ? "ampola" : undefined,
     };
-  if (/\bureter|renal pelvis|pelve renal/.test(n)) return { route: "ureter", trecho: /pelvi|pelve/.test(n) ? "pelve" : undefined };
+  if (/renal pelvis|pelve renal|calyx|calyces|cálice|renal papilla|papila renal|^kidney\b|^rim\b/.test(n))
+    return { route: "rim", trecho: /pelvi|pelve/.test(n) ? "pelve" : /major calyx|cálice maior/.test(n) ? "calice-maior" : /calyx|calyces|cálice|papil/.test(n) ? "calice-menor" : undefined };
+  if (/\bureter/.test(n)) return { route: "ureter" };
+  if (/duodenum|duodeno|jejunum|jejuno|ileum|íleo|\bileo\b|small intestine|intestino delgado|ileocecal/.test(n))
+    return {
+      route: "intestino-delgado",
+      trecho: /duoden/.test(n) ? "duodeno" : /jejun/.test(n) ? "jejuno" : /ileocecal/.test(n) ? "valva-ileocecal" : /ileum|íleo|ileo/.test(n) ? "ileo" : undefined,
+    };
   if (/bronchiole|bronquíolo|bronquiolo|alveol/.test(n)) return { route: "alveolos" };
   if (/muscle|músculo|artery|artéria|arteria|vein|veia|nerve|nervo|bone|osso|ligament|ligamento|lymph|linf/.test(n)) return;
   if (/bronch|brônq|bronq/.test(n)) {

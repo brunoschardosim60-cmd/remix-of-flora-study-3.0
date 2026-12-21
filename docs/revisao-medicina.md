@@ -32,7 +32,7 @@ A régua de zoom usa essas unidades no nível de tecido ou de célula do órgão
 
 ### Por dentro
 
-`?lumen=` abre uma endoscopia virtual. Há onze trajetos:
+`?lumen=` abre uma endoscopia virtual. Há treze trajetos:
 
 | Trajeto | Do início ao fim | Função ligada |
 | --- | --- | --- |
@@ -42,8 +42,10 @@ A régua de zoom usa essas unidades no nível de tecido ou de célula do órgão
 | Coração direito | Veia cava superior, átrio direito, valva tricúspide, ventrículo direito, valva pulmonar e tronco pulmonar | Batimento |
 | Coração esquerdo | Veia pulmonar, átrio esquerdo, valva mitral, ventrículo esquerdo, valva aórtica e arco da aorta com os três ramos | Batimento |
 | Ventrículos do encéfalo | Ventrículo lateral, forame interventricular, terceiro ventrículo, aqueduto, quarto ventrículo e espaço subaracnóideo | Fluxo do líquor |
+| Rim por dentro | Sobe pelo ureter, como numa ureteroscopia, até a papila renal num cálice menor | Gotas de urina vindo da papila |
 | Ureter | Da pelve renal à bexiga, com o trajeto oblíquo na parede da bexiga | Peristaltismo |
 | Vias biliares | Ductos hepáticos, ducto cístico, colédoco, ampola hepatopancreática e duodeno | Refeição ou jejum |
+| Intestino delgado | Duodeno com a papila duodenal maior, jejuno, íleo com placas de Peyer, esfíncter ileocecal e ceco, em trechos encurtados | Segmentação e peristaltismo |
 | Uretra masculina | Do óstio externo à bexiga, passando pelo esfíncter externo, o colículo seminal e o trígono, com os óstios ureterais | Micção |
 | Uretra feminina | Até a bexiga | Micção |
 
@@ -56,6 +58,8 @@ Ao percorrer o trajeto:
 - **Batendo** segue o ciclo de OpenStax 19.3 a 75 batimentos por minuto, com sístole atrial de cerca de 100 ms e ventricular de cerca de 270 ms. As câmaras contraem e as valvas abrem e fecham. As hemácias param diante de uma valva fechada. As cordas tendíneas ligam os folhetos aos músculos papilares. **Lento** mostra o ciclo a 0,3 da velocidade real.
 - **Peristaltismo** faz ondas de contração descerem o ureter. A urina viaja em bolos entre elas.
 - **Jejum** fecha o esfíncter da ampola e a bile se acumula; **Refeição** o relaxa.
+- **Motilidade** faz o quimo ir e voltar (segmentação) e avançar aos poucos (peristaltismo).
+- No intestino, vilosidades de 0,5 a 1 mm cobrem as pregas circulares. Elas são instanciadas só perto da câmera, cerca de 13 mil por vez, e as pregas terminam antes do íleo distal.
 - Os nomes só aparecem quando o ponto está visível para a câmera.
 
 A geometria e as medidas ficam em `lumenRoutes.ts` e `lumenRoutesBody.ts` e são testadas:
@@ -73,7 +77,7 @@ As entradas para o Por dentro são:
 - O botão **Ver por dentro**, que aparece ao selecionar via aérea, bronquíolos, câmaras e valvas do coração, veias cavas, aorta, tronco pulmonar, ventrículos do encéfalo, ductos biliares, vesícula, ureter, uretra ou bexiga.
 - O Flora Lab, a partir de coração, cardiomiócito, pulmão, alvéolo, encéfalo, neurônio, fígado, lóbulo, rins e néfron.
 
-Os textos citam o OpenStax Anatomy and Physiology 2e (13.3, 19.1, 19.3, 20.5, 22.1, 23.6 e 25.2) e os capítulos do StatPearls sobre brônquios e cistoscopia.
+Os textos citam o OpenStax Anatomy and Physiology 2e (13.3, 19.1, 19.3, 20.5, 22.1, 23.5, 23.6, 25.2 e 25.3) e os capítulos do StatPearls sobre brônquios e cistoscopia.
 
 ### Olho em corte
 
@@ -109,9 +113,10 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 | Unidades dos órgãos | Procedurais desde a camada 2 | Alvéolo e néfron ganharam saídas para os trajetos | Mostrar a troca de gases no alvéolo do laboratório |
 | Olho | Novo | Corte, foco, pupila e imagem na retina | Pálpebras, glândula lacrimal e caminho até o córtex visual |
 | Gestação | O útero ainda é feito de ovais translúcidos | Pele com lanugo, verniz e gordura | Camadas do útero (endométrio, miométrio e perimétrio) e o líquido amniótico com volume |
-| Célula, sangue, ribossomo e vírus | São os modelos mais simples: esferas e tubos | Sem mudança | Organelas com membranas duplas e cristas, e hemácias bicôncavas em fluxo |
+| Célula | Camada 4: 19 estruturas | Envoltório nuclear duplo com 70 poros, mitocôndrias com duas membranas, peroxissomos, microtúbulos, filamentos intermediários, microfilamentos, centríolos e vesículas de secreção animadas (OpenStax 3.2 e 3.3) | Mitose passo a passo com os mesmos centríolos e microtúbulos |
+| Sangue, ribossomo e vírus | Ainda os modelos mais simples | Sem mudança | Hemácias bicôncavas em fluxo e um capsídeo com simetria real |
 | Corpo, regiões e moléculas | Vêm de BodyParts3D, Z-Anatomy e PDB | Sem mudança | Ampliar os testes de contato para mais regiões |
-| Trajetos por dentro | Onze trajetos | Coração, encéfalo, ureter, vias biliares e alvéolos | Rim por dentro (cálices e papilas) e intestino delgado com vilosidades |
+| Trajetos por dentro | Treze trajetos | Camada 3: coração, encéfalo, ureter, vias biliares e alvéolos. Camada 4: rim e intestino delgado com vilosidades | Estômago com pregas gástricas e intestino grosso com haustros |
 
 ## Prioridades por área
 
