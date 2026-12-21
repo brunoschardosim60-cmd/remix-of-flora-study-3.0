@@ -61,8 +61,6 @@ export type Settings = {
   flow: boolean;
 };
 export function disposeModel(model: LabGroup) {
-  model.shorts?.geometry.dispose();
-  model.shorts?.material.dispose();
   model.items.forEach(({ mesh }) => {
     if (mesh instanceof InstancedMesh) mesh.dispose();
     mesh.geometry.dispose();
@@ -456,7 +454,6 @@ export function labEngine(
       atomScale(model, filled);
     }
     stacked = isBody(s) && !inside && !opt.spread && !opt.cut;
-    if (model.shorts) model.shorts.visible = !inside && !opt.cut && !opt.blade;
     const axis = axes[opt.axis];
     const span = -extent.dot(axis);
     for (const p of items) {

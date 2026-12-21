@@ -1,7 +1,9 @@
 import {fitProfile} from "./atlasFit";
+import {repairAnatomyName} from "./anatomyNameRepair";
 import {bloodStreams} from "./vascularFlow";
 import {labelPass,type Pin} from "./labLabels";
 import {activity,focusTissue,movingMaterial} from "./anatomyMotion";
+import {breathing,contraction} from "./lumenRoutes";
 import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
 import { biologicalMaterial } from "./labTissue";
@@ -122,6 +124,38 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let embryo:ReturnType<typeof processScene>|undefined;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
+  // Órgão isolado no próprio atlas (todas as malhas do órgão) e, se ligado, o movimento dele.
+  let group: Set<string> | undefined, motion: "heart" | "lung" | undefined, motionFrame = 0;
+  const ventricles = new Vector4(), atria = new Vector4(), lungs = new Vector4();
+  const motionMats = new Map<string, MeshStandardMaterial>();
+  function motionMaterial(part: NativePart) {
+    // Os vasos coronários e as veias cardíacas correm sobre a parede: acompanham a deformação dos ventrículos.
+    const surfaceVessel = motion === "heart" && /coronary|cardiac vein/i.test(part.raw);
+    const kind = surfaceVessel ? 1 : activity(part.raw, part.layer);
+    const breathes = kind === 3, beats = kind === 1 || kind === 2 || kind === 6;
+    if (motion === "heart" ? !beats : !breathes) return part.base;
+    const color = pigment(part.layer, part.raw), key = part.layer + color + kind;
+    if (!motionMats.has(key)) motionMats.set(key, movingMaterial(tissue(part.layer, color), kind, kind === 2 ? atria : kind === 3 ? lungs : ventricles, false));
+    return motionMats.get(key)!;
+  }
+  function animateOrgan(now: number) {
+    if (disposed || !motion) return;
+    // Repouso: 75 batimentos por minuto (ciclo de 0,8 s) e 12 respirações por minuto (ciclo de 5 s).
+    const beat = (now / 1000) % 0.8, breath = (now / 1000) % 5;
+    ventricles.set(beat / 0.8, 1, contraction(beat, "ventricular"), 0);
+    // No shader, os átrios se contraem quando o terceiro valor cai; por isso entra o complemento.
+    atria.set(beat / 0.8, 1, 1 - contraction(beat, "atrial"), 0);
+    lungs.set(breath / 5, 1, 0, breathing(breath));
+    renderer.render(scene, camera);
+    motionFrame = requestAnimationFrame(animateOrgan);
+  }
+  function fitGroup() {
+    const area = new Box3();
+    for (const id of group ?? []) { const p = records.get(id); if (p) area.expandByObject(p.mesh); }
+    if (area.isEmpty()) return;
+    const size = area.getSize(new Vector3());
+    focus(area.getCenter(new Vector3()), Math.max(.035, size.y, size.z, size.x / camera.aspect) * 2.3, camera.position.clone().sub(orbit.target));
+  }
   const target = new Vector3(), destination = new Vector3();
   let region: Region = "Tronco";
   function render() {
@@ -173,7 +207,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
     camera.updateProjectionMatrix();
-    if(live)positionView();else if (isolated) fit(current); else frame(region);
+    if(live)positionView();else if (isolated) fit(current); else if (group) fitGroup(); else frame(region);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -324,12 +358,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const updated = new Set<MeshStandardMaterial>();
     for (const [id,part] of records) {
       if(live){livingPaint(part);continue;}
-      const amount = stack[part.layer];
+      const amount = group ? 1 : stack[part.layer];
       const cover = /\bfascia\b|aponeuros|rectus sheath|^pleura$|omentum/i.test(part.raw);
-      part.mesh.visible = isolated ? current===id : amount>0 && !hidden.includes(id) && (!cover || coverings);
+      part.mesh.visible = isolated ? current===id : group ? group.has(id) && !hidden.includes(id) : amount>0 && !hidden.includes(id) && (!cover || coverings);
       const ghost=!!subset && part.layer==="surface" && !subset.has(id);
       if (subset && !isolated) part.mesh.visible=ghost||subset.has(id);
-      const mat = ghost ? outline : !isolated && id===current ? selected : part.base;
+      const mat = ghost ? outline : !isolated && id===current ? selected : motion && group?.has(id) ? motionMaterial(part) : part.base;
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
       updated.add(mat);
@@ -365,7 +399,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const mesh = object;
         mesh.material.dispose();
         if (disposed) { mesh.geometry.dispose(); return; }
-        const raw = String(mesh.userData.anatomyName || mesh.userData.structureId || mesh.name);
+        const raw = repairAnatomyName(String(mesh.userData.anatomyName || mesh.userData.structureId || mesh.name));
         if(supplement && !/^(Kidney[.][lr]|Spleen|(Left|Right) lobe of thymus)$/i.test(raw)){ mesh.visible=false;mesh.geometry.dispose();return;}
         if(hra&&!mesh.geometry.attributes.normal)mesh.geometry.computeVertexNormals();
         const layer: LayerId = hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
@@ -456,6 +490,21 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       for (const l of layers) if (next[l.id]>0) void load(l.file);
       paint();
     },
+    /** Mostra só as malhas de um órgão, no lugar do corpo; `null` volta ao corpo. */
+    organ(ids: string[] | null, reframe: boolean) {
+      group = ids ? new Set(ids) : undefined;
+      if (!group) { motion = undefined; cancelAnimationFrame(motionFrame); }
+      paint();
+      if (group && reframe) fitGroup();
+    },
+    /** Liga o coração batendo ou o pulmão respirando no órgão isolado. */
+    move(kind: "heart" | "lung" | null) {
+      motion = group && kind ? kind : undefined;
+      cancelAnimationFrame(motionFrame);
+      paint();
+      if (motion) motionFrame = requestAnimationFrame(animateOrgan);
+    },
+    need(file: string) { void load(file); },
     retry() { for (const file of [...failed]) {failed.delete(file); void load(file);} },
     rotate(value:boolean) {orbit.autoRotate=value; draw();},
     zoom(factor:number) {
@@ -470,6 +519,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     dispose() {
       disposed=true;
       cancelAnimationFrame(scheduled);
+      cancelAnimationFrame(motionFrame);
       observer.disconnect();
       canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointerup",up);
@@ -479,6 +529,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if (!pending.size) draco.dispose();
       for (const part of records.values()) part.mesh.geometry.dispose();
       for (const mat of materials.values()) mat.dispose();
+      for (const mat of motionMats.values()) mat.dispose();
       embryo?.dispose();contextMat.dispose();wombShell.dispose();follicle.geometry.dispose();follicle.material.dispose();
       outline.dispose();
       selected.dispose();

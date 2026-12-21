@@ -100,3 +100,11 @@ Com isso, o menu de Medicina passa de 21 para 15 telas, sem perder nenhuma funç
 6. Sistemas e gestação em uma tela cada. Circuito contínuo do sangue.
 7. Paciente único da consulta ao OSCE. Centro cirúrgico.
 8. Na plataforma principal: Simulados, motor único de banco de questões e FSRS.
+
+## 7. O que já foi feito (21/12)
+
+- **Tela principal:** sem a barra lateral; voltaram o cabeçalho com os botões e o painel com saudação, sequência e semana. Medicina abre na mesma aba.
+- **Atlas 3D:** os nomes com "?" foram corrigidos pela posição das malhas ("Ramos da artéria coronária direita" e "Rede arterial do septo nasal"). Tocar num órgão o isola ali mesmo, com coração batendo e pulmão respirando. A patologia abre dentro do atlas. O Estúdio 360° saiu.
+- **Menu de Medicina:** ficou com cinco áreas. Histologia, Desenvolvimento 2D, a tela de Patologia e o Hospital virtual saíram; Instrumentos virou aba própria; a Estação OSCE virou um modo do Simulado. Os problemas 1 e 3 da seção 5 deixaram de existir com isso.
+- **Laboratório:** corpos sem a bermuda pintada; cabeça com tom de pele único, olhos e as duas metades iguais.
+

@@ -1,7 +1,5 @@
 import { bodyDepth } from "./labVolume";
 import type { BodySystem } from "./labData";
-import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { regionalName } from "./labRegions";
 import { refineHead } from "./labRefine";
 import {
@@ -44,24 +42,6 @@ const colors = {
   vein: ["#467fbd", "vessel"],
   nervous: ["#f5ce60", "bone"],
 } as const;
-// A fitted garment follows the outer contour without changing the cuttable mesh.
-function trainingShorts(surface: BufferGeometry) {
-  const pos = surface.attributes.position;
-  const points: Vector3[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      y = pos.getY(i);
-    if (Math.abs(x) < 0.72 && y > -0.62 && y < 0.38) {
-      points.push(new Vector3(x * 1.025, y, pos.getZ(i) * 1.035));
-    }
-  }
-  const hull = new ConvexGeometry(points);
-  hull.deleteAttribute("normal");
-  const fabric = mergeVertices(hull);
-  hull.dispose();
-  fabric.computeVertexNormals();
-  return new Mesh(fabric, new MeshStandardMaterial({ color: "#24484c", roughness: 0.96 }));
-}
 const labels: Record<string, [string, string, Finish]> = {
   skin: ["Superfície corporal", "#be8569", "skin"],
   brain: ["Encéfalo", "#cf8d7f", "brain"],
@@ -80,7 +60,6 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
   const loader = new GLTFLoader().setDRACOLoader(draco);
   const root = new Group(),
     items: LabPart[] = [];
-  let shorts: ReturnType<typeof trainingShorts> | undefined;
   try {
     for (const file of ["skin", "deep", "organs"]) {
       const res = await fetch(
@@ -160,20 +139,6 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         const material = biologicalMaterial(raw === "skin" && female ? "#d9a088" : color, finish, 1, windows);
         if (raw === "skin") {
           material.side = FrontSide;
-          const compile = material.onBeforeCompile;
-          material.customProgramCacheKey = () => "flora-bed-suit-v1" + female;
-          material.onBeforeCompile = (shader, renderer) => {
-            compile.call(material, shader, renderer);
-            shader.fragmentShader = shader.fragmentShader.replace(
-              "#include <roughnessmap_fragment>",
-              `
- float cover=1.-smoothstep(.0,.012,max(abs(samplePoint.y+.205)-.626, abs(samplePoint.x)-.78));
- ${female ? "cover=max(cover,1.-smoothstep(.0,.014,max(abs(samplePoint.y-1.76)-.329,abs(samplePoint.x)-.638)));" : ""}
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.065,.077)*(1.+.05*sin(samplePoint.x*75.+samplePoint.y*3.)),cover);
- #include <roughnessmap_fragment>
- roughnessFactor=mix(roughnessFactor,1.,cover);`,
-            );
-          };
         }
         const mesh = new Mesh(geometry, material),
           id = items.length;
@@ -185,8 +150,6 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         mesh.userData.bodyLayer = true;
         if (raw === "skin") {
           mesh.userData.thickness = 0.038;
-          shorts = trainingShorts(geometry);
-          mesh.add(shorts);
         }
         root.add(mesh);
         items.push({
@@ -228,10 +191,8 @@ export async function bedside(female: boolean, signal: AbortSignal): Promise<Lab
         }
       });
     }
-    return { root, items, shorts, bounds: new Box3().setFromObject(root) };
+    return { root, items, bounds: new Box3().setFromObject(root) };
   } catch (error) {
-    shorts?.geometry.dispose();
-    shorts?.material.dispose();
     for (const { mesh } of items) {
       mesh.geometry.dispose();
       (mesh.material as MeshStandardMaterial).dispose();

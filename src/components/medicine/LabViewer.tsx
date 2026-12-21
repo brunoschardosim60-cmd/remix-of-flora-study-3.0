@@ -55,7 +55,7 @@ import { maxWindows } from "./labTissue";
 import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
 import { ZoomLadder } from "./ZoomLadder";
-import { slideHref, zoomContextForLab, zoomOrgans } from "./zoomPath";
+import { zoomContextForLab, zoomOrgans } from "./zoomPath";
 import { lumenHref } from "./lumenRoutes";
 import { eyeControl } from "./eyeModel";
 import "./lab.css";
@@ -467,11 +467,6 @@ export function LabViewer({
         <div className="fl-catalog">
           {!bedside && !backLabel && !tools && !cuts && !isMicro(s) && <button className="fg-start" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas</button>}
           <p>{description}</p>
-          {isUnit(s) && place.organ && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(slideHref(place.organ!))}>
-              Comparar com a lâmina · {zoomOrgans[place.organ].tissue.label === specimens[s][0] ? "microscópio" : zoomOrgans[place.organ].tissue.label}
-            </button>
-          )}
           {((isMicro(s) && !["myocyte", "neuron", "alveolus"].includes(s)) || s === "heart") && <button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
           {s === "eye" && (
             <div className="fl-eye">

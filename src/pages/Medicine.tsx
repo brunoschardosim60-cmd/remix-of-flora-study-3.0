@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { BodyAtlas } from "@/components/medicine/BodyAtlas";
 import { ZoomLadder } from "@/components/medicine/ZoomLadder";
 import { isOrganKey } from "@/components/medicine/zoomPath";
-import { IntegratedJourneyContextBar } from "@/components/medicine/IntegratedJourneyContextBar";
+import { anatomy3DStructures } from "@/lib/anatomy3DModel";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -53,17 +53,11 @@ import "@/components/medicine/medicine-enhancements.css";
 import "@/components/medicine/study.css";
 const MedicalCards=lazy(()=>import("@/components/medicine/MedicalCards").then(m=>({default:m.MedicalCards})));
 const PracticeLab=lazy(()=>import("@/components/medicine/PracticeLab").then(m=>({default:m.PracticeLab})));
-const DevelopmentLab=lazy(()=>import("@/components/medicine/DevelopmentLab").then(m=>({default:m.DevelopmentLab})));
 const MedicalLibrary=lazy(()=>import("@/components/medicine/MedicalLibrary").then(m=>({default:m.MedicalLibrary})));
 
 
 const Anatomy3DStudio = lazy(() => import("@/components/medicine/Anatomy3DStudio").then((module) => ({ default: module.Anatomy3DStudio })));
-const AnamnesisSimulator = lazy(() => import("@/components/medicine/AnamnesisSimulator").then((module) => ({ default: module.AnamnesisSimulator })));
-const SemiologyAcademy = lazy(() => import("@/components/medicine/SemiologyAcademy").then((module) => ({ default: module.SemiologyAcademy })));
 const InstrumentsStudio = lazy(() => import("@/components/medicine/InstrumentsStudio").then((module) => ({ default: module.InstrumentsStudio })));
-const SurgerySimulator = lazy(() => import("@/components/medicine/SurgerySimulator").then((module) => ({ default: module.SurgerySimulator })));
-const MedicalPathologyLab = lazy(() => import("@/components/medicine/MedicalPathologyLab").then((module) => ({ default: module.MedicalPathologyLab })));
-const HistologyMicroscope = lazy(() => import("@/components/medicine/HistologyMicroscope").then((module) => ({ default: module.HistologyMicroscope })));
 const FloraChatPanel = lazy(() => import("@/components/FloraChatPanel").then((module) => ({ default: module.FloraChatPanel })));
 
 type MedicineSection = "desk" | "cards" | "exam" | "osce" | "library" | "home" | "atlas" | "atlas3d" | "histology" | "instruments" | "surgery" | "systems" | "pathology" | "development" | "practice" | "questions" | "review" | "semiology" | "anamnesis" | "clinic" | "plan" | "notebook" | "sources";
@@ -87,18 +81,11 @@ const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> 
   { id: "home", label: "Agenda e desempenho", Icon: Activity },
   { id: "atlas", label: "Órgãos e camadas", Icon: Search },
   { id: "atlas3d", label: "Explorar 3D", Icon: Rotate3D },
-  { id: "histology", label: "Histologia e Sentidos", Icon: Microscope },
   { id: "instruments", label: "Instrumentos", Icon: Wrench },
-  { id: "surgery", label: "Cenários cirúrgicos", Icon: Scissors },
   { id: "systems", label: "Sistemas", Icon: HeartPulse },
-  { id: "pathology", label: "Patologia", Icon: Microscope },
-  { id: "development", label: "Desenvolvimento", Icon: Baby },
   { id: "practice", label: "Identificação", Icon: Target },
   { id: "questions", label: "Questões", Icon: ClipboardCheck },
   { id: "review", label: "Erros", Icon: ListChecks },
-  { id: "semiology", label: "Semiologia", Icon: Stethoscope },
-  { id: "anamnesis", label: "Consulta 3D", Icon: FileHeart },
-  { id: "clinic", label: "Casos clínicos", Icon: Stethoscope },
   { id: "plan", label: "Plano semanal", Icon: Timer },
   { id: "notebook", label: "Caderno médico", Icon: NotebookPen },
   { id: "sources", label: "Fontes e segurança", Icon: ShieldCheck },
@@ -131,55 +118,64 @@ const SECTION_PATHS: Record<MedicineSection, string> = {
 };
 
 /**
- * Anatomia em duas telas. Cada seção antiga continua com sua rota, mas pertence a uma das telas:
- * Corpo reúne as pranchas, os sistemas e a gestação; Explorar reúne o 3D, o microscópio e a patologia.
+ * Anatomia em duas telas: Corpo reúne as pranchas e os sistemas; Explorar 3D reúne o atlas, o corpo em
+ * movimento, a gestação, a patologia e o laboratório.
  */
 const ANATOMY_SCREENS: Array<{ id: string; label: string; sections: MedicineSection[] }> = [
-  { id: "corpo", label: "Corpo", sections: ["atlas", "systems", "development"] },
-  { id: "explorar", label: "Explorar 3D", sections: ["atlas3d", "histology", "pathology"] },
+  { id: "corpo", label: "Corpo", sections: ["atlas", "systems"] },
+  { id: "explorar", label: "Explorar 3D", sections: ["atlas3d"] },
 ];
 const BODY_MODES: Array<{ id: MedicineSection; label: string }> = [
   { id: "atlas", label: "Órgãos e camadas" },
   { id: "systems", label: "Sistemas" },
-  { id: "development", label: "Gestação e desenvolvimento" },
 ];
+
+/**
+ * Telas que saíram do menu. O endereço antigo continua funcionando e leva ao lugar que ficou com o conteúdo:
+ * histologia e desenvolvimento dentro do 3D, patologia no atlas 3D e cirurgia nos instrumentos.
+ * Semiologia, consulta e casos clínicos saíram junto com o Hospital virtual.
+ */
+const RETIRED: Partial<Record<MedicineSection, string>> = {
+  histology: "/medicina/anatomia/3d?lab=cell",
+  development: "/medicina/anatomia/3d?sistema=gestacao",
+  pathology: "/medicina/anatomia/3d?patologia=lungs",
+  surgery: "/medicina/procedimentos/instrumentos",
+  semiology: "/medicina",
+  anamnesis: "/medicina",
+  clinic: "/medicina",
+};
 
 const SECTION_FROM_PATH = Object.fromEntries(Object.entries(SECTION_PATHS).map(([section, path]) => [path, section])) as Record<string, MedicineSection>;
 
 const SECTION_IMAGE_WARMUPS: Partial<Record<MedicineSection, string[]>> = {
   atlas: ["/medicine/atlas/organs-anterior-v2.png", "/medicine/atlas/organs-female-anterior-v3.png"],
   atlas3d: [],
-  histology: ["/medicine/histology/openstax/eye-external.jpg", "/medicine/histology/commons/retina-low.jpg"],
   instruments: ["/medicine/instruments/stethoscope-v1.png", "/medicine/instruments/sphygmomanometer-v1.png"],
-  surgery: ["/medicine/surgery/acute-abdomen-surface-v1.png", "/medicine/surgery/acute-abdomen-anatomy-v1.png"],
   systems: ["/medicine/systems/cardiovascular-v1.png", "/medicine/systems/respiratory-v1.png"],
-  pathology: ["/medicine/pathology/lungs-emphysema-comparison-v1.png"],
-  development: ["/medicine/development/week-1-v1.png", "/medicine/development/weeks-2-3-v1.png"],
   practice: ["/medicine/atlas/organs-anterior-v2.png"],
-  clinic: ["/medicine/clinical/meningococcal-purpura-v1.png", "/medicine/clinical/open-tibia-fracture-v1.png"],
   notebook: ["/medicine/atlas/organs-anterior-v2.png", "/medicine/systems/cardiovascular-v1.png"],
 };
 
 function warmMedicineSection(section: MedicineSection) {
   const images = preloadMedicalImages(SECTION_IMAGE_WARMUPS[section] ?? [], "high");
   const module = section === "atlas3d" ? import("@/components/medicine/Anatomy3DStudio")
-    : section === "histology" ? import("@/components/medicine/HistologyMicroscope")
     : section === "instruments" ? import("@/components/medicine/InstrumentsStudio")
-      : section === "surgery" ? import("@/components/medicine/SurgerySimulator")
-        : section === "pathology" ? import("@/components/medicine/MedicalPathologyLab")
-          : section === "semiology" ? import("@/components/medicine/SemiologyAcademy")
-            : section === "anamnesis" ? import("@/components/medicine/AnamnesisSimulator")
-              : Promise.resolve();
+      : Promise.resolve();
   return Promise.allSettled([images, module]);
 }
 
 const NAV_GROUPS: Array<{ id: string; label: string; Icon: typeof Activity; defaultSection: MedicineSection; items: MedicineSection[] }> = [
   { id: "overview", label: "Meu semestre", Icon: Activity, defaultSection: "home", items: ["home", "plan"] },
-  { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "systems", "histology", "development", "pathology"] },
+  { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "systems"] },
   { id: "practice", label: "Prática e revisão", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
-  { id: "clinical", label: "Hospital virtual", Icon: Stethoscope, defaultSection: "anamnesis", items: ["anamnesis","semiology","clinic","osce","instruments","surgery"] },
+  { id: "instruments", label: "Instrumentos", Icon: Wrench, defaultSection: "instruments", items: ["instruments"] },
   { id: "sources", label: "Biblioteca médica", Icon: BookOpen, defaultSection: "library", items: ["library","sources"] },
 ];
+
+/** Área do menu de uma seção. A estação OSCE é um modo do simulado, dentro de Prática e revisão. */
+function groupFor(section: MedicineSection) {
+  return NAV_GROUPS.find((group) => group.items.includes(section === "osce" ? "exam" : section));
+}
 
 function sectionForPath(pathname: string): MedicineSection {
   const normalized = pathname.replace(/\/$/, "") || "/medicina";
@@ -243,7 +239,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const [reviewKind,reviewTarget,reviewStage]=reviewId.split(":");
   const reviewJourney=reviewKind==="histologia"&&(reviewTarget==="eye"||reviewTarget==="oral"||reviewTarget==="cell")?reviewTarget:undefined;
   const { user } = useAuth();
-  const [section, setSection] = useState<MedicineSection>(() => sectionForPath(location.pathname));
+  const [section, setSection] = useState<MedicineSection>(() => { const first = sectionForPath(location.pathname); return RETIRED[first] ? "home" : first; });
   // Régua de zoom: o Explorar 3D abre o microscópio com a lâmina do órgão em estudo.
   const zoomParams = new URLSearchParams(location.search);
   const zoomTissue = zoomParams.get("amostra");
@@ -315,9 +311,10 @@ function MedicineWorkspace({ userId }: { userId: string }) {
 
   useEffect(() => {
     const next = sectionForPath(location.pathname);
+    const moved = RETIRED[next];
+    if (moved) { navigate(moved, { replace: true }); return; }
     setSection(next);
-
-  }, [location.pathname]);
+  }, [location.pathname, navigate]);
 
   useEffect(() => {
     let active = true;
@@ -454,6 +451,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
 
   const go = (next: MedicineSection, options: { preserveIntegratedContext?: boolean; reviewId?:string } = {}) => {
     if(next==="desk"||next==="notebook"){navigate(SECTION_PATHS[next]);return;}
+    if(RETIRED[next]){setMobileNav(false);navigate(RETIRED[next]!);return;}
     void warmMedicineSection(next);
     if (!options.preserveIntegratedContext) {
       setIntegratedContext(null);
@@ -561,7 +559,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           <div className="med-sidebar-label">MEDICINA <button className="ms-theme" aria-label={night?"Usar tema claro":"Usar tema escuro"} onClick={()=>setTheme(night?"light":"dark")}>{night?<Sun/>:<Moon/>}</button></div>
           <nav className="med-nav-groups">
             {NAV_GROUPS.map((group) => {
-              const active = group.items.includes(section);
+              const active = groupFor(section) === group;
               return <div className={`med-nav-group ${active ? "active" : ""}`} key={group.id}>
                 <button className="med-nav-hub" aria-current={active?"page":undefined} onClick={()=>go(group.defaultSection)}>
                   <group.Icon/><span>{group.label}</span>{group.id==="practice"&&pendingReviews.length>0&&<b>{pendingReviews.length}</b>}
@@ -574,11 +572,12 @@ function MedicineWorkspace({ userId }: { userId: string }) {
 
         <main className="med-main">
         <nav className="room-tabs" aria-label="Ferramentas desta área">
-         {NAV_GROUPS.find(group=>group.items.includes(section))?.id==="anatomy"
+         {groupFor(section)?.id==="anatomy"
           ? ANATOMY_SCREENS.map(screen=><button key={screen.id} aria-current={screen.sections.includes(section)?"page":undefined} onClick={()=>go(screen.sections[0])}>{screen.label}</button>)
-          : NAV_GROUPS.find(group=>group.items.includes(section))?.items.map(id=>{
+          : groupFor(section)?.items.map(id=>{
           const entry=NAV.find(item=>item.id===id)!;
-          return <button key={id} aria-current={section===id?"page":undefined} onClick={()=>go(id)}>{entry.label}</button>
+          const current=section===id||(id==="exam"&&section==="osce");
+          return <button key={id} aria-current={current?"page":undefined} onClick={()=>go(id)}>{entry.label}{id==="review"&&pendingReviews.length>0&&<b className="room-count">{pendingReviews.length}</b>}</button>
          })}
         </nav>
         {BODY_MODES.some(mode=>mode.id===section) && <nav className="med-body-modes" aria-label="Modos da tela Corpo">
@@ -586,20 +585,14 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           <button className="med-body-explore" onClick={()=>go("atlas3d")}><Rotate3D/> Explorar em 3D</button>
         </nav>}
           {!sectionMediaReady && <div className="med-media-loading" role="status" aria-live="polite"><span><Sparkles /></span><div><strong>Preparando imagens em alta definição</strong><small>Os arquivos originais estão sendo carregados sem compressão nem redução de qualidade.</small></div></div>}
-          {integratedContext && section !== "atlas3d" && <IntegratedJourneyContextBar context={integratedContext} onReturnTo3D={returnIntegratedJourneyTo3D} onOpenStep={openIntegratedStep} />}
           <Suspense fallback={<div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
           {section === "home" && <AcademicHome userId={userId} level={level} hours={studyHours} competencies={competencyProgress}
             pending={pendingReviews.length} go={go} resume={last ? { label: last.label, open: () => go(last.id) } : undefined}
             tutor={openFlora} ready={cloudReady && !cloudSyncError} />}
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={(structureId) => { setInitial3DStructureId(structureId); go("atlas3d"); }} />{selectedStructure && <div className="med-atlas-actions"><button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button><button onClick={() => go("questions")}><ListChecks /> Questões relacionadas</button><button onClick={() => go("pathology")}><Microscope /> Comparar alterações</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}; relações: ${selectedStructure.relations}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
-          {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio level={level} initialStructureId={integratedContext?.structure.source3DId ?? initial3DStructureId} journeyContext={integratedContext} journeyVisitedStepIds={integratedVisitedIds} onOpenJourneyStep={openIntegratedStep} /></Suspense>}
-          {section === "histology" && zoomOrganKey && <div className="med-zoom-bar"><ZoomLadder current="tecido" organ={zoomOrganKey} tone="light" /></div>}
-          {section === "histology" && <Suspense fallback={<div className="med-3d-route-loading"><Microscope /><strong>Preparando o laboratório visual…</strong><span>Carregando as imagens licenciadas sem reduzir a resolução.</span></div>}><HistologyMicroscope key={zoomTissue ?? "histology"} level={level} initialJourney={zoomTissue ? "cell" : (reviewJourney??(activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.journeyId : undefined))} initialDepth={zoomTissue ? 85 : (reviewJourney?(reviewStage==="micro"?85:reviewStage==="meso"?50:8):activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.depth : undefined)} initialSpecimenId={zoomTissue ?? (activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.specimenId : undefined)} onLearningEvent={(event) => recordLearning({ ...event, category: "histologia", competency: "fisiologia", sourceSection: "histology" })} onOpenNotebook={(context) => sendToNotebook({ section: "histology", ...context })} /></Suspense>}
-          {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} onOpenSurgery={(instrumentId) => { saveMedicineState("surgery_instrument", instrumentId); go("surgery"); }} />}
-          {section === "surgery" && <SurgerySimulator level={level} initialInstrumentId={loadMedicineState("surgery_instrument", null)} onLearningEvent={(event) => recordLearning({ ...event, category: "cirurgia", competency: "seguranca", sourceSection: "surgery" })} onOpenInstruments={() => go("instruments")} />}
+          {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio focus={anatomy3DStructures.find((item) => item.id === initial3DStructureId)?.name} /></Suspense>}
+          {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} />}
           {section === "systems" && <SystemsSection level={level} initialSystemId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "systems" ? activeIntegratedStep.target.systemId : undefined} onOpenAtlas={(layer, structure) => { setActiveLayer(layer); if (structure) setSelectedStructure(structure); go("atlas"); }} onOpen3D={(structure) => { setInitial3DStructureId(structure.id); go("atlas3d"); }} onOpenQuestions={() => go("questions")} onOpenNotebook={(context) => sendToNotebook({ section: "systems", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "questoes", competency: "fisiologia", sourceSection: "systems" })} />}
-          {section === "pathology" && <MedicalPathologyLab openExam={id=>navigate(SECTION_PATHS.semiology+"?laudo="+id)} initialPathologyId={reviewKind==="pathology"?reviewTarget:activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "pathology" ? activeIntegratedStep.target.pathologyId : undefined} onOpenNotebook={(context) => sendToNotebook({ section: "pathology", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "patologia", competency: "raciocinio-clinico", sourceSection: "pathology" })} />}
-          {section === "development" && <DevelopmentSection onOpenNotebook={(context) => sendToNotebook({ section: "development", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "desenvolvimento", competency: "fisiologia", sourceSection: "development" })} />}
           {section === "practice" && <PracticeSection level={level} structure={practiceStructure} input={practiceInput} result={practiceResult} onInput={setPracticeInput} onSubmit={() => {
             const normalized = normalizeAnswer(practiceInput);
             const acceptedNames = [...practiceStructure.synonyms, practiceStructure.name, practiceStructure.latin ?? ""].map(normalizeAnswer);
@@ -627,24 +620,11 @@ function MedicineWorkspace({ userId }: { userId: string }) {
               if (item) { setPracticeStructure(item); setPracticeResult(null); setPracticeInput(""); }
             }
           }} />}
-          {section === "semiology" && <SemiologyAcademy level={level} reviewTarget={reviewKind==="semiology"?reviewTarget:undefined} initialModuleId={reviewKind==="semiology"?reviewTarget:activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "semiology" ? activeIntegratedStep.target.moduleId : undefined} onNavigate={go} onLearningEvent={(event) => recordLearning({ ...event, category: "semiologia", competency: "semiologia", sourceSection: "semiology" })} />}
-          {section === "anamnesis" && <AnamnesisSimulator level={level} initialCaseId={reviewKind==="anamnesis"?reviewTarget:activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "anamnesis" ? activeIntegratedStep.target.caseId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "anamnese", competency: "raciocinio-clinico", sourceSection: "anamnesis" })} />}
-          {section === "clinic" && <ClinicalSection level={level} clinicalCase={activeClinicalCase} cases={medicalClinicalCases} sensitiveContentEnabled={sensitiveContentEnabled} step={caseStep} reflection={caseReflection} answer={caseAnswer} onSelectCase={selectClinicalCase} onToggleSensitive={() => setSensitiveContentEnabled((value) => !value)} onReflection={setCaseReflection} onAnswer={setCaseAnswer} onNext={() => {
-            if (caseAnswer === null) { toast.info("Escolha uma resposta antes de avançar."); return; }
-            if (caseReflection.trim().length < 40) { toast.info("Desenvolva a justificativa em pelo menos 40 caracteres."); return; }
-            const finishing = caseStep === activeClinicalCase.steps.length - 1;
-            const activeStep = activeClinicalCase.steps[caseStep];
-            recordLearning({ id: `clinical:${activeClinicalCase.id}:${activeStep.id}`, label: `${activeClinicalCase.title} · ${activeStep.label}`, category: "clinica", competency: "raciocinio-clinico", sourceSection: "clinic", correct: caseAnswer === activeStep.answer });
-            setCaseStep((value) => Math.min(value + 1, activeClinicalCase.steps.length));
-            setCaseAnswer(null);
-            setCaseReflection("");
-            if (finishing) toast.success("Caso clínico concluído", { description: "A síntese final foi liberada para revisão." });
-          }} onRestart={() => { setCaseStep(0); setCaseAnswer(null); setCaseReflection(""); toast.success("Caso reiniciado."); }} />}
           {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
           {section === "sources" && <SourcesSection />}
           {section === "library" && <MedicalLibrary openExam={id=>navigate(SECTION_PATHS.semiology+"?laudo="+id)} key={userId} userId={userId} tutor={openFlora} atlas={a=>{setActiveLayer(a.layer);setSelectedStructure(a);go("atlas");}}/>}
           {section === "cards" && <MedicalCards userId={userId}/>}
-          {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} review={()=>go("review")}
+          {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} mode={(station)=>go(station?"osce":"exam")} review={()=>go("review")}
             record={(id,label,correct)=>{
               if(section==="exam"){
                 const questionId=id.slice("question:".length);
@@ -670,7 +650,7 @@ function ReviewCenterSection({ items, competencies, onOpen }: { items: ReturnTyp
   })).filter((group) => group.items.length > 0);
 
   return <div className="med-page med-review-center">
-    <PageHeading eyebrow="Revisão longitudinal" title="Central de revisão" description="Todos os erros da academia entram aqui: anatomia, questões, instrumentos, semiologia, anamnese, clínica e cirurgia." />
+    <PageHeading eyebrow="Revisão longitudinal" title="Central de revisão" description="Os erros de toda a Medicina entram aqui: anatomia, questões, simulados e instrumentos." />
     <section className="med-review-summary"><div><ListChecks /><span><strong>{items.length}</strong><small>itens pendentes</small></span></div>{competencies.map((item) => <article key={item.competency}><span>{item.label}</span><strong>{item.activities ? item.score + "%" : "—"}</strong><div><i style={{ width: `${item.score}%` }} /></div></article>)}</section>
     {!items.length ? <section className="med-review-empty"><Check /><h2>Nenhuma revisão pendente</h2><p>Continue praticando. Um erro em qualquer módulo aparecerá aqui automaticamente.</p><button onClick={() => onOpen("practice")}>Praticar identificação <ArrowRight /></button></section> : <div className="med-review-groups">{grouped.map((group) => <section key={group.category}><header><div><span>{group.label}</span><strong>{group.items.length}</strong></div><button onClick={() => onOpen(group.items[0].sourceSection as MedicineSection,group.items[0].id)}>Abrir módulo <ArrowRight /></button></header><div>{group.items.map((item) => <article key={item.id}><span><AlertTriangle /></span><div><strong>{item.label}</strong><small>{item.attempts} tentativa(s) · último estudo em {new Date(item.lastAttemptAt).toLocaleDateString("pt-BR")}</small></div><button onClick={() => onOpen(item.sourceSection as MedicineSection, item.id)}>Revisar <ChevronRight /></button></article>)}</div></section>)}</div>}
   </div>;
@@ -879,217 +859,6 @@ function developmentCinematicShot(stageId: string, milestone: number): Developme
   return shots[milestone % shots.length];
 }
 
-function DevelopmentSection({ onOpenNotebook, onLearningEvent }: {
-  onOpenNotebook: (context: Omit<MedicalNotebookContext, "section">) => void;
-  onLearningEvent: (event: { id: string; label: string; correct: boolean }) => void;
-}) {
-  const [active, setActive] = useState(0);
-  const [activeMilestone, setActiveMilestone] = useState(0);
-  const [immersive, setImmersive] = useState(false);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [compare, setCompare] = useState(false);
-  const [visualZoom, setVisualZoom] = useState(1);
-  const [visualPan, setVisualPan] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
-  const heroImageRef = useRef<HTMLDivElement>(null);
-  const stage = embryologyTimeline[active];
-  const previousStage = embryologyTimeline[Math.max(0, active - 1)];
-  const source = medicalSources[stage.sourceId];
-  const progress = ((active + 1) / embryologyTimeline.length) * 100;
-  const selectStage = (index: number) => setActive(Math.min(Math.max(index, 0), embryologyTimeline.length - 1));
-
-  useEffect(() => {
-    const nextStage = embryologyTimeline[Math.min(active + 1, embryologyTimeline.length - 1)];
-    void preloadMedicalImages([previousStage.image, stage.image, stage.referenceImage?.image, nextStage.image], "high");
-  }, [active, previousStage.image, stage.image, stage.referenceImage?.image]);
-
-  useEffect(() => {
-    setActiveMilestone(0);
-    setVisualZoom(1);
-    setVisualPan({ x: 0, y: 0 });
-    setCompare(false);
-  }, [active]);
-
-  useEffect(() => {
-    if (!autoPlay) return;
-    const timer = window.setTimeout(() => {
-      if (activeMilestone < stage.milestones.length - 1) {
-        setActiveMilestone((current) => current + 1);
-        return;
-      }
-      if (active === embryologyTimeline.length - 1) {
-        setAutoPlay(false);
-        return;
-      }
-      setActive((current) => current + 1);
-    }, immersive ? 3200 : 3900);
-    return () => window.clearTimeout(timer);
-  }, [active, activeMilestone, autoPlay, immersive, stage.milestones.length]);
-
-  useEffect(() => {
-    if (!autoPlay || compare) return;
-    const frame = window.requestAnimationFrame(() => {
-      const shot = developmentCinematicShot(stage.id, activeMilestone);
-      const width = heroImageRef.current?.clientWidth ?? 760;
-      const height = heroImageRef.current?.clientHeight ?? 560;
-      setVisualZoom(shot.zoom);
-      setVisualPan({ x: (.5 - shot.x) * width, y: (.5 - shot.y) * height });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeMilestone, autoPlay, compare, stage.id]);
-
-  useEffect(() => {
-    if (!immersive) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement)?.closest("input, textarea, select")) return;
-      if (event.key === "Escape") setImmersive(false);
-      if (event.key === "ArrowRight") { event.preventDefault(); selectStage(active + 1); }
-      if (event.key === "ArrowLeft") { event.preventDefault(); selectStage(active - 1); }
-      if (event.code === "Space") { event.preventDefault(); setAutoPlay((value) => !value); }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [active, immersive]);
-
-  const changeZoom = (delta: number) => setVisualZoom((current) => Math.min(2.6, Math.max(1, Number((current + delta).toFixed(1)))));
-  const resetView = () => { setVisualZoom(1); setVisualPan({ x: 0, y: 0 }); };
-  const toggleJourney = () => {
-    if (autoPlay) {
-      setAutoPlay(false);
-      return;
-    }
-    if (active === embryologyTimeline.length - 1 && activeMilestone === stage.milestones.length - 1) {
-      setActive(0);
-      setActiveMilestone(0);
-    }
-    setAutoPlay(true);
-  };
-  const openImmersiveJourney = () => { setImmersive(true); setAutoPlay(true); setCompare(false); };
-
-  return <div className="med-page med-development-page">
-    <PageHeading eyebrow="Embriologia e desenvolvimento humano" title="Da fecundação ao envelhecimento" description="Acompanhe cada transformação como uma jornada visual contínua: união dos gametas, divisões celulares, crescimento, nascimento, maturação e envelhecimento." />
-
-    <div className="med-development-safety"><ShieldCheck /><div><strong>Guia educacional com fontes por etapa</strong><span>Faixas etárias são didáticas e o desenvolvimento apresenta variações individuais. As imagens ajudam na orientação visual, mas não são fonte anatômica nem material diagnóstico.</span></div></div>
-
-    <DevelopmentLab record={onLearningEvent} active={active} select={selectStage}/>
-    <nav className="med-development-ribbon" aria-label="Etapas do desenvolvimento humano">
-      {embryologyTimeline.map((item, index) => <button key={item.id} className={active === index ? "active" : ""} onClick={() => selectStage(index)} aria-current={active === index ? "step" : undefined}>
-        <span>{String(index + 1).padStart(2, "0")}</span>
-        <div><small>{item.phase} · {item.period}</small><strong>{item.title}</strong></div>
-      </button>)}
-    </nav>
-
-    <article className={`med-development-hero ${immersive ? "immersive" : ""}`} aria-label={`Exploração imersiva: ${stage.title}`}>
-      {immersive && <header className="med-development-immersive-header">
-        <div><Baby /><span><small>JORNADA IMERSIVA</small><strong>Desenvolvimento humano</strong></span></div>
-        <div><span>← → mudar fase</span><span>espaço reproduzir</span><button onClick={() => setImmersive(false)} aria-label="Sair do modo imersivo"><Minimize2 /></button></div>
-      </header>}
-      <div
-        ref={heroImageRef}
-        className={`med-development-hero-image ${dragging ? "dragging" : ""} ${compare ? "comparing" : ""} ${autoPlay ? "cinematic-playing" : ""}`}
-        onPointerDown={(event) => {
-          if (compare || (event.target as HTMLElement).closest("button")) return;
-          if (autoPlay) setAutoPlay(false);
-          dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-          event.currentTarget.setPointerCapture(event.pointerId);
-          setDragging(true);
-        }}
-        onPointerMove={(event) => {
-          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          const dx = event.clientX - dragRef.current.x;
-          const dy = event.clientY - dragRef.current.y;
-          dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-          setVisualPan((current) => ({ x: current.x + dx, y: current.y + dy }));
-        }}
-        onPointerUp={(event) => {
-          if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
-          setDragging(false);
-        }}
-        onPointerCancel={() => { dragRef.current = null; setDragging(false); }}
-        onWheel={(event) => { if (!compare) { if (autoPlay) setAutoPlay(false); changeZoom(event.deltaY < 0 ? .1 : -.1); } }}
-      >
-        {compare ? <div className="med-development-compare">
-          <figure><img src={previousStage.image} alt={previousStage.imageAlt} /><figcaption><small>ANTES</small><strong>{previousStage.period}</strong><span>{previousStage.title}</span></figcaption></figure>
-          <i><ArrowRight /></i>
-          <figure><img src={stage.image} alt={stage.imageAlt} /><figcaption><small>AGORA</small><strong>{stage.period}</strong><span>{stage.title}</span></figcaption></figure>
-        </div> : <>
-          <div className="med-development-image-backdrop" style={{ backgroundImage: `url(${stage.image})` }} aria-hidden="true" />
-          <div className="med-development-image-canvas" style={{ transform: `translate3d(${visualPan.x}px, ${visualPan.y}px, 0) scale(${visualZoom})` }}>
-            <img key={stage.image} src={stage.image} alt={stage.imageAlt} decoding="async" draggable={false} />
-          </div>
-        </>}
-        <div className="med-development-visual-controls">
-          <button onClick={() => changeZoom(-.2)} disabled={compare || visualZoom <= 1} aria-label="Afastar"><ZoomOut /></button>
-          <span>{Math.round(visualZoom * 100)}%</span>
-          <button onClick={() => changeZoom(.2)} disabled={compare || visualZoom >= 2.6} aria-label="Aproximar"><ZoomIn /></button>
-          <button onClick={resetView} disabled={compare || (visualZoom === 1 && visualPan.x === 0 && visualPan.y === 0)} aria-label="Centralizar"><RotateCcw /></button>
-          <button onClick={() => immersive ? setImmersive(false) : openImmersiveJourney()} aria-label={immersive ? "Sair da tela imersiva" : "Abrir jornada imersiva"}>{immersive ? <Minimize2 /> : <Maximize2 />}</button>
-        </div>
-        <span>Imagem educacional · não diagnóstica</span>
-        <div className="med-development-image-index">ETAPA {active + 1} / {embryologyTimeline.length}</div>
-        {autoPlay && <div className="med-development-cinematic-status"><span><Play /> EM REPRODUÇÃO</span><strong>{stage.milestones[activeMilestone]}</strong><i><b style={{ width: `${((activeMilestone + 1) / stage.milestones.length) * 100}%` }} /></i></div>}
-        <div className="med-development-discovery">
-          <div><small>MARCO {activeMilestone + 1} DE {stage.milestones.length}</small><strong>{stage.milestones[activeMilestone]}</strong></div>
-          <nav aria-label="Marcos desta fase">{stage.milestones.map((milestone, index) => <button key={milestone} className={activeMilestone === index ? "active" : ""} onClick={() => setActiveMilestone(index)} aria-label={`Mostrar marco ${index + 1}`} />)}</nav>
-        </div>
-      </div>
-      <div className="med-development-hero-copy">
-        <div className="med-development-journey-progress"><i style={{ width: `${progress}%` }} /></div>
-        <div className="med-development-phase"><Baby /><span>{stage.phase}</span><i /> <span>{stage.period}</span></div>
-        <h2>{stage.title}</h2>
-        <p>{stage.detail}</p>
-        <div className="med-development-experience-actions">
-          <button className={`journey-primary ${autoPlay ? "active" : ""}`} onClick={toggleJourney}>{autoPlay ? <Pause /> : <Play />}{autoPlay ? "Pausar jornada" : "Reproduzir jornada"}</button>
-          <button className={compare ? "active" : ""} disabled={active === 0} onClick={() => setCompare((value) => !value)}><Layers />{compare ? "Voltar à imagem" : "Comparar anterior"}</button>
-          <button onClick={() => immersive ? setImmersive(false) : openImmersiveJourney()}>{immersive ? <Minimize2 /> : <Maximize2 />}{immersive ? "Sair do modo imersivo" : "Assistir em modo imersivo"}</button>
-        </div>
-        <div className="med-development-source-mini"><BookOpen /><div><small>FONTE DESTA ETAPA</small><strong>{source.title}</strong><span>{source.organization} · {sourceReviewLabel(source)}</span></div></div>
-        <div className="med-development-hero-actions">
-          <button onClick={() => selectStage(active - 1)} disabled={active === 0}><ArrowLeft /> Anterior</button>
-          <button className="primary" onClick={() => selectStage(active + 1)} disabled={active === embryologyTimeline.length - 1}>Próxima fase <ArrowRight /></button>
-        </div>
-      </div>
-    </article>
-
-    <div className="med-development-learning-grid">
-      <section className="med-development-milestones">
-        <header><span className="med-eyebrow">O QUE ACONTECE</span><h3>Marcos desta fase</h3><p>Uma sequência curta para construir o entendimento antes dos detalhes.</p></header>
-        <div>{stage.milestones.map((milestone, index) => <article key={milestone}><span>{index + 1}</span><p>{milestone}</p></article>)}</div>
-      </section>
-
-      <aside className="med-development-processes">
-        <span className="med-eyebrow">MAPA DE ESTUDO</span><h3>Sistemas e processos em foco</h3>
-        <div>{stage.systems.map((system) => <span key={system}>{system}</span>)}</div>
-        <a href={source.url} target="_blank" rel="noreferrer"><BookOpen /> Abrir referência completa <ExternalLink /></a>
-      </aside>
-    </div>
-
-    {stage.referenceImage && <section className="med-development-reference" aria-label="Prancha médica complementar">
-      <div><img src={stage.referenceImage.image} alt={stage.referenceImage.alt} loading="lazy" decoding="async" /></div>
-      <article><span className="med-eyebrow">PRANCHA MÉDICA COMPLEMENTAR</span><h3>{stage.referenceImage.title}</h3><p>{stage.referenceImage.caption}</p><small>Use a ilustração principal para a sequência geral e esta prancha para aprofundar o mecanismo.</small><a href={medicalSources[stage.referenceImage.sourceId].url} target="_blank" rel="noreferrer"><ShieldCheck /> Fonte e licença CC BY 4.0 <ExternalLink /></a></article>
-    </section>}
-
-    <section className="med-development-prompts">
-      <div><span className="med-eyebrow">RECUPERAÇÃO ATIVA</span><h3>Consegue explicar sem reler?</h3><p>Responda com suas palavras. Se travar, volte aos marcos e confira a referência.</p></div>
-      <ol>{stage.studyQuestions.map((question, index) => <li key={question}><span>{String(index + 1).padStart(2, "0")}</span><p>{question}</p></li>)}</ol>
-      <footer className="med-development-study-actions"><button onClick={() => { onLearningEvent({ id: `development:${stage.id}`, label: stage.title, correct: true }); toast.success("Fase registrada no seu progresso."); }}><Check /> Marcar fase como estudada</button><button onClick={() => onOpenNotebook({ label: stage.title, summary: stage.detail, image: stage.image, imageAlt: stage.imageAlt, sourceId: stage.sourceId })}><NotebookPen /> Enviar fase ao Caderno</button></footer>
-    </section>
-
-    <section className="med-development-gallery">
-      <header><div><span className="med-eyebrow">JORNADA COMPLETA</span><h3>Compare as fases lado a lado</h3></div><span>{embryologyTimeline.length} etapas ilustradas</span></header>
-      <div>{embryologyTimeline.map((item, index) => <button key={item.id} className={active === index ? "active" : ""} onClick={() => selectStage(index)}>
-        <span><img src={item.image} alt="" loading="lazy" /></span><small>{item.period}</small><strong>{item.title}</strong>
-      </button>)}</div>
-    </section>
-  </div>;
-}
-
 function PracticeSection({ level, structure, input, result, onInput, onSubmit, onNext }: { level: MedicineLevel; structure: AnatomyStructure; input: string; result: "correct" | "wrong" | null; onInput: (value: string) => void; onSubmit: () => void; onNext: () => void }) {
   const modelView = preferredAnatomyView(structure);
   const modelImage = atlasImageForStructure(structure, modelView);
@@ -1192,106 +961,6 @@ function QuestionsSection({ level, focusSystem, question, index, total, answer, 
   return <div className="med-page"><PageHeading eyebrow={`Banco médico · ${level}`} title="Questões com explicação e fonte" description={medicineLevelProfiles[level].questionDescription} />
     {focusSystem && <div className="med-integrated-context"><HeartPulse /><span><small>TRILHA DO CORAÇÃO</small><strong>Questões focadas em {focusSystem}</strong><p>O resultado continua alimentando sua Central de revisão.</p></span></div>}
     <div className="med-question-layout"><aside><div><strong>{wrongCount}</strong><span>para revisar</span></div><div><strong>{index + 1}/{total}</strong><span>sessão atual</span></div><button className={reviewOnly ? "active" : ""} onClick={onToggleReview}>{reviewOnly ? "Ver sessão normal" : "Revisar meus erros"}</button></aside><article className="med-question-card"><div className="med-question-meta"><span>{question.level}</span><span>{question.system}</span><span>{question.type}</span><span>Acervo Flora · autoria não verificada</span></div><h2>{question.prompt}</h2><div className="med-options">{question.options.map((option, optionIndex) => { const state = answer === null ? "" : optionIndex === question.answer ? "correct" : optionIndex === answer ? "wrong" : "muted"; return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>; })}</div>{answer !== null && <div className="med-explanation"><Sparkles/><div><strong>Explicação</strong><p>{question.explanation}</p><a href={medicalSources[question.sourceId].url} target="_blank" rel="noreferrer">Fonte usada <ExternalLink /></a></div></div>}<footer><span>Questão {index + 1}</span><button disabled={answer === null} onClick={onNext}>Próxima <ArrowRight /></button></footer></article></div>
-  </div>;
-}
-
-function ClinicalSection({ level, clinicalCase, cases, sensitiveContentEnabled, step, reflection, answer, onSelectCase, onToggleSensitive, onReflection, onAnswer, onNext, onRestart }: {
-  level: MedicineLevel;
-  clinicalCase: typeof medicalClinicalCase;
-  cases: typeof medicalClinicalCases;
-  sensitiveContentEnabled: boolean;
-  step: number;
-  reflection: string;
-  answer: number | null;
-  onSelectCase: (id: string) => void;
-  onToggleSensitive: () => void;
-  onReflection: (value: string) => void;
-  onAnswer: (value: number) => void;
-  onNext: () => void;
-  onRestart: () => void;
-}) {
-  const completed = step >= clinicalCase.steps.length;
-  const activeStep = clinicalCase.steps[Math.min(step, clinicalCase.steps.length - 1)];
-  const source = medicalSources[activeStep.sourceId];
-  const correct = answer === activeStep.answer;
-  const progress = completed ? 100 : Math.round((step / clinicalCase.steps.length) * 100);
-  const responseReady = answer !== null && reflection.trim().length >= 40;
-  const levelRank = levelOrder.indexOf(level);
-  const difficultyRank = levelOrder.indexOf(clinicalCase.difficulty);
-  const showHint = levelRank < 2 && activeStep.hint;
-
-  useEffect(() => {
-    const currentIndex = cases.findIndex((item) => item.id === clinicalCase.id);
-    const nextCase = cases[(currentIndex + 1) % cases.length];
-    void preloadMedicalImages([clinicalCase.visual?.image, nextCase?.visual?.image], "high");
-  }, [cases, clinicalCase]);
-
-  return <div className="med-page med-clinic-page">
-    <PageHeading eyebrow={`Simulação educacional · ${level}`} title="Clínica imersiva" description={`${medicineLevelProfiles[level].clinicalInstruction} Os cenários reproduzem padrões clínicos realistas, mas todas as pessoas e informações são fictícias.`} />
-    <div className="med-clinical-warning"><ShieldCheck/><span><strong>Realismo sem expor pacientes</strong> Casos sintéticos e desidentificados, baseados em padrões clínicos e fontes rastreáveis. Não oferecem diagnóstico, prescrição ou orientação individual.</span></div>
-
-    <section className="med-case-library">
-      <header><div><span className="med-eyebrow">BIBLIOTECA DE CENÁRIOS</span><h2>Escolha seu plantão</h2><p>{cases.length} casos completos, com decisões, prontuário, exames, evolução e desfecho.</p></div><div><strong>{level}</strong><span>nível ativo</span></div></header>
-      <div>{cases.map((item, index) => {
-        const compatible = levelOrder.indexOf(item.difficulty) <= levelRank;
-        return <button key={item.id} className={item.id === clinicalCase.id ? "active" : ""} onClick={() => onSelectCase(item.id)}>
-          <span className="med-case-card-index">{String(index + 1).padStart(2, "0")}</span>
-          <div><small>{item.area} · {item.setting}</small><strong>{item.title}</strong><p>{item.focus}</p><footer><span>{item.durationMinutes} min</span><span>{item.steps.length} etapas</span><span className={compatible ? "compatible" : "advanced"}>{compatible ? "Adequado ao nível" : `Desafio: ${item.difficulty}`}</span>{item.sensitive && <span className="sensitive"><AlertTriangle /> Sensível</span>}</footer></div>
-          <ChevronRight />
-        </button>;
-      })}</div>
-    </section>
-
-    <section className="med-clinical-case-heading">
-      <div><span className="med-eyebrow">{clinicalCase.area} · {clinicalCase.setting}</span><h2>{clinicalCase.title}</h2><p>{clinicalCase.subtitle}</p></div>
-      <div className="med-clinical-case-meta"><span>{clinicalCase.patient}</span><strong>{completed ? "Concluído" : `Etapa ${step + 1} de ${clinicalCase.steps.length}`}</strong><div><i style={{ width: `${progress}%` }} /></div></div>
-    </section>
-
-    <section className="med-case-monitor" aria-label="Sinais vitais iniciais">
-      <div><Activity/><span><small>MONITOR INICIAL</small><strong>{clinicalCase.setting}</strong></span></div>
-      {clinicalCase.triage.map((datum) => <div key={datum.label} className={datum.tone ?? "normal"}><small>{datum.label}</small><strong>{datum.value}</strong></div>)}
-      <div className="med-case-monitor-difficulty"><small>COMPLEXIDADE</small><strong>{clinicalCase.difficulty}</strong><span>{difficultyRank <= levelRank ? "Compatível" : "Acima do nível atual"}</span></div>
-    </section>
-
-    <div className={`med-case-layout ${completed ? "completed" : ""}`}>
-      <ol className="med-case-steps">{clinicalCase.steps.map((item, index) => <li key={item.id} className={index < step ? "done" : index === step ? "active" : "locked"}>
-        <span>{index < step ? <Check/> : index + 1}</span><div><small>{index < step ? "REVISADA" : index === step ? "EM ANÁLISE" : "BLOQUEADA"}</small><strong>{item.label}</strong></div>
-      </li>)}</ol>
-
-      {completed ? <article className="med-case-completion">
-        <span><Check /></span><small>{clinicalCase.steps.length} ETAPAS CONCLUÍDAS</small><h2>{clinicalCase.completion.title}</h2><p>{clinicalCase.completion.summary}</p>
-        <div>{clinicalCase.completion.takeaways.map((takeaway) => <div key={takeaway}><Check /><span>{takeaway}</span></div>)}</div>
-        <aside><ShieldCheck /><p><strong>Limite mantido</strong> Você reconheceu um padrão em um cenário fictício. Isso não equivale a avaliar uma pessoa real nem define tratamento.</p></aside>
-        <button onClick={onRestart}>Refazer o caso <ArrowRight /></button>
-      </article> : <article className="med-case-workspace">
-        <header><div><span className="med-eyebrow">ETAPA {step + 1} DE {clinicalCase.steps.length}</span><h2>{activeStep.title}</h2></div><span>Dados liberados agora</span></header>
-
-        {clinicalCase.visual && <section className={`med-case-visual ${clinicalCase.sensitive && !sensitiveContentEnabled ? "concealed" : "revealed"}`}>
-          <img src={clinicalCase.visual.image} alt={sensitiveContentEnabled || !clinicalCase.sensitive ? clinicalCase.visual.alt : "Conteúdo clínico sensível ocultado"} decoding="async" />
-          {clinicalCase.sensitive && !sensitiveContentEnabled && <div className="med-sensitive-cover"><AlertTriangle/><strong>Conteúdo clínico sensível</strong><p>{clinicalCase.sensitivityNote}</p><button onClick={onToggleSensitive}><Eye /> Estou ciente — mostrar imagem</button></div>}
-          {clinicalCase.sensitive && sensitiveContentEnabled && <button className="med-hide-sensitive" onClick={onToggleSensitive}><EyeOff /> Ocultar imagens sensíveis</button>}
-          <footer><span>{clinicalCase.visual.caption}</span><b>IMAGEM SINTÉTICA · NÃO DIAGNÓSTICA</b></footer>
-        </section>}
-
-        <div className="med-case-findings">{activeStep.release.map((finding, index) => <div key={finding}><span>{String(index + 1).padStart(2, "0")}</span><p>{finding}</p></div>)}</div>
-
-        {activeStep.data && <section className="med-case-data"><header><Activity/><div><small>PRONTUÁRIO LIBERADO</small><strong>Dados desta etapa</strong></div></header><div>{activeStep.data.map((datum) => <div key={datum.label} className={datum.tone ?? "normal"}><small>{datum.label}</small><strong>{datum.value}</strong></div>)}</div></section>}
-
-        <section className="med-case-decision">
-          <span className="med-eyebrow">DECISÃO CLÍNICA EDUCACIONAL</span><h3>{activeStep.question}</h3>
-          {showHint && <div className="med-case-hint"><Sparkles/><span><strong>Pista para {level}</strong>{activeStep.hint}</span></div>}
-          <div>{activeStep.options.map((option, optionIndex) => {
-            const state = answer === null ? "" : optionIndex === activeStep.answer ? "correct" : optionIndex === answer ? "wrong" : "muted";
-            return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>;
-          })}</div>
-          {answer !== null && <aside className={correct ? "correct" : "review"}><Sparkles /><div><strong>{correct ? "Boa decisão" : "Compare com a melhor resposta"}</strong><p>{activeStep.explanation}</p><a href={source.url} target="_blank" rel="noreferrer">Conferir referência desta etapa <ExternalLink /></a></div></aside>}
-        </section>
-
-        <label className="med-case-reflection"><span><strong>Registre seu raciocínio</strong><small>{activeStep.reflectionPrompt}</small></span><textarea value={reflection} onChange={(event) => onReflection(event.target.value)} placeholder={activeStep.placeholder} /><i>{reflection.trim().length}/40 caracteres mínimos</i></label>
-
-        <footer><div><BookOpen /><span><small>FONTE DA ETAPA</small><strong>{source.title}</strong></span></div><div className="med-case-unlock"><span className={answer !== null ? "done" : ""}>{answer !== null ? <Check/> : <CircleDot/>} Decisão registrada</span><span className={reflection.trim().length >= 40 ? "done" : ""}>{reflection.trim().length >= 40 ? <Check/> : <CircleDot/>} Raciocínio 40+</span></div><button className={responseReady ? "ready" : ""} onClick={onNext}>{step === clinicalCase.steps.length - 1 ? "Concluir e liberar síntese" : "Validar e liberar próxima etapa"} <ArrowRight /></button></footer>
-      </article>}
-    </div>
   </div>;
 }
 

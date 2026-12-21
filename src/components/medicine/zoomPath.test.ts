@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validSpecimen } from "./labData";
 import { histologySpecimens } from "@/lib/histologyData";
 import { medicalSources } from "@/lib/medicineData";
-import { organForPart, organKeys, zoomContextForLab, zoomHref, zoomLevels, zoomOrgans } from "./zoomPath";
+import { organForPart, organKeys, zoomContextForLab, zoomHref, zoomLevels, zoomOrgans, inOrgan } from "./zoomPath";
 
 describe("régua de zoom do Explorar", () => {
   it("aponta cada nível para um modelo, uma lâmina e uma fonte que existem", () => {
@@ -45,7 +45,8 @@ describe("régua de zoom do Explorar", () => {
       const href = zoomHref(level.id, "heart");
       expect(href, level.id).toContain("orgao=heart");
     }
-    expect(zoomHref("tecido", "heart")).toBe("/medicina/anatomia/histologia-e-sentidos?amostra=muscular&orgao=heart");
+    // O tecido abre no laboratório 3D; a antiga tela de lâminas saiu do menu.
+    expect(zoomHref("tecido", "heart")).toBe("/medicina/anatomia/3d?lab=myocyte&orgao=heart");
     expect(zoomHref("corpo")).toBe("/medicina/anatomia/3d");
   });
 
@@ -55,5 +56,26 @@ describe("régua de zoom do Explorar", () => {
     expect(zoomContextForLab("blood", "lungs")).toEqual({ organ: "lungs", level: "celula" });
     expect(zoomContextForLab("hb")).toEqual({ organ: undefined, level: "molecula" });
     expect(zoomContextForLab("dna", "inventado")).toEqual({ organ: undefined, level: "molecula" });
+  });
+});
+
+describe("órgão isolado no atlas", () => {
+  it("junta ao coração os vasos da parede e deixa o pericárdio de fora", () => {
+    expect(inOrgan("heart", "Left ventricle")).toBe(true);
+    expect(inOrgan("heart", "Right coronary artery")).toBe(true);
+    expect(inOrgan("heart", "Branches of right coronary artery")).toBe(true);
+    expect(inOrgan("heart", "Great cardiac vein")).toBe(true);
+    expect(inOrgan("heart", "Fibrous pericardium")).toBe(false);
+    expect(inOrgan("heart", "Superior lobe of left lung")).toBe(false);
+  });
+  it("mostra os pulmões com a traqueia, sem a pleura que os cobriria", () => {
+    expect(inOrgan("lungs", "Superior lobe of left lung")).toBe(true);
+    expect(inOrgan("lungs", "Trachea")).toBe(true);
+    expect(inOrgan("lungs", "Pleura")).toBe(false);
+  });
+  it("não leva artérias, veias nem o ureter junto com os rins", () => {
+    expect(inOrgan("kidneys", "Kidney.l")).toBe(true);
+    expect(inOrgan("kidneys", "Renal artery.l")).toBe(false);
+    expect(inOrgan("kidneys", "Ureter.l")).toBe(false);
   });
 });

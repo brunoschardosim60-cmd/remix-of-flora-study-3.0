@@ -118,6 +118,13 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 | Corpo, regiões e moléculas | Vêm de BodyParts3D, Z-Anatomy e PDB | Sem mudança | Ampliar os testes de contato para mais regiões |
 | Trajetos por dentro | Treze trajetos | Camada 3: coração, encéfalo, ureter, vias biliares e alvéolos. Camada 4: rim e intestino delgado com vilosidades | Estômago com pregas gástricas e intestino grosso com haustros |
 
+## Ajustes de 21/12
+
+- Atlas 3D: órgão isolado no lugar (coração com vasos da parede e sem pericárdio; pulmões com traqueia e sem pleura; rins sem ureter e sem vasos), movimento do coração (75 bpm, átrios antes dos ventrículos, `cardiac` em lumenRoutes.ts) e da respiração (12 por minuto, inspiração de 2 s e expiração de 3 s; OpenStax A&P 2e, 22.3).
+- Nomes corrigidos: "????????" → Ramos da artéria coronária direita (malha sobre o ventrículo direito, encostada na artéria coronária direita; OpenStax 19.1); "?x.l/.r" → Rede arterial do septo nasal (une os ramos septais das etmoidais anterior e posterior).
+- Cabeça do laboratório: olhos com as medidas do próprio Z-Anatomy (bulbo de ~26 mm, íris de ~12 mm, pupila de ~3,4 mm, córnea com raio de 7,8 mm).
+- Saíram do menu: Histologia e sentidos, Desenvolvimento 2D, Patologia (agora no atlas), Semiologia, Consulta 3D, Casos clínicos e Cirurgia. O nível "tecido" da régua abre o modelo 3D da unidade.
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |

@@ -456,3 +456,81 @@
 .reading-cols>div+div{border-left:1px solid var(--line);padding-left:14px}
 .reading-pair h3{border-top:1px solid var(--line);padding-top:12px;margin-bottom:9px;color:var(--accent);font-weight:650}
 @media(max-width:560px){.reading-cols{gap:8px}.reading-cols>div+div{padding-left:7px}.reading-cols button{max-width:100%;white-space:normal}.reading-pair .reading-cols p{font-size:13px}}
+
+/* Simulado: prova de questões e estação OSCE na mesma tela, com escolhas em botões. */
+.ms-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.academic .ms-modes button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  padding: 13px 16px;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.academic .ms-modes button[aria-pressed="true"] {
+  border-color: var(--btn);
+  box-shadow: inset 0 0 0 1px var(--btn);
+}
+.ms-modes b {
+  font-size: 15px;
+}
+.ms-modes small {
+  font-size: 12.5px;
+  opacity: 0.75;
+  white-space: normal;
+}
+.ms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.ms-chips legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+.academic .ms-chips button {
+  min-height: 36px;
+  min-width: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
+.academic .ms-chips button[aria-pressed="true"] {
+  background: var(--btn);
+  border-color: var(--btn);
+  color: var(--on);
+}
+.ms-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.ms-total svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 640px) {
+  .ms-modes {
+    grid-template-columns: 1fr;
+  }
+}

@@ -26,19 +26,16 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
   const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : CircleDot;
 
   return (
-    <header className="flora-bar border-b border-border bg-card sticky top-0 z-10">
+    <header className="border-b border-border bg-card sticky top-0 z-10">
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center gap-2 sm:gap-3">
-        <div className="w-10 h-10 rounded-xl bg-primary hidden sm:flex xl:hidden items-center justify-center">
+        <div className="w-10 h-10 rounded-xl bg-primary hidden sm:flex items-center justify-center">
           <BookOpen className="w-5 h-5 text-primary-foreground" />
         </div>
         <div className="flex-1 min-w-0">
-          <h1 className="font-heading font-bold text-lg sm:text-xl">
-            <span className="xl:hidden">Flora Study</span>
-            <span className="hidden xl:inline">Hoje</span>
-          </h1>
+          <h1 className="font-heading font-bold text-lg sm:text-xl">Flora Study</h1>
           <p className="text-xs text-muted-foreground hidden lg:block">Painel de estudos</p>
         </div>
-        <div className="hidden lg:flex xl:hidden items-center gap-2">
+        <div className="hidden lg:flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -53,17 +50,10 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
               variant="outline"
               size="sm"
               className="gap-1.5 border-emerald-200/70 bg-emerald-50/50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100"
-              asChild
+              onClick={() => navigate("/medicina")}
               onMouseEnter={() => prefetchRoute("/medicina")}
             >
-              <a
-                href="/medicina"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Abrir Medicina em nova aba"
-              >
-                <Stethoscope className="w-4 h-4" /> Medicina ↗
-              </a>
+              <Stethoscope className="w-4 h-4" /> Medicina
             </Button>
           )}
           {user && (
@@ -112,10 +102,9 @@ export function DashboardHeader({ user, bancoRoute, bancoLabel }: Props) {
             <NotebookPen size={16} />
             Cadernos
           </Button>
-          <Button size="sm" variant="ghost" asChild>
-            <a href="/medicina" target="_blank" rel="noopener noreferrer" title="Abrir Medicina em nova aba">
-              <Stethoscope size={16} /> Medicina ↗
-            </a>
+          <Button size="sm" variant="ghost" onClick={() => navigate("/medicina")}>
+            <Stethoscope size={16} />
+            Medicina
           </Button>
           <Button size="sm" variant="ghost" onClick={() => navigate(bancoRoute)}>
             <Library size={16} />

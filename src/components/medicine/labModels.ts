@@ -5,6 +5,7 @@ import { regionalName } from "./labRegions";
 import { bedside } from "./labBed";
 import {
   Box3,
+  BufferAttribute,
   type BufferGeometry,
   CapsuleGeometry,
   CatmullRomCurve3,
@@ -45,7 +46,7 @@ export type LabPart = PartInfo & {
   atoms?: Atom[];
 };
 type Translate = (raw: string, layer: "organs", index: number) => string;
-export type LabGroup = { shorts?: Mesh<BufferGeometry, MeshStandardMaterial>; root: Group; items: LabPart[]; bounds: Box3 };
+export type LabGroup = { root: Group; items: LabPart[]; bounds: Box3 };
 function makeGroup() {
   const root = new Group(),
     items: LabPart[] = [];
@@ -162,17 +163,22 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
   let idx = 0;
   scene.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
-    const geometry = obj.geometry.clone().applyMatrix4(norm.clone().multiply(obj.matrixWorld));
+    const placement = norm.clone().multiply(obj.matrixWorld);
+    const geometry = obj.geometry.clone().applyMatrix4(placement);
+    // As peças do lado esquerdo vêm espelhadas (escala -1). Sem inverter a ordem dos vértices, a face
+    // externa vira "de trás" e aquela metade do rosto fica mais escura.
+    if (placement.determinant() < 0) flipWinding(geometry);
     obj.geometry.dispose();
     obj.material.dispose();
     const [color, finish]: [string, Finish] = isRegion(s)
       ? s === "face"
         ? [
+            // Um único tom de pele; só lábios, sobrancelhas e cílios têm cor própria.
             /lip|mouth|oral/i.test(obj.name)
-              ? "#ae5b57"
-              : /eyebrow/i.test(obj.name)
-                ? "#694639"
-                : ["#d59979", "#d9a184", "#cd9074", "#dba68b"][obj.name.charCodeAt(0) % 4],
+              ? "#bd8073"
+              : /hairs of eyebrow|eyelash/i.test(obj.name)
+                ? "#3e2b21"
+                : "#cf9a7f",
             "skin",
           ]
         : [
@@ -189,7 +195,62 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
     model.add(new Mesh(geometry, material), title, obj.name, color).windows = windows;
     idx++;
   });
+  if (s === "face") addEyes(model, norm);
   return model.finish();
+}
+
+function flipWinding(geometry: BufferGeometry) {
+  const index = geometry.index;
+  if (index) {
+    for (let i = 0; i < index.count; i += 3) {
+      const b = index.getX(i + 1);
+      index.setX(i + 1, index.getX(i + 2));
+      index.setX(i + 2, b);
+    }
+    index.needsUpdate = true;
+    return;
+  }
+  for (const attribute of Object.values(geometry.attributes)) {
+    for (let i = 0; i < attribute.count; i += 3)
+      for (let k = 0; k < attribute.itemSize; k++) {
+        const b = attribute.getComponent(i + 1, k);
+        attribute.setComponent(i + 1, k, attribute.getComponent(i + 2, k));
+        attribute.setComponent(i + 2, k, b);
+      }
+    attribute.needsUpdate = true;
+  }
+}
+
+/**
+ * O modelo de superfície do Z-Anatomy deixa as órbitas vazias. Os olhos entram na mesma posição e no
+ * mesmo tamanho da esclera, da íris e da córnea do próprio Z-Anatomy (arquivo do sistema nervoso):
+ * bulbo de ~26 mm, íris de ~12 mm, pupila de ~3,4 mm e córnea com raio de curvatura de 7,8 mm.
+ */
+function addEyes(model: ReturnType<typeof makeGroup>, norm: Matrix4) {
+  const radius = 0.0131;
+  const sclera = new Color("#ece4da"), limbus = new Color("#3a2a22"), irisIn = new Color("#7a5235"), irisOut = new Color("#4d3021"), pupil = new Color("#0b0908");
+  for (const [x, side, code] of [[-0.03055, "direito", "r"], [0.03055, "esquerdo", "l"]] as const) {
+    const ball = new SphereGeometry(radius, 72, 54).rotateX(Math.PI / 2);
+    const pos = ball.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const tint = new Color();
+    for (let i = 0; i < pos.count; i++) {
+      const angle = (Math.acos(Math.min(1, Math.max(-1, pos.getZ(i) / radius))) * 180) / Math.PI;
+      if (angle < 7.5) tint.copy(pupil);
+      else if (angle < 27.5) tint.copy(irisIn).lerp(irisOut, (angle - 7.5) / 20);
+      else if (angle < 29.5) tint.copy(limbus);
+      else tint.copy(sclera);
+      tint.toArray(colors, i * 3);
+    }
+    ball.setAttribute("color", new BufferAttribute(colors, 3));
+    ball.translate(x, 1.5907, 0.0641).applyMatrix4(norm);
+    model.add(new Mesh(ball, new MeshStandardMaterial({ vertexColors: true, roughness: 0.32 })), "Bulbo do olho " + side, "Eyeball." + code, "#ece4da");
+    const cornea = new SphereGeometry(0.0078, 48, 18, 0, Math.PI * 2, 0, Math.asin(0.0064 / 0.0078)).rotateX(Math.PI / 2);
+    cornea.translate(x, 1.5907, 0.0641 + 0.0141 - 0.0078).applyMatrix4(norm);
+    const clear = new Mesh(cornea, new MeshStandardMaterial({ color: "#ffffff", roughness: 0.04, transparent: true, opacity: 0.18, depthWrite: false }));
+    clear.userData.glass = 0.18;
+    model.add(clear, "Córnea " + (side === "direito" ? "direita" : "esquerda"), "Cornea." + code, "#ffffff");
+  }
 }
 
 function bacteria(round: boolean) {

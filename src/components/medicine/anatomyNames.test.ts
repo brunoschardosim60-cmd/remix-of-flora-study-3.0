@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { translateAnatomyName } from "./Anatomy3DStudio";
+import { translateAnatomyName } from "./anatomyNames";
 
 describe("translateAnatomyName", () => {
   it.each([
     ["Inferior_vena_cava_(abdominal_part)", "Parte abdominal da veia cava inferior"],
+    // Malhas que vieram com o nome corrompido no arquivo do Z-Anatomy.
+    ["????????", "Ramos da artéria coronária direita"],
+    ["?x.l", "Rede arterial do septo nasal esquerda"],
+    ["?x.r", "Rede arterial do septo nasal direita"],
     ["Angular_artery.r", "Artéria angular direita"],
     ["(Accessory_parotid_gland)l", "Glândula parótida acessória esquerda"],
     ["Ductus_deferensl", "Ducto deferente esquerdo"],

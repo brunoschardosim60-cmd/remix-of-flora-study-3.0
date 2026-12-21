@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { medicalSources } from "@/lib/medicineData";
 import {
+  breathing,
   angleOf,
   contraction,
   landmarkPoint,
@@ -276,5 +277,16 @@ describe("Por dentro · trajetos", () => {
     expect(lumenForPart("Jejunum")).toEqual({ route: "intestino-delgado", trecho: "jejuno" });
     expect(lumenForPart("Ileocecal valve")?.trecho).toBe("valva-ileocecal");
     expect(lumenRoutes["vias-biliares"].next?.[0].route).toBe("intestino-delgado");
+  });
+});
+
+describe("respiração do pulmão isolado", () => {
+  it("enche em 2 s e esvazia em 3 s, 12 vezes por minuto", () => {
+    expect(breathing(0)).toBe(0);
+    expect(breathing(2)).toBe(1);
+    expect(breathing(5)).toBeCloseTo(0, 6);
+    expect(breathing(1)).toBeGreaterThan(breathing(0.5));
+    expect(breathing(3.5)).toBeLessThan(breathing(2.5));
+    expect(60 / 5).toBe(12);
   });
 });

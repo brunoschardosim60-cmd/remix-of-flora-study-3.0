@@ -231,8 +231,8 @@ export default function Index() {
 
 
   const tabs = [
-    { id: "revisao" as Tab, label: "Revisões", icon: CalendarDays },
-    { id: "semanal" as Tab, label: "Semana", icon: LayoutGrid },
+    { id: "revisao" as Tab, label: "Cronograma de revisão", icon: CalendarDays },
+    { id: "semanal" as Tab, label: "Cronograma Semanal", icon: LayoutGrid },
   ];
 
   const {
@@ -314,6 +314,25 @@ export default function Index() {
 
         {/* Sync agora é automático e silencioso em segundo plano */}
 
+        <QuickStartChecklist
+          isLoggedIn={Boolean(user)}
+          topicCount={topics.length}
+          sessionCount={sessions.length}
+          hasStartedStudySession={sessions.length > 0}
+          onCreateTopic={() => {
+            setTab("revisao");
+            openAddTopic();
+          }}
+          onStartStudy={() => {
+            if (recommendedTopic) {
+              handleStartStudyNow(recommendedTopic);
+              return;
+            }
+            setTab("revisao");
+            openAddTopic();
+          }}
+        />
+
         {dueFlashcardsCount > 0 && isWidgetVisible("flashcards_banner") && (
           <button
             onClick={openFlashcardSession}
@@ -355,6 +374,27 @@ export default function Index() {
           </Suspense>
         </div>
 
+        {!minimalistMode && isWidgetVisible("gamification") && (
+          <Suspense fallback={<SectionSkeleton className="min-h-[120px]" />}>
+            <GamificationCard
+              streak={gamification.streak}
+              xp={gamification.xp}
+              level={gamification.level}
+              todayStudyMinutes={gamification.todayStudyMinutes}
+              todayRevisions={gamification.todayRevisions}
+              todayQuizCount={gamification.todayQuizCount}
+              goals={gamification.dailyGoals}
+            />
+          </Suspense>
+        )}
+
+        {!minimalistMode && isWidgetVisible("stats") && (
+          <Suspense fallback={<SectionSkeleton className="min-h-[80px]" />}>
+            <StatsCards {...stats} />
+          </Suspense>
+        )}
+
+
         {/* Painéis específicos de concurso */}
         {isConcurso && (
           <>
@@ -380,6 +420,15 @@ export default function Index() {
             </div>
           </Suspense>
         )}
+
+        {!minimalistMode && isWidgetVisible("weekly_summary") && (
+          <Suspense fallback={<SectionSkeleton className="min-h-[120px]" />}>
+            <WeeklyRevisionSummary topics={topics} />
+          </Suspense>
+        )}
+
+        {!minimalistMode && <WeeklySummaryCard userId={user?.id} />}
+
 
         {/* Tabs */}
         <div className="overflow-x-auto">
@@ -423,61 +472,6 @@ export default function Index() {
               <WeeklySchedule slots={weekly} onChange={setWeekly} subjects={subjectOptions} />
             </Suspense>
           )}
-        </div>
-        <div className="flora-extras">
-        <QuickStartChecklist
-          isLoggedIn={Boolean(user)}
-          topicCount={topics.length}
-          sessionCount={sessions.length}
-          hasStartedStudySession={sessions.length > 0}
-          onCreateTopic={() => {
-            setTab("revisao");
-            openAddTopic();
-          }}
-          onStartStudy={() => {
-            if (recommendedTopic) {
-              handleStartStudyNow(recommendedTopic);
-              return;
-            }
-            setTab("revisao");
-            openAddTopic();
-          }}
-        />
-
-
-        {!minimalistMode&&<details><summary>Progresso e resumo semanal</summary><div className="space-y-4 pt-4">
-        {!minimalistMode && isWidgetVisible("gamification") && (
-          <Suspense fallback={<SectionSkeleton className="min-h-[120px]" />}>
-            <GamificationCard
-              streak={gamification.streak}
-              xp={gamification.xp}
-              level={gamification.level}
-              todayStudyMinutes={gamification.todayStudyMinutes}
-              todayRevisions={gamification.todayRevisions}
-              todayQuizCount={gamification.todayQuizCount}
-              goals={gamification.dailyGoals}
-            />
-          </Suspense>
-        )}
-
-        {!minimalistMode && isWidgetVisible("stats") && (
-          <Suspense fallback={<SectionSkeleton className="min-h-[80px]" />}>
-            <StatsCards {...stats} />
-          </Suspense>
-        )}
-
-
-        {!minimalistMode && isWidgetVisible("weekly_summary") && (
-          <Suspense fallback={<SectionSkeleton className="min-h-[120px]" />}>
-            <WeeklyRevisionSummary topics={topics} />
-          </Suspense>
-        )}
-
-        {!minimalistMode && <WeeklySummaryCard userId={user?.id} />}
-
-
-
-        </div></details>}
         </div>
       </main>
 

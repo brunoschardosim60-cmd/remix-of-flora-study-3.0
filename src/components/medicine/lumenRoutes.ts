@@ -584,6 +584,15 @@ export function valveOpen(beat: number, type: "av" | "semilunar") {
   if (type === "av") return beat < (a + b) / 2 ? 1 - smooth((beat - a) / edge) : smooth((beat - b - 0.04) / edge);
   return smooth((beat - a - 0.06) / edge) * (1 - smooth((beat - b + edge) / edge));
 }
+/**
+ * Volume de ar no pulmão (0 a 1) num ciclo de 5 s, 12 respirações por minuto, dentro da faixa de
+ * repouso do adulto (12 a 18 por minuto; OpenStax A&P 2e, 22.3). A inspiração (2 s) é mais curta que a
+ * expiração (3 s), que em repouso é passiva.
+ */
+export function breathing(second: number) {
+  const t = ((second % 5) + 5) % 5;
+  return t < 2 ? smooth(t / 2) : 1 - smooth((t - 2) / 3);
+}
 /** Velocidade relativa do sangue: picos na ejeção, fluxo menor na diástole. */
 export const bloodPush = (beat: number) => 0.35 + 1.6 * valveOpen(beat, "semilunar") + 0.5 * contraction(beat, "atrial");
 export const isRouteId = (value: string | null | undefined): value is RouteId => !!value && value in lumenRoutes;

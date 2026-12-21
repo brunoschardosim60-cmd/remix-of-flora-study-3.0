@@ -151,3 +151,26 @@
  .ia-top .zl {order:10;width:100%;justify-content:space-between;margin-right:0}
  .ia-top:has(.zl) nav {margin-left:auto}
 }
+/* Órgão isolado, botão discreto do corpo em movimento e percursos por dentro recolhidos. */
+.ia-lab .ia-move {width:100%;justify-content:flex-start;margin-top:6px;min-height:32px;font-size:12px;color:var(--sub);border-top:1px solid var(--line);border-radius:0}
+.ia-lab .ia-move svg {width:14px;height:14px}
+.ia-more {border-top:1px solid var(--line)}
+.ia-more summary {cursor:pointer;color:var(--sub);font-size:13px;padding:11px 0;list-style-position:inside}
+.ia-more[open] summary {color:var(--mint)}
+.ia-panel .ia-organ[aria-pressed=true] {color:var(--mint)}
+.ia-info .ia-line small {color:var(--mint);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.ia-lab .ia-move-note {color:var(--sub);font-size:12px;line-height:1.45;margin:8px 0 0}
+.ia-info .ia-actions {margin-top:10px}
+.ia-pathology {position:absolute;z-index:4;top:14px;bottom:14px;right:14px;width:min(560px,calc(100% - 28px));overflow:auto;padding:14px 18px;background:var(--plate);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 28px #04141840;scrollbar-width:thin;scrollbar-color:#526b6c transparent}
+.ia-pathology .ia-line {justify-content:space-between}
+.ia-pathology small {color:var(--mint);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.ia-pathology h2 {font:23px/1.2 Georgia,serif;margin:4px 0 10px}
+.ia-pathology h3 {font:600 13px system-ui,sans-serif;color:var(--mint);margin:14px 0 6px}
+.ia-pathology nav {display:flex;flex-wrap:wrap;gap:4px}
+.ia-pathology nav button {border:1px solid var(--line);min-height:30px;font-size:12px}
+.ia-pathology ol,.ia-pathology ul {margin:0;padding-left:18px;color:#d6e4e1;font-size:13px;line-height:1.5}
+.ia-pathology li {margin:0 0 6px}
+.ia-pathology a {display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;margin-top:10px;text-decoration:underline;text-underline-offset:2px}
+.ia-pathology a svg {width:13px;height:13px}
+.ia-pathology .path-pair {color:var(--ice)}
+.ia-pathology .study-actions button {border:1px solid var(--line)}

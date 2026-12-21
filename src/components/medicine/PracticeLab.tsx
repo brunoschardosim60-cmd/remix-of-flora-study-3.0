@@ -93,9 +93,12 @@ export function PracticeLab({
   review,
   tutor,
   cards,
+  mode,
 }: {
   userId: string;
   station: boolean;
+  /** Troca entre a prova de questões e a estação OSCE, as duas com relógio. */
+  mode?: (station: boolean) => void;
   record: (id: string, label: string, correct: boolean) => void;
   review: () => void;
   tutor: (text: string) => void;
@@ -235,7 +238,7 @@ export function PracticeLab({
       <header className="ac-heading">
         <div>
           <span className="ac-caption">
-            {station ? "Hospital virtual · Caso fictício" : "Residência · Banco de questões"}
+            {station ? "Caso clínico fictício · etapas com tempo" : "Banco de questões · prova com tempo"}
           </span>
           <h1>{heading}</h1>
         </div>
@@ -246,6 +249,18 @@ export function PracticeLab({
           </strong>
         )}
       </header>
+      {!run && mode && (
+        <nav className="ms-modes" aria-label="Tipo de simulado">
+          <button aria-pressed={!station} onClick={() => station && mode(false)}>
+            <b>Prova de questões</b>
+            <small>Escolha o sistema, o número de questões e o tempo</small>
+          </button>
+          <button aria-pressed={station} onClick={() => !station && mode(true)}>
+            <b>Estação OSCE</b>
+            <small>Um caso fictício em etapas, como numa prova prática</small>
+          </button>
+        </nav>
+      )}
       {!run ? (
         <div className="ms-grid">
           <section className="ac-sheet ms-form">
@@ -282,31 +297,28 @@ export function PracticeLab({
                   </select>
                 </label>
                 <div className="ms-row">
-                  <label>
-                    Questões
-                    <select value={count} onChange={(e) => setCount(+e.target.value)}>
-                      {[3, 5, 10, 20].map((n) => (
-                        <option value={n} key={n}>
-                          Até {n}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Tempo por questão
-                    <select value={seconds} onChange={(e) => setSeconds(+e.target.value)}>
-                      {[30, 60, 90, 120].map((n) => (
-                        <option value={n} key={n}>
-                          {n} s
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <fieldset className="ms-chips">
+                    <legend>Questões</legend>
+                    {[3, 5, 10, 20].map((n) => (
+                      <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>
+                        {n}
+                      </button>
+                    ))}
+                  </fieldset>
+                  <fieldset className="ms-chips">
+                    <legend>Tempo por questão</legend>
+                    {[30, 60, 90, 120].map((n) => (
+                      <button key={n} aria-pressed={seconds === n} onClick={() => setSeconds(n)}>
+                        {n} s
+                      </button>
+                    ))}
+                  </fieldset>
                 </div>
               </>
             )}
-            <strong>
-              {size} {station ? "etapas" : "questões"} · {clock(duration)} de duração
+            <strong className="ms-total">
+              <Timer />
+              {size} {station ? "etapas" : "questões"} · {clock(duration)} de prova
             </strong>
             <p>
               {station

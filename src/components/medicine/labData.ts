@@ -7,7 +7,7 @@ export const specimens = {
   face: [
     "Cabeça · superfície",
     "surface",
-    "Regiões da cabeça e da orelha. As cores distinguem áreas da superfície.",
+    "Regiões da cabeça e da orelha, com os olhos no lugar. Toque numa área para ver o nome.",
   ],
   hand: [
     "Mão direita",

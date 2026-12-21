@@ -68,6 +68,7 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     landmark: /^(left|right) ventricle\b|^heart\b/i,
     sourceId: "openstaxHeart",
     tissue: {
+      lab: "myocyte",
       specimen: "muscular",
       label: "Músculo cardíaco",
       note: "Células estriadas e ramificadas, unidas por discos intercalares que sincronizam a contração.",
@@ -107,6 +108,7 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     landmark: /^(cerebrum|brain)\b|^(left|right) cerebral hemisphere/i,
     sourceId: "openstaxCns",
     tissue: {
+      lab: "neuron",
       specimen: "nervous-tissue",
       label: "Tecido nervoso",
       note: "Neurônios conduzem sinais elétricos e células da glia dão suporte, proteção e nutrição.",
@@ -221,15 +223,19 @@ export function zoomHref(level: ZoomLevel, organ?: OrganKey) {
   if (level === "corpo" || !organ) return atlas + (organ ? query({ orgao: organ }) : "");
   const o = zoomOrgans[organ];
   if (level === "orgao") return atlas + query({ lab: o.lab, orgao: organ });
-  if (level === "tecido")
-    return o.tissue.lab
-      ? atlas + query({ lab: o.tissue.lab, orgao: organ })
-      : slideHref(organ);
+  if (level === "tecido") return atlas + query({ lab: o.tissue.lab ?? o.cell.lab, orgao: organ });
   if (level === "celula") return atlas + query({ lab: o.cell.lab, orgao: organ });
   return atlas + query({ lab: o.molecule.lab, orgao: organ });
 }
 
-/** Lâmina de microscópio do órgão, sempre disponível como apoio ao modelo 3D do tecido. */
-export function slideHref(organ: OrganKey) {
-  return "/medicina/anatomia/histologia-e-sentidos" + query({ amostra: zoomOrgans[organ].tissue.specimen, orgao: organ });
+// Órgão isolado no atlas: a camada que precisa estar carregada e o que entra junto ou sai do conjunto.
+export const organLayer: Record<OrganKey, "vascular" | "organs" | "nervous"> = { heart:"vascular", lungs:"organs", brain:"nervous", liver:"organs", kidneys:"organs" };
+const organExtra: Partial<Record<OrganKey, RegExp>> = {
+  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|pulmonary trunk/i,
+  lungs: /trachea|\bbronch/i,
+};
+const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i, kidneys: /ureter/i };
+export function inOrgan(key: OrganKey, raw: string) {
+  if (organSkip[key]?.test(raw)) return false;
+  return !!organExtra[key]?.test(raw) || organForPart(raw) === key;
 }
