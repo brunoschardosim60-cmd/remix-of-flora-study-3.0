@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, FileText, BarChart3, Sparkles, Library, Target, Swords } from "lucide-react";
+import { Home, FileText, BarChart3, Sparkles, Library, Target, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useStudentObjetivo } from "@/hooks/useStudentObjetivo";
 import { loadTopics } from "@/lib/studyData";
 import { isPastDateLocal } from "@/lib/dateUtils";
 
-type Item = { path: string; label: string; icon: any; isAction?: boolean };
+type Item = { path: string; label: string; icon: LucideIcon; isAction?: boolean };
 
 const BASE_ITEMS: Item[] = [
   { path: "/", label: "Início", icon: Home },
   { path: "/redacao", label: "Redação", icon: FileText },
   { path: "flora", label: "Flora", icon: Sparkles, isAction: true },
-  { path: "/quiz-battle", label: "Batalha", icon: Swords },
+  { path: "/metas", label: "Metas", icon: Target },
   { path: "/analise", label: "Análise", icon: BarChart3 },
 ];
 
@@ -57,7 +57,7 @@ export function BottomNav() {
     <nav aria-label="Navegação principal" className="fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card md:hidden">
       <div className="flex items-center justify-around h-14 px-1">
         {items.map((item) => {
-          const isFloraAction = (item as any).isAction;
+          const isFloraAction = item.isAction;
           const active = !isFloraAction && location.pathname === item.path;
           return (
             <button

@@ -39,10 +39,6 @@ const PublicProfile = lazy(() => import("./pages/PublicProfile"));
 const SimuladoSemanal = lazy(() => import("./pages/SimuladoSemanal"));
 const SimuladoEnem = lazy(() => import("./pages/SimuladoEnem"));
 const ExplicaFoto = lazy(() => import("./pages/ExplicaFoto"));
-const QuizBattle = lazy(() => import("./pages/QuizBattle"));
-const QuizBattleHost = lazy(() => import("./pages/QuizBattleHost"));
-const QuizBattleJoin = lazy(() => import("./pages/QuizBattleJoin"));
-const QuizBattlePlay = lazy(() => import("./pages/QuizBattlePlay"));
 const Metas = lazy(() => import("./pages/Metas"));
 const Flora = lazy(() => import("./pages/Flora"));
 const Medicine = lazy(() => import("./pages/Medicine"));
@@ -257,13 +253,11 @@ const App = () => (
                 <Route path="/simulado-semanal" element={<ProtectedRoute><SimuladoSemanal /></ProtectedRoute>} />
                 <Route path="/simulado-enem" element={<ProtectedRoute><SimuladoEnem /></ProtectedRoute>} />
                 <Route path="/explica-foto" element={<ProtectedRoute><ExplicaFoto /></ProtectedRoute>} />
-                <Route path="/comunidade" element={<Navigate to="/quiz-battle" replace />} />
-                <Route path="/mensagens" element={<Navigate to="/quiz-battle" replace />} />
-                <Route path="/grupos" element={<Navigate to="/quiz-battle" replace />} />
-                <Route path="/quiz-battle" element={<ProtectedRoute><QuizBattle /></ProtectedRoute>} />
-                <Route path="/quiz-battle/criar" element={<ProtectedRoute><QuizBattleHost /></ProtectedRoute>} />
-                <Route path="/quiz-battle/entrar" element={<ProtectedRoute><QuizBattleJoin /></ProtectedRoute>} />
-                <Route path="/quiz-battle/jogar/:battleId" element={<ProtectedRoute><QuizBattlePlay /></ProtectedRoute>} />
+                {/* A batalha de quiz saiu; endereços antigos voltam para o início. */}
+                <Route path="/comunidade" element={<Navigate to="/" replace />} />
+                <Route path="/mensagens" element={<Navigate to="/" replace />} />
+                <Route path="/grupos" element={<Navigate to="/" replace />} />
+                <Route path="/quiz-battle/*" element={<Navigate to="/" replace />} />
                 {/* Aliases: cronograma vive na Home (Index), evita 404 em links externos/legados */}
                 <Route path="/cronograma" element={<Navigate to="/" replace />} />
                 <Route path="/cronograma/semanal" element={<Navigate to="/" replace />} />

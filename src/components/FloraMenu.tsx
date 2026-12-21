@@ -10,7 +10,6 @@ import {
   Sparkles,
   FileText,
   BarChart3,
-  Swords,
   Camera,
   Clock,
   Library,
@@ -121,7 +120,6 @@ function navigation(bancoRoute: string, bancoLabel: string) {
         ["Redação", "/redacao", FileText],
         ["Simulado semanal", "/simulado-semanal", Clock],
         ["Simulado ENEM", "/simulado-enem", BookOpen],
-        ["Batalha de quiz", "/quiz-battle", Swords],
       ],
     ],
     [
