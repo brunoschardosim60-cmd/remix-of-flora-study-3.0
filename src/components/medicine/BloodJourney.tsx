@@ -3,6 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Focus, Plus, Minus } from "lucide-react";
 import { destinations, lessons, stops, type Destination, type Lesson } from "./journeyData";
 import { journeyScene } from "./journeyScene";
+// Base visual das telas de processo (cabeçalho, cena, linha do tempo e guia).
+import "./systemsExplorer.css";
+import "./livingViewport.css";
 import "./bloodJourney.css";
 
 export function BloodJourney() {

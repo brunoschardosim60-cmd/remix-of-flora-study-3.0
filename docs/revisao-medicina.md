@@ -143,6 +143,14 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 - **Coração e rins isolados:** o coração vem com veia cava superior, arco da aorta, veias pulmonares, interventricular anterior e circunflexa, músculo vermelho-escuro e grandes artérias de parede clara. Os rins vêm com aorta, veia cava, artérias e veias renais e suprarrenais.
 - **Plataforma:** a batalha de quiz saiu; cronograma semanal com "Hoje", pincel, horas por matéria e nova semana; caderno no estilo Samsung Notes (nota na hora, escrita à mão na prévia, seleção de várias notas, caneta que escreve direto e dedo que rola a página).
 
+## Atlas e Corpo em ação numa tela só (21/12)
+
+- **Um corpo, dois modos:** o atlas ganhou no topo o botão "Explorar | Em movimento". O corpo 3D é o mesmo: trocar de modo não recarrega nada e a câmera voa até o sistema escolhido. Em Explorar ficam camadas, busca, órgãos, patologia e o teste prático. Em movimento ficam os sistemas funcionando, com o perfil Mulher ou Homem.
+- **Em movimento:** à esquerda, Estruturas (a lista, a estrutura em destaque, "Estudo detalhado" e "Praticar: qual é a estrutura?") ou Ajustes (fluxo do sangue, opacidade, corte frontal e órgãos vizinhos). À direita, as Etapas com Fisiologia ou Desenvolvimento, "Teste seu raciocínio" e a referência. Embaixo, a linha do tempo. As vistas Corpo, Região, Ampliar, Isolar e Esquema ficam no alto da cena.
+- **A câmera enquadra o espaço livre** entre os painéis, e as etiquetas com nome ficam nesse espaço. No celular abre um painel por vez.
+- **Saiu o que repetia:** o segundo botão "Ver o corpo em movimento" no painel de camadas; o coração batendo isolado no cartão do órgão (agora o cartão abre o sistema do órgão em movimento); o segundo corpo 3D do modo esquema; a lista de estruturas repetida num seletor; os botões de zoom próprios; o menu "Mais" (Viajar pelo sangue, Microscopia e Gestação 3D foram para o fim das Etapas).
+- **Links antigos** (`?sistema=heart`, `?sistema=kidney&fase=desenvolvimento`…) abrem direto o modo em movimento. Viagem do sangue e gestação continuam em telas próprias.
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |

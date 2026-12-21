@@ -1,0 +1,110 @@
+/* Modo "Em movimento" do atlas: mesmas cores, painéis e barras do modo Explorar. */
+.ia-mode {display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#081519;flex-shrink:0}
+.ia-lab .ia-mode button {min-height:32px;padding:0 11px;color:var(--sub)}
+.ia-lab .ia-mode button[aria-pressed=true] {background:#97ead024;color:var(--mint)}
+.ia-top .ia-brand {margin-right:14px}
+.ia-lab .ia-top nav {margin-left:auto}
+
+.mv-pickers {display:flex;gap:6px;min-width:0}
+.ia-lab .mv-pickers select {height:36px;min-width:0;max-width:230px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);font:550 13px system-ui,sans-serif;padding:0 8px}
+.ia-lab .mv-pickers select:disabled {opacity:.5}
+.ia-lab .mv-pickers select:last-child {max-width:104px}
+
+/* Vistas do corpo, no lugar das regiões do modo Explorar. */
+.mv-views .mv-names {border-left:1px solid var(--line);border-radius:0 7px 7px 0;margin-left:4px}
+.mv-views .mv-tag {padding:6px 12px;font:600 12px system-ui,sans-serif;color:var(--mint)}
+
+/* Painel da esquerda: estrutura em destaque, lista e prática. */
+.mv-panel .mv-current {padding:6px 0 10px}
+.mv-panel .mv-current h3 {font:20px/1.2 Georgia,serif;color:var(--ice);margin:4px 0}
+.mv-panel .mv-current p {margin:4px 0 10px}
+.ia-lab .mv-panel .ia-enter {margin-top:6px;white-space:normal;text-align:left;min-height:36px}
+.ia-lab .mv-panel .ia-organ {min-height:38px;padding:6px 0;white-space:normal;text-align:left}
+.ia-lab .mv-panel .ia-organ svg {width:14px;height:14px;opacity:.6}
+.ia-lab .mv-panel .ia-organ:disabled {opacity:.35}
+.mv-practice {display:flex;flex-direction:column;gap:2px}
+.mv-practice strong {color:var(--ice);font-size:15px}
+.mv-practice small {margin-bottom:6px}
+.mv-practice p {color:var(--ice) !important}
+.ia-lab .mv-quiet {margin-top:6px;border:1px solid var(--line)}
+.mv-check {display:flex;align-items:center;gap:9px;color:var(--ice);font-size:13px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.ia-lab .ia-panel .mv-check input {width:16px;height:16px;margin:0;accent-color:var(--mint)}
+.mv-range {display:block;color:var(--ice);font-size:13px;padding:9px 0 4px;border-top:1px solid var(--line)}
+.ia-lab .ia-panel .mv-range input {width:100%;margin:8px 0 0;padding:0;border:0;background:none;accent-color:var(--mint)}
+.ia-lab .mv-legend {font-size:12px;color:var(--sub);margin:0 0 8px}
+.mv-red {color:#ffac89}
+.mv-blue {color:#84e6ff}
+.ia-lab .mv-source {display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.ia-lab .mv-source svg {width:13px;height:13px}
+
+/* Painel da direita: etapas do processo. */
+.ia-info.mv-steps {width:min(330px,30%);max-height:calc(100% - 96px);top:76px;scrollbar-width:thin;scrollbar-color:#526b6c transparent}
+.mv-seg {display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;margin:8px 0 4px}
+.ia-lab .mv-seg button {flex:1;min-height:30px;font-size:12px;padding:0 6px}
+.mv-step-list {display:grid;gap:2px;margin:10px 0 6px}
+.ia-lab .mv-step {justify-content:flex-start;gap:10px;color:#d2e1df;white-space:normal;text-align:left;min-height:34px}
+.mv-step span {font:600 11px system-ui,sans-serif;color:var(--sub);width:20px}
+.mv-step[aria-pressed=true] span {color:var(--mint)}
+.mv-article {border-top:1px solid var(--line);padding-top:8px}
+.mv-article h3 {font:17px/1.25 Georgia,serif;color:var(--ice);margin:2px 0}
+.mv-article p {color:#d6e4e1 !important;font-size:13px !important}
+.ia-lab .mv-answer {min-height:36px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;margin:4px 0;white-space:normal;text-align:left;justify-content:flex-start}
+.ia-lab .mv-note {font-size:11px;margin:10px 0 4px}
+.mv-steps .ia-actions {margin-top:6px}
+
+/* Linha do tempo, no lugar da barra de camadas. */
+.ia-lab .ia-bottom.mv-bottom {gap:18px}
+.ia-lab .mv-transport {display:flex;align-items:center;gap:4px}
+.ia-lab .mv-transport button {width:38px;height:38px;padding:0;color:var(--ice)}
+.ia-lab .mv-transport .mv-play {width:46px;height:46px;border-radius:50%;background:#97ead02a;color:var(--mint)}
+.ia-lab .mv-time {display:flex;flex-direction:column;gap:2px}
+.ia-lab .mv-time small {text-transform:none;letter-spacing:0;font-size:12px;color:var(--ice)}
+.ia-lab .mv-speed {height:34px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);padding:0 6px}
+.ia-lab .mv-dial {display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);min-width:0}
+.mv-dial span {max-width:150px;line-height:1.25}
+.mv-dial input {width:110px;accent-color:var(--mint)}
+.mv-dial output {color:var(--ice);width:36px}
+
+/* Etiquetas com linha até a peça. */
+.mv-pins,.ia-lab .mv-pins svg {position:absolute;inset:0;pointer-events:none}
+.ia-lab .mv-pins svg {width:100%;height:100%;stroke-width:1.3}
+.ia-lab .mv-pins line {stroke:#ffdf9d;stroke-width:1.3}
+.ia-lab .mv-pins circle {fill:#ffdf9d}
+.ia-lab .mv-pins button {pointer-events:auto;position:absolute;transform:translateY(-50%);max-width:170px;min-height:27px;padding:4px 8px;white-space:normal;text-align:left;
+  font:600 11px/1.26 system-ui,sans-serif;background:#0b232bed;border:1px solid #ffdf9d66;color:#ffedcb;overflow-wrap:anywhere}
+.ia-lab .mv-pins button[aria-pressed=true] {color:#99fcd4;border-color:#99fcd4}
+
+/* Esquema didático, em cena própria por cima do corpo. */
+.mv-schematic {position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at center,#224653,#10252e 70%)}
+.mv-schematic canvas {position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.mv-schematic span {position:absolute;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 12px;border-radius:9px;background:var(--plate);border:1px solid var(--line);font-size:12px;color:var(--ice);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.ia-lab .mv-schematic button {position:absolute;right:22px;top:50%;transform:translateY(-50%);width:38px;height:38px;background:var(--plate);border:1px solid var(--line);color:var(--ice)}
+.ia-scene:has(.mv-schematic) .ia-views {display:none}
+
+@media(max-width:1280px){.ia-top .ia-brand{display:none}}
+/* No modo em movimento sobra espaço no topo: os três botões mantêm o nome. */
+@media(min-width:960px){.ia-lab .ia-top:has(.mv-pickers) nav span{display:inline}}
+@media(max-width:1040px){
+ .ia-info.mv-steps {width:min(290px,34%);right:62px}
+ .ia-lab .mv-dial span {display:none}
+}
+@media(max-width:820px){
+ .med-app .ia-lab:has(.mv-pickers) {grid-template-rows:auto minmax(0,1fr) auto}
+ .ia-top:has(.mv-pickers) {flex-wrap:wrap;row-gap:6px;padding-block:6px}
+ .ia-top .mv-pickers {order:10;width:100%}
+ .ia-lab .mv-pickers select {flex:1;max-width:none}
+ .ia-lab .ia-mode button {padding:0 8px}
+ .ia-info.mv-steps {left:10px;right:10px;width:auto;top:auto;bottom:6px;max-height:58%}
+ .ia-lab .ia-bottom.mv-bottom {flex-wrap:wrap;gap:6px 10px;padding:6px 12px}
+ .ia-lab .mv-time {flex:1 1 60%;order:2;padding:0}
+ .ia-lab .mv-transport {order:1}
+ .ia-lab .mv-speed {order:3}
+ .ia-lab .mv-dial {order:4;flex:1 1 0}
+ .ia-lab .mv-dial span {display:block;max-width:96px;font-size:11px}
+ .ia-lab .mv-dial input {flex:1;min-width:0;width:auto}
+ .mv-schematic span {bottom:12px}
+ .ia-lab .mv-pins button {font-size:10px;padding:3px 5px;max-width:120px}
+}
+@media(max-width:470px){
+ .ia-lab .ia-mode button svg {display:none}
+}

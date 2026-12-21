@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
-import { SystemsExplorer } from "./SystemsExplorer";
+import { BloodJourney } from "./BloodJourney";
+import { Pregnancy } from "./Pregnancy";
 import { LabViewer } from "./LabViewer";
 import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
@@ -9,13 +10,16 @@ import { isJourneyId, journeys } from "./lumenJourneys";
 import { translateAnatomyName } from "./anatomyNames";
 
 /**
- * Explorar 3D. O atlas do corpo inteiro é a tela principal; pela URL ele abre o corpo em ação
- * (`?sistema=`), o percurso por dentro dos órgãos (`?lumen=`) e o laboratório (`?lab=`).
+ * Explorar 3D. O atlas do corpo inteiro é a tela principal e tem dois modos no mesmo corpo:
+ * Explorar e Em movimento (`?sistema=`). Pela URL ele abre ainda a viagem do sangue e a gestação
+ * (`?sistema=viagem|gestacao`), o percurso por dentro dos órgãos (`?lumen=`) e o laboratório (`?lab=`).
  * `focus` é o nome em português de uma estrutura vinda do atlas 2D, que o atlas 3D seleciona.
  */
 export function Anatomy3DStudio({ focus }: { focus?: string }) {
   const [params, setParams] = useSearchParams();
-  if (params.has("sistema")) return <SystemsExplorer translate={translateAnatomyName} />;
+  const system = params.get("sistema");
+  if (system === "viagem") return <BloodJourney />;
+  if (system === "gestacao") return <Pregnancy />;
   const lumen = params.get("lumen");
   const goRoute = (next: string, from?: string) => setParams(from ? { lumen: next, trecho: from } : { lumen: next }, { replace: true });
   // Viagem completa: cada etapa é um trajeto, na ordem do caminho.

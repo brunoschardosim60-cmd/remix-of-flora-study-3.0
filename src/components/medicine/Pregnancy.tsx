@@ -3,6 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight, ChevronLeft, Pause, Play, RotateCcw } from "lucide-react";
 import { pregnancyScene, views, type GState } from "./gestationScene";
 import { stage } from "./gestation";
+// Base visual das telas de processo (cabeçalho, cena, linha do tempo e guia).
+import "./systemsExplorer.css";
+import "./livingViewport.css";
 import "./pregnancy.css";
 
 export function Pregnancy() {

@@ -26,26 +26,6 @@
 .lv-panel a {
   color: var(--mint);
 }
-.lv-list {
-  display: grid;
-  overflow: auto;
-  min-height: 96px;
-  max-height: 290px;
-  gap: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: #416165 transparent;
-}
-.lv-list button {
-  justify-content: space-between;
-  text-align: left;
-}
-.lv-list button svg {
-  width: 14px;
-}
-.lv-panel .lv-study {
-  background: #1e373b;
-  color: var(--mint);
-}
 .lv-tabs {
   display: flex;
   gap: 4px;
@@ -64,28 +44,6 @@
   background: #0e2129cc;
   border-radius: 12px;
 }
-.lv-opacity {
-  display: grid;
-  gap: 8px;
-  margin-top: auto;
-}
-.lv-opacity,
-.lv-toggle {
-  font-size: 13px;
-  color: var(--muted);
-}
-.lv-opacity input,
-.lv-toggle input {
-  accent-color: var(--mint);
-}
-.lv-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.lv-viewport .sx-name {
-  bottom: 2px;
-}
 .sx-explorer header select[aria-label="Perfil corporal"] {
   width: 120px;
 }
@@ -94,9 +52,6 @@
 }
 .sx-explorer header select[aria-label="Sistema do corpo"] {
   width: 186px;
-}
-.sx-explorer .lv-viewport .sx-controls {
-  margin-top: 5px;
 }
 @media (max-width: 1100px) {
   .sx-explorer h1 {
@@ -135,15 +90,9 @@
     border: 0;
     overflow: visible;
   }
-  .lv-list {
-    display: none;
-  }
   .lv-panel h2,
   .lv-panel b {
     display: none;
-  }
-  .lv-viewport .sx-caption {
-    padding: 10px 12px 0;
   }
   .lv-tabs {
     margin: 6px 0 0;
@@ -152,17 +101,11 @@
     font-size: 12px;
     padding: 4px 7px;
   }
-  .sx-explorer .lv-viewport {
-    height: 560px;
-  }
   .sx-explorer nav button {
     font-size: 11px;
     gap: 4px;
     min-width: 0;
     white-space: normal;
-  }
-  .sx-explorer .lv-viewport .sx-name {
-    font-size: 11px;
   }
   .sx-explorer nav button svg {
     display: none;
@@ -181,61 +124,13 @@
     font-size: 13px;
   }
 }
-
-.lv-practice {
-  display: grid;
-  gap: 8px;
-}
-.lv-practice button:disabled {
-  opacity: 0.75;
-}
-.lv-practice button[aria-pressed="true"] {
-  opacity: 1;
-  color: var(--mint);
-}
 .lv-tabs {
   flex-wrap: wrap;
-}
-.lv-tabs .lv-study {
-  color: var(--mint);
-  border: 1px solid var(--line);
-}
-
-.lv-pins,
-.lv-pins svg {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-}
-.sx-explorer .lv-pins svg {
-  width: 100%;
-  height: 100%;
-}
-.sx-explorer .lv-pins button {
-  pointer-events: auto;
-  position: absolute;
-  transform: translateY(-50%);
-  max-width: 24%;
-  font: 600 11px/1.26 system-ui;
-  background: #0b232bed;
-  border: 1px solid #ffdf9d66;
-  color: #ffedcb;
-  padding: 5px 8px;
-  min-height: 27px;
-  overflow-wrap: anywhere;
-}
-.sx-explorer .lv-pins button[aria-pressed="true"] {
-  color: #99fcd4;
-  border-color: #99fcd4;
 }
 .sx-explorer header nav {
   flex-wrap: wrap;
 }
 @media (max-width: 680px) {
-  .sx-explorer .lv-pins button {
-    font-size: 10px;
-    padding: 4px;
-  }
   .sx-explorer .lv-tabs button {
     font-size: 11px;
   }
