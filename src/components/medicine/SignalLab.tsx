@@ -3,9 +3,9 @@ import { signalSample, matchCycles } from "./signals";
 import "./immersive.css";
 type RecordResult = (e: { id: string; label: string; correct: boolean }) => void;
 const names = ["Bulhas cardíacas", "Pulso", "Respiração"];
-export function SignalLab({ record }: { record?: RecordResult }) {
-  const [mode, M] = useState(0),
-    [round, R] = useState(0);
+export function SignalLab({ record,initialMode=0,initialRound=0 }: { record?: RecordResult;initialMode?:number;initialRound?:number }) {
+  const [mode, M] = useState(initialMode),
+    [round, R] = useState(initialRound);
   return (
     <section className="flora-scope" id="signal-lab">
       <div className="scope-tag">Semiologia · Monitor de treino / 10 s</div>

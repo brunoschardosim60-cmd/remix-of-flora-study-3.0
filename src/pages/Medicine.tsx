@@ -223,6 +223,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   }
   const navigate = useNavigate();
   const location = useLocation();
+  const reviewId = typeof location.state?.reviewId==="string" ? String(location.state.reviewId) : "";
+  const [reviewKind,reviewTarget,reviewStage]=reviewId.split(":");
+  const reviewJourney=reviewKind==="histologia"&&(reviewTarget==="eye"||reviewTarget==="oral"||reviewTarget==="cell")?reviewTarget:undefined;
   const { user } = useAuth();
   const [section, setSection] = useState<MedicineSection>(() => sectionForPath(location.pathname));
   const [mobileNav, setMobileNav] = useState(false);
@@ -428,7 +431,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     });
   };
 
-  const go = (next: MedicineSection, options: { preserveIntegratedContext?: boolean } = {}) => {
+  const go = (next: MedicineSection, options: { preserveIntegratedContext?: boolean; reviewId?:string } = {}) => {
     if(next==="desk"||next==="notebook"){navigate(SECTION_PATHS[next]);return;}
     void warmMedicineSection(next);
     if (!options.preserveIntegratedContext) {
@@ -445,7 +448,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     if (next !== "home") { setResumeSection(next); saveMedicineState("last_section", next); }
 
     setMobileNav(false);
-    navigate(SECTION_PATHS[next]);
+    navigate(SECTION_PATHS[next],{state:options.reviewId?{reviewId:options.reviewId}:null});
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const sendToNotebook = (context: MedicalNotebookContext) => {
@@ -476,7 +479,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     setAnswered(nextAnswered); saveMedicineState("answered", nextAnswered);
     const nextWrong = correct ? wrongIds.filter((id) => id !== currentQuestion.id) : Array.from(new Set([...wrongIds, currentQuestion.id]));
     setWrongIds(nextWrong); saveMedicineState("wrong", nextWrong);
-    recordLearning({ id: `question:${currentQuestion.id}`, label: currentQuestion.prompt, category: "questoes", competency: "fisiologia", sourceSection: "questions", correct });
+    recordLearning({ id: `question:${currentQuestion.id}`, label: currentQuestion.prompt, category: "questoes", competency: currentQuestion.type==="Caso clínico"?"raciocinio-clinico":"fisiologia", sourceSection: "questions", correct });
   };
   const selectClinicalCase = (id: string) => {
     const nextCase = medicalClinicalCases.find((item) => item.id === id);
@@ -563,11 +566,11 @@ function MedicineWorkspace({ userId }: { userId: string }) {
             tutor={openFlora} ready={cloudReady && !cloudSyncError} />}
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={(structureId) => { setInitial3DStructureId(structureId); go("atlas3d"); }} />{selectedStructure && <div className="med-atlas-actions"><button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button><button onClick={() => go("questions")}><ListChecks /> Questões relacionadas</button><button onClick={() => go("pathology")}><Microscope /> Comparar alterações</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}; relações: ${selectedStructure.relations}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
           {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio level={level} initialStructureId={integratedContext?.structure.source3DId ?? initial3DStructureId} journeyContext={integratedContext} journeyVisitedStepIds={integratedVisitedIds} onOpenJourneyStep={openIntegratedStep} /></Suspense>}
-          {section === "histology" && <Suspense fallback={<div className="med-3d-route-loading"><Microscope /><strong>Preparando o laboratório visual…</strong><span>Carregando as imagens licenciadas sem reduzir a resolução.</span></div>}><HistologyMicroscope level={level} initialJourney={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.journeyId : undefined} initialDepth={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.depth : undefined} initialSpecimenId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.specimenId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "histologia", competency: "fisiologia", sourceSection: "histology" })} onOpenNotebook={(context) => sendToNotebook({ section: "histology", ...context })} /></Suspense>}
-          {section === "instruments" && <InstrumentsStudio level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} onOpenSurgery={(instrumentId) => { saveMedicineState("surgery_instrument", instrumentId); go("surgery"); }} />}
+          {section === "histology" && <Suspense fallback={<div className="med-3d-route-loading"><Microscope /><strong>Preparando o laboratório visual…</strong><span>Carregando as imagens licenciadas sem reduzir a resolução.</span></div>}><HistologyMicroscope level={level} initialJourney={reviewJourney??(activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.journeyId : undefined)} initialDepth={reviewJourney?(reviewStage==="micro"?85:reviewStage==="meso"?50:8):activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.depth : undefined} initialSpecimenId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "histology" ? activeIntegratedStep.target.specimenId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "histologia", competency: "fisiologia", sourceSection: "histology" })} onOpenNotebook={(context) => sendToNotebook({ section: "histology", ...context })} /></Suspense>}
+          {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} onOpenSurgery={(instrumentId) => { saveMedicineState("surgery_instrument", instrumentId); go("surgery"); }} />}
           {section === "surgery" && <SurgerySimulator level={level} initialInstrumentId={loadMedicineState("surgery_instrument", null)} onLearningEvent={(event) => recordLearning({ ...event, category: "cirurgia", competency: "seguranca", sourceSection: "surgery" })} onOpenInstruments={() => go("instruments")} />}
           {section === "systems" && <SystemsSection level={level} initialSystemId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "systems" ? activeIntegratedStep.target.systemId : undefined} onOpenAtlas={(layer, structure) => { setActiveLayer(layer); if (structure) setSelectedStructure(structure); go("atlas"); }} onOpen3D={(structure) => { setInitial3DStructureId(structure.id); go("atlas3d"); }} onOpenQuestions={() => go("questions")} onOpenNotebook={(context) => sendToNotebook({ section: "systems", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "questoes", competency: "fisiologia", sourceSection: "systems" })} />}
-          {section === "pathology" && <MedicalPathologyLab initialPathologyId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "pathology" ? activeIntegratedStep.target.pathologyId : undefined} onOpenNotebook={(context) => sendToNotebook({ section: "pathology", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "patologia", competency: "raciocinio-clinico", sourceSection: "pathology" })} />}
+          {section === "pathology" && <MedicalPathologyLab openExam={id=>navigate(SECTION_PATHS.semiology+"?laudo="+id)} initialPathologyId={reviewKind==="pathology"?reviewTarget:activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "pathology" ? activeIntegratedStep.target.pathologyId : undefined} onOpenNotebook={(context) => sendToNotebook({ section: "pathology", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "patologia", competency: "raciocinio-clinico", sourceSection: "pathology" })} />}
           {section === "development" && <DevelopmentSection onOpenNotebook={(context) => sendToNotebook({ section: "development", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "desenvolvimento", competency: "fisiologia", sourceSection: "development" })} />}
           {section === "practice" && <PracticeSection level={level} structure={practiceStructure} input={practiceInput} result={practiceResult} onInput={setPracticeInput} onSubmit={() => {
             const normalized = normalizeAnswer(practiceInput);
@@ -582,7 +585,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           }} onNext={() => { const randomStructure = randomPracticeStructure(practicePool, practiceStructure.id); if (randomStructure) setPracticeStructure(randomStructure); setPracticeInput(""); setPracticeResult(null); }} />}
           {section === "questions" && <QuestionsSection level={level} focusSystem={questionSystemFocus} question={currentQuestion} index={questionIndex % sessionQuestions.length} total={sessionQuestions.length} answer={answer} wrongCount={reviewQuestions.length} reviewOnly={activeReview} onToggleReview={() => { if (!reviewQuestions.length) { toast.info("Quando você errar uma questão deste nível, ela aparecerá aqui para revisão."); return; } setPinned(null); setReviewOnly((value) => !value); setQuestionIndex(0); setAnswer(null); }} onAnswer={submitAnswer} onNext={() => { setPinned(null); setQuestionIndex((value) => activeReview && !reviewQuestions.includes(currentQuestion) ? value % reviewQuestions.length : value + 1); setAnswer(null); }} />}
           {section === "review" && <ReviewCenterSection items={pendingReviews} competencies={competencyProgress} onOpen={(next, id) => {
-            go(next);
+            go(next,{reviewId:id});
             if(next==="clinic"&&id){
               const c=medicalClinicalCases.find(c=>id.startsWith("clinical:"+c.id+":"));
               if(c)selectClinicalCase(c.id);
@@ -596,8 +599,8 @@ function MedicineWorkspace({ userId }: { userId: string }) {
               if (item) { setPracticeStructure(item); setPracticeResult(null); setPracticeInput(""); }
             }
           }} />}
-          {section === "semiology" && <SemiologyAcademy level={level} initialModuleId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "semiology" ? activeIntegratedStep.target.moduleId : undefined} onNavigate={go} onLearningEvent={(event) => recordLearning({ ...event, category: "semiologia", competency: "semiologia", sourceSection: "semiology" })} />}
-          {section === "anamnesis" && <AnamnesisSimulator level={level} initialCaseId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "anamnesis" ? activeIntegratedStep.target.caseId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "anamnese", competency: "raciocinio-clinico", sourceSection: "anamnesis" })} />}
+          {section === "semiology" && <SemiologyAcademy level={level} reviewTarget={reviewKind==="semiology"?reviewTarget:undefined} initialModuleId={reviewKind==="semiology"?reviewTarget:activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "semiology" ? activeIntegratedStep.target.moduleId : undefined} onNavigate={go} onLearningEvent={(event) => recordLearning({ ...event, category: "semiologia", competency: "semiologia", sourceSection: "semiology" })} />}
+          {section === "anamnesis" && <AnamnesisSimulator level={level} initialCaseId={reviewKind==="anamnesis"?reviewTarget:activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "anamnesis" ? activeIntegratedStep.target.caseId : undefined} onLearningEvent={(event) => recordLearning({ ...event, category: "anamnese", competency: "raciocinio-clinico", sourceSection: "anamnesis" })} />}
           {section === "clinic" && <ClinicalSection level={level} clinicalCase={activeClinicalCase} cases={medicalClinicalCases} sensitiveContentEnabled={sensitiveContentEnabled} step={caseStep} reflection={caseReflection} answer={caseAnswer} onSelectCase={selectClinicalCase} onToggleSensitive={() => setSensitiveContentEnabled((value) => !value)} onReflection={setCaseReflection} onAnswer={setCaseAnswer} onNext={() => {
             if (caseAnswer === null) { toast.info("Escolha uma resposta antes de avançar."); return; }
             if (caseReflection.trim().length < 40) { toast.info("Desenvolva a justificativa em pelo menos 40 caracteres."); return; }
@@ -611,7 +614,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           }} onRestart={() => { setCaseStep(0); setCaseAnswer(null); setCaseReflection(""); toast.success("Caso reiniciado."); }} />}
           {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
           {section === "sources" && <SourcesSection />}
-          {section === "library" && <MedicalLibrary key={userId} userId={userId} tutor={openFlora} atlas={a=>{setActiveLayer(a.layer);setSelectedStructure(a);go("atlas");}}/>}
+          {section === "library" && <MedicalLibrary openExam={id=>navigate(SECTION_PATHS.semiology+"?laudo="+id)} key={userId} userId={userId} tutor={openFlora} atlas={a=>{setActiveLayer(a.layer);setSelectedStructure(a);go("atlas");}}/>}
           {section === "cards" && <MedicalCards userId={userId}/>}
           {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} review={()=>go("review")}
             record={(id,label,correct)=>{
@@ -620,7 +623,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
                 setAnswered(old=>{const next={...old,[questionId]:correct};saveMedicineState("answered",next);return next;});
                 setWrongIds(old=>{const next=correct?old.filter(x=>x!==questionId):Array.from(new Set([...old,questionId]));saveMedicineState("wrong",next);return next;});
               }
-              recordLearning({id,label,correct,...(section==="osce"?{category:"clinica",competency:"raciocinio-clinico",sourceSection:"clinic"}:{category:"questoes",competency:"fisiologia",sourceSection:"questions"})});
+              recordLearning({id,label,correct,...(section==="osce"?{category:"clinica",competency:"raciocinio-clinico",sourceSection:"clinic"}:{category:"questoes",competency:medicalQuestions.find(q=>"question:"+q.id===id)?.type==="Caso clínico"?"raciocinio-clinico":"fisiologia",sourceSection:"questions"})});
             }} />}
 
           </Suspense>
@@ -641,7 +644,7 @@ function ReviewCenterSection({ items, competencies, onOpen }: { items: ReturnTyp
   return <div className="med-page med-review-center">
     <PageHeading eyebrow="Revisão longitudinal" title="Central de revisão" description="Todos os erros da academia entram aqui: anatomia, questões, instrumentos, semiologia, anamnese, clínica e cirurgia." />
     <section className="med-review-summary"><div><ListChecks /><span><strong>{items.length}</strong><small>itens pendentes</small></span></div>{competencies.map((item) => <article key={item.competency}><span>{item.label}</span><strong>{item.activities ? item.score + "%" : "—"}</strong><div><i style={{ width: `${item.score}%` }} /></div></article>)}</section>
-    {!items.length ? <section className="med-review-empty"><Check /><h2>Nenhuma revisão pendente</h2><p>Continue praticando. Um erro em qualquer módulo aparecerá aqui automaticamente.</p><button onClick={() => onOpen("practice")}>Praticar identificação <ArrowRight /></button></section> : <div className="med-review-groups">{grouped.map((group) => <section key={group.category}><header><div><span>{group.label}</span><strong>{group.items.length}</strong></div><button onClick={() => onOpen(group.items[0].sourceSection as MedicineSection)}>Abrir módulo <ArrowRight /></button></header><div>{group.items.map((item) => <article key={item.id}><span><AlertTriangle /></span><div><strong>{item.label}</strong><small>{item.attempts} tentativa(s) · último estudo em {new Date(item.lastAttemptAt).toLocaleDateString("pt-BR")}</small></div><button onClick={() => onOpen(item.sourceSection as MedicineSection, item.id)}>Revisar <ChevronRight /></button></article>)}</div></section>)}</div>}
+    {!items.length ? <section className="med-review-empty"><Check /><h2>Nenhuma revisão pendente</h2><p>Continue praticando. Um erro em qualquer módulo aparecerá aqui automaticamente.</p><button onClick={() => onOpen("practice")}>Praticar identificação <ArrowRight /></button></section> : <div className="med-review-groups">{grouped.map((group) => <section key={group.category}><header><div><span>{group.label}</span><strong>{group.items.length}</strong></div><button onClick={() => onOpen(group.items[0].sourceSection as MedicineSection,group.items[0].id)}>Abrir módulo <ArrowRight /></button></header><div>{group.items.map((item) => <article key={item.id}><span><AlertTriangle /></span><div><strong>{item.label}</strong><small>{item.attempts} tentativa(s) · último estudo em {new Date(item.lastAttemptAt).toLocaleDateString("pt-BR")}</small></div><button onClick={() => onOpen(item.sourceSection as MedicineSection, item.id)}>Revisar <ChevronRight /></button></article>)}</div></section>)}</div>}
   </div>;
 }
 

@@ -1,3 +1,4 @@
+import {examQuestions,examSources} from "./diagnosticCases"
 import { medicineAtlasCatalog } from "./medicineAtlasCatalog";
 import { additionalMedicalClinicalCases } from "./additionalMedicalClinicalCases";
 import { histologySources } from "./histologyData";
@@ -158,6 +159,7 @@ export interface MedicalClinicalCase {
 
 export const medicalSources: Record<string, MedicalSource> = {
   ...histologySources,
+  ...examSources,
   vayuAnatomy3D: {
     title: "Vayu AI Anatomy — atlas humano 3D aberto",
     organization: "Vayu AI; dados Z-Anatomy, SPL Abdominal Atlas e BodyParts3D",
@@ -1241,4 +1243,5 @@ export const medicalQuestions: MedicalQuestion[] = [
   { id: "mq33", level: "Ciclo clínico", system: "Reprodutor", type: "Caso clínico", prompt: "Qual camada uterina é eliminada durante a menstruação?", options: ["Estrato funcional do endométrio", "Miométrio inteiro", "Perimétrio", "Ligamento ovariano"], answer: 0, explanation: "A queda hormonal leva à eliminação do estrato funcional do endométrio; o estrato basal permanece e participa de sua regeneração.", sourceId: "openstaxReproductive" },
   { id: "mq34", level: "Internato", system: "Reprodutor", type: "Múltipla escolha", prompt: "Qual evento hormonal desencadeia diretamente a ovulação no ciclo ovariano típico?", options: ["Pico de LH", "Queda isolada de ADH", "Pico de insulina", "Aumento de paratormônio"], answer: 0, explanation: "O aumento acentuado de hormônio luteinizante desencadeia mudanças no folículo dominante que culminam na liberação do oócito.", sourceId: "openstaxReproductive" },
   { id: "mq35", level: "Residência", system: "Reprodutor", type: "Múltipla escolha", prompt: "Qual sequência descreve corretamente o trajeto do espermatozoide após sair dos túbulos seminíferos?", options: ["Epidídimo → ducto deferente → ducto ejaculatório → uretra", "Próstata → ureter → bexiga → uretra", "Epidídimo → tuba uterina → uretra → próstata", "Ducto deferente → rim → vesícula seminal → ureter"], answer: 0, explanation: "Após vias intratesticulares, os espermatozoides chegam ao epidídimo, seguem pelo ducto deferente, ducto ejaculatório e finalmente pela uretra.", sourceId: "openstaxReproductive" },
+  ...examQuestions,
 ];

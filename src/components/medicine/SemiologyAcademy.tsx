@@ -1,3 +1,5 @@
+import {DiagnosticRound} from "./DiagnosticRound"
+import {casesByExam} from "@/lib/diagnosticCases"
 import {SignalLab} from "./SignalLab"
 import {CaseRecord} from "./CaseRecord";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,7 +17,7 @@ import {
   type SemiologyModule,
 } from "@/lib/semiologyCurriculum";
 
-type AcademyTab = "trail" | "lab" | "glossary" | "record";
+type AcademyTab = "exams" | "trail" | "lab" | "glossary" | "record";
 type Destination = "anamnesis" | "clinic" | "notebook";
 
 const phases = ["Fundamentos", "Coleta clínica", "Integração", "Prática segura"] as const;
@@ -41,13 +43,16 @@ function sourceTitle(id: string) {
   return medicalSources[id]?.title ?? id;
 }
 
-export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearningEvent }: {
+export function SemiologyAcademy({ reviewTarget, level, initialModuleId, onNavigate, onLearningEvent }: {
   level: MedicineLevel;
+  reviewTarget?:string;
   initialModuleId?: string;
   onNavigate: (destination: Destination) => void;
   onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
 }) {
-  const [tab, setTab] = useState<AcademyTab>("trail");
+  const signal=reviewTarget?.match(/^signal-([0-2])-([0-3])$/);
+  const examId=reviewTarget?.match(/^laudo-(\w+)-[0-2]$/)?.[1]??new URLSearchParams(window.location.search).get("laudo")??"";
+  const [tab, setTab] = useState<AcademyTab>(casesByExam.some(c=>c.id===examId)?"exams":signal?"lab":"trail");
   const { user } = useAuth();
   const store = medicineStorage(user?.id ?? "");
   const [completed, setCompleted] = useState<string[]>(() => {
@@ -104,7 +109,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
   const techniqueCorrect = techniqueOrder.length === abdomenOrder.length && techniqueOrder.every((id, index) => id === abdomenOrder[index]);
 
   return <div className="sem-academy">
-    <section className="sem-hero">
+    {tab!=="exams"&&<section className="sem-hero">
       <div className="sem-hero-copy">
         <span className="sem-eyebrow"><ShieldCheck /> Trilha inicial · prática segura</span>
         <h1>Semiologia: do primeiro contato ao raciocínio clínico</h1>
@@ -119,14 +124,16 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
         <div className="sem-progress-ring" style={{ "--sem-progress": `${progress * 3.6}deg` } as CSSProperties}><span><strong>{progress}%</strong><small>concluído</small></span></div>
         <div><strong>{completed.length} de {semiologyModules.length} módulos</strong><span>{progress === 100 ? "Base concluída. Continue praticando em casos simulados." : "Seu próximo módulo fica destacado na trilha."}</span></div>
       </div>
-    </section>
+    </section>}
 
     <nav className="sem-tabs" aria-label="Áreas da academia">
       <button className={tab === "trail" ? "active" : ""} onClick={() => setTab("trail")}><BookOpenCheck /> Trilha</button>
+      <button className={tab === "exams" ? "active" : ""} onClick={() => setTab("exams")}><FileHeart /> Laudos clínicos</button>
       <button className={tab === "lab" ? "active" : ""} onClick={() => setTab("lab")}><Stethoscope /> Laboratório</button>
       <button className={tab === "glossary" ? "active" : ""} onClick={() => setTab("glossary")}><Search /> Glossário</button>
       <button className={tab === "record" ? "active" : ""} onClick={() => setTab("record")}><ClipboardList /> Prontuário SOAP</button>
     </nav>
+    {tab==="exams"&&<DiagnosticRound initial={examId} record={onLearningEvent}/>}
 
     {tab === "trail" && <div className="sem-trail-layout">
       <aside className="sem-roadmap">
@@ -185,7 +192,7 @@ export function SemiologyAcademy({ level, initialModuleId, onNavigate, onLearnin
     </div>}
 
     {tab === "lab" && <div className="sem-lab">
-      <SignalLab record={onLearningEvent}/>
+      <SignalLab initialMode={Number(signal?.[1]??0)} initialRound={Number(signal?.[2]??0)} record={onLearningEvent}/>
       <section className="sem-lab-intro"><span className="sem-eyebrow"><Stethoscope /> Laboratório guiado</span><h2>Treine a sequência antes de examinar alguém</h2><p>Exercícios educacionais de preparação. A técnica prática deve ser ensinada e supervisionada presencialmente.</p></section>
       <div className="sem-lab-grid">
         <section className="sem-technique-lab">

@@ -53,17 +53,19 @@ function InstrumentGlyph({ instrument, concealed = false }: { instrument: Medica
   </div>;
 }
 
-export function InstrumentsStudio({ level, onLearningEvent, onOpenSurgery }: {
+export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurgery }: {
+  quizId?:string;
   level: MedicineLevel;
   onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
   onOpenSurgery?: (instrumentId: string) => void;
 }) {
-  const [mode, setMode] = useState<"catalog" | "quiz">("catalog");
+  const initialQuiz=medicalInstruments.findIndex(item=>item.id===quizId);
+  const [mode, setMode] = useState<"catalog" | "quiz">(initialQuiz>=0?"quiz":"catalog");
   const [category, setCategory] = useState<MedicalInstrumentCategory | "Todos">("Todos");
   const [query, setQuery] = useState("");
   const [magnify,setMagnify]=useState(false);
   const [selectedId, setSelectedId] = useState(medicalInstruments[0].id);
-  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizIndex, setQuizIndex] = useState(Math.max(0,initialQuiz));
   const [quizAnswer, setQuizAnswer] = useState<string | null>(null);
   const [quizScore, setQuizScore] = useState(0);
   const [quizStreak, setQuizStreak] = useState(0);

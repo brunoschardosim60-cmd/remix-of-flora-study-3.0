@@ -41,7 +41,9 @@ const reference: Record<PathologyOrganId, Specimen> = {
   kidney: "left",
   liver: "liver",
 };
+const relatedExam:Partial<Record<PathologyOrganId,string>>={heart:"bnp",lungs:"fluxo",liver:"bile",kidney:"rim"}
 interface MedicalPathologyLabProps {
+  openExam?:(id:string)=>void;
   initialPathologyId?: string;
   onOpenNotebook: (context: { label: string; summary: string; image: string; imageAlt: string }) => void;
   onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
@@ -50,6 +52,7 @@ interface MedicalPathologyLabProps {
 type DetailTab = "changes" | "progression" | "practice";
 
 export function MedicalPathologyLab({
+  openExam,
   initialPathologyId,
   onOpenNotebook,
   onLearningEvent,
@@ -162,6 +165,7 @@ export function MedicalPathologyLab({
 
       <section className="guided-lab">
         <div className="study-actions">
+          {openExam&&relatedExam[pathology.id]&&<button onClick={()=>openExam(relatedExam[pathology.id]!)}>Interpretar laudo do sistema</button>}
           <button onClick={() => showModel(reference[pathology.id])}>Explorar anatomia em 3D</button>
           {pathology.id === "kidney" && <button onClick={() => showModel("right")}>Rim direito em 3D</button>}
           <button aria-expanded={compare} onClick={() => setCompare(!compare)}>

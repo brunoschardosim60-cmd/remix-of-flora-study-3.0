@@ -1,3 +1,4 @@
+import {casesByExam,examSources} from "@/lib/diagnosticCases"
 import { medicineStorage } from "@/lib/medicineStorage";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -24,6 +25,7 @@ const portals = [
 ];
 
 type Entry = {
+  caseId?:string;
   kind: string;
   title: string;
   author: string;
@@ -36,6 +38,11 @@ type Entry = {
   fields?: Record<string, string>;
 };
 const records: Entry[] = [
+  ...casesByExam.map(c=>({
+    caseId:c.id,kind:"Exames",title:c.test,author:examSources["laudo-"+c.id].organization,link:c.source,note:c.system,text:c.concept,
+    details:["Laudo simulado · "+c.result,"Interpretação · "+c.decisions[1][2+c.decisions[1][1]][1],"Limites · "+c.limit],
+    fields:{"O que mede":c.concept,"Exemplo simulado":c.result,Limites:c.limit}
+  })),
   ...portals.map(([kind, title, author, link]) => ({
     kind,
     title,
@@ -148,10 +155,12 @@ const index = records.map((r) =>
   ),
 );
 export function MedicalLibrary({
+  openExam,
   userId,
   tutor,
   atlas,
 }: {
+  openExam?:(id:string)=>void;
   userId: string;
   tutor: (s: string) => void;
   atlas: (a: AnatomyStructure) => void;
@@ -348,6 +357,7 @@ export function MedicalLibrary({
                 <ExternalLink />
               </a>
               <div className="ms-row mt-3">
+                {openExam&&r.caseId&&<button onClick={()=>openExam(r.caseId!)}>Praticar com caso clínico →</button>}
                 {r.fields &&
                   (!pair.length || pair[0].kind === r.kind) &&
                   (pair.length < 2 || pair.includes(r)) && (
