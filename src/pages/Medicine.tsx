@@ -8,29 +8,22 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import "./roomTabs.css";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Activity, ArrowLeft, ArrowRight, Baby, BookOpen, Brain, Check, ChevronRight, ClipboardCheck,
-  AlertTriangle, CircleDot, ExternalLink, Eye, EyeOff, FileHeart, HeartPulse, Layers, ListChecks, MapPin, Menu, NotebookPen,
-  Focus, Maximize2, Microscope, Minimize2, PanelLeftClose, Pause, Play, Rotate3D, RotateCcw, Scissors, Search, ShieldCheck, Sparkles, Stethoscope, Target, Timer, Wrench, X, ZoomIn, ZoomOut,
+  Activity, ArrowLeft, ArrowRight, BookOpen, Brain, Check, ChevronRight, ClipboardCheck,
+  AlertTriangle, CircleDot, ExternalLink, Eye, EyeOff, HeartPulse, Layers, ListChecks, MapPin, Menu, NotebookPen,
+  Focus, Microscope, PanelLeftClose, Play, Rotate3D, RotateCcw, Search, ShieldCheck, Sparkles, Target, Timer, Wrench, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BodyAtlas } from "@/components/medicine/BodyAtlas";
-import { ZoomLadder } from "@/components/medicine/ZoomLadder";
-import { isOrganKey } from "@/components/medicine/zoomPath";
+import { programs as motionPrograms } from "@/components/medicine/bodySystems";
 import { anatomy3DStructures } from "@/lib/anatomy3DModel";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  anatomyPositionFor, anatomyStructures, atlasImageForStructure, bodyLayers, embryologyTimeline, medicalClinicalCase, medicalClinicalCases, medicalQuestions,
+  anatomyPositionFor, anatomyStructures, atlasImageForStructure, bodyLayers, medicalClinicalCase, medicalClinicalCases, medicalQuestions,
   medicineLevelProfiles, medicalSources, medicalSystems, type AnatomyStructure, type BodyLayer, type MedicineLevel,
   preferredAnatomyView, sourceReviewLabel,
 } from "@/lib/medicineData";
 import { isMedicalImageReady, preloadMedicalImages } from "@/lib/medicineMedia";
-import {
-  createIntegratedMedicineContext,
-  integratedStepForContext,
-  type IntegratedMedicineContext,
-  type IntegratedMedicineStep,
-} from "@/lib/medicineIntegratedJourney";
 import {
   emptyMedicineLearningState,
   medicineCompetencyProgress,
@@ -237,15 +230,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const reviewId = typeof location.state?.reviewId==="string" ? String(location.state.reviewId) : "";
-  const [reviewKind,reviewTarget,reviewStage]=reviewId.split(":");
-  const reviewJourney=reviewKind==="histologia"&&(reviewTarget==="eye"||reviewTarget==="oral"||reviewTarget==="cell")?reviewTarget:undefined;
+  const [reviewKind,reviewTarget]=reviewId.split(":");
   const { user } = useAuth();
   const [section, setSection] = useState<MedicineSection>(() => { const first = sectionForPath(location.pathname); return RETIRED[first] ? "home" : first; });
-  // Régua de zoom: o Explorar 3D abre o microscópio com a lâmina do órgão em estudo.
-  const zoomParams = new URLSearchParams(location.search);
-  const zoomTissue = zoomParams.get("amostra");
-  const zoomOrganParam = zoomParams.get("orgao");
-  const zoomOrganKey = isOrganKey(zoomOrganParam) ? zoomOrganParam : undefined;
   const [mobileNav, setMobileNav] = useState(false);
   const {resolvedTheme,setTheme}=useTheme();
   const night=resolvedTheme==="dark"||resolvedTheme==="black";
@@ -263,12 +250,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const [practiceInput, setPracticeInput] = useState("");
   const [practiceResult, setPracticeResult] = useState<"correct" | "wrong" | null>(null);
   const [practiceStructure, setPracticeStructure] = useState(() => anatomyStructures.find((item) => item.id === "heart")!);
-  const [activeCaseId, setActiveCaseId] = useState(() => loadMedicineState("case_id", medicalClinicalCase.id));
+  const [activeCaseId] = useState(() => loadMedicineState("case_id", medicalClinicalCase.id));
   const [caseStep, setCaseStep] = useState(() => loadMedicineState<Record<string, number>>("case_steps", {})[activeCaseId] ?? 0);
   const [caseProgress, setCaseProgress] = useState<Record<string, number>>(() => loadMedicineState("case_steps", {}));
-  const [caseReflection, setCaseReflection] = useState("");
-  const [caseAnswer, setCaseAnswer] = useState<number | null>(null);
-  const [sensitiveContentEnabled, setSensitiveContentEnabled] = useState(false);
   const [plan] = useState(() => loadMedicineState("plan", { studyHours: 8, studyGoal: "Dominar anatomia e fisiologia" }));
   const [studyHours, setStudyHours] = useState(plan.studyHours);
   const [studyGoal, setStudyGoal] = useState(plan.studyGoal);
@@ -285,25 +269,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const [floraMounted, setFloraMounted] = useState(false);
   const [floraOpen, setFloraOpen] = useState(false);
   const [floraPrompt, setFloraPrompt] = useState("");
-  const [integratedContext, setIntegratedContext] = useState<IntegratedMedicineContext | null>(null);
-  const [integratedVisitedIds, setIntegratedVisitedIds] = useState<string[]>(() =>
-    loadMedicineState("integrated_journey_steps", loadMedicineState("integrated_heart_steps", [])),
-  );
-  const activeIntegratedStep = integratedStepForContext(integratedContext);
-  const questionSystemFocus = activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "questions"
-    ? activeIntegratedStep.target.system
-    : null;
 
   const levelProfile = medicineLevelProfiles[level];
-  const filteredQuestions = useMemo(() => {
-    const currentLevel = medicalQuestions.filter((item) => item.level === level);
-    if (!questionSystemFocus) return currentLevel;
-    const focused = medicalQuestions.filter((item) => item.system === questionSystemFocus);
-    const exactLevel = focused.filter((item) => item.level === level);
-    if (exactLevel.length) return exactLevel;
-    const targetRank = levelOrder.indexOf(level);
-    return [...focused].sort((a, b) => Math.abs(levelOrder.indexOf(a.level) - targetRank) - Math.abs(levelOrder.indexOf(b.level) - targetRank));
-  }, [level, questionSystemFocus]);
+  const filteredQuestions = useMemo(() => medicalQuestions.filter((item) => item.level === level), [level]);
   const practicePool = useMemo(() => practiceStructuresForLevel(level), [level]);
   const last = NAV.find(item => item.id === resumeSection && item.id !== "home");
   const competencyProgress = useMemo(() => medicineCompetencyProgress(learningState), [learningState]);
@@ -456,13 +424,10 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     });
   };
 
-  const go = (next: MedicineSection, options: { preserveIntegratedContext?: boolean; reviewId?:string } = {}) => {
+  const go = (next: MedicineSection, options: { reviewId?:string } = {}) => {
     if(next==="desk"||next==="notebook"){navigate(SECTION_PATHS[next]);return;}
     if(RETIRED[next]){setMobileNav(false);navigate(RETIRED[next]!);return;}
     void warmMedicineSection(next);
-    if (!options.preserveIntegratedContext) {
-      setIntegratedContext(null);
-    }
     if (next === "practice" && section !== "practice") {
       const randomStructure = randomPracticeStructure(practicePool, practiceStructure.id);
       if (randomStructure) setPracticeStructure(randomStructure);
@@ -507,44 +472,6 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     setWrongIds(nextWrong); saveMedicineState("wrong", nextWrong);
     recordLearning({ id: `question:${currentQuestion.id}`, label: currentQuestion.prompt, category: "questoes", competency: currentQuestion.type==="Caso clínico"?"raciocinio-clinico":"fisiologia", sourceSection: "questions", correct });
   };
-  const selectClinicalCase = (id: string) => {
-    const nextCase = medicalClinicalCases.find((item) => item.id === id);
-    if (!nextCase || nextCase.id === activeClinicalCase.id) return;
-    setActiveCaseId(nextCase.id);
-    saveMedicineState("case_id", nextCase.id);
-    setCaseStep(Math.min(caseProgress[nextCase.id] ?? 0, nextCase.steps.length));
-    setCaseAnswer(null);
-    setCaseReflection("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const openIntegratedStep = (step: IntegratedMedicineStep, structure: { id: string; name: string }) => {
-    const nextContext = createIntegratedMedicineContext(structure, step.id);
-    if (!nextContext) return;
-    setIntegratedContext(nextContext);
-    setIntegratedVisitedIds((current) => {
-      const next = Array.from(new Set([...current, step.id]));
-      saveMedicineState("integrated_journey_steps", next);
-      return next;
-    });
-    if (step.kind === "action") {
-      toast.success("Interior do coração ativado", { description: "Continue pela trilha para relacionar a anatomia aos demais módulos." });
-      return;
-    }
-    if (step.destination === "questions") {
-      setQuestionIndex(0);
-      setAnswer(null);
-    }
-    if (step.destination === "clinic") selectClinicalCase(step.target.caseId);
-    go(step.destination, { preserveIntegratedContext: true });
-  };
-
-  const returnIntegratedJourneyTo3D = () => {
-    if (!integratedContext) return;
-    setInitial3DStructureId(integratedContext.structure.source3DId);
-    go("atlas3d", { preserveIntegratedContext: true });
-  };
-
   return (
     <div className={`med-app ${focusMode ? "med-focus" : ""}`}>
       <header className="med-header">
@@ -589,7 +516,6 @@ function MedicineWorkspace({ userId }: { userId: string }) {
         </nav>
         {BODY_MODES.some(mode=>mode.id===section) && <nav className="med-body-modes" aria-label="Modos da tela Corpo">
           {BODY_MODES.map(mode=><button key={mode.id} aria-pressed={section===mode.id} onClick={()=>go(mode.id)}>{mode.label}</button>)}
-          <button className="med-body-explore" onClick={()=>go("atlas3d")}><Rotate3D/> Explorar em 3D</button>
         </nav>}
           {!sectionMediaReady && <div className="med-media-loading" role="status" aria-live="polite"><span><Sparkles /></span><div><strong>Preparando imagens em alta definição</strong><small>Os arquivos originais estão sendo carregados sem compressão nem redução de qualidade.</small></div></div>}
           <Suspense fallback={<div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
@@ -599,7 +525,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={(structureId) => { setInitial3DStructureId(structureId); go("atlas3d"); }} />{selectedStructure && <div className="med-atlas-actions"><button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button><button onClick={() => go("questions")}><ListChecks /> Questões relacionadas</button><button onClick={() => go("pathology")}><Microscope /> Comparar alterações</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}; relações: ${selectedStructure.relations}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
           {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio focus={anatomy3DStructures.find((item) => item.id === initial3DStructureId)?.name} /></Suspense>}
           {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} />}
-          {section === "systems" && <SystemsSection level={level} initialSystemId={activeIntegratedStep?.kind === "destination" && activeIntegratedStep.destination === "systems" ? activeIntegratedStep.target.systemId : undefined} onOpenAtlas={(layer, structure) => { setActiveLayer(layer); if (structure) setSelectedStructure(structure); go("atlas"); }} onOpen3D={(structure) => { setInitial3DStructureId(structure.id); go("atlas3d"); }} onOpenQuestions={() => go("questions")} onOpenNotebook={(context) => sendToNotebook({ section: "systems", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "questoes", competency: "fisiologia", sourceSection: "systems" })} />}
+          {section === "systems" && <SystemsSection level={level} onOpenAtlas={(layer, structure) => { setActiveLayer(layer); if (structure) setSelectedStructure(structure); go("atlas"); }} onOpen3D={(structure) => { setInitial3DStructureId(structure.id); go("atlas3d"); }} onOpenQuestions={() => go("questions")} onOpenNotebook={(context) => sendToNotebook({ section: "systems", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "questoes", competency: "fisiologia", sourceSection: "systems" })} />}
           {section === "practice" && <PracticeSection level={level} structure={practiceStructure} input={practiceInput} result={practiceResult} onInput={setPracticeInput} onSubmit={() => {
             const normalized = normalizeAnswer(practiceInput);
             const acceptedNames = [...practiceStructure.synonyms, practiceStructure.name, practiceStructure.latin ?? ""].map(normalizeAnswer);
@@ -611,13 +537,9 @@ function MedicineWorkspace({ userId }: { userId: string }) {
             setWrongIds(next); saveMedicineState("wrong", next);
             recordLearning({ id: reviewId, label: practiceStructure.name, category: "anatomia", competency: "anatomia", sourceSection: "practice", correct });
           }} onNext={() => { const randomStructure = randomPracticeStructure(practicePool, practiceStructure.id); if (randomStructure) setPracticeStructure(randomStructure); setPracticeInput(""); setPracticeResult(null); }} />}
-          {section === "questions" && <QuestionsSection level={level} focusSystem={questionSystemFocus} question={currentQuestion} index={questionIndex % sessionQuestions.length} total={sessionQuestions.length} answer={answer} wrongCount={reviewQuestions.length} reviewOnly={activeReview} onToggleReview={() => { if (!reviewQuestions.length) { toast.info("Quando você errar uma questão deste nível, ela aparecerá aqui para revisão."); return; } setPinned(null); setReviewOnly((value) => !value); setQuestionIndex(0); setAnswer(null); }} onAnswer={submitAnswer} onNext={() => { setPinned(null); setQuestionIndex((value) => activeReview && !reviewQuestions.includes(currentQuestion) ? value % reviewQuestions.length : value + 1); setAnswer(null); }} />}
+          {section === "questions" && <QuestionsSection level={level} question={currentQuestion} index={questionIndex % sessionQuestions.length} total={sessionQuestions.length} answer={answer} wrongCount={reviewQuestions.length} reviewOnly={activeReview} onToggleReview={() => { if (!reviewQuestions.length) { toast.info("Quando você errar uma questão deste nível, ela aparecerá aqui para revisão."); return; } setPinned(null); setReviewOnly((value) => !value); setQuestionIndex(0); setAnswer(null); }} onAnswer={submitAnswer} onNext={() => { setPinned(null); setQuestionIndex((value) => activeReview && !reviewQuestions.includes(currentQuestion) ? value % reviewQuestions.length : value + 1); setAnswer(null); }} />}
           {section === "review" && <ReviewCenterSection items={pendingReviews} competencies={competencyProgress} onOpen={(next, id) => {
             go(next,{reviewId:id});
-            if(next==="clinic"&&id){
-              const c=medicalClinicalCases.find(c=>id.startsWith("clinical:"+c.id+":"));
-              if(c)selectClinicalCase(c.id);
-            }
             if (next === "questions" && id) {
               const item = medicalQuestions.find(q => "question:" + q.id === id);
               if (item) { setPinned(item); setAnswer(null); }
@@ -629,7 +551,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           }} />}
           {section === "plan" && <StudyPlanSection level={level} hours={studyHours} goal={studyGoal} onHours={setStudyHours} onGoal={setStudyGoal} onStart={() => { if (saveMedicineState("plan", { level, studyHours, studyGoal, createdAt: Date.now() })) toast.success("Plano médico salvo neste dispositivo."); else toast.error("Espaço indisponível no dispositivo."); }} />}
           {section === "sources" && <SourcesSection />}
-          {section === "library" && <MedicalLibrary openExam={id=>navigate(SECTION_PATHS.semiology+"?laudo="+id)} key={userId} userId={userId} tutor={openFlora} atlas={a=>{setActiveLayer(a.layer);setSelectedStructure(a);go("atlas");}}/>}
+          {section === "library" && <MedicalLibrary openExam={id=>{const first=medicalQuestions.find(q=>q.id==="laudo-"+id+"-0");if(!first)return;go("questions");setPinned(first);setAnswer(null);}} key={userId} userId={userId} tutor={openFlora} atlas={a=>{setActiveLayer(a.layer);setSelectedStructure(a);go("atlas");}}/>}
           {section === "cards" && <MedicalCards userId={userId}/>}
           {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} mode={(station)=>go(station?"osce":"exam")} review={()=>go("review")}
             record={(id,label,correct)=>{
@@ -673,6 +595,14 @@ const systemLevelGuides: Record<MedicineLevel, { title: string; goal: string; qu
   Residência: { title: "Síntese avançada", goal: "Integre mecanismos, relações anatômicas e decisões de investigação em cenários educacionais.", question: "Quais mecanismos concorrentes e relações anatômicas precisam ser comparados?" },
 };
 
+/** Sistema do menu → mecanismos do corpo em movimento (mesmas etapas e fontes do atlas 3D). */
+const systemMotion: Record<string, string[]> = {
+  cardiovascular: ["heart"], respiratory: ["lung"], nervous: ["nerve"], digestive: ["gut"],
+  musculoskeletal: ["muscle", "bone"], endocrine: ["endo"], urinary: ["kidney"], immune: ["lymph"],
+  integumentary: ["skin"], "special-senses": ["vision"], reproductive: ["repro"],
+};
+const motionHref = (key: string) => `/medicina/anatomia/3d?sistema=${key}&perfil=homem`;
+
 const systemTabs: Array<{ id: SystemTab; label: string; Icon: typeof Activity }> = [
   { id: "overview", label: "Visão integrada", Icon: Layers },
   { id: "structures", label: "Explorar anatomia", Icon: MapPin },
@@ -680,20 +610,15 @@ const systemTabs: Array<{ id: SystemTab; label: string; Icon: typeof Activity }>
   { id: "practice", label: "Treino rápido", Icon: ListChecks },
 ];
 
-function SystemsSection({ level, initialSystemId, onOpenAtlas, onOpen3D, onOpenQuestions, onOpenNotebook, onLearningEvent }: {
+function SystemsSection({ level, onOpenAtlas, onOpen3D, onOpenQuestions, onOpenNotebook, onLearningEvent }: {
   level: MedicineLevel;
-  initialSystemId?: string;
   onOpenAtlas: (layer: BodyLayer, structure?: AnatomyStructure) => void;
   onOpen3D: (structure: AnatomyStructure) => void;
   onOpenQuestions: () => void;
   onOpenNotebook: (context: Omit<MedicalNotebookContext, "section">) => void;
   onLearningEvent: (event: { id: string; label: string; correct: boolean }) => void;
 }) {
-  const [selectedId, setSelectedId] = useState(() =>
-    initialSystemId && medicalSystems.some((system) => system.id === initialSystemId)
-      ? initialSystemId
-      : medicalSystems[0].id,
-  );
+  const [selectedId, setSelectedId] = useState(medicalSystems[0].id);
   const [tab, setTab] = useState<SystemTab>("overview");
   const [structureQuery, setStructureQuery] = useState("");
   const [activeStructureId, setActiveStructureId] = useState("");
@@ -722,10 +647,8 @@ function SystemsSection({ level, initialSystemId, onOpenAtlas, onOpen3D, onOpenQ
   const structurePosition = activeStructure ? anatomyPositionFor(activeStructure, structureView) : null;
   const currentQuestion = systemQuestions.length ? systemQuestions[questionIndex % systemQuestions.length] : null;
   const source = medicalSources[selected.sourceId];
-
-  useEffect(() => {
-    if (initialSystemId && medicalSystems.some((system) => system.id === initialSystemId)) setSelectedId(initialSystemId);
-  }, [initialSystemId]);
+  const mechanisms = (systemMotion[selected.id] ?? []).map((key) => motionPrograms.find((program) => program.key === key)).filter((program): program is (typeof motionPrograms)[number] => Boolean(program));
+  const navigate = useNavigate();
 
   useEffect(() => {
     setTab("overview");
@@ -767,7 +690,7 @@ function SystemsSection({ level, initialSystemId, onOpenAtlas, onOpen3D, onOpenQ
               <div><strong>{selected.topics.length}</strong><span>eixos de fisiologia</span></div>
               <div><strong>{systemQuestions.length}</strong><span>questões relacionadas</span></div>
             </div>
-            <div className="med-system-hero-actions"><button onClick={() => setTab("structures")}><ZoomIn /> Explorar de perto</button><button onClick={() => setTab("practice")}>Testar agora <ArrowRight /></button><button onClick={() => onOpenNotebook({ label: `Sistema ${selected.name}`, summary: selected.description, image: selected.image, imageAlt: `Ilustração educacional do sistema ${selected.name}`, sourceId: selected.sourceId })}><NotebookPen /> Enviar ao Caderno</button></div>
+            <div className="med-system-hero-actions">{mechanisms[0] && <button onClick={() => navigate(motionHref(mechanisms[0].key))}><Play /> Ver em movimento 3D</button>}<button onClick={() => setTab("practice")}>Testar agora <ArrowRight /></button><button onClick={() => onOpenNotebook({ label: `Sistema ${selected.name}`, summary: selected.description, image: selected.image, imageAlt: `Ilustração educacional do sistema ${selected.name}`, sourceId: selected.sourceId })}><NotebookPen /> Enviar ao Caderno</button></div>
           </div>
           <div className="med-system-visual med-system-hero-visual"><img key={selected.image} src={selected.image} alt={`Ilustração educacional do sistema ${selected.name}`} decoding="async" /><span>Modelo educacional · não diagnóstico</span></div>
         </section>
@@ -792,8 +715,6 @@ function SystemsSection({ level, initialSystemId, onOpenAtlas, onOpen3D, onOpenQ
               <small>O seletor de nível no topo altera este objetivo e prioriza questões compatíveis.</small>
             </aside>
             <section className="med-system-core-grid">
-              <div><span><MapPin /></span><small>ESTRUTURAS-CHAVE</small><strong>{selected.structures.join(", ")}</strong></div>
-              <div><span><Activity /></span><small>PROCESSOS-CHAVE</small><strong>{selected.topics.join(", ")}</strong></div>
               <div><span><ShieldCheck /></span><small>FONTE PRINCIPAL</small><strong>{source.organization}</strong><a href={source.url} target="_blank" rel="noreferrer">Conferir conteúdo <ExternalLink /></a></div>
             </section>
             {selected.referenceImages?.length ? <section className="med-system-reference-gallery">
@@ -823,8 +744,11 @@ function SystemsSection({ level, initialSystemId, onOpenAtlas, onOpen3D, onOpenQ
           </div>}
 
           {tab === "physiology" && <section className="med-system-physiology">
-            <div className="med-system-section-title"><span className="med-eyebrow">TRILHA DE FISIOLOGIA</span><h3>Construa o mecanismo por etapas</h3><p>Os tópicos são organizados como uma sequência de estudo; use a pergunta-guia do seu nível em cada etapa.</p></div>
-            <div className="med-system-flow">{selected.topics.map((topic, index) => <article key={topic}><span>{String(index + 1).padStart(2, "0")}</span><div><small>ETAPA {index + 1}</small><h4>{topic}</h4><p>{guide.question}</p><div><CircleDot />Conecte com {selected.structures[index % selected.structures.length]}</div></div></article>)}</div>
+            {mechanisms.map((program) => <div key={program.key} className="med-system-mechanism">
+              <div className="med-system-section-title"><span className="med-eyebrow">MECANISMO EM ETAPAS</span><h3>{program.phys}</h3><p>As mesmas etapas do corpo em movimento: leia aqui e veja acontecer no modelo 3D.</p></div>
+              <div className="med-system-flow">{program.cycle.map((step, index) => <article key={step.name}><span>{String(index + 1).padStart(2, "0")}</span><div><small>ETAPA {index + 1}</small><h4>{step.name}</h4><p>{step.info}</p></div></article>)}</div>
+              <div className="med-system-mechanism-links"><button onClick={() => navigate(motionHref(program.key))}><Play /> Ver em movimento 3D</button><a href={`https://openstax.org/books/anatomy-and-physiology-2e/pages/${program.chapter}`} target="_blank" rel="noreferrer">OpenStax · Anatomia e Fisiologia 2e <ExternalLink /></a></div>
+            </div>)}
             <div className="med-system-physiology-footer"><div><Brain /><span><strong>Fechamento ativo</strong>Explique os três tópicos sem consultar e marque onde o encadeamento ficou incompleto.</span></div><button onClick={() => setTab("practice")}>Ir para o treino <ArrowRight /></button></div>
           </section>}
 
@@ -842,28 +766,6 @@ function SystemsSection({ level, initialSystemId, onOpenAtlas, onOpen3D, onOpenQ
       </article>
     </div>
   </div>;
-}
-
-type DevelopmentCinematicShot = { x: number; y: number; zoom: number };
-
-const developmentCinematicShots: Record<string, DevelopmentCinematicShot[]> = {
-  fertilization: [
-    { x: .11, y: .54, zoom: 1.7 },
-    { x: .47, y: .53, zoom: 1.55 },
-    { x: .86, y: .53, zoom: 1.52 },
-  ],
-  implantation: [{ x: .36, y: .48, zoom: 1.38 }, { x: .52, y: .5, zoom: 1.48 }, { x: .68, y: .5, zoom: 1.42 }],
-  embryonic: [{ x: .35, y: .48, zoom: 1.35 }, { x: .5, y: .48, zoom: 1.5 }, { x: .66, y: .48, zoom: 1.38 }],
-  fetal: [{ x: .44, y: .45, zoom: 1.18 }, { x: .54, y: .5, zoom: 1.34 }, { x: .48, y: .6, zoom: 1.22 }],
-};
-
-function developmentCinematicShot(stageId: string, milestone: number): DevelopmentCinematicShot {
-  const shots = developmentCinematicShots[stageId] ?? [
-    { x: .48, y: .42, zoom: 1.08 },
-    { x: .54, y: .52, zoom: 1.18 },
-    { x: .48, y: .6, zoom: 1.1 },
-  ];
-  return shots[milestone % shots.length];
 }
 
 function PracticeSection({ level, structure, input, result, onInput, onSubmit, onNext }: { level: MedicineLevel; structure: AnatomyStructure; input: string; result: "correct" | "wrong" | null; onInput: (value: string) => void; onSubmit: () => void; onNext: () => void }) {
@@ -964,9 +866,8 @@ function PracticeSection({ level, structure, input, result, onInput, onSubmit, o
   </div>;
 }
 
-function QuestionsSection({ level, focusSystem, question, index, total, answer, wrongCount, reviewOnly, onToggleReview, onAnswer, onNext }: { level: MedicineLevel; focusSystem?: string | null; question: typeof medicalQuestions[number]; index: number; total: number; answer: number | null; wrongCount: number; reviewOnly: boolean; onToggleReview: () => void; onAnswer: (value: number) => void; onNext: () => void }) {
+function QuestionsSection({ level, question, index, total, answer, wrongCount, reviewOnly, onToggleReview, onAnswer, onNext }: { level: MedicineLevel; question: typeof medicalQuestions[number]; index: number; total: number; answer: number | null; wrongCount: number; reviewOnly: boolean; onToggleReview: () => void; onAnswer: (value: number) => void; onNext: () => void }) {
   return <div className="med-page"><PageHeading eyebrow={`Banco médico · ${level}`} title="Questões com explicação e fonte" description={medicineLevelProfiles[level].questionDescription} />
-    {focusSystem && <div className="med-integrated-context"><HeartPulse /><span><small>TRILHA DO CORAÇÃO</small><strong>Questões focadas em {focusSystem}</strong><p>O resultado continua alimentando sua Central de revisão.</p></span></div>}
     <div className="med-question-layout"><aside><div><strong>{wrongCount}</strong><span>para revisar</span></div><div><strong>{index + 1}/{total}</strong><span>sessão atual</span></div><button className={reviewOnly ? "active" : ""} onClick={onToggleReview}>{reviewOnly ? "Ver sessão normal" : "Revisar meus erros"}</button></aside><article className="med-question-card"><div className="med-question-meta"><span>{question.level}</span><span>{question.system}</span><span>{question.type}</span><span>Acervo Flora · autoria não verificada</span></div><h2>{question.prompt}</h2><div className="med-options">{question.options.map((option, optionIndex) => { const state = answer === null ? "" : optionIndex === question.answer ? "correct" : optionIndex === answer ? "wrong" : "muted"; return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>; })}</div>{answer !== null && <div className="med-explanation"><Sparkles/><div><strong>Explicação</strong><p>{question.explanation}</p><a href={medicalSources[question.sourceId].url} target="_blank" rel="noreferrer">Fonte usada <ExternalLink /></a></div></div>}<footer><span>Questão {index + 1}</span><button disabled={answer === null} onClick={onNext}>Próxima <ArrowRight /></button></footer></article></div>
   </div>;
 }

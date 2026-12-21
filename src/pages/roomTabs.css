@@ -40,110 +40,7 @@
   }
 }
 
-.med-app .guided-lab {
-  padding: 14px 18px;
-  border: 1px solid #82958e44;
-  border-radius: 17px;
-  margin: 14px 0;
-  font: 14px/1.55 system-ui;
-  min-width: 0;
-}
-.guided-lab .study-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0;
-}
-.guided-lab button,
-.guided-lab summary {
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-}
-.guided-lab button {
-  padding: 8px 13px;
-  border: 1px solid #82958e65;
-  border-radius: 10px;
-}
-.guided-lab button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.guided-lab button[aria-pressed="true"],
-.guided-lab > .study-actions > button:first-child,
-.guided-lab button:hover:not(:disabled) {
-  background: #24534b;
-  color: #fff;
-}
-.guided-lab summary {
-  padding: 7px 0;
-}
-.guided-lab p,
-.guided-lab textarea {
-  margin: 10px 0;
-}
-.guided-lab textarea {
-  display: block;
-  border-radius: 10px;
-  padding: 12px;
-  width: 100%;
-  background: transparent;
-  border: 1px solid #82958e65;
-}
-.guided-lab a {
-  text-decoration: underline;
-}
-.dev-cell {
-  border-radius: 16px;
-  overflow: hidden;
-  margin: 12px 0;
-  background: #10272b;
-  color: #e7f7f1;
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-}
-.dev-cell > div {
-  position: relative;
-  min-height: 340px;
-  background: radial-gradient(circle at center, #35585e, #0c2025);
-}
-.dev-cell canvas {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  touch-action: none;
-}
-.dev-cell > div strong {
-  position: absolute;
-  bottom: 12px;
-  left: 20px;
-  pointer-events: none;
-}
-.dev-cell article {
-  padding: 24px;
-}
-.dev-cell input {
-  width: 100%;
-  accent-color: #9bdab6;
-}
-.dev-cell h2 {
-  font:
-    28px Georgia,
-    serif;
-}
-@media (max-width: 800px) {
-  .dev-cell {
-    grid-template-columns: 1fr;
-  }
-  .dev-cell > div {
-    min-height: 270px;
-  }
-}
-
-.med-app .med-body-modes,
-.med-app .med-zoom-bar {
+.med-app .med-body-modes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -162,26 +59,6 @@
   border-color: #24534b;
   background: #24534b14;
   opacity: 1;
-}
-.med-app .med-body-modes .med-body-explore {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  background: #24534b;
-  border-color: #24534b;
-  color: #fcfcf9;
-  opacity: 1;
-}
-.med-app .med-body-modes .med-body-explore svg {
-  width: 15px;
-  height: 15px;
-}
-.dark .med-app .med-body-modes .med-body-explore,
-.black .med-app .med-body-modes .med-body-explore {
-  background: #b6e6d6;
-  border-color: #b6e6d6;
-  color: #183d36;
 }
 .med-app .room-tabs .room-count {
   display: inline-grid;

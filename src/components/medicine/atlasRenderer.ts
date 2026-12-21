@@ -2,7 +2,7 @@ import {fitProfile} from "./atlasFit";
 import {repairAnatomyName} from "./anatomyNameRepair";
 import {bloodStreams} from "./vascularFlow";
 import {labelPass,type Pin} from "./labLabels";
-import {activity,focusTissue,movingMaterial} from "./anatomyMotion";
+import {activity,atrialKick,focusTissue,heartClock,movingMaterial} from "./anatomyMotion";
 import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
@@ -34,7 +34,11 @@ function pigment(layer: LayerId, name: string) {
     case "surface": return "#c58968";
     case "muscular": return /aponeuros|ligament|tendon|fascia|retinaculum/i.test(name) ? "#e1c4aa" : "#ac3930";
     case "skeletal": return /cartilage|disc/i.test(name) ? "#b0adaa" : "#e4d4b5";
-    case "vascular": return /vein|venous|sinus|vena/i.test(name) ? "#315886" : /atrium|ventricle/i.test(name) ? "#963137" : "#c93136";
+    case "vascular":
+      // Circulação pulmonar pela oxigenação, como nos livros: artérias pulmonares azuis e veias pulmonares vermelhas.
+      if (/pulmonary vein/i.test(name)) return "#c93136";
+      if (/pulmonary (trunk|artery)/i.test(name)) return "#315886";
+      return /vein|venous|sinus|vena/i.test(name) ? "#315886" : /atrium|ventricle/i.test(name) ? "#963137" : "#c93136";
     case "nervous": return /gyrus|cortex|cereb|brain/i.test(name) ? "#d29b88" : "#f8bf54";
     case "organs":
       if (/lung/i.test(name)) return "#b57575";
@@ -395,6 +399,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const vent=1-ease(time*4)+ease((time-.5)*4);
     const air=.5-.5*Math.cos(2*Math.PI*time);
     clock.set(time,level, key==="heart"?level*vent:.8*(.5-.5*Math.cos(2*Math.PI*time*4)),key==="lung"?air*level:.74*air);
+    // Átrios contraem no fim do enchimento; nos outros sistemas o coração bate quatro vezes por volta.
+    heartClock.set(key==="heart"?level*atrialKick(time):.8*atrialKick((time*4+.3)%1),0,0,0);
     follicle.visible=key==="ovary"&&!growth&&live.view!=="Isolar";
     if(follicle.visible){
       const released=time>=.5&&time<.75;
@@ -403,7 +409,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const u=released?(time-.5)*4:0;
       follicle.position.set(.052-.012*u,.909+.006*Math.sin(Math.PI*u),.021-.008*u);
     }
-    if(live.flow)streams?.tick(time,level,live.view==="Corpo",live.view==="Ampliar"?focusIds:undefined);
+    if(live.flow)streams?.tick(time,level,live.view==="Corpo",live.view==="Ampliar"?focusIds:undefined,[clock.z,heartClock.x]);
     if(growth)embryo?.paint(key,true,time,level);
     draw()
   }

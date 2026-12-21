@@ -1,6 +1,57 @@
 import { Color, MeshStandardMaterial, Vector4 } from "three";
 import { biologicalMaterial } from "./labTissue";
 
+/**
+ * Batimento do coração no corpo em movimento. Todas as peças perto do coração (câmaras, valvas,
+ * coronárias, veias cardíacas e o começo dos grandes vasos) usam o MESMO deslocamento, que depende só
+ * da posição no espaço: dois pontos que se tocam se movem juntos, então as emendas não se abrem.
+ * Longe do coração o deslocamento vai a zero e os vasos ficam parados.
+ */
+export const heartShape = {
+  ventricles: [0.015, 1.312, 0.066],
+  atria: [0.005, 1.335, 0.012],
+  /** Até `reach[0]` do meio do coração o batimento é inteiro; depois de `reach[1]`, nenhum. */
+  reach: [0.07, 0.115],
+} as const;
+/** x: contração dos átrios (0 a 1). O relógio do corpo (`z`) leva a dos ventrículos. */
+export const heartClock = new Vector4();
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Contração atrial no fim do enchimento (etapa 1 da linha do tempo), antes de os ventrículos contraírem. */
+export function atrialKick(t: number) {
+  return smooth(0.13, 0.2, t) * (1 - smooth(0.24, 0.31, t));
+}
+/** Deslocamento (m) de um ponto pelo batimento; espelha `heartField` do shader. */
+export function heartShift(p: readonly [number, number, number], pump: number, atrial: number): [number, number, number] {
+  const [vx, vy, vz] = heartShape.ventricles, [ax, ay, az] = heartShape.atria;
+  const axis = [ax - vx, ay - vy, az - vz];
+  const q = [p[0] - vx, p[1] - vy, p[2] - vz];
+  const upper = smooth(0.45, 0.85, (q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2]) / (axis[0] ** 2 + axis[1] ** 2 + axis[2] ** 2));
+  const w = 1 - smooth(1.26, 1.36, p[1]);
+  const k = pump * (0.58 + 0.42 * w);
+  const vent = [-q[0] * 0.145 * k - q[2] * 0.085 * pump * w, -q[1] * 0.17 * k, -q[2] * 0.18 * k + q[0] * 0.085 * pump * w];
+  const atr = [-(p[0] - ax) * 0.09 * atrial, -(p[1] - ay) * 0.09 * atrial, -(p[2] - az) * 0.09 * atrial];
+  const mid = [(vx + ax) / 2, (vy + ay) / 2, (vz + az) / 2];
+  const reach = 1 - smooth(heartShape.reach[0], heartShape.reach[1], Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]));
+  return [0, 1, 2].map((i) => reach * (vent[i] + (atr[i] - vent[i]) * upper)) as [number, number, number];
+}
+const glsl = (v: readonly number[]) => "vec3(" + v.map((n) => n.toFixed(4)).join(",") + ")";
+const heartFieldGlsl = `
+vec3 heartCenter(){return (${glsl(heartShape.ventricles)}+${glsl(heartShape.atria)})*.5;}
+float heartReach(vec3 world){return 1.-smoothstep(${heartShape.reach[0].toFixed(3)},${heartShape.reach[1].toFixed(3)},length(world-heartCenter()));}
+vec3 heartField(vec3 world,float pump,float atrial){
+  vec3 vc=${glsl(heartShape.ventricles)},ac=${glsl(heartShape.atria)},axis=ac-vc,q=world-vc;
+  float upper=smoothstep(.45,.85,dot(q,axis)/dot(axis,axis));
+  float w=1.-smoothstep(1.26,1.36,world.y);
+  vec3 vent=vec3(-q.x*.145,-q.y*.17,-q.z*.18)*pump*(.58+.42*w);
+  vent.xz+=vec2(-q.z,q.x)*.085*pump*w;
+  vec3 atr=-(world-ac)*.09*atrial;
+  return heartReach(world)*mix(vent,atr,upper);
+}
+`;
+
 export function activity(raw: string, layer: string) {
   if (/umbilical_artery/.test(raw)) return 10;
   if (/placenta_vessels/.test(raw)) return 11;
@@ -19,19 +70,23 @@ export function activity(raw: string, layer: string) {
   if (layer === "muscular") return 7;
   if (/urinary.bladder/i.test(raw)) return 8;
   if (/lens\./i.test(raw)) return 9;
+  // Demais vasos (veias cardíacas, cavas, veias pulmonares…): seguem o batimento perto do coração e ficam parados longe dele.
+  if (layer === "vascular") return 17;
   return 0;
 }
 
 export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: Vector4, accent: boolean) {
   const compile = base.onBeforeCompile;
-  base.customProgramCacheKey = () => "flora-living-4";
+  base.customProgramCacheKey = () => "flora-living-5";
   base.onBeforeCompile = (shader, renderer) => {
     compile.call(base, shader, renderer);
     shader.uniforms.bodyClock = { value: clock };
+    shader.uniforms.heartClock = { value: heartClock };
     shader.uniforms.organKind = { value: kind };
     shader.uniforms.lessonFocus = { value: accent ? 1 : 0 };
     shader.vertexShader =
-      "uniform vec4 bodyClock; uniform float organKind; varying float pulsePosition;\n" +
+      "uniform vec4 bodyClock; uniform vec4 heartClock; uniform float organKind; varying float pulsePosition;\n" +
+      heartFieldGlsl +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
@@ -43,14 +98,10 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
  float pump=bodyClock.z;
  float air=bodyClock.w;
  pulsePosition=world.y;
- if(organKind==1.){
-    vec3 q=world-vec3(.015,1.312,.066);
-    float w=1.-smoothstep(1.26,1.36,world.y);
-    delta=vec3(-q.x*.145,-q.y*.17,-q.z*.18)*pump*(.58+.42*w);
-    delta.xz+=vec2(-q.z,q.x)*.085*pump*w;
- }else if(organKind==2.){
-    vec3 q=world-vec3(.005,1.335,.012);
-    delta=-q*.09*(1.-pump);
+ if(organKind==1.||organKind==2.||organKind==6.||organKind==17.){
+    // Coração e vasos em volta: um só campo de deslocamento, sem emendas abrindo.
+    delta=heartField(world,pump,heartClock.x);
+    if(organKind==6.)delta+=(mat3(modelMatrix)*normal)*pump*.00095*(1.-heartReach(world));
  }else if(organKind==3.){
     float dome=1.-smoothstep(1.18,1.43,world.y);
     delta=vec3(world.x*.054,-.019*dome,(world.z+.035)*.078)*air;
@@ -59,8 +110,6 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
  }else if(organKind==5.){
     float ring=1.-smoothstep(.0,.034,abs(world.y-(1.48-.68*t)));
     delta=-(mat3(modelMatrix)*normal)*ring*.0028*amplitude;
- }else if(organKind==6.){
-    delta=(mat3(modelMatrix)*normal)*pump*.00095;
  }else if(organKind==7.){
     delta=(mat3(modelMatrix)*normal)*sin(3.14159265*t)*.0025*amplitude;
  }else if(organKind==8.){
@@ -78,11 +127,11 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
         `
  #include <emissivemap_fragment>
  float wave=pow(.5+.5*cos(6.283185*(pulsePosition*5.+bodyClock.x*3.)),7.);
- if(organKind>=14.){
+ if(organKind>=14.&&organKind<17.){
    float stage=min(3.,floor(bodyClock.x*4.));
    float lit=stage<2.?14.:(stage==2.?15.:16.);
    if(organKind==lit)totalEmissiveRadiance+=vec3(.38,.2,.055)*bodyClock.y*(.4+.6*wave);
- }else if(organKind>=10.){
+ }else if(organKind>=10.&&organKind<14.){
    float phase=bodyClock.x*4.-(organKind-10.);
    float activeStage=step(0.,phase)*(1.-step(1.,phase));
    float pulse=.65+.35*sin(phase*12.566);

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Part } from "./atlasLayers";
+import { heartShift } from "./anatomyMotion";
 type Piece = Part & { mesh: T.Mesh };
 type Route = {
   mesh: T.Mesh;
@@ -104,7 +105,8 @@ export function bloodStreams() {
         });
     }
   }
-  function tick(t: number, level: number, wide: boolean, focus?: Set<string>) {
+  /** `beat`: [ventrículos, átrios] do batimento, para o sangue acompanhar a parede perto do coração. */
+  function tick(t: number, level: number, wide: boolean, focus?: Set<string>, beat?: readonly [number, number]) {
     const e = T.MathUtils.smoothstep(t, 0.5, 0.75),
       fill = T.MathUtils.smoothstep(t, 0, 0.25);
     let index = 0;
@@ -118,6 +120,12 @@ export function bloodStreams() {
         const u = ((i + progress * (phase === "eject" || phase === "fill" ? n : 2)) % n) / n;
         const j = Math.min(99, Math.floor(u * 100));
         particle.position.lerpVectors(path[j], path[j + 1], u * 100 - j);
+        if (beat) {
+          const [dx, dy, dz] = heartShift([particle.position.x, particle.position.y, particle.position.z], beat[0], beat[1]);
+          particle.position.x += dx;
+          particle.position.y += dy;
+          particle.position.z += dz;
+        }
         particle.rotation.set(0.35 * Math.sin(u * 14), 0.6 * Math.sin(u * 18), i);
         particle.scale.setScalar(
           (wide ? 0.0046 : 0.00215) * (0.58 + level * 0.42) * Math.min(1, u * 15, (1 - u) * 15),

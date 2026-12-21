@@ -197,6 +197,24 @@ describe("Por dentro · trajetos", () => {
     expect(wall("coracao-direito", "ventriculo-direito", 0.5, systole).mean).toBeLessThan(wall("coracao-direito", "ventriculo-direito", 0.5, diastole).mean);
   });
 
+  it("mantém a parede do coração inteira em todo o batimento, sem degraus fora das valvas", () => {
+    for (const id of ["coracao-direito", "coracao-esquerdo"] as const) {
+      const P = prepareRoute(lumenRoutes[id]);
+      for (const beat of [0, 0.06, 0.2, 0.3, 0.45, 0.6, 0.7]) {
+        const state = { breath: 0, voiding: 0, beat };
+        for (let i = 1; i < P.rings.length && P.rings[i].s <= P.stop; i++) {
+          if (P.route.regions[P.rings[i].region].features?.some((f) => f.kind === "valve")) continue;
+          for (let k = 0; k < 24; k++) {
+            const theta = (k / 24) * Math.PI * 2;
+            const a = wallRadius(P, i - 1, theta, state),
+              b = wallRadius(P, i, theta, state);
+            expect(Math.abs(a - b) / Math.min(a, b)).toBeLessThan(0.4);
+          }
+        }
+      }
+    }
+  });
+
   it("mede o ureter como em OpenStax 25.2 e move as ondas de peristaltismo", () => {
     const P = prepared.ureter;
     const length = P.spans.bexiga[0] - P.spans.abdominal[0];

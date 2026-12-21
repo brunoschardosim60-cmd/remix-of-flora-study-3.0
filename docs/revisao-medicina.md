@@ -151,6 +151,16 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 - **Saiu o que repetia:** o segundo botão "Ver o corpo em movimento" no painel de camadas; o coração batendo isolado no cartão do órgão (agora o cartão abre o sistema do órgão em movimento); o segundo corpo 3D do modo esquema; a lista de estruturas repetida num seletor; os botões de zoom próprios; o menu "Mais" (Viajar pelo sangue, Microscopia e Gestação 3D foram para o fim das Etapas).
 - **Links antigos** (`?sistema=heart`, `?sistema=kidney&fase=desenvolvimento`…) abrem direto o modo em movimento. Viagem do sangue e gestação continuam em telas próprias.
 
+## Revisão geral e batimento sem emendas (21/12)
+
+- **Coração batendo sem se separar:** antes, cada peça tinha seu próprio movimento. Na ejeção as coronárias ficavam até cerca de 1 cm fora da parede do ventrículo, e o começo das veias cavas e pulmonares se soltava. Agora coração, valvas, coronárias e o começo dos grandes vasos usam um só movimento, que depende só da posição: o que se toca continua junto (teste: menos de 0,1 mm entre superfícies coladas). Longe do coração os vasos ficam parados.
+- **Ordem do batimento:** os átrios contraem no fim do enchimento, antes dos ventrículos (OpenStax 19.3). Antes, eles ficavam contraídos durante todo o enchimento. O sangue que passa perto do coração acompanha a parede.
+- **Cores da circulação pulmonar:** como nos livros, as artérias pulmonares (sangue pobre em oxigênio) agora são azuis e as veias pulmonares vermelhas, combinando com o sangue animado.
+- **Por dentro:** a parede foi medida anel por anel nos 16 trajetos e, no coração, em 7 momentos do batimento. Os únicos saltos são aberturas de propósito (valvas, entrada do ureter, chegada do ducto hepático esquerdo, fim dos alvéolos). Um teste novo garante a parede do coração inteira fora das valvas.
+- **Sistemas (tela Corpo):** a aba Fisiologia mostrava só os nomes dos tópicos, com a mesma pergunta repetida e um "Conecte com" escolhido em sequência, às vezes errado (controle da respiração ligado aos brônquios). Agora mostra as quatro etapas reais do mecanismo, as mesmas do corpo em movimento, com a fonte e o botão "Ver em movimento 3D". O Musculoesquelético mostra músculo e osso. Saíram os cartões que repetiam as listas de estruturas e processos.
+- **Biblioteca:** "Praticar com caso clínico" levava à tela do Hospital virtual, que já tinha saído, e caía no início. Agora abre a primeira questão do laudo no banco de questões.
+- **Saiu o que não aparecia mais:** o botão "Explorar em 3D" logo abaixo da aba "Explorar 3D"; a trilha integrada sem tela; o seletor de caso clínico; o caso com laudo em etapas (`DiagnosticRound`), sem uso desde o Hospital virtual; e cerca de 660 regras de estilo de telas removidas (Desenvolvimento 2D, Hospital virtual, modelos antigos). A comparação dos estilos, elemento por elemento, em 11 telas (claro, escuro e celular) não mudou nada além do que era de propósito.
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |
