@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { biologicalMaterial } from "./labTissue";
+import { isUnit, unitModel } from "./unitModels";
 type Vec = [number, number, number];
 type Add = (mesh: T.Mesh, name: string, detail: string, color: string, step: number) => void;
 const ball = (x: number, y: number, z: number, a: number, b = a, c = a) =>
@@ -41,6 +42,10 @@ export const roughPoint = (k: number, t: number): Vec => [
 ];
 const series = <T>(n: number, fn: (i: number) => T) => Array.from({ length: n }, (_, i) => fn(i));
 export function microModel(kind: string, add: Add) {
+  if (isUnit(kind)) {
+    unitModel(kind, add);
+    return;
+  }
   function part(name: string, info: string, color: string, geos: T.BufferGeometry[], step = 0) {
     const geom = geos.length === 1 ? geos[0] : mergeGeometries(geos);
     add(new T.Mesh(geom, biologicalMaterial(color, "cell")), name, info, color, step);

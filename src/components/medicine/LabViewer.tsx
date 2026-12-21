@@ -27,6 +27,8 @@ import {
   Droplets,
   CircleDashed,
   Undo2,
+  Expand,
+  Shrink,
   Search,
   Sun,
   X,
@@ -43,7 +45,7 @@ import {
   sourceFor,
   sectionAxes,
   isMolecule,
-  isBacterium,isMicro,
+  isBacterium,isMicro,isUnit,
   type Atom,
   type PartInfo,
   type Specimen,
@@ -53,7 +55,8 @@ import { maxWindows } from "./labTissue";
 import { loadLab } from "./labModels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
 import { ZoomLadder } from "./ZoomLadder";
-import { zoomContextForLab } from "./zoomPath";
+import { slideHref, zoomContextForLab, zoomOrgans } from "./zoomPath";
+import { lumenHref } from "./lumenRoutes";
 import "./lab.css";
 
 function defaults(s: Specimen): Settings {
@@ -319,6 +322,36 @@ export function LabViewer({
     engine.current?.exit();
     setInside(false);
   }
+  // Separar com nomes: afasta as peças a partir do centro e mostra o nome de cada uma.
+  const spreading = useRef(0);
+  const separated = opt.spread >= 40;
+  useEffect(() => () => cancelAnimationFrame(spreading.current), []);
+  function separate() {
+    const from = opt.spread,
+      to = separated ? 0 : 60,
+      start = performance.now();
+    cancelAnimationFrame(spreading.current);
+    if (to) {
+      setExceptions([]);
+      setNames("all");
+      setPractice(undefined);
+      patch({ solo: false, cut: 0 });
+    }
+    // A câmera recua na mesma proporção em que as peças se afastam do centro.
+    const frame = (spread: number) => 1 + (0.7 * spread) / 60;
+    let last = frame(from);
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / 520);
+      const eased = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const spread = from + (to - from) * eased;
+      patch({ spread: Math.round(spread) });
+      engine.current?.move(Math.log(frame(spread) / last) / Math.log(0.83));
+      last = frame(spread);
+      if (k < 1) spreading.current = requestAnimationFrame(step);
+    };
+    spreading.current = requestAnimationFrame(step);
+  }
+  const place = zoomContextForLab(s, zoomOrgan);
   function enter() {
     patch({ cut: 0, spread: 0, radius: 0, blade: false, grip: false });
     setInside(true);
@@ -426,7 +459,18 @@ export function LabViewer({
         <div className="fl-catalog">
           {!bedside && !backLabel && !tools && !cuts && !isMicro(s) && <button className="fg-start" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas</button>}
           <p>{description}</p>
-          {(isMicro(s)||s==="heart")&&<button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
+          {isUnit(s) && place.organ && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(slideHref(place.organ!))}>
+              Comparar com a lâmina · {zoomOrgans[place.organ].tissue.label === specimens[s][0] ? "microscópio" : zoomOrgans[place.organ].tissue.label}
+            </button>
+          )}
+          {((isMicro(s) && !["myocyte", "neuron", "alveolus"].includes(s)) || s === "heart") && <button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
+          {(s === "lung" || s === "alveolus") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("via-aerea"))}>Percorrer a via aérea por dentro</button>
+          )}
+          {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
+            <button className="fg-start" onClick={() => navigate(lumenHref("uretra-masculina", "bexiga"))}>Ver a bexiga e a uretra por dentro</button>
+          )}
           {s==="blood"&&<button className="fg-start" onClick={()=>change("hb")}>Dentro da hemácia · Hemoglobina</button>}
           {(s==="cell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{s==="cell"?"Ampliar ribossomo 80S":"Comparar com o 80S humano"}</button>}
           {isBody(s) && ready && (
@@ -713,6 +757,12 @@ export function LabViewer({
                   >
                     Setas
                   </button>
+                  {parts.length > 2 && (
+                    <button aria-pressed={separated} onClick={separate}>
+                      {separated ? <Shrink /> : <Expand />}
+                      {separated ? "Juntar peças" : "Separar com nomes"}
+                    </button>
+                  )}
                   {names !== "off" && (
                     <button
                       onClick={() => {

@@ -29,7 +29,8 @@ export type ZoomOrgan = {
   landmark: RegExp;
   function: string;
   sourceId: string;
-  tissue: Step & { specimen: string };
+  /** Lâmina do microscópio. Quando `lab` existe, o nível abre a unidade funcional em 3D e a lâmina fica como apoio. */
+  tissue: Step & { specimen: string; lab?: Specimen };
   cell: Step & { lab: Specimen };
   molecule: Step & { lab: Specimen };
 };
@@ -71,7 +72,11 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       label: "Músculo cardíaco",
       note: "Células estriadas e ramificadas, unidas por discos intercalares que sincronizam a contração.",
     },
-    cell: { ...blood, note: "O coração bombeia o sangue, e as hemácias levam o oxigênio aos tecidos. " + blood.note },
+    cell: {
+      lab: "myocyte",
+      label: "Cardiomiócito",
+      note: "Célula muscular cardíaca com miofibrilas, sarcômeros e muitas mitocôndrias. Discos intercalares a ligam às vizinhas.",
+    },
     molecule: hemoglobin,
   },
   lungs: {
@@ -84,10 +89,10 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     landmark: /^(upper|superior|middle|lower|inferior) lobe of (the )?(right|left) lung/i,
     sourceId: "openstaxRespiratory",
     tissue: {
+      lab: "alveolus",
       specimen: "epithelial",
-      label: "Epitélio simples",
-      note: "Nos alvéolos, um epitélio simples e muito fino encosta nos capilares e facilita a difusão dos gases. A lâmina mostra tipos de epitélio em geral.",
-      general: true,
+      label: "Alvéolos pulmonares",
+      note: "Sacos de parede muito fina envolvidos por capilares. A membrana respiratória tem cerca de 0,5 µm.",
     },
     cell: { ...blood, note: "Nos capilares dos alvéolos, as hemácias recebem oxigênio e liberam dióxido de carbono." },
     molecule: hemoglobin,
@@ -106,7 +111,11 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       label: "Tecido nervoso",
       note: "Neurônios conduzem sinais elétricos e células da glia dão suporte, proteção e nutrição.",
     },
-    cell: genericCell,
+    cell: {
+      lab: "neuron",
+      label: "Neurônio",
+      note: "Corpo celular, dendritos e um axônio com mielina formada por oligodendrócitos, até os terminais sinápticos.",
+    },
     molecule: dna,
   },
   liver: {
@@ -119,10 +128,10 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     landmark: /^liver\b|^(right|left) lobe of liver/i,
     sourceId: "openstaxDigestive",
     tissue: {
+      lab: "lobule",
       specimen: "epithelial",
-      label: "Tecido epitelial",
-      note: "Os hepatócitos são células de origem epitelial organizadas em placas. A lâmina mostra tipos de epitélio em geral.",
-      general: true,
+      label: "Lóbulo hepático",
+      note: "Lâminas de hepatócitos entre a veia central e as tríades portais. Sangue e bile correm em sentidos opostos.",
     },
     cell: genericCell,
     molecule: dna,
@@ -137,10 +146,10 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     landmark: /^((left|right) )?kidney\b/i,
     sourceId: "openstaxKidney",
     tissue: {
+      lab: "nephron",
       specimen: "epithelial",
-      label: "Tecido epitelial",
-      note: "Os túbulos renais são revestidos por epitélio simples, que reabsorve e secreta substâncias. A lâmina mostra tipos de epitélio em geral.",
-      general: true,
+      label: "Néfron",
+      note: "Corpúsculo renal, túbulos, alça e ducto coletor: a unidade que filtra o sangue e forma a urina.",
     },
     cell: genericCell,
     molecule: dna,
@@ -170,17 +179,28 @@ const labOrgan: Partial<Record<Specimen, OrganKey>> = {
   left: "kidneys",
   right: "kidneys",
 };
+/** Unidades funcionais próprias de um órgão e o nível da régua em que aparecem. */
+const unitPlace: Partial<Record<Specimen, [OrganKey, ZoomLevel]>> = {
+  alveolus: ["lungs", "tecido"],
+  lobule: ["liver", "tecido"],
+  nephron: ["kidneys", "tecido"],
+  myocyte: ["heart", "celula"],
+  neuron: ["brain", "celula"],
+};
 
 /** Nível e órgão de um modelo do Flora Lab, quando a URL não informa o órgão. */
 export function zoomContextForLab(specimen: Specimen, organParam?: string | null) {
-  const organ = isOrganKey(organParam) ? organParam : labOrgan[specimen];
+  const unit = unitPlace[specimen];
+  const organ = isOrganKey(organParam) ? organParam : (labOrgan[specimen] ?? unit?.[0]);
   const level: ZoomLevel = labOrgan[specimen]
     ? "orgao"
-    : specimen === "dna" || specimen === "hb"
-      ? "molecula"
-      : ["blood", "cell", "ribosome", "virus", "bacillus", "coccus"].includes(specimen)
-        ? "celula"
-        : "corpo";
+    : unit
+      ? unit[1]
+      : specimen === "dna" || specimen === "hb"
+        ? "molecula"
+        : ["blood", "cell", "ribosome", "virus", "bacillus", "coccus"].includes(specimen)
+          ? "celula"
+          : "corpo";
   return { organ, level };
 }
 
@@ -202,7 +222,14 @@ export function zoomHref(level: ZoomLevel, organ?: OrganKey) {
   const o = zoomOrgans[organ];
   if (level === "orgao") return atlas + query({ lab: o.lab, orgao: organ });
   if (level === "tecido")
-    return "/medicina/anatomia/histologia-e-sentidos" + query({ amostra: o.tissue.specimen, orgao: organ });
+    return o.tissue.lab
+      ? atlas + query({ lab: o.tissue.lab, orgao: organ })
+      : slideHref(organ);
   if (level === "celula") return atlas + query({ lab: o.cell.lab, orgao: organ });
   return atlas + query({ lab: o.molecule.lab, orgao: organ });
+}
+
+/** Lâmina de microscópio do órgão, sempre disponível como apoio ao modelo 3D do tecido. */
+export function slideHref(organ: OrganKey) {
+  return "/medicina/anatomia/histologia-e-sentidos" + query({ amostra: zoomOrgans[organ].tissue.specimen, orgao: organ });
 }

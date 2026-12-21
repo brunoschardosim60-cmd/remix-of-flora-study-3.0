@@ -75,6 +75,31 @@ export const specimens = {
     "",
     "Esquema sem escala. Parede espessa de peptidoglicano sobre a membrana plasmática.",
   ],
+  myocyte: [
+    "Cardiomiócitos",
+    "",
+    "Três células do músculo cardíaco unidas por discos intercalares. A do meio está aberta para mostrar miofibrilas, sarcômeros e mitocôndrias. Esquema sem escala.",
+  ],
+  alveolus: [
+    "Alvéolos pulmonares",
+    "",
+    "Bronquíolo respiratório, ducto e sacos alveolares envolvidos pela rede capilar. Um alvéolo está aberto. Esquema sem escala.",
+  ],
+  lobule: [
+    "Lóbulo hepático",
+    "",
+    "Lâminas de hepatócitos entre a veia central e as seis tríades portais. Esquema sem escala; no fígado humano os limites do lóbulo são pouco nítidos.",
+  ],
+  nephron: [
+    "Néfron",
+    "",
+    "Do corpúsculo renal ao ducto coletor, com os vasos que acompanham os túbulos. Esquema sem escala; o néfron real é mais longo e enovelado.",
+  ],
+  neuron: [
+    "Neurônio",
+    "",
+    "Neurônio multipolar do sistema nervoso central, com mielina formada por um oligodendrócito. Esquema sem escala.",
+  ],
   dna: [
     "DNA · forma B",
     "1BNA",
@@ -90,6 +115,7 @@ export const specimens = {
 export type Specimen = keyof typeof specimens;
 export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Órgãos", items: ["heart", "lung", "brain", "liver", "left", "right"] },
+  { title: "Unidades dos órgãos", items: ["myocyte", "alveolus", "lobule", "nephron", "neuron"] },
   { title: "Microscopia", items: ["cell", "blood", "ribosome", "bacillus", "coccus", "virus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
   { title: "Corpo", items: ["male", "female"] },
@@ -100,14 +126,24 @@ export type BodySystem = "skin" | "fat" | "muscle" | "bone" | "nervous" | "arter
 export type PartInfo = { system?: BodySystem; name: string; raw: string; color: string; id: number };
 export const isMolecule = (s: Specimen) => s === "dna" || s === "hb";
 export const isBacterium = (s: Specimen) => s === "bacillus" || s === "coccus";
-export const isMicro = (s: Specimen) => isBacterium(s) || ["cell", "blood", "ribosome", "virus"].includes(s);
+export const isUnit = (s: Specimen) => ["myocyte", "alveolus", "lobule", "nephron", "neuron"].includes(s);
+export const isMicro = (s: Specimen) =>
+  isBacterium(s) || isUnit(s) || ["cell", "blood", "ribosome", "virus"].includes(s);
+const unitSources: Partial<Record<Specimen, [string, string]>> = {
+  myocyte: ["OpenStax · Músculo cardíaco ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-2-cardiac-muscle-and-electrical-activity"],
+  alveolus: ["OpenStax · Sistema respiratório ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/22-1-organs-and-structures-of-the-respiratory-system"],
+  lobule: ["OpenStax · Fígado ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-6-accessory-organs-in-digestion-the-liver-pancreas-and-gallbladder"],
+  nephron: ["OpenStax · Néfron ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/25-4-microscopic-anatomy-of-the-kidney"],
+  neuron: ["OpenStax · Tecido nervoso ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/12-2-nervous-tissue"],
+};
 export function validSpecimen(key: string | null): key is Specimen {
   return !!key && Object.prototype.hasOwnProperty.call(specimens, key);
 }
 export const isBody = (s: Specimen) => s === "male" || s === "female";
 export const isRegion = (s: Specimen) => ["musculoskeletal", "surface"].includes(specimens[s][1]);
 export const sourceFor = (s: Specimen) =>
-  s === "cell"
+  unitSources[s] ??
+  (s === "cell"
     ? [
         "OpenStax · Células ↗",
         "https://openstax.org/books/microbiology/pages/3-4-unique-characteristics-of-eukaryotic-cells",
@@ -135,7 +171,7 @@ export const sourceFor = (s: Specimen) =>
                       "OpenStax · 3.3 ↗",
                       "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells",
                     ]
-                  : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"];
+                  : ["Human Reference Atlas · NIH 3D ↗", "/medicine/models/ATTRIBUTION.md"]);
 
 export const elements: Record<string, string> = {
   C: "Carbono",

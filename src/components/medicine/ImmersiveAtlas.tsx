@@ -5,6 +5,7 @@ import { createAtlas } from "./atlasRenderer";
 import { challenges, emptyStack, layers, matches, peel, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 import { ZoomLadder } from "./ZoomLadder";
 import { isOrganKey, organForPart, organKeys, zoomHref, zoomOrgans } from "./zoomPath";
+import { lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
 import { medicalSources } from "@/lib/medicineData";
 import "./immersive-atlas.css";
 
@@ -47,6 +48,7 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
   const organ = partOrgan ?? (isOrganKey(organParam) ? organParam : undefined);
   const organInfo = partOrgan ? zoomOrgans[partOrgan] : undefined;
   const organSource = organInfo ? medicalSources[organInfo.sourceId] : undefined;
+  const inside = part ? lumenForPart(part.title + " " + part.id) : undefined;
   const correct = !!(task && guess && task.pattern.test(guess.raw));
   const picker = useRef<(p:Part|null)=>void>(()=>{});
   picker.current = p => {
@@ -180,6 +182,8 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           <button className="ia-organ" onClick={()=>navigate("?lab=bacillus")}>Bactérias e moléculas<ChevronRight/></button>
           <p>Entre num órgão para isolar, separar as partes e ver o funcionamento. Depois desça até o tecido, a célula e a molécula.</p>
           {organKeys.map(key=><button className="ia-organ" key={key} onClick={()=>navigate(zoomHref("orgao",key))}>{zoomOrgans[key].name}<ChevronRight/></button>)}
+          <p>Por dentro: percorra a luz dos órgãos como numa endoscopia, com a função ligada.</p>
+          {(["via-aerea","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
           <button className="ia-organ" onClick={()=>navigate("?lab=male")}><Microscope/>Corpo inteiro no laboratório<ChevronRight/></button>
           <button className="ia-organ" onClick={()=>navigate("/medicina/anatomia/patologia")}>Comparar patologias<ChevronRight/></button>
         </>}
@@ -202,6 +206,7 @@ export function ImmersiveAtlas({ translate, studio }: { translate: Translate; st
           {organSource && <a href={organSource.url} target="_blank" rel="noreferrer">{organSource.organization} · {organSource.title}</a>}
           <button className="ia-enter" onClick={()=>navigate(zoomHref("orgao",partOrgan))}>Entrar {organInfo.inside} <ChevronRight/></button>
         </div>}
+        {inside && <button className="ia-enter ia-inside" onClick={()=>navigate(lumenHref(inside.route,inside.trecho))}>Ver por dentro · {lumenRoutes[inside.route].short} <ChevronRight/></button>}
         <div className="ia-actions">
           <button onClick={()=>{if(solo){setSolo(false);api.current?.frame(region);}else isolate(part);}}><Focus/>{solo?"Voltar ao corpo":"Isolar"}</button>
           {!solo && <button onClick={()=>api.current?.fit(part.id)}>Ampliar</button>}

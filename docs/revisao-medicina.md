@@ -16,6 +16,50 @@ No Explorar, a régua de zoom liga cinco níveis do mesmo órgão: corpo, órgã
 
 Para testar sem conta, crie `.env.development.local` com `VITE_DEV_GUEST=true` e rode `npm run dev`. O modo visitante só existe no servidor de desenvolvimento e não acessa dados do Supabase.
 
+### Unidades dos órgãos e "Separar com nomes"
+
+No Flora Lab, o botão **Separar com nomes** afasta as peças do modelo, liga os rótulos e recua a câmera para manter tudo no quadro. **Juntar peças** desfaz o afastamento. O botão aparece em qualquer modelo com mais de duas partes, inclusive no coração batendo.
+
+A coleção **Unidades dos órgãos** traz cinco modelos procedurais, sem escala, feitos em `src/components/medicine/unitModels.ts`:
+
+- Cardiomiócito: sarcômeros, discos intercalares, túbulos T e mitocôndrias.
+- Alvéolos: pneumócitos tipo I e II, macrófago e rede capilar.
+- Lóbulo hepático: veia central, espaço porta, lâminas de hepatócitos, sinusoides e canalículos.
+- Néfron: glomérulo, cápsula, túbulos, alça, mácula densa e ducto coletor.
+- Neurônio: corpo celular, dendritos, cone de implantação, mielina, nós de Ranvier e terminais.
+
+A régua de zoom usa essas unidades no nível de tecido ou de célula do órgão correspondente. Cada unidade tem um link para comparar com a lâmina no microscópio.
+
+### Por dentro
+
+`?lumen=` abre uma endoscopia virtual. Há cinco trajetos:
+
+| Trajeto | Do início ao fim |
+| --- | --- |
+| Via aérea | Do vestíbulo nasal, com pelos, até a carina, passando por conchas, nasofaringe, epiglote, pregas vocais e 18 anéis traqueais |
+| Brônquio direito e brônquio esquerdo | Até a divisão lobar |
+| Uretra masculina | Do óstio externo à bexiga, passando pelo esfíncter externo, o colículo seminal e o trígono, com os óstios ureterais |
+| Uretra feminina | Até a bexiga |
+
+`&trecho=` começa num segmento, por exemplo `traqueia` ou `bexiga`.
+
+Ao percorrer o trajeto:
+
+- **Respirar** abre e fecha a glote a 15 ciclos por minuto e move o ar.
+- **Micção** relaxa os esfíncteres e faz a urina descer.
+- Os ureteres lançam jatos em ondas.
+- Os nomes só aparecem quando o ponto está visível para a câmera.
+
+A geometria e as medidas ficam em `lumenRoutes.ts` e são testadas: a uretra masculina tem cerca de 20 cm e a feminina cerca de 4 cm. A traqueia tem cerca de 11 cm, com 16 a 20 anéis. O brônquio direito é mais curto, mais largo e mais vertical que o esquerdo. O renderizador fica em `lumenScene.ts`.
+
+As entradas para o Por dentro são:
+
+- O painel Órgãos do atlas.
+- O botão **Ver por dentro**, que aparece ao selecionar traqueia, laringe, faringe, cavidade nasal, brônquios, uretra ou bexiga.
+- O Flora Lab, a partir de pulmão, alvéolos, rins e néfron.
+
+Os textos citam o OpenStax Anatomy and Physiology 2e e os capítulos do StatPearls sobre brônquios e cistoscopia.
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |

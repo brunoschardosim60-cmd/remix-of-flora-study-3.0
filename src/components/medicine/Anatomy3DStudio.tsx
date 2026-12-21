@@ -204,6 +204,8 @@ import { useSearchParams } from "react-router-dom";
 import { LabViewer } from "./LabViewer";
 import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
+import { LumenExplorer } from "./LumenExplorer";
+import { isRouteId } from "./lumenRoutes";
 
 export function Anatomy3DStudio(props: Anatomy3DStudioProps) {
   const [immersive, setImmersive] = useState(!props.initialStructureId && !props.journeyContext);
@@ -211,6 +213,8 @@ export function Anatomy3DStudio(props: Anatomy3DStudioProps) {
   const [params,setParams]=useSearchParams();
   const sample=params.get("lab");
   if(immersive && params.has("sistema"))return <SystemsExplorer translate={translateAnatomyName}/>;
+  const lumen=params.get("lumen");
+  if(immersive && isRouteId(lumen))return <LumenExplorer key={lumen} route={lumen} start={params.get("trecho")} onRoute={next=>setParams({lumen:next},{replace:true})}/>;
   // `orgao` acompanha a régua de zoom: trocar de modelo ou voltar ao atlas mantém o órgão em estudo.
   const zoomOrgan=params.get("orgao");
   const keep=zoomOrgan?{orgao:zoomOrgan}:{};

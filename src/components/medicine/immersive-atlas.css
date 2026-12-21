@@ -134,6 +134,7 @@
 .ia-organ-info p {color:var(--ice);margin:6px 0 8px}
 .ia-organ-info a {display:block;color:var(--sub);font-size:11px;margin-bottom:10px;text-decoration:underline;text-underline-offset:2px}
 .ia-lab .ia-enter {width:100%;justify-content:space-between;background:#97ead01f;color:var(--mint);border:1px solid #97ead040}
+.ia-lab .ia-inside {margin:8px 0 2px}
 .ia-top .zl {flex-wrap:nowrap}
 .ia-brand {white-space:nowrap}
 @media(max-width:1180px){.ia-top nav span{display:none}}
