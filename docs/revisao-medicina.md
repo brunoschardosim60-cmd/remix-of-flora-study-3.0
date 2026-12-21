@@ -132,6 +132,17 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 - **Sangue de perto:** as cinco classes de leucócitos, hemácias e plaquetas na mesma escala, com tamanho, proporção e função de cada uma (OpenStax 18.3 e 18.4). A contagem de plaquetas não aparece porque a fonte dá uma faixa diferente da usada na clínica.
 - **Mitose:** intérfase, prófase, prometáfase, metáfase, anáfase, telófase e citocinese animadas, com 4 dos 46 cromossomos, fuso, cinetócoros, envoltório nuclear que se desfaz e se refaz e o sulco de clivagem (OpenStax 3.5).
 
+## Camada 6 (21/12)
+
+- **Viagens completas por dentro:** alimento da boca ao canal anal, água até a urina e ar entrando até os alvéolos e saindo. A epiglote fica parada na respiração e só se dobra ao engolir. A via aérea continua pelos brônquios até o pulmão; o sangue chega aos capilares em volta dos alvéolos, não dentro deles. Uretra masculina sem saltos, cálice renal e ducto pancreático com abertura, intestinos que se encaixam. O canal anal fica fechado e vazio em repouso.
+- **Atlas:** com fáscia, pleura e omento ligados, as veias superficiais continuam por cima (é normal); os vasos profundos ficam escondidos. "Ver só…" e "Separar peças" por região (crânio, braço, costelas). O número de estruturas é o de peças do modelo, não de estruturas do corpo (206 ossos, mais de 600 músculos, 12 pares de nervos cranianos e 31 espinhais).
+- **Patologia:** o órgão sadio e a mesma peça com a doença lado a lado no 3D (coração com cicatriz de infarto, pulmão com enfisema, fígado com cirrose, rim com hidronefrose, encéfalo com AVC isquêmico). As comparações de tecido continuam abaixo. Representação ilustrativa.
+- **Corpo em ação:** abas Etapas, Estruturas e Ajustes, menos texto na tela e escolha de órgão sem trocar de tela. "Em movimento" voltou ao topo do atlas.
+- **Instrumentos:** "Montar a mesa cirúrgica" pelos tempos cirúrgicos (diérese, hemostasia, síntese e auxiliares; Moriya, Vicente e Tazima, Medicina Ribeirão Preto, 2011) e "Não confunda com" para pares parecidos.
+- **Olho:** íris com colarete, criptas e sulcos que acompanham a pupila, córnea mais transparente e vasos episclerais.
+- **Coração e rins isolados:** o coração vem com veia cava superior, arco da aorta, veias pulmonares, interventricular anterior e circunflexa, músculo vermelho-escuro e grandes artérias de parede clara. Os rins vêm com aorta, veia cava, artérias e veias renais e suprarrenais.
+- **Plataforma:** a batalha de quiz saiu; cronograma semanal com "Hoje", pincel, horas por matéria e nova semana; caderno no estilo Samsung Notes (nota na hora, escrita à mão na prévia, seleção de várias notas, caneta que escreve direto e dedo que rola a página).
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |
