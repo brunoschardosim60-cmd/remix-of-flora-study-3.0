@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { addDaysLocal, toLocalDateStr } from "@/lib/dateUtils";
 
 const DEFAULT_INTERVALS = [1, 3, 7, 15];
 
@@ -24,24 +25,14 @@ function fuzzDays(days: number, random: () => number = Math.random): number {
   return Math.max(1, days + delta);
 }
 
-function addDays(base: Date, days: number): string {
-  const d = new Date(base);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split("T")[0];
-}
-
 /** Empurra a data até cair num dia útil (não-feriado). Máx 5 deslocamentos. */
 function avoidFeriado(dateStr: string): string {
   const year = Number(dateStr.slice(0, 4));
   const feriados = getFeriadosCached(year);
   if (feriados.size === 0) return dateStr;
-  let d = new Date(dateStr);
-  for (let i = 0; i < 5; i++) {
-    const s = d.toISOString().split("T")[0];
-    if (!feriados.has(s)) return s;
-    d.setDate(d.getDate() + 1);
-  }
-  return d.toISOString().split("T")[0];
+  let day = dateStr;
+  for (let i = 0; i < 5 && feriados.has(day); i++) day = addDaysLocal(day, 1);
+  return day;
 }
 
 /**
@@ -55,11 +46,11 @@ export async function scheduleSpacedReviews(
   intervals: number[] = DEFAULT_INTERVALS
 ): Promise<{ created: number; error?: string }> {
   if (!userId || !topicId) return { created: 0, error: "missing ids" };
-  const today = new Date();
+  const today = toLocalDateStr(new Date());
 
   const rows = intervals.map((days) => {
     const fuzzed = fuzzDays(days);
-    const scheduled = avoidFeriado(addDays(today, fuzzed));
+    const scheduled = avoidFeriado(addDaysLocal(today, fuzzed));
     return {
       user_id: userId,
       topic_id: topicId,

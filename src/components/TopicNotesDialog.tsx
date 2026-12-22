@@ -1,3 +1,4 @@
+import { addDaysLocal, toLocalDateStr } from "@/lib/dateUtils";
 import { useState, useMemo } from "react";
 import { StudyTopic, Flashcard } from "@/lib/studyData";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,7 +39,7 @@ function sm2Next(card: Flashcard, quality: number): Partial<Flashcard> {
     return {
       intervalDays: 1,
       streak: 0,
-      nextReview: new Date(Date.now() + 86400000).toISOString().split("T")[0],
+      nextReview: addDaysLocal(toLocalDateStr(new Date()), 1),
     };
   }
 
@@ -53,13 +54,13 @@ function sm2Next(card: Flashcard, quality: number): Partial<Flashcard> {
   return {
     intervalDays: nextInterval,
     streak: currentStreak + 1,
-    nextReview: new Date(Date.now() + nextInterval * 86400000).toISOString().split("T")[0],
+    nextReview: addDaysLocal(toLocalDateStr(new Date()), nextInterval),
   };
 }
 
 function isDueForReview(card: Flashcard): boolean {
   if (!card.nextReview) return true; // Never reviewed
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalDateStr(new Date());
   return card.nextReview <= today;
 }
 

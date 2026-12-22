@@ -1,3 +1,5 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
+
 /**
  * notifications.ts
  * Gerencia permissão e agendamento de notificações push de revisões.
@@ -21,7 +23,7 @@ const DIGEST_START_HOUR = 19;
 const DIGEST_END_HOUR = 22;
 
 function todayKey(): string {
-  return new Date().toISOString().split("T")[0];
+  return toLocalDateStr(new Date());
 }
 
 function isWithinDigestWindow(now = new Date()): boolean {

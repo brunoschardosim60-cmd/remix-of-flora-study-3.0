@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { getWeekRevisionSummary, StudyTopic } from "@/lib/studyData";
 import { CalendarRange } from "lucide-react";
 
@@ -17,7 +18,7 @@ export function WeeklyRevisionSummary({ topics }: Props) {
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(start);
     d.setDate(d.getDate() + i);
-    return d.toISOString().split("T")[0];
+    return toLocalDateStr(d);
   });
 
   return (
@@ -35,7 +36,7 @@ export function WeeklyRevisionSummary({ topics }: Props) {
         {days.map((date, i) => {
           const day = byDay[date] || { total: 0, done: 0 };
           const pct = day.total > 0 ? (day.done / day.total) * 100 : 0;
-          const isToday = date === new Date().toISOString().split("T")[0];
+          const isToday = date === toLocalDateStr(new Date());
 
           return (
             <div

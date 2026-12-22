@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
@@ -623,7 +624,7 @@ function LgpdSection() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `studyflow-dados-${new Date().toISOString().split("T")[0]}.json`;
+      a.download = `studyflow-dados-${toLocalDateStr(new Date())}.json`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Dados exportados!");

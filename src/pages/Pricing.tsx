@@ -3,64 +3,53 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Check, Sparkles, Crown, Rocket, ArrowLeft } from "lucide-react";
 
+// Só entra aqui o que já existe no site. Pro e Premium mudam apenas os limites diários da Flora
+// e continuam "em breve" até haver pagamento de verdade.
 const PLANS = [
   {
     id: "free",
-    name: "Gr\u00e1tis",
+    name: "Grátis",
     price: "R$ 0",
     period: "para sempre",
     icon: Sparkles,
-    desc: "Para come\u00e7ar a estudar com m\u00e9todo.",
+    desc: "Tudo o que o site tem hoje.",
     features: [
-      "Cadernos digitais ilimitados",
-      "Revis\u00e3o espa\u00e7ada autom\u00e1tica",
-      "Banco com 3.000+ quest\u00f5es ENEM",
-      "10 mensagens com Flora por dia",
-      "2 corre\u00e7\u00f5es de reda\u00e7\u00e3o por semana",
+      "Cadernos digitais",
+      "Revisão espaçada automática",
+      "Bancos de questões do ENEM e de concursos",
+      "Medicina com atlas 3D, cartões e simulados",
+      "Conversa com a Flora, com limite diário",
     ],
-    cta: "Come\u00e7ar gr\u00e1tis",
-    highlight: false,
+    cta: "Começar grátis",
+    available: true,
   },
   {
     id: "pro",
     name: "Pro",
     price: "R$ 19",
-    period: "/m\u00eas",
+    period: "/mês",
     icon: Rocket,
-    desc: "Para quem est\u00e1 a s\u00e9rio no ENEM ou concurso.",
-    features: [
-      "Tudo do plano Gr\u00e1tis",
-      "Flora ilimitada (chat, planos, aulas)",
-      "Reda\u00e7\u00f5es ilimitadas com corre\u00e7\u00e3o detalhada",
-      "Simulado ENEM completo com TRI",
-      "Banco de concursos (CESPE, FCC, FGV...)",
-      "Suporte priorit\u00e1rio",
-    ],
-    cta: "Assinar Pro",
-    highlight: true,
+    desc: "Para quem usa a Flora todos os dias.",
+    features: ["Tudo do plano Grátis", "Limites diários maiores na Flora"],
+    cta: "Em breve",
+    available: false,
   },
   {
     id: "premium",
     name: "Premium",
     price: "R$ 39",
-    period: "/m\u00eas",
+    period: "/mês",
     icon: Crown,
-    desc: "Para quem quer o m\u00e1ximo da Flora.",
-    features: [
-      "Tudo do plano Pro",
-      "Flora com modelo top de linha (GPT-5)",
-      "Aul\u00e3o personalizado por tema",
-      "Mentoria em grupo semanal",
-      "Acesso antecipado a novidades",
-    ],
-    cta: "Assinar Premium",
-    highlight: false,
+    desc: "Para quem quer o máximo da Flora.",
+    features: ["Tudo do plano Pro", "Os maiores limites diários da Flora"],
+    cta: "Em breve",
+    available: false,
   },
 ];
 
 export default function Pricing() {
   useEffect(() => {
-    document.title = "Planos \u2014 StudyFlow";
+    document.title = "Planos — StudyFlow";
   }, []);
 
   return (
@@ -70,7 +59,7 @@ export default function Pricing() {
           <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeft className="w-4 h-4" /> Voltar
           </Link>
-          <span className="font-heading font-bold">StudyFlow \u00b7 Planos</span>
+          <span className="font-heading font-bold">StudyFlow · Planos</span>
           <div className="w-16" />
         </div>
       </header>
@@ -78,7 +67,7 @@ export default function Pricing() {
       <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-12 text-center">
         <h1 className="font-heading text-4xl md:text-5xl font-bold tracking-tight">Escolha seu plano</h1>
         <p className="mt-4 text-muted-foreground max-w-xl mx-auto">
-          Comece gr\u00e1tis. Suba quando quiser mais da Flora.
+          Comece grátis. Os planos pagos ainda não estão à venda.
         </p>
       </section>
 
@@ -87,16 +76,11 @@ export default function Pricing() {
           <div
             key={plan.id}
             className={`relative rounded-3xl border p-6 flex flex-col ${
-              plan.highlight
+              plan.available
                 ? "border-primary bg-primary/5 shadow-lg ring-1 ring-primary/20"
                 : "border-border bg-card"
             }`}
           >
-            {plan.highlight && (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-primary text-primary-foreground text-xs font-semibold">
-                Mais escolhido
-              </div>
-            )}
             <div className="flex items-center gap-2">
               <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center">
                 <plan.icon className="w-5 h-5 text-primary" />
@@ -117,22 +101,22 @@ export default function Pricing() {
                 </li>
               ))}
             </ul>
-            <Link to="/auth" className="mt-6">
-              <Button
-                size="lg"
-                variant={plan.highlight ? "default" : "outline"}
-                className="w-full font-semibold"
-              >
+            {plan.available ? (
+              <Button asChild size="lg" className="mt-6 w-full font-semibold">
+                <Link to="/auth">{plan.cta}</Link>
+              </Button>
+            ) : (
+              <Button size="lg" variant="outline" disabled className="mt-6 w-full font-semibold">
                 {plan.cta}
               </Button>
-            </Link>
+            )}
           </div>
         ))}
       </section>
 
       <footer className="border-t border-border/60">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-6 text-center text-xs text-muted-foreground">
-          Cancele quando quiser. Sem taxa de cancelamento. Pagamento processado pelo Stripe.
+          Hoje o site é gratuito. Os preços do Pro e do Premium são uma previsão e podem mudar.
         </div>
       </footer>
     </div>

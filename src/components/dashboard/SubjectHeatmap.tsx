@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useMemo } from "react";
 
 interface Session { created_at: string; duration_ms: number; subject: string | null; }
@@ -16,13 +17,13 @@ export function SubjectHeatmap({ sessions, days = 14 }: Props) {
     const dateList: string[] = Array.from({ length: days }, (_, i) => {
       const d = new Date();
       d.setDate(d.getDate() - (days - 1 - i));
-      return d.toISOString().split("T")[0];
+      return toLocalDateStr(d);
     });
     const subjSet = new Set<string>();
     const cellMap = new Map<string, number>(); // key: subj|date -> ms
     for (const s of sessions) {
       const subj = s.subject || "Outro";
-      const date = s.created_at.split("T")[0];
+      const date = toLocalDateStr(new Date(s.created_at));
       if (!dateList.includes(date)) continue;
       subjSet.add(subj);
       const key = `${subj}|${date}`;

@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -679,7 +680,7 @@ export default function BancoConcurso() {
           user_id: user.id,
           tema,
           materia: disciplina,
-          study_date: new Date().toISOString().slice(0, 10),
+          study_date: toLocalDateStr(new Date()),
           flashcards,
         });
       }

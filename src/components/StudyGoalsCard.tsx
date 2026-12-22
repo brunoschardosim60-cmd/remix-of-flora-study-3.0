@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useState } from "react";
 import { Target, Settings2, TrendingUp, BookCheck, Layers, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -69,10 +70,9 @@ function getMonday(date: Date): Date {
 
 function getWeekHours(sessions: StudySession[]): number {
   const monday = getMonday(new Date());
-  const mondayStr = monday.toISOString().split("T")[0];
   let totalMs = 0;
   for (const s of sessions) {
-    if (!s.durationMs || s.start < mondayStr) continue;
+    if (!s.durationMs || new Date(s.start) < monday) continue;
     totalMs += s.durationMs;
   }
   return Math.round((totalMs / 3_600_000) * 10) / 10;
@@ -80,10 +80,10 @@ function getWeekHours(sessions: StudySession[]): number {
 
 function getMonthHours(sessions: StudySession[]): number {
   const now = new Date();
-  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   let totalMs = 0;
   for (const s of sessions) {
-    if (!s.durationMs || s.start < monthStart) continue;
+    if (!s.durationMs || new Date(s.start) < monthStart) continue;
     totalMs += s.durationMs;
   }
   return Math.round((totalMs / 3_600_000) * 10) / 10;
@@ -91,7 +91,7 @@ function getMonthHours(sessions: StudySession[]): number {
 
 function getWeekRevisions(topics: StudyTopic[]): number {
   const monday = getMonday(new Date());
-  const mondayStr = monday.toISOString().split("T")[0];
+  const mondayStr = toLocalDateStr(monday);
   let count = 0;
   for (const t of topics) {
     for (const r of t.revisions) {
@@ -103,7 +103,7 @@ function getWeekRevisions(topics: StudyTopic[]): number {
 
 function getWeekNewTopics(topics: StudyTopic[]): number {
   const monday = getMonday(new Date());
-  const mondayStr = monday.toISOString().split("T")[0];
+  const mondayStr = toLocalDateStr(monday);
   return topics.filter((t) => t.studyDate >= mondayStr).length;
 }
 

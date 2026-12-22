@@ -4,11 +4,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, Sparkles, Clock, Check, X } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, Clock, Check, X, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { BottomNav } from "@/components/BottomNav";
-import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/lib/errorHandling";
 
 type Questao = {
   enunciado: string;
@@ -18,6 +18,14 @@ type Questao = {
   materia: string;
   tema?: string;
 };
+
+const LOAD_ERROR = "Não consegui montar o simulado agora. Tente de novo daqui a pouco.";
+
+/** O servidor às vezes devolve a mensagem técnica em inglês; só mostra a dele quando ela ajuda o aluno. */
+async function loadErrorMessage(error: unknown) {
+  const message = await getFriendlyErrorMessage(error, LOAD_ERROR);
+  return /crédito|limite|internet/i.test(message) ? message : LOAD_ERROR;
+}
 
 function formatTime(s: number) {
   const m = Math.floor(s / 60).toString().padStart(2, "0");
@@ -34,36 +42,42 @@ export default function SimuladoSemanal() {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [finished, setFinished] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const startedAt = useRef<number>(Date.now());
 
   useEffect(() => {
     let mounted = true;
+    setLoading(true);
+    setLoadError(null);
     (async () => {
       try {
         const { data, error } = await supabase.functions.invoke("weekly-adaptive-quiz", { body: {} });
         if (error) throw error;
         if (!mounted) return;
         const qs = Array.isArray(data?.questoes) ? (data.questoes as Questao[]) : [];
-        if (qs.length === 0) throw new Error("Não consegui gerar o simulado agora.");
+        if (qs.length === 0) throw new Error(LOAD_ERROR);
         setQuestoes(qs);
         setWeakTopics((data?.weakTopics as string[]) || []);
+        setElapsed(0);
         startedAt.current = Date.now();
-      } catch (e: any) {
-        toast.error(e?.message || "Erro ao carregar simulado");
+      } catch (e) {
+        const message = await loadErrorMessage(e);
+        if (mounted) setLoadError(message);
       } finally {
         if (mounted) setLoading(false);
       }
     })();
     return () => { mounted = false; };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
-    if (finished) return;
+    if (finished || questoes.length === 0) return;
     const id = setInterval(() => {
       setElapsed(Math.floor((Date.now() - startedAt.current) / 1000));
     }, 1000);
     return () => clearInterval(id);
-  }, [finished]);
+  }, [finished, questoes.length]);
 
   const q = questoes[current];
   const score = useMemo(() => {
@@ -92,7 +106,7 @@ export default function SimuladoSemanal() {
               {weakTopics.length ? `Foco: ${weakTopics.join(", ")}` : "Montado pela Flora"}
             </p>
           </div>
-          {!loading && !finished && (
+          {!loading && !finished && q && (
             <div className="flex items-center gap-1.5 text-sm font-mono text-muted-foreground">
               <Clock className="w-4 h-4" /> {formatTime(elapsed)}
             </div>
@@ -105,6 +119,19 @@ export default function SimuladoSemanal() {
           <div className="text-center py-20 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
             <p className="text-sm text-muted-foreground">Flora está montando seu simulado...</p>
+          </div>
+        )}
+
+        {!loading && loadError && (
+          <div role="alert" className="mx-auto max-w-md rounded-2xl border border-border bg-card p-6 text-center space-y-4">
+            <h2 className="text-lg font-bold">O simulado não abriu</h2>
+            <p className="text-sm text-muted-foreground">{loadError}</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+              <Button onClick={() => setAttempt((n) => n + 1)}>
+                <RotateCcw className="w-4 h-4" /> Tentar de novo
+              </Button>
+              <Button variant="outline" onClick={() => navigate("/banco")}>Praticar no banco de questões</Button>
+            </div>
           </div>
         )}
 

@@ -2,6 +2,7 @@
  * useFeriados — feriados nacionais BR via Brasil API (pública, sem chave).
  * Cache em localStorage por ano. Usado pra evitar agendar revisão em feriado.
  */
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect, useState } from "react";
 
 type Feriado = { date: string; name: string; type: string };
@@ -35,7 +36,7 @@ export function useFeriados(year: number = new Date().getFullYear()) {
   }, [year]);
 
   const isFeriado = (date: string | Date): Feriado | null => {
-    const s = typeof date === "string" ? date : date.toISOString().split("T")[0];
+    const s = typeof date === "string" ? date : toLocalDateStr(date);
     return feriados.find((f) => f.date === s) ?? null;
   };
 

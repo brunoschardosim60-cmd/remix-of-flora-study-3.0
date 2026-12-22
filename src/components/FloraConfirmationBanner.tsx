@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -134,7 +135,7 @@ export function FloraConfirmationBanner() {
   // Quando o aluno aceita ou clica em "Manter atual", marcamos o dia como visto
   // e o banner só volta a aparecer no dia seguinte.
   const dailyKey = user ? `flora-suggestion-day:${user.id}` : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toLocalDateStr(new Date());
   const seenToday = (() => {
     if (!dailyKey) return false;
     try { return localStorage.getItem(dailyKey) === today; } catch { return false; }

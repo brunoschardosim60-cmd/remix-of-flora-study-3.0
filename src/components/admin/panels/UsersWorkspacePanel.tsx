@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCcw, Save, RotateCcw, PlusCircle, Clock3, BookOpen, Trash2, Calendar } from "lucide-react";
 import { toast } from "sonner";
@@ -44,7 +45,7 @@ export function UsersWorkspacePanel({
   const [hoursToAdd, setHoursToAdd] = useState("1");
   const [hoursNote, setHoursNote] = useState("");
   const [hoursSubject, setHoursSubject] = useState<string>("__none__");
-  const [hoursDate, setHoursDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [hoursDate, setHoursDate] = useState(() => toLocalDateStr(new Date()));
   const [topicTitle, setTopicTitle] = useState("");
   const [topicNotes, setTopicNotes] = useState("");
   const [topicSubject, setTopicSubject] = useState<string>(getAdminSubjects()[0]);

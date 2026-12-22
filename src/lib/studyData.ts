@@ -570,7 +570,7 @@ export function getUpcomingRevisions(topics: StudyTopic[], days = 7): { topic: S
 export function getWeekRevisionSummary(topics: StudyTopic[]) {
   const today = startOfLocalDay(new Date());
   const startOfWeek = new Date(today);
-  startOfWeek.setDate(today.getDate() - today.getDay() + 1); // Monday
+  startOfWeek.setDate(today.getDate() - ((today.getDay() + 6) % 7)); // Monday
   const endOfWeek = new Date(startOfWeek);
   endOfWeek.setDate(startOfWeek.getDate() + 6); // Sunday
 

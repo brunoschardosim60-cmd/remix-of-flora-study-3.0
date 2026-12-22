@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,7 +33,7 @@ export function useDashboardBootstrap(user: User | null) {
   // Flora: análise proativa 1x/dia/sessão
   useEffect(() => {
     if (!user) return;
-    const key = `flora-analyze-${user.id}-${new Date().toISOString().split("T")[0]}`;
+    const key = `flora-analyze-${user.id}-${toLocalDateStr(new Date())}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
     supabase.functions

@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useMemo } from "react";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend,
@@ -22,13 +23,13 @@ export function EvolutionChart({ sessions, actions, days = 30 }: Props) {
     const list = Array.from({ length: days }, (_, i) => {
       const d = new Date();
       d.setDate(d.getDate() - (days - 1 - i));
-      return d.toISOString().split("T")[0];
+      return toLocalDateStr(d);
     });
 
     // horas por dia
     const horas = new Map<string, number>();
     for (const s of sessions) {
-      const d = s.created_at.split("T")[0];
+      const d = toLocalDateStr(new Date(s.created_at));
       horas.set(d, (horas.get(d) || 0) + (s.duration_ms || 0) / 3600000);
     }
 
@@ -36,7 +37,7 @@ export function EvolutionChart({ sessions, actions, days = 30 }: Props) {
     const correctsByDay = new Map<string, { c: number; t: number }>();
     for (const a of actions) {
       if (a.action !== "quiz_answer") continue;
-      const d = a.created_at.split("T")[0];
+      const d = toLocalDateStr(new Date(a.created_at));
       const isCorrect = (a.metadata as any)?.correct === true || (a.metadata as any)?.acertou === true;
       const cur = correctsByDay.get(d) || { c: 0, t: 0 };
       cur.t += 1;

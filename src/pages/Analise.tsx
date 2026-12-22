@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -78,14 +79,14 @@ function fmtMin(ms: number) {
 function last7Days() {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i));
-    return d.toISOString().split("T")[0];
+    return toLocalDateStr(d);
   });
 }
 
 function last30Days() {
   return Array.from({ length: 30 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (29 - i));
-    return d.toISOString().split("T")[0];
+    return toLocalDateStr(d);
   });
 }
 
@@ -205,12 +206,12 @@ export default function Analise() {
     filteredSessions.reduce((a, s) => a + s.duration_ms, 0), [filteredSessions]);
 
   const streak = useMemo(() => {
-    const days = new Set(filteredSessions.map(s => s.created_at.split("T")[0]));
+    const days = new Set(filteredSessions.map(s => toLocalDateStr(new Date(s.created_at))));
     let count = 0;
     const today = new Date();
     for (let i = 0; i < 60; i++) {
       const d = new Date(today); d.setDate(today.getDate() - i);
-      if (days.has(d.toISOString().split("T")[0])) count++;
+      if (days.has(toLocalDateStr(d))) count++;
       else if (i > 0) break;
     }
     return count;
@@ -220,7 +221,7 @@ export default function Analise() {
   const heatmapData = useMemo(() => {
     const map: Record<string, number> = {};
     filteredSessions.forEach(s => {
-      const day = s.created_at.split("T")[0];
+      const day = toLocalDateStr(new Date(s.created_at));
       map[day] = (map[day] ?? 0) + s.duration_ms / 60000;
     });
     const days = period === "7d" ? last7Days() : last30Days();
@@ -256,7 +257,7 @@ export default function Analise() {
       const dow = d.getDay(); // 0=Dom..6=Sáb
       const delta = dow === 0 ? -6 : 1 - dow;
       d.setDate(d.getDate() + delta);
-      const wk = d.toISOString().split("T")[0];
+      const wk = toLocalDateStr(d);
       if (!weeks[wk]) weeks[wk] = { correct: 0, total: 0 };
       weeks[wk].total++;
       if (e.ok) weeks[wk].correct++;
@@ -293,7 +294,7 @@ export default function Analise() {
     })).sort((a, b) => b.pending - a.pending);
   }, [reviews]);
 
-  const overdueCt = reviews.filter(r => !r.completed && r.scheduled_date < new Date().toISOString().split("T")[0]).length;
+  const overdueCt = reviews.filter(r => !r.completed && r.scheduled_date < toLocalDateStr(new Date())).length;
 
   // Predição ENEM
   const enemPred = useMemo(
@@ -408,7 +409,7 @@ export default function Analise() {
       }
 
       
-      doc.save(`Relatorio_StudyFlow_${new Date().toISOString().split('T')[0]}.pdf`);
+      doc.save(`Relatorio_StudyFlow_${toLocalDateStr(new Date())}.pdf`);
       toast.success("Relatório PDF gerado com sucesso!");
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
@@ -998,7 +999,7 @@ export default function Analise() {
                     <h2 className="mb-3 font-heading text-base font-semibold">Próximas revisões</h2>
                     <div className="space-y-2">
                       {reviews.filter(r => !r.completed).slice(0, 8).map(r => {
-                        const isOverdue = r.scheduled_date < new Date().toISOString().split("T")[0];
+                        const isOverdue = r.scheduled_date < toLocalDateStr(new Date());
                         return (
                           <div key={r.id} className={`flex items-center justify-between rounded-lg border px-3 py-2 ${isOverdue ? "border-destructive/30 bg-destructive/5" : "border-border/60 bg-background/40"}`}>
                             <div>

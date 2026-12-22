@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -175,7 +176,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   // Resumo diário (1x/dia, só se chat vazio)
   useEffect(() => {
     if (!isOpen || !chatLoaded || !user || isDailySummaryLoading || messages.length > 0) return;
-    const todayKey = `flora-daily-summary-${user.id}-${new Date().toISOString().split("T")[0]}`;
+    const todayKey = `flora-daily-summary-${user.id}-${toLocalDateStr(new Date())}`;
     if (typeof window !== "undefined") {
       try {
         if (window.localStorage.getItem(todayKey)) return;

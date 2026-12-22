@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
 import { useEffect, useRef, useState } from "react";
 import { Subject, ALL_SUBJECTS, REVISION_PRESETS, RevisionPreset } from "@/lib/studyData";
 import { Plus } from "lucide-react";
@@ -17,7 +18,7 @@ export function AddTopicForm({ onAdd, openSignal = 0, subjects }: AddTopicFormPr
   const subjectOptions = subjects && subjects.length ? subjects : ALL_SUBJECTS;
   const [tema, setTema] = useState("");
   const [materia, setMateria] = useState<Subject>(subjectOptions[0] ?? "Matemática");
-  const [data, setData] = useState(new Date().toISOString().split("T")[0]);
+  const [data, setData] = useState(() => toLocalDateStr(new Date()));
   const [skipWeekends, setSkipWeekends] = useState(false);
   const [preset, setPreset] = useState<RevisionPreset>("padrao");
   const [open, setOpen] = useState(false);

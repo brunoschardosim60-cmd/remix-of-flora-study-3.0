@@ -1,3 +1,5 @@
+import { toLocalDateStr } from "@/lib/dateUtils";
+
 // Predição de nota ENEM ponderada por múltiplos fatores reais
 // Interno: 0–1000 (transparente). Display: 300–1000 (escala real ENEM)
 // Conversão: displayScore = 300 + (internal / 1000) * 700
@@ -73,7 +75,7 @@ export function predictENEMScore(
   slots: WeeklySlotRow[],
   todayISO?: string,
 ): ENEMPrediction {
-  const today = todayISO ?? new Date().toISOString().split("T")[0];
+  const today = todayISO ?? toLocalDateStr(new Date());
 
   // Fator 1: Quizzes (0-1000)
   const avgAcc = perfs.length > 0
