@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { ArrowRight, ArrowUpRight, ChevronDown, RotateCcw } from "lucide-react";
 import type { Pin } from "./labLabels";
 import type { BodyProgram } from "./bodySystems";
+import type { MotionClock } from "./motionClock";
 import { processScene } from "./processScene";
 
 /** Etiquetas com linha até a peça, sempre no espaço livre entre os painéis. */
@@ -13,7 +14,7 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
   onPick: (index: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState({ w: 0, l: 0, r: 0 });
+  const [edge, setEdge] = useState({ w: 0, l: 0, r: 0, floor: 1 });
   useLayoutEffect(() => {
     const el = box.current;
     const scene = el?.parentElement;
@@ -27,13 +28,16 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
       };
       const panel = side(".mv-panel"), steps = side(".mv-steps");
       const l = panel ? panel.right - area.left + 8 : area.width * 0.01;
-      const r = steps ? area.right - steps.left + 8 : area.width * 0.1;
-      setEdge((e) => (e.w === area.width && e.l === l && e.r === r ? e : { w: area.width, l, r }));
+      const r = steps ? area.right - steps.left + 8 : Math.max(54, area.width * 0.1);
+      // As etiquetas param acima da legenda da etapa.
+      const caption = scene.querySelector(".mv-caption")?.getBoundingClientRect();
+      const floor = caption && area.height ? Math.max(0.4, (caption.top - area.top) / area.height) : 1;
+      setEdge((e) => (e.w === area.width && e.l === l && e.r === r && Math.abs(e.floor - floor) < 0.01 ? e : { w: area.width, l, r, floor }));
     };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
-    for (const p of scene.querySelectorAll(".mv-panel, .mv-steps")) watch.observe(p);
+    for (const p of scene.querySelectorAll(".mv-panel, .mv-steps, .mv-caption")) watch.observe(p);
     return () => watch.disconnect();
   }, [layout]);
   return (
@@ -41,14 +45,14 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
       <svg aria-hidden="true">
         {edge.w > 0 && pins.map((p) => (
           <g key={p.key}>
-            <line x1={p.left ? edge.l + 40 : edge.w - edge.r - 30} y1={p.row * 100 + "%"} x2={p.x * 100 + "%"} y2={p.y * 100 + "%"} />
+            <line x1={p.left ? edge.l + 40 : edge.w - edge.r - 30} y1={p.row * edge.floor * 100 + "%"} x2={p.x * 100 + "%"} y2={p.y * 100 + "%"} />
             <circle cx={p.x * 100 + "%"} cy={p.y * 100 + "%"} r="3" />
           </g>
         ))}
       </svg>
       {edge.w > 0 && pins.map((p) => (
         <button key={p.key} aria-pressed={selected === p.index} onClick={() => onPick(p.index)}
-          style={{ top: p.row * 100 + "%", ...(p.left ? { left: edge.l } : { right: edge.r }) }}>
+          style={{ top: p.row * edge.floor * 100 + "%", ...(p.left ? { left: edge.l } : { right: edge.r }) }}>
           {names[p.index]}
         </button>
       ))}
@@ -56,8 +60,72 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
   );
 }
 
+/** Legenda da etapa sobre a cena: o que está acontecendo, onde olhar e o mesmo sistema visto por dentro. */
+export function StepCaption({ box, order, name, info, watch, selected, onLook, inside, onInside, held, onGo, open, onOpen }: {
+  box: RefObject<HTMLElement>;
+  order: number;
+  name: string;
+  info: string;
+  /** Estruturas da etapa, com o índice delas na lista do sistema. */
+  watch: { index: number; name: string }[];
+  selected: number;
+  onLook: (index: number) => void;
+  inside: { label: string; href: string } | null;
+  onInside: (href: string) => void;
+  /** Parado numa explicação: falta só o toque para seguir. */
+  held: boolean;
+  onGo: () => void;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  return (
+    <section className="mv-caption" aria-label="Etapa atual" ref={box} data-open={open}>
+      <header>
+        <h3>
+          <button aria-expanded={open} onClick={() => onOpen(!open)}>
+            <span>{order}</span>
+            {name}
+            <ChevronDown />
+          </button>
+        </h3>
+        {inside && (
+          <button className="mv-inside" onClick={() => onInside(inside.href)} aria-label={"Ver por dentro: " + inside.label}>
+            <em>Por dentro ·</em> {inside.label} <ArrowUpRight />
+          </button>
+        )}
+      </header>
+      {open && <p aria-live="polite" key={order + name}>{info}</p>}
+      {((open && watch.length > 0) || held) && (
+        <div className="mv-look">
+          {open && watch.length > 0 && <small>Onde olhar</small>}
+          {open && watch.map((w) => (
+            <button key={w.name} aria-pressed={selected === w.index} onClick={() => onLook(w.index)}>{w.name}</button>
+          ))}
+          {held && <button className="mv-go" onClick={onGo}>Continuar <ArrowRight /></button>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Linha do tempo do processo. Só ela é refeita a cada quadro, e não o atlas inteiro. */
+export function Timeline({ clock, order, name, onSeek }: { clock: MotionClock; order: number; name: string; onSeek: (t: number) => void }) {
+  const [t, show] = useState(clock.now);
+  useEffect(() => {
+    show(clock.now());
+    return clock.listen(show);
+  }, [clock]);
+  return (
+    <div className="mv-time ia-range">
+      <small>Etapa {order} de 4 · {name}</small>
+      <input aria-label="Tempo do processo" type="range" min="0" max="1000" value={Math.round(t * 1000)}
+        onChange={(e) => onSeek(+e.target.value / 1000)} style={{ "--depth": t * 100 + "%" } as CSSProperties} />
+    </div>
+  );
+}
+
 /** Esquema didático do processo, em cena própria sobre o corpo. */
-export function Schematic({ program, growth, t, level, pause }: { program: BodyProgram; growth: boolean; t: number; level: number; pause: () => void }) {
+export function Schematic({ program, growth, clock, level, pause }: { program: BodyProgram; growth: boolean; clock: MotionClock; level: number; pause: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof processScene>>();
   const hold = useRef(pause);
@@ -73,7 +141,11 @@ export function Schematic({ program, growth, t, level, pause }: { program: BodyP
     return () => { engine.current?.dispose(); engine.current = undefined; };
   }, []);
   useEffect(() => { setName(""); engine.current?.reset(); }, [program, growth]);
-  useEffect(() => { engine.current?.paint(program.key, growth, t, level / 100); }, [program, growth, t, level, name]);
+  useEffect(() => {
+    const paint = (t: number) => engine.current?.paint(program.key, growth, t, level / 100);
+    paint(clock.now());
+    return clock.listen(paint);
+  }, [program, growth, clock, level, name]);
   return (
     <div className="mv-schematic">
       <canvas ref={canvas} aria-label={(growth ? program.emb : program.phys) + " em esquema 3D"} />

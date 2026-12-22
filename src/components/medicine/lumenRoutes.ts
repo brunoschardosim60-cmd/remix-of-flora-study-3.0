@@ -2,6 +2,7 @@ import * as T from "three";
 import type { OrganKey } from "./zoomPath";
 import { bodyRoutes } from "./lumenRoutesBody";
 import { gutRoutes } from "./lumenRoutesGut";
+import { airwayRoutes, bronchi } from "./lumenAirway";
 
 /**
  * Trajetos do "Por dentro": endoscopia virtual por estruturas tubulares.
@@ -11,6 +12,9 @@ import { gutRoutes } from "./lumenRoutesGut";
 export type Dir = "posterior" | "anterior" | "inferior" | "superior" | "right" | "left";
 export type RouteId =
   | "via-aerea"
+  | "via-aerea-esquerda"
+  | "via-aerea-boca"
+  | "via-aerea-boca-esquerda"
   | "bronquio-direito"
   | "bronquio-esquerdo"
   | "alveolos"
@@ -64,7 +68,18 @@ export type Feature =
   | { kind: "papilla"; at: number; radius: number; height: number }
   /** Vilosidades: dedos de 0,5 a 1 mm sobre a parede, desenhados perto da câmera. */
   | { kind: "villi"; length: [number, number]; spacing: number; density?: number }
-  | { kind: "split"; axis: Dir; child: number }
+  /**
+   * A luz se divide em duas ao longo do trecho. `child` é o raio do lado de `axis` e `other` o do lado oposto;
+   * `gap` é meia espessura da parede entre elas. Com `merge` é o contrário: duas luzes que se juntam numa só.
+   */
+  | { kind: "split"; axis: Dir; child: number; other?: number; gap?: number; merge?: boolean }
+  /** Borda do palato mole: estreita a passagem em cima e dos lados, formando o arco das fauces. */
+  | { kind: "velum"; at: number; width: number; depth: number }
+  /** Abertura na parede para um tubo vizinho (`annex`). `width` é meia altura no trecho e `spread` meia largura em radianos. */
+  | { kind: "opening"; at: number; width: number; toward: Combo; spread: number; depth: number; annex: string; tonsils?: boolean }
+  | { kind: "tongue"; path: Vec[]; width: number[]; height: number[]; color: string }
+  /** Duas arcadas com 16 dentes cada, em volta de `center`. */
+  | { kind: "teeth"; center: Vec; half: number; depth: number; scale: number }
   | { kind: "sphere" }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }
@@ -74,8 +89,12 @@ export type Feature =
    */
   | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; hang?: boolean; swallow?: number; color?: string };
 
-export type Region = { id: string; name: string; color: string; up: Dir; features?: Feature[] };
-export type Knot = { p: Vec; r: number; region: string; aspect?: number };
+/** `mirror`: o trecho tem um par do outro lado do corpo, desenhado em espelho (as duas cavidades nasais). */
+export type Region = { id: string; name: string; color: string; up: Dir; features?: Feature[]; mirror?: boolean };
+/** `cut`: aqui começa um tubo novo, encostado no fim do anterior (depois de uma divisão ou antes de uma junção). */
+export type Knot = { p: Vec; r: number; region: string; aspect?: number; cut?: boolean };
+/** Tubo vizinho que se vê do caminho, mas por onde a câmera não passa. `open`: dá para fora do corpo no fim. */
+export type Annex = { id: string; regions: Region[]; knots: Knot[]; branches?: Branch[]; open?: boolean; lamp?: number };
 export type Station = {
   at: [string, number];
   title: string;
@@ -85,10 +104,15 @@ export type Station = {
   /** Título e texto para quem percorre o trajeto ao contrário, quando o original fala do sentido. */
   back?: { title?: string; text?: string };
 };
-export type Landmark = { name: string; at: [string, number]; toward: Combo; depth?: number };
+/** `sign`: placa maior, lida de longe, com esta frase embaixo do nome. */
+export type Landmark = { name: string; at: [string, number]; toward: Combo; depth?: number; sign?: string };
 export type Branch = { name: string; toward: Dir; angle: number; length: number };
+/** Escolha de caminho sem sair do lugar, oferecida entre `from` e `until`. `forward`: só na ida. */
+export type Switch = { label: string; from?: [string, number]; until: [string, number]; forward?: boolean; options: { label: string; route: RouteId }[] };
 export type LumenRoute = {
   id: RouteId;
+  /** Trajeto que representa este na lista, quando ele é só uma variação. */
+  listed?: RouteId;
   title: string;
   short: string;
   /** Órgão do zoom ligado ao trajeto, quando há um. */
@@ -113,161 +137,22 @@ export type LumenRoute = {
   landmarks: Landmark[];
   stop: [string, number];
   branches?: Branch[];
+  annexes?: Annex[];
+  /** O começo do trajeto dá para fora do corpo: ali se vê a luz do dia. */
+  outside?: boolean;
+  /** Pontos em que a câmera vira a cabeça enquanto passa. `turn` em radianos, `width` em centímetros; `back` é a fração na volta. */
+  glances?: { at: [string, number]; back?: number; toward: Combo; turn: number; width: number }[];
+  switches?: Switch[];
   /** `from`: trecho onde o próximo trajeto começa, para a passagem de um para o outro ficar contínua. */
   next?: { route: RouteId; label: string; from?: string }[];
   exits?: { label: string; href: string }[];
 };
 
 const mucosa = "#d98a86",
-  pale = "#e3a59b",
-  urothelium = "#e0a294",
-  skin = "#c9927a";
+  urothelium = "#e0a294";
 
 export const lumenRoutes: Record<RouteId, LumenRoute> = {
-  "via-aerea": {
-    id: "via-aerea",
-    title: "Via aérea · do nariz à carina",
-    short: "Via aérea",
-    organ: "lungs",
-    mode: "air",
-    view: "sagittal",
-    regions: [
-      { id: "vestibulo", name: "Vestíbulo nasal", color: skin, up: "superior", features: [{ kind: "hairs", count: 170 }] },
-      { id: "cavidade-nasal", name: "Cavidade nasal", color: mucosa, up: "superior", features: [{ kind: "conchae" }] },
-      {
-        id: "nasofaringe",
-        name: "Nasofaringe",
-        color: mucosa,
-        up: "superior",
-        features: [
-          { kind: "mound", at: 0.35, width: 0.18, toward: { right: 1, posterior: 0.2 }, height: 0.3, spread: 0.45 },
-          { kind: "mound", at: 0.35, width: 0.18, toward: { left: 1, posterior: 0.2 }, height: 0.3, spread: 0.45 },
-          { kind: "mound", at: 0.5, width: 0.3, toward: { posterior: 1, superior: 0.6 }, height: 0.22, spread: 0.9 },
-        ],
-      },
-      { id: "orofaringe", name: "Orofaringe", color: mucosa, up: "anterior" },
-      { id: "laringofaringe", name: "Laringofaringe", color: mucosa, up: "anterior", features: [{ kind: "leaf", at: 0.55, length: 1.5, width: 1.25 }] },
-      {
-        id: "laringe",
-        name: "Laringe",
-        color: pale,
-        up: "anterior",
-        features: [
-          { kind: "vestibular", at: 0.34, width: 0.07 },
-          { kind: "ventricle", at: 0.45, width: 0.05 },
-          { kind: "glottis", at: 0.56, width: 0.055 },
-        ],
-      },
-      { id: "traqueia", name: "Traqueia", color: pale, up: "anterior", features: [{ kind: "rings", count: 18, height: 0.08 }] },
-      { id: "carina", name: "Carina", color: pale, up: "anterior", features: [{ kind: "split", axis: "left", child: 0.62 }] },
-    ],
-    knots: [
-      { p: [-0.9, -0.35, 9.7], r: 0.55, aspect: 1.3, region: "vestibulo" },
-      { p: [-0.9, 0.2, 8.9], r: 0.6, aspect: 1.5, region: "vestibulo" },
-      { p: [-0.85, 0.9, 7.9], r: 0.55, aspect: 2.5, region: "cavidade-nasal" },
-      { p: [-0.8, 1.3, 6.2], r: 0.5, aspect: 3, region: "cavidade-nasal" },
-      { p: [-0.75, 1.3, 4.2], r: 0.5, aspect: 3, region: "cavidade-nasal" },
-      { p: [-0.6, 1.2, 2.4], r: 0.55, aspect: 2.4, region: "cavidade-nasal" },
-      { p: [-0.35, 0.9, 1.2], r: 0.85, aspect: 1.5, region: "nasofaringe" },
-      { p: [-0.1, 0, 0.3], r: 1.1, region: "nasofaringe" },
-      { p: [0, -1.4, 0], r: 1.1, region: "orofaringe" },
-      { p: [0, -3, 0.2], r: 1, region: "orofaringe" },
-      { p: [0, -4.4, 0.5], r: 0.95, region: "laringofaringe" },
-      { p: [0, -5.4, 0.9], r: 0.8, region: "laringe" },
-      { p: [0, -6.4, 1], r: 0.72, region: "laringe" },
-      { p: [0, -7.6, 1], r: 0.75, region: "laringe" },
-      { p: [0, -8.6, 0.95], r: 0.85, region: "traqueia" },
-      { p: [0, -12, 0.6], r: 0.9, region: "traqueia" },
-      { p: [0, -16, 0.1], r: 0.9, region: "traqueia" },
-      { p: [0, -19.6, -0.4], r: 0.9, region: "carina" },
-      { p: [0, -21, -0.6], r: 0.78, region: "carina" },
-    ],
-    stations: [
-      {
-        at: ["vestibulo", 0.05],
-        title: "Vestíbulo nasal",
-        text: "A entrada do nariz tem pelos e glândulas sebáceas. Eles retêm partículas grandes antes que avancem com o ar.",
-        observe: "Os pelos apontam para a narina e formam um primeiro filtro.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["cavidade-nasal", 0.1],
-        title: "Cavidade nasal e conchas",
-        text: "A parede lateral tem três projeções ósseas: as conchas superior, média e inferior. Elas aumentam o contato do ar com a mucosa, que aquece, umedece e limpa o ar.",
-        observe: "A cavidade é alta e estreita. As conchas ficam na parede lateral; o septo, do lado oposto.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["nasofaringe", 0.15],
-        title: "Nasofaringe",
-        text: "As tubas auditivas, que se comunicam com a orelha média, abrem-se nas paredes laterais. No teto fica a tonsila faríngea, ou adenoide, um agregado de tecido linfoide.",
-        observe: "Procure as elevações laterais em torno dos óstios das tubas.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["orofaringe", 0.1],
-        title: "Orofaringe",
-        text: "Atrás da cavidade oral, a faringe passa a conduzir ar e alimento. Ela tem três regiões: nasofaringe, orofaringe e laringofaringe.",
-        observe: "A câmera agora desce, com a parede anterior no alto da tela, como numa broncoscopia.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["laringofaringe", 0.25],
-        title: "Epiglote",
-        text: "Lâmina flexível de cartilagem elástica que cobre a entrada da traqueia durante a deglutição. Assim o alimento segue para o esôfago, atrás da laringe.",
-        observe: "Na respiração ela fica erguida e parada, como aqui. Ela só se dobra quando você engole: veja no trajeto da boca e faringe.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["laringe", 0.22],
-        title: "Pregas vestibulares e vocais",
-        text: "As pregas vestibulares, ou falsas cordas vocais, ficam acima das pregas vocais verdadeiras. A glote é formada por essas pregas e pelo espaço entre elas.",
-        observe: "Ligue a respiração: no modelo, a fenda entre as pregas vocais se abre na inspiração e se estreita na expiração.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["traqueia", 0.06],
-        title: "Traqueia",
-        text: "Formada por 16 a 20 cartilagens hialinas em forma de C. Atrás, uma membrana flexível com o músculo traqueal fecha os anéis; esse músculo se contrai para forçar o ar na expiração.",
-        observe: "Os anéis aparecem como sulcos transversais. A parede posterior, embaixo na tela, é lisa e plana.",
-        sourceId: "openstaxRespiratoryAnatomy",
-      },
-      {
-        at: ["carina", 0.05],
-        title: "Carina",
-        text: "A traqueia se divide nos brônquios principais. O direito é mais largo, mais curto e mais vertical, por isso é onde corpos estranhos aspirados param com mais frequência.",
-        observe: "A crista entre as duas aberturas é a carina. Escolha um lado para continuar.",
-        sourceId: "statpearlsBronchi",
-      },
-    ],
-    landmarks: [
-      { name: "Pelos do vestíbulo", at: ["vestibulo", 0.45], toward: { inferior: 1 } },
-      { name: "Concha inferior", at: ["cavidade-nasal", 0.35], toward: { right: 1, inferior: 0.8 } },
-      { name: "Concha média", at: ["cavidade-nasal", 0.55], toward: { right: 1, superior: 0.15 } },
-      { name: "Concha superior", at: ["cavidade-nasal", 0.75], toward: { right: 1, superior: 0.95 } },
-      { name: "Septo nasal", at: ["cavidade-nasal", 0.4], toward: { left: 1 } },
-      { name: "Óstio da tuba auditiva", at: ["nasofaringe", 0.35], toward: { right: 1, posterior: 0.2 } },
-      { name: "Tonsila faríngea", at: ["nasofaringe", 0.5], toward: { posterior: 1, superior: 0.6 } },
-      { name: "Epiglote", at: ["laringofaringe", 0.4], toward: { anterior: 1 }, depth: 0.55 },
-      { name: "Prega vestibular", at: ["laringe", 0.34], toward: { right: 1 } },
-      { name: "Prega vocal", at: ["laringe", 0.56], toward: { left: 1 } },
-      { name: "Glote", at: ["laringe", 0.56], toward: { anterior: 1 }, depth: 0.1 },
-      { name: "Cartilagem traqueal", at: ["traqueia", 0.2], toward: { anterior: 1, right: 0.4 } },
-      { name: "Parede membranosa · músculo traqueal", at: ["traqueia", 0.3], toward: { posterior: 1 } },
-      { name: "Carina", at: ["carina", 0.97], toward: { posterior: 1 }, depth: 0.05 },
-      { name: "Brônquio principal direito", at: ["carina", 0.92], toward: { right: 1 }, depth: 0.55 },
-      { name: "Brônquio principal esquerdo", at: ["carina", 0.92], toward: { left: 1 }, depth: 0.55 },
-    ],
-    stop: ["carina", 0.4],
-    branches: [
-      { name: "Brônquio principal direito", toward: "right", angle: 0.43, length: 3 },
-      { name: "Brônquio principal esquerdo", toward: "left", angle: 0.8, length: 3 },
-    ],
-    next: [
-      { route: "bronquio-direito", label: "Seguir pelo brônquio direito" },
-      { route: "bronquio-esquerdo", label: "Seguir pelo brônquio esquerdo" },
-    ],
-  },
+  ...airwayRoutes,
   "bronquio-direito": {
     id: "bronquio-direito",
     title: "Brônquio principal direito",
@@ -275,43 +160,12 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
     organ: "lungs",
     mode: "air",
     view: "frontal",
-    regions: [
-      { id: "principal", name: "Brônquio principal", color: pale, up: "anterior", features: [{ kind: "rings", count: 4, height: 0.06 }] },
-      { id: "lobar", name: "Divisão lobar", color: pale, up: "anterior", features: [{ kind: "split", axis: "right", child: 0.42 }] },
-    ],
-    knots: [
-      { p: [-0.62, -21, -0.6], r: 0.74, region: "principal" },
-      { p: [-1.2, -22.2, -0.7], r: 0.72, region: "principal" },
-      { p: [-1.75, -23.3, -0.8], r: 0.7, region: "lobar" },
-      { p: [-2.15, -24.3, -0.9], r: 0.6, region: "lobar" },
-    ],
-    stations: [
-      {
-        at: ["principal", 0.05],
-        title: "Brônquio principal direito",
-        text: "Mais largo, mais curto e mais vertical que o esquerdo. Por isso recebe com mais frequência corpos estranhos aspirados.",
-        observe: "Compare com o lado esquerdo: este trajeto é curto e desce quase em linha reta.",
-        sourceId: "statpearlsBronchi",
-      },
-      {
-        at: ["lobar", 0.05],
-        title: "Brônquios lobares",
-        text: "O pulmão direito tem três brônquios lobares, um para cada lobo. Daqui a árvore brônquica continua se dividindo até os bronquíolos e os alvéolos.",
-        observe: "No modelo, a abertura lateral representa o brônquio do lobo superior; a outra segue para os lobos médio e inferior.",
-        sourceId: "statpearlsBronchi",
-      },
-    ],
-    landmarks: [
-      { name: "Para o lobo superior", at: ["lobar", 0.92], toward: { right: 1 }, depth: 0.5 },
-      { name: "Para os lobos médio e inferior", at: ["lobar", 0.92], toward: { left: 1 }, depth: 0.5 },
-    ],
+    ...bronchi.direito,
     stop: ["lobar", 0.42],
-    branches: [
-      { name: "Brônquio lobar superior", toward: "right", angle: 0.9, length: 2.2 },
-      { name: "Brônquio intermédio", toward: "left", angle: 0.25, length: 2.4 },
+    next: [
+      { route: "bronquio-esquerdo", label: "Comparar com o brônquio esquerdo" },
+      { route: "alveolos", label: "Até os alvéolos" },
     ],
-    next: [{ route: "bronquio-esquerdo", label: "Comparar com o brônquio esquerdo" }],
-    exits: [{ label: "Até os alvéolos", href: "/medicina/anatomia/3d?lumen=alveolos" }],
   },
   "bronquio-esquerdo": {
     id: "bronquio-esquerdo",
@@ -320,44 +174,12 @@ export const lumenRoutes: Record<RouteId, LumenRoute> = {
     organ: "lungs",
     mode: "air",
     view: "frontal",
-    regions: [
-      { id: "principal", name: "Brônquio principal", color: pale, up: "anterior", features: [{ kind: "rings", count: 8, height: 0.06 }] },
-      { id: "lobar", name: "Divisão lobar", color: pale, up: "anterior", features: [{ kind: "split", axis: "superior", child: 0.4 }] },
-    ],
-    knots: [
-      { p: [0.62, -21, -0.6], r: 0.64, region: "principal" },
-      { p: [1.6, -21.8, -0.8], r: 0.62, region: "principal" },
-      { p: [2.9, -23, -1], r: 0.6, region: "principal" },
-      { p: [3.9, -24, -1.2], r: 0.6, region: "lobar" },
-      { p: [4.5, -24.8, -1.3], r: 0.52, region: "lobar" },
-    ],
-    stations: [
-      {
-        at: ["principal", 0.05],
-        title: "Brônquio principal esquerdo",
-        text: "Comparado ao direito, é mais estreito, mais longo e mais inclinado. Por isso corpos estranhos aspirados chegam aqui com menos frequência.",
-        observe: "No modelo, o trajeto é mais longo e mais horizontal que o do lado direito.",
-        sourceId: "statpearlsBronchi",
-      },
-      {
-        at: ["lobar", 0.05],
-        title: "Brônquios lobares",
-        text: "O pulmão esquerdo tem dois brônquios lobares, para os lobos superior e inferior.",
-        observe: "No modelo, uma abertura sobe para o lobo superior e a outra desce para o lobo inferior.",
-        sourceId: "statpearlsBronchi",
-      },
-    ],
-    landmarks: [
-      { name: "Para o lobo superior", at: ["lobar", 0.92], toward: { superior: 1 }, depth: 0.5 },
-      { name: "Para o lobo inferior", at: ["lobar", 0.92], toward: { inferior: 1 }, depth: 0.5 },
-    ],
+    ...bronchi.esquerdo,
     stop: ["lobar", 0.42],
-    branches: [
-      { name: "Brônquio lobar superior", toward: "superior", angle: 0.75, length: 2.2 },
-      { name: "Brônquio lobar inferior", toward: "inferior", angle: 0.45, length: 2.4 },
+    next: [
+      { route: "bronquio-direito", label: "Comparar com o brônquio direito" },
+      { route: "alveolos", label: "Até os alvéolos" },
     ],
-    next: [{ route: "bronquio-direito", label: "Comparar com o brônquio direito" }],
-    exits: [{ label: "Até os alvéolos", href: "/medicina/anatomia/3d?lumen=alveolos" }],
   },
   "uretra-masculina": {
     id: "uretra-masculina",
@@ -710,6 +532,7 @@ export function lumenForPart(name: string): { route: RouteId; trecho?: string } 
   if (/trache|traque/.test(n)) return { route: "via-aerea", trecho: "traqueia" };
   if (/laryn|laring|epiglot|vocal|glot/.test(n)) return { route: "via-aerea", trecho: n.includes("epiglot") ? "laringofaringe" : "laringe" };
   if (/pharyn|faring/.test(n)) return { route: "via-aerea", trecho: /naso/.test(n) ? "nasofaringe" : "orofaringe" };
+  if (/choana|\bcoana/.test(n)) return { route: "via-aerea", trecho: "coanas" };
   if (/nasal cavity|cavidade nasal|nasal concha|concha nasal|nasal meatus|meato nasal|vestibule of nose|vestíbulo nasal|nostril|narina/.test(n))
     return { route: "via-aerea", trecho: /vestib|nostril|narina/.test(n) ? "vestibulo" : "cavidade-nasal" };
   if (/urethr|uretra/.test(n)) return { route: /female|femin/.test(n) ? "uretra-feminina" : "uretra-masculina" };
@@ -755,6 +578,8 @@ const bump = (u: number, at: number, width: number) => Math.exp(-(((u - at) / wi
 export type Ring = {
   s: number;
   c: T.Vector3;
+  /** Por onde a câmera passa: o centro do anel ou, perto de uma divisão, o centro da luz escolhida. */
+  eye: T.Vector3;
   t: T.Vector3;
   n: T.Vector3;
   b: T.Vector3;
@@ -765,17 +590,39 @@ export type Ring = {
 };
 export type PreparedRoute = ReturnType<typeof prepareRoute>;
 
-/** Amostra o trajeto em anéis igualmente espaçados com referenciais sem torção. */
-export function prepareRoute(route: LumenRoute, step = 0.08) {
-  const curve = new T.CatmullRomCurve3(
-    route.knots.map((k) => new T.Vector3(...k.p)),
-    false,
-    "centripetal",
-  );
-  const per = 60,
-    lengths = curve.getLengths((route.knots.length - 1) * per);
-  const length = lengths[lengths.length - 1];
-  const knotS = route.knots.map((_, i) => lengths[i * per]);
+/** Quanto as duas luzes de uma divisão já se afastaram (0 a 1). */
+const parting = (u: number) => smooth(u) ** 1.1;
+
+/**
+ * Amostra o trajeto em anéis igualmente espaçados com referenciais sem torção.
+ * Um nó com `cut` começa outro tubo no fim do anterior; a distância continua contando sem salto.
+ */
+export function prepareRoute(route: Pick<LumenRoute, "regions" | "knots" | "stop">, step = 0.08) {
+  const tubes: { first: number; knots: Knot[] }[] = [];
+  route.knots.forEach((k, i) => {
+    if (!i || k.cut) tubes.push({ first: i, knots: [] });
+    tubes[tubes.length - 1].knots.push(k);
+  });
+  const per = 60;
+  const paths = tubes.map((tube) => {
+    const curve = new T.CatmullRomCurve3(
+      tube.knots.map((k) => new T.Vector3(...k.p)),
+      false,
+      "centripetal",
+    );
+    // A tabela de comprimentos acompanha o número de nós: com a padrão, trajetos longos perdem precisão.
+    curve.arcLengthDivisions = Math.max(200, (tube.knots.length - 1) * per);
+    const lengths = curve.getLengths((tube.knots.length - 1) * per);
+    return { ...tube, curve, lengths, length: lengths[lengths.length - 1] };
+  });
+  // Um tubo só: o passo se ajusta ao comprimento. Vários: cada um tem um número inteiro de passos.
+  const alone = paths.length === 1;
+  const counts = paths.map((p) => (alone ? Math.max(2, Math.ceil(p.length / step) + 1) : Math.max(2, Math.round(p.length / step) + 1)));
+  const pace = alone ? paths[0].length / (counts[0] - 1) : step;
+  const total = counts.reduce((a, b) => a + b, 0);
+  const length = pace * (total - 1);
+  const starts = counts.map((_, k) => counts.slice(0, k).reduce((a, b) => a + b, 0));
+  const knotS = paths.flatMap((p, k) => p.knots.map((_, i) => (starts[k] + (p.lengths[i * per] / p.length) * (counts[k] - 1)) * pace));
   const spans: Record<string, [number, number]> = {};
   route.knots.forEach((k, i) => {
     const end = i + 1 < route.knots.length ? knotS[i + 1] : length;
@@ -787,43 +634,83 @@ export function prepareRoute(route: LumenRoute, step = 0.08) {
     const [a, b] = spans[region];
     return a + (b - a) * u;
   };
-  const count = Math.max(2, Math.ceil(length / step) + 1);
   const rings: Ring[] = [];
   let n = new T.Vector3();
-  for (let i = 0; i < count; i++) {
-    const s = (length * i) / (count - 1);
-    const at = curve.getUtoTmapping(s / length, 0);
-    const c = curve.getPoint(at),
-      t = curve.getTangent(at).normalize();
-    if (i === 0) {
-      const helper = Math.abs(t.y) < 0.9 ? new T.Vector3(0, 1, 0) : new T.Vector3(0, 0, 1);
-      n = helper.sub(t.clone().multiplyScalar(helper.dot(t))).normalize();
-    } else {
-      const q = new T.Quaternion().setFromUnitVectors(rings[i - 1].t, t);
-      n = n.clone().applyQuaternion(q);
-      n.sub(t.clone().multiplyScalar(n.dot(t))).normalize();
+  paths.forEach((path, tube) => {
+    const { curve, knots, first } = path;
+    for (let i = 0; i < counts[tube]; i++) {
+      const s = (starts[tube] + i) * pace;
+      const at = curve.getUtoTmapping(i / (counts[tube] - 1), 0);
+      const c = curve.getPoint(at),
+        t = curve.getTangent(at).normalize();
+      if (!rings.length) {
+        const helper = Math.abs(t.y) < 0.9 ? new T.Vector3(0, 1, 0) : new T.Vector3(0, 0, 1);
+        n = helper.sub(t.clone().multiplyScalar(helper.dot(t))).normalize();
+      } else {
+        const q = new T.Quaternion().setFromUnitVectors(rings[rings.length - 1].t, t);
+        n = n.clone().applyQuaternion(q);
+        n.sub(t.clone().multiplyScalar(n.dot(t))).normalize();
+      }
+      let k = 0;
+      while (k < knots.length - 2 && knotS[first + k + 1] <= s) k++;
+      const local = smooth((s - knotS[first + k]) / Math.max(1e-6, knotS[first + k + 1] - knotS[first + k]));
+      const a = knots[k],
+        b = knots[k + 1];
+      const id = a.region;
+      const s0 = spans[id][0],
+        // Antes de uma emenda o trecho termina no último anel do tubo: ali a divisão já está completa.
+        s1 = Math.min(spans[id][1], (starts[tube] + counts[tube] - 1) * pace);
+      rings.push({
+        s,
+        c,
+        eye: c.clone(),
+        t,
+        n: n.clone(),
+        b: new T.Vector3().crossVectors(t, n).normalize(),
+        region: regionIndex(id),
+        u: Math.min(1, (s - s0) / Math.max(1e-6, s1 - s0)),
+        r: a.r + (b.r - a.r) * local,
+        aspect: (a.aspect ?? 1) + ((b.aspect ?? 1) - (a.aspect ?? 1)) * local,
+      });
     }
-    let k = 0;
-    while (k < route.knots.length - 2 && knotS[k + 1] <= s) k++;
-    const local = smooth((s - knotS[k]) / Math.max(1e-6, knotS[k + 1] - knotS[k]));
-    const a = route.knots[k],
-      b = route.knots[k + 1];
-    const id = a.region;
-    const [s0, s1] = spans[id];
-    rings.push({
-      s,
-      c,
-      t,
-      n: n.clone(),
-      b: new T.Vector3().crossVectors(t, n).normalize(),
-      region: regionIndex(id),
-      u: (s - s0) / Math.max(1e-6, s1 - s0),
-      r: a.r + (b.r - a.r) * local,
-      aspect: (a.aspect ?? 1) + ((b.aspect ?? 1) - (a.aspect ?? 1)) * local,
-    });
+  });
+  // Nas emendas a câmera passa do meio do tubo para a luz por onde o caminho segue, sem degrau.
+  for (let k = 1; k < paths.length; k++) {
+    const seam = starts[k];
+    const before = rings[seam - 1],
+      after = rings[seam];
+    const jump = after.c.clone().sub(before.c);
+    const splitOf = (ring: Ring) => route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "split" }> => f.kind === "split");
+    if (splitOf(before) && !splitOf(before)!.merge)
+      for (let i = seam - 1; i >= 0 && rings[i].region === before.region; i--) rings[i].eye.addScaledVector(jump, parting(rings[i].u));
+    if (splitOf(after)?.merge)
+      for (let i = seam; i < rings.length && rings[i].region === after.region; i++) rings[i].eye.addScaledVector(jump, -parting(1 - rings[i].u));
+    for (let pass = 0; pass < 4; pass++) {
+      const eyes = rings.map((r) => r.eye);
+      for (let i = Math.max(2, seam - 9); i < Math.min(rings.length - 2, seam + 9); i++)
+        rings[i].eye = eyes[i - 1].clone().add(eyes[i]).add(eyes[i + 1]).multiplyScalar(1 / 3);
+    }
   }
   const [stopRegion, stopU] = route.stop;
-  return { route, curve, length, rings, knotS, spans, sAt, stop: sAt(stopRegion, stopU), step: length / (count - 1) };
+  return { route, length, rings, knotS, spans, sAt, stop: sAt(stopRegion, stopU), step: pace };
+}
+
+/** Trecho percorrido: de onde a câmera sai e até onde vai. Na volta ela para antes do começo, para ainda ver o tubo. */
+export function travelOf(P: Pick<PreparedRoute, "spans" | "sAt" | "stop">, start?: string | number | null, reverse = false) {
+  const floor = reverse ? Math.min(1.2, P.stop * 0.15) : 0.05;
+  const to = reverse ? floor : P.stop;
+  const clamp = (value: number) => Math.min(P.stop, Math.max(floor, value));
+  if (typeof start === "number") return { from: clamp(start), to, floor };
+  // "regiao" (logo depois do começo dela) ou "regiao:0.6" (nessa fração dela).
+  const [id, fraction] = (start ?? "").split(":");
+  const from = id && P.spans[id] ? clamp(fraction ? P.sAt(id, Number(fraction)) : P.spans[id][0] + 0.15) : reverse ? P.stop : floor;
+  return { from, to, floor };
+}
+
+/** Ponto do trajeto como "regiao:fração", para achar o mesmo lugar em outro trajeto que tenha a região. */
+export function placeAt(P: Pick<PreparedRoute, "spans">, s: number) {
+  for (const [id, [a, b]] of Object.entries(P.spans)) if (s >= a && s < b) return `${id}:${((s - a) / Math.max(1e-6, b - a)).toFixed(3)}`;
+  return undefined;
 }
 
 /** Ângulo, no anel, da direção anatômica (projeção no plano do anel). */
@@ -862,6 +749,27 @@ function glottisRadius(phi: number, r: number, open: number) {
   return best;
 }
 
+type Opening = Extract<Feature, { kind: "opening" }>;
+/** Distância até o centro de uma abertura, em que 1 é a borda. */
+const openingAt = (f: Opening, ring: Ring, theta: number) => Math.hypot(wrap(theta - angleOf(ring, vectorOf(f.toward))) / f.spread, (ring.u - f.at) / f.width);
+/** Quanto o ponto está dentro de uma abertura da parede: positivo no vão, negativo na parede. */
+export function insideOpening(P: PreparedRoute, i: number, theta: number) {
+  const ring = P.rings[i];
+  let inside = -1;
+  for (const f of P.route.regions[ring.region].features ?? []) if (f.kind === "opening") inside = Math.max(inside, 1 - openingAt(f, ring, theta));
+  return inside;
+}
+/** Ponto da borda de uma abertura, no ângulo `psi` em volta dela. */
+export function openingRim(P: PreparedRoute, region: string, f: Opening, psi: number, state: FlowState, out = new T.Vector3()) {
+  const x = Math.min(P.rings.length - 1.001, Math.max(0, P.sAt(region, f.at + f.width * Math.sin(psi)) / P.step));
+  const i = Math.floor(x);
+  const at = (k: number) => {
+    const theta = angleOf(P.rings[k], vectorOf(f.toward)) + f.spread * Math.cos(psi);
+    return pointOn(P.rings[k], theta, wallRadius(P, k, theta, state));
+  };
+  return out.copy(at(i)).lerp(at(i + 1), x - i);
+}
+
 /** Raio da parede no anel i, na direção theta, para o estado funcional dado. */
 export function wallRadius(P: PreparedRoute, i: number, theta: number, state: FlowState) {
   const ring = P.rings[i];
@@ -883,9 +791,11 @@ export function wallRadius(P: PreparedRoute, i: number, theta: number, state: Fl
       const post = Math.abs(wrap(theta - angleOf(ring, directions.posterior)));
       const membranous = smooth((1.05 - post) / 0.35);
       const chord = Math.cos(post) > 0.2 ? (r * 0.8) / Math.cos(post) : Infinity;
-      rho = Math.min(rho, chord);
-      rho -= f.height * r * ridge * (1 - membranous);
-      rho -= 0.025 * r * Math.max(0, Math.cos(16 * post)) ** 2 * membranous;
+      // Os anéis nascem aos poucos: o começo do trecho encaixa no tubo anterior sem degrau.
+      const born = smooth((ring.s - s0) / 0.5);
+      rho += (Math.min(rho, chord) - rho) * born;
+      rho -= f.height * r * ridge * (1 - membranous) * born;
+      rho -= 0.025 * r * Math.max(0, Math.cos(16 * post)) ** 2 * membranous * born;
     } else if (f.kind === "folds") {
       const post = wrap(theta - angleOf(ring, directions.posterior));
       rho -= f.depth * r * Math.max(0, Math.cos(f.count * post)) ** 4 * (1 - 0.8 * voiding);
@@ -960,11 +870,25 @@ export function wallRadius(P: PreparedRoute, i: number, theta: number, state: Fl
       const pit = alveolusCup(ring.s, theta, f.around, f.spacing);
       rho += f.depth * Math.min(1, rho / 0.5) * pit * smooth(u / 0.12) * (1 - smooth((u - 0.85) / 0.12));
     } else if (f.kind === "split") {
-      const along = smooth(u) ** 1.1;
-      const child = r + (f.child - r) * u;
-      const h = f.child * along;
+      const t = f.merge ? 1 - u : u;
       const d = theta - angleOf(ring, directions[f.axis]);
-      rho = h * Math.abs(Math.cos(d)) + Math.sqrt(Math.max(0, child * child - h * h * Math.sin(d) ** 2));
+      const cos = Math.cos(d),
+        sin = Math.sin(d);
+      const other = f.other ?? f.child;
+      const child = other + (f.child - other) * smooth((cos + 0.125) / 0.25);
+      // Duas elipses lado a lado, cada uma com o centro afastado do meio; a parede é a mais distante na direção.
+      const half = r + (child - r) * t,
+        tall = half * ring.aspect;
+      const h = (child + (f.gap ?? 0)) * parting(t);
+      const A = cos ** 2 / half ** 2 + sin ** 2 / tall ** 2,
+        B = (h * Math.abs(cos)) / half ** 2,
+        C = h ** 2 / half ** 2 - 1;
+      rho = (B + Math.sqrt(Math.max(0, B * B - A * C))) / A;
+    } else if (f.kind === "velum") {
+      const phi = Math.abs(wrap(theta - angleOf(ring, directions.superior)));
+      rho *= 1 - f.depth * bump(u, f.at, f.width) * smooth((2.5 - phi) / 1.1) * (0.66 + 0.34 * Math.exp(-((phi / 0.4) ** 2)));
+    } else if (f.kind === "opening") {
+      rho += f.depth * (1 - smooth((openingAt(f, ring, theta) - 0.75) / 0.7));
     } else if (f.kind === "sphere") {
       const [s0, s1] = P.spans[region.id];
       const R = (s1 - s0 - 0.3) / 2,
@@ -1001,6 +925,11 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "mound" && f.color) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color(f.color), 0.85 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
+    } else if (f.kind === "velum") {
+      out.lerp(new T.Color("#dc8580"), 0.7 * bump(ring.u, f.at, f.width));
+    } else if (f.kind === "opening") {
+      // Os arcos em volta da passagem são mais vermelhos.
+      out.lerp(new T.Color("#c96d68"), 0.7 * (1 - smooth((openingAt(f, ring, theta) - 1) / 0.45)));
     } else if (f.kind === "valve") {
       out.lerp(new T.Color("#d29a8b"), 0.6 * bump(ring.u, f.at, f.width * 0.9));
     } else if (f.kind === "alveoli") {

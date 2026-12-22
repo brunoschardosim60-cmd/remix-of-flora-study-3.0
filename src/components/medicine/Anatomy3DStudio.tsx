@@ -6,7 +6,7 @@ import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
 import { LumenExplorer } from "./LumenExplorer";
 import { isRouteId } from "./lumenRoutes";
-import { isJourneyId, journeys } from "./lumenJourneys";
+import { isJourneyId, journeys, legRoute } from "./lumenJourneys";
 import { translateAnatomyName } from "./anatomyNames";
 
 /**
@@ -22,26 +22,19 @@ export function Anatomy3DStudio({ focus }: { focus?: string }) {
   if (system === "gestacao") return <Pregnancy />;
   const lumen = params.get("lumen");
   const goRoute = (next: string, from?: string) => setParams(from ? { lumen: next, trecho: from } : { lumen: next }, { replace: true });
-  // Viagem completa: cada etapa é um trajeto, na ordem do caminho.
+  // Viagem completa: um caminho só, feito de trajetos em ordem. A tela é a mesma do começo ao fim.
   const trip = params.get("viagem");
   if (isJourneyId(trip)) {
     const legs = journeys[trip].legs;
     const index = Math.min(legs.length - 1, Math.max(0, (Number(params.get("etapa")) || 1) - 1));
-    const alt = params.get("alt") === "1" && !!legs[index].alt;
     const leg = legs[index];
-    const route = alt ? leg.alt! : leg.route;
+    // `alt=1` é o endereço antigo da uretra feminina.
+    const via = params.get("via") ?? (params.get("alt") === "1" ? leg.variants?.[0] : undefined);
     return (
-      <LumenExplorer
-        key={`${trip}-${index}-${alt}`}
-        route={route}
-        start={leg.from}
-        reverse={leg.reverse}
-        journey={{ id: trip, leg: index, alt }}
-        onRoute={goRoute}
-      />
+      <LumenExplorer key={trip} route={legRoute(leg, via)} start={leg.from} reverse={leg.reverse} journey={{ id: trip, leg: index, via }} onRoute={goRoute} />
     );
   }
-  if (isRouteId(lumen)) return <LumenExplorer key={lumen} route={lumen} start={params.get("trecho")} onRoute={goRoute} />;
+  if (isRouteId(lumen)) return <LumenExplorer key="trajeto" route={lumen} start={params.get("trecho")} onRoute={goRoute} />;
   const sample = params.get("lab");
   // `orgao` acompanha a régua de zoom: trocar de modelo ou voltar ao atlas mantém o órgão em estudo.
   const zoomOrgan = params.get("orgao");

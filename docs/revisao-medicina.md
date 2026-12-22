@@ -161,6 +161,15 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 - **Biblioteca:** "Praticar com caso clínico" levava à tela do Hospital virtual, que já tinha saído, e caía no início. Agora abre a primeira questão do laudo no banco de questões.
 - **Saiu o que não aparecia mais:** o botão "Explorar em 3D" logo abaixo da aba "Explorar 3D"; a trilha integrada sem tela; o seletor de caso clínico; o caso com laudo em etapas (`DiagnosticRound`), sem uso desde o Hospital virtual; e cerca de 660 regras de estilo de telas removidas (Desenvolvimento 2D, Hospital virtual, modelos antigos). A comparação dos estilos, elemento por elemento, em 11 telas (claro, escuro e celular) não mudou nada além do que era de propósito.
 
+## Por dentro num caminho só e Em movimento com legenda (21/12)
+
+- **Viagem contínua:** as viagens (ar, alimento, água e sangue) seguem de um trecho para o outro sem parar, com passagem suave, uma legenda curta e uma barra só. A caixinha "Parar nas explicações" faz a câmera esperar em cada explicação até o "Continuar". A escolha fica guardada e vale também para o Em movimento.
+- **Nariz e boca:** as duas cavidades nasais, separadas pelo septo, se juntam na nasofaringe; na volta aparecem as duas aberturas. A orofaringe agora abre para a boca, com língua, dentes, tonsilas palatinas e a úvula em forma de gota (OpenStax 22.1 e 23.3). Dá para trocar a entrada, nariz ou boca, sem sair do lugar. O texto diz que o nariz é a principal entrada do ar.
+- **Carina sem beco:** placas nas duas aberturas dizem qual é o brônquio direito (mais largo, curto e vertical) e qual é o esquerdo (mais estreito, longo e inclinado; StatPearls). O caminho segue até os brônquios lobares pelo lado escolhido.
+- **Em movimento:** o relógio anda a cada quadro da tela (antes, 20 vezes por segundo) e a volta dura 20 segundos (antes, 14), para dar tempo de ler. A legenda sobre a cena traz a etapa, a explicação e "Onde olhar". O destaque acompanha as estruturas de cada etapa e mantém a cor do tecido. Quando a etapa acontece em algo que o corpo 3D não mostra, nada recebe destaque. Coração e respiração mostram o ritmo real ao lado da câmera lenta (OpenStax 19.3 e 22.3). Há atalho para o mesmo sistema no Por dentro.
+- **Testes novos:** as quatro viagens do começo ao fim, a parada nas explicações, a troca nariz e boca, a parede contínua na via aérea, as estruturas de cada etapa nos dois perfis e o relógio sem saltos.
+- **Limite:** a via aérea é um modelo feito com medidas de referência. O tamanho da úvula e dos dentes é ilustrativo.
+
 ## Prioridades por área
 
 | Área | Limite observado | Próxima entrega verificável |

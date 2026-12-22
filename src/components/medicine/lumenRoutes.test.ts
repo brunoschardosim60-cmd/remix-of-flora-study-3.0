@@ -4,12 +4,16 @@ import {
   breathing,
   angleOf,
   contraction,
+  insideOpening,
   landmarkPoint,
   lumenForPart,
   lumenHref,
   lumenRoutes,
+  placeAt,
+  pointOn,
   prepareRoute,
   routeIds,
+  travelOf,
   valveOpen,
   wallRadius,
   vectorOf,
@@ -67,8 +71,14 @@ describe("Por dentro · trajetos", () => {
         }
     // A câmera para antes do fim e o caminho dela nunca encosta na parede.
     expect(P.stop).toBeLessThan(P.length);
+    // Nas divisões a câmera sai do meio do anel para a luz escolhida, então a distância é medida a partir dela.
     for (let i = 0; P.rings[i] && P.rings[i].s <= P.stop; i++) {
-      const minimum = Math.min(...Array.from({ length: 32 }, (_, k) => wallRadius(P, i, (k / 32) * Math.PI * 2, { breath: 0, voiding: 0 })));
+      const minimum = Math.min(
+        ...Array.from({ length: 48 }, (_, k) => {
+          const theta = (k / 48) * Math.PI * 2;
+          return pointOn(P.rings[i], theta, wallRadius(P, i, theta, { breath: 0, voiding: 0 })).distanceTo(P.rings[i].eye);
+        }),
+      );
       expect(minimum, `${id} em ${P.rings[i].s.toFixed(1)} cm`).toBeGreaterThan(0.02);
     }
   });
@@ -112,7 +122,7 @@ describe("Por dentro · trajetos", () => {
     const top = male.rings.length - 1;
     expect(wallRadius(male, top, 0, { breath: 0, voiding: 0 })).toBeLessThan(0.05);
     const air = prepared["via-aerea"];
-    const end = air.rings.length - 1;
+    const end = air.rings.findIndex((r) => air.route.regions[r.region].id === "principal") - 1;
     const between = angleOf(air.rings[end], vectorOf({ anterior: 1 }));
     const side = angleOf(air.rings[end], vectorOf({ left: 1 }));
     expect(wallRadius(air, end, between, { breath: 0, voiding: 0 })).toBeLessThan(0.05);
@@ -295,6 +305,100 @@ describe("Por dentro · trajetos", () => {
     expect(lumenForPart("Jejunum")).toEqual({ route: "intestino-delgado", trecho: "jejuno" });
     expect(lumenForPart("Ileocecal valve")?.trecho).toBe("valva-ileocecal");
     expect(lumenRoutes["vias-biliares"].next?.[0].route).toBe("intestino-delgado");
+  });
+});
+
+describe("via aérea num caminho só", () => {
+  const still = { breath: 0.5, voiding: 0 };
+  const airways = routeIds.filter((id) => id.startsWith("via-aerea"));
+  const ringsOf = (id: (typeof routeIds)[number], region: string) => prepared[id].rings.map((r, i) => ({ r, i })).filter(({ r }) => prepared[id].route.regions[r.region].id === region);
+  const toward = (id: (typeof routeIds)[number], i: number, dir: Parameters<typeof vectorOf>[0]) => {
+    const theta = angleOf(prepared[id].rings[i], vectorOf(dir));
+    return wallRadius(prepared[id], i, theta, still);
+  };
+
+  it.each(airways)("%s vai da entrada à divisão lobar sem salto da câmera", (id) => {
+    const P = prepared[id];
+    expect(P.stop).toBeGreaterThan(P.spans.lobar[0]);
+    for (let i = 1; i < P.rings.length; i++) {
+      const step = P.rings[i].eye.distanceTo(P.rings[i - 1].eye);
+      expect(step, `${id} em ${P.rings[i].s.toFixed(1)} cm`).toBeLessThan(P.step * 1.7);
+      expect(step, `${id} em ${P.rings[i].s.toFixed(1)} cm`).toBeGreaterThan(P.step * 0.3);
+    }
+  });
+
+  it("tem duas cavidades nasais, separadas pelo septo, que se juntam nas coanas", () => {
+    const route = lumenRoutes["via-aerea"];
+    for (const id of ["vestibulo", "cavidade-nasal"]) expect(route.regions.find((r) => r.id === id)!.mirror, id).toBe(true);
+    // Nenhuma das duas cruza o meio: sobra a espessura do septo entre elas.
+    for (const { r, i } of ringsOf("via-aerea", "cavidade-nasal")) expect(r.c.x + toward("via-aerea", i, { left: 1 })).toBeLessThan(-0.05);
+    const choanae = ringsOf("via-aerea", "coanas");
+    const first = choanae[0].i,
+      last = choanae[choanae.length - 1].i;
+    expect(toward("via-aerea", first, { right: 1 })).toBeCloseTo(toward("via-aerea", first, { left: 1 }), 3);
+    expect(toward("via-aerea", first, { superior: 1 })).toBeLessThan(0.05);
+    expect(toward("via-aerea", last, { superior: 1 })).toBeGreaterThan(0.8);
+    for (const name of ["Coana direita", "Coana esquerda"]) expect(route.landmarks.some((m) => m.name === name), name).toBe(true);
+  });
+
+  it("abre a orofaringe para a boca, com língua, dentes, tonsilas e úvula", () => {
+    const route = lumenRoutes["via-aerea"],
+      P = prepared["via-aerea"];
+    const opening = route.regions.find((r) => r.id === "orofaringe")!.features!.find((f) => f.kind === "opening")!;
+    expect(opening.kind === "opening" && opening.tonsils).toBe(true);
+    const mouth = route.annexes!.find((a) => opening.kind === "opening" && a.id === opening.annex)!;
+    const kinds = mouth.regions.flatMap((r) => r.features ?? []).map((f) => f.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["tongue", "teeth"]));
+    const i = Math.round(P.sAt("orofaringe", 0.36) / P.step);
+    expect(insideOpening(P, i, angleOf(P.rings[i], vectorOf({ anterior: 1 })))).toBeGreaterThan(0.8);
+    expect(insideOpening(P, i, angleOf(P.rings[i], vectorOf({ posterior: 1 })))).toBeLessThan(0);
+    // O tubo da boca começa depois da parede da faringe, para a frente.
+    expect(mouth.knots[0].p[2]).toBeGreaterThan(P.rings[i].c.z + P.rings[i].r);
+    const uvula = route.regions.flatMap((r) => r.features ?? []).filter((f) => f.kind === "leaf" && f.hang);
+    expect(uvula).toHaveLength(1);
+  });
+
+  it("segue da traqueia para o brônquio sem degrau, e o outro brônquio fica à vista", () => {
+    for (const id of airways) {
+      const side = id.endsWith("esquerda") ? ("left" as const) : ("right" as const),
+        opposite = side === "left" ? ("right" as const) : ("left" as const);
+      const P = prepared[id];
+      const start = ringsOf(id, "principal")[0].i;
+      const tube = P.rings[start],
+        carina = P.rings[start - 1];
+      // A luz escolhida, no fim da carina, tem o centro e o raio do brônquio que começa ali.
+      expect(toward(id, start - 1, { [side]: 1 }), id).toBeCloseTo(tube.c.distanceTo(carina.c) + tube.r, 2);
+      const other = lumenRoutes[id].annexes!.find((a) => a.id === "outro-bronquio")!.knots[0];
+      expect(toward(id, start - 1, { [opposite]: 1 }), id).toBeCloseTo(Math.abs(other.p[0]) + other.r, 2);
+      expect(Math.sign(tube.c.x)).toBe(side === "left" ? 1 : -1);
+      const signs = lumenRoutes[id].landmarks.filter((m) => m.sign).map((m) => m.name);
+      expect(signs).toEqual(["Brônquio principal direito", "Brônquio principal esquerdo"]);
+    }
+  });
+
+  it("deixa trocar nariz por boca e direito por esquerdo sem perder o lugar", () => {
+    for (const id of airways)
+      for (const choice of lumenRoutes[id].switches!) {
+        expect(choice.options.some((o) => o.route === id), id).toBe(true);
+        for (const o of choice.options) expect(lumenRoutes[o.route].listed).toBe(o.route.replace("-esquerda", ""));
+        for (const [region] of [choice.from, choice.until].filter((x): x is [string, number] => !!x)) expect(prepared[id].spans[region]).toBeDefined();
+      }
+    // O trecho antes da carina é o mesmo nos dois lados: a troca cai no mesmo ponto.
+    const [right, left] = [prepared["via-aerea"], prepared["via-aerea-esquerda"]];
+    const s = right.sAt("traqueia", 0.9);
+    const { from } = travelOf(left, placeAt(right, s));
+    expect(from).toBeCloseTo(s, 1);
+  });
+
+  it("calcula de onde a câmera sai e até onde vai, na ida e na volta", () => {
+    const P = prepared["via-aerea"];
+    expect(travelOf(P)).toEqual({ from: 0.05, to: P.stop, floor: 0.05 });
+    const back = travelOf(P, null, true);
+    expect(back.from).toBe(P.stop);
+    expect(back.to).toBe(1.2);
+    expect(travelOf(P, "traqueia:0.5").from).toBeCloseTo(P.sAt("traqueia", 0.5), 6);
+    expect(travelOf(P, "nao-existe").from).toBe(0.05);
+    expect(travelOf(P, 999).from).toBe(P.stop);
   });
 });
 

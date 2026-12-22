@@ -2,7 +2,7 @@ import {fitProfile} from "./atlasFit";
 import {repairAnatomyName} from "./anatomyNameRepair";
 import {bloodStreams} from "./vascularFlow";
 import {labelPass,type Pin} from "./labLabels";
-import {activity,atrialKick,focusTissue,heartClock,movingMaterial} from "./anatomyMotion";
+import {activity,atrialKick,heartClock,movingMaterial} from "./anatomyMotion";
 import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
@@ -111,7 +111,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   function focusOf(part:NativePart){
     const key="focus:"+part.layer+part.tint+part.kind;
-    if(!materials.has(key))materials.set(key,focusTissue(part.tint,part.kind,clock));
+    if(!materials.has(key))materials.set(key,movingMaterial(tissue(part.layer,part.tint),part.kind,clock,true));
     return materials.get(key)!;
   }
   let pass:ReturnType<typeof labelPass>|undefined, pinTimer=0, pinKeys:string[]=[];
@@ -194,15 +194,17 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   const target = new Vector3(), destination = new Vector3();
   let region: Region = "Tronco";
-  // Espaço coberto por painéis à esquerda e à direita (px): o enquadramento usa só a parte livre da cena.
-  let padLeft = 0, padRight = 0;
+  // Espaço coberto por painéis à esquerda, à direita e embaixo (px): o enquadramento usa só a parte livre da cena.
+  let padLeft = 0, padRight = 0, padBottom = 0;
   function freeAspect() {
     const {clientWidth:w,clientHeight:h} = canvas;
-    return w && h ? Math.max(.3,(w-padLeft-padRight)/h) : camera.aspect;
+    return w && h ? Math.max(.3,(w-padLeft-padRight)/(h-padBottom)) : camera.aspect;
   }
+  /** Quanto a câmera recua para a peça caber acima da legenda. */
+  const headroom = () => canvas.clientHeight ? canvas.clientHeight/(canvas.clientHeight-padBottom) : 1;
   function applyOffset() {
     const {clientWidth:w,clientHeight:h} = canvas;
-    if (w && h && (padLeft || padRight)) camera.setViewOffset(w,h,(padRight-padLeft)/2,0,w,h);
+    if (w && h && (padLeft || padRight || padBottom)) camera.setViewOffset(w,h,(padRight-padLeft)/2,padBottom/2,w,h);
     else camera.clearViewOffset();
   }
   function render() {
@@ -239,7 +241,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const [x,y,height,width] = views[view];
     // Com as peças afastadas, a câmera recua na mesma proporção para caber tudo.
     const room = area===view ? 1 + 1.5*spread : 1;
-    focus(new Vector3(x,y,0),room*Math.max(view==="Corpo" && subset ? 1.93 : height,width/freeAspect())/.61,new Vector3(.04,.035,1));
+    focus(new Vector3(x,y,0),headroom()*room*Math.max(view==="Corpo" && subset ? 1.93 : height,width/freeAspect())/.61,new Vector3(.04,.035,1));
   }
   function fit(id: string) {
     const part = records.get(id);
@@ -271,7 +273,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const {view,growth}=live;
     if(view==="Corpo"){frame("Corpo");return}
     if(growth){
-      focus(implant.position, (.052/Math.min(1,freeAspect()))*(view==="Região"?4:1.5),new Vector3(0,.15,1));return;
+      focus(implant.position, headroom()*(.052/Math.min(1,freeAspect()))*(view==="Região"?4:1.5),new Vector3(0,.15,1));return;
     }
     const area=regionBounds(live);
     if(renalFocus()){
@@ -280,7 +282,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(area.isEmpty())return;
     const size=area.getSize(new Vector3());
     const span=Math.max(size.y,size.z,size.x/freeAspect(),.038);
-    focus(area.getCenter(new Vector3()),span*(view==="Região"?2.45:2.27),new Vector3(.05,.045,1))
+    focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.45:2.27),new Vector3(.05,.045,1))
   }
   function regionBounds(live:LivingSettings){
     const {view,key}=live;
@@ -634,10 +636,10 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if (group) fitGroup();
       draw();
     },
-    /** Largura coberta por painéis à esquerda e à direita: o centro da imagem passa para o meio do espaço livre. */
-    inset(left: number, right: number) {
-      if (Math.abs(left-padLeft) < 1 && Math.abs(right-padRight) < 1) return;
-      padLeft = left; padRight = right;
+    /** Espaço coberto por painéis dos lados e pela legenda embaixo: o centro da imagem passa para o meio do espaço livre. */
+    inset(left: number, right: number, bottom = 0) {
+      if (Math.abs(left-padLeft) < 1 && Math.abs(right-padRight) < 1 && Math.abs(bottom-padBottom) < 1) return;
+      padLeft = left; padRight = right; padBottom = Math.min(bottom, canvas.clientHeight*.4);
       applyOffset();
       draw();
       updatePins();

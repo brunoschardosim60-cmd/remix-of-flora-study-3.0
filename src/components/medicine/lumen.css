@@ -80,6 +80,28 @@
 .lx-stage canvas:active {
   cursor: grabbing;
 }
+/* Cada trajeto é uma camada; a nova aparece por cima da anterior, sem apagar a tela no meio. */
+.lx-shot {
+  position: absolute;
+  inset: 0;
+  animation: lx-in 1.1s ease-in-out both;
+}
+.lx-shot[data-first="true"] {
+  animation-duration: 0.35s;
+}
+@keyframes lx-in {
+  from {
+    opacity: 0;
+  }
+}
+.lx-labels,
+.lx-card,
+.lx-map,
+.lx-move,
+.lx-foot,
+.lx-fail {
+  z-index: 40;
+}
 .lx-fail {
   position: absolute;
   inset: 40% 0 auto;
@@ -87,6 +109,7 @@
   color: var(--lx-dim);
 }
 .lx-labels {
+  --half: 130px;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -123,6 +146,27 @@
 .lx-labels span.flip::before {
   left: auto;
   right: 4px;
+}
+/* Placas da carina: lidas de longe, com a diferença entre os dois lados. */
+.lx-labels span.sign {
+  transform: translate(-50%, -50%);
+  padding: 7px 14px;
+  border-radius: 12px;
+  border-color: var(--lx-mint);
+  background: rgba(8, 16, 15, 0.86);
+  color: var(--lx-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.lx-labels span.sign::before {
+  display: none;
+}
+.lx-labels span.sign small {
+  display: block;
+  color: var(--lx-mint);
+  font-size: 11.5px;
+  font-weight: 400;
 }
 .lx-card {
   position: absolute;
@@ -197,6 +241,21 @@
   font-size: 12px;
   color: var(--lx-dim);
 }
+.lx-card .lx-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lx-mint);
+  color: #0b1112;
+  font-weight: 600;
+  cursor: pointer;
+}
 .lx-map {
   position: absolute;
   right: 16px;
@@ -242,11 +301,82 @@
   background: var(--lx-panel);
   cursor: pointer;
 }
-.lx-next {
+/* Rodapé da cena: legenda da passagem, escolha de caminho e fim do trajeto, um embaixo do outro. */
+.lx-foot {
   position: absolute;
-  left: 50%;
+  left: 16px;
+  right: 16px;
+  top: 16px;
   bottom: 18px;
-  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.lx-foot > * {
+  pointer-events: auto;
+}
+.lx-caption {
+  max-width: 640px;
+  padding: 10px 16px;
+  background: var(--lx-panel);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  animation: lx-caption 11s ease both;
+}
+.lx-caption p {
+  margin: 0;
+}
+.lx-caption a {
+  color: var(--lx-dim);
+  white-space: nowrap;
+}
+@keyframes lx-caption {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+}
+/* Em cima, entre o cartão e o mapa, para não tampar o que está no caminho (úvula, carina). */
+.lx-switch {
+  order: -1;
+  margin-bottom: auto;
+  transform: translateX(95px);
+  max-width: calc(100% - 560px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 14px;
+  background: var(--lx-panel);
+  border: 1px solid #2f4747;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.lx-switch span {
+  color: var(--lx-dim);
+  margin-right: 6px;
+}
+.lx-switch button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.lx-switch button[aria-pressed="true"] {
+  background: var(--lx-mint);
+  color: #0b1112;
+  font-weight: 600;
+}
+.lx-next {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -256,7 +386,7 @@
   background: var(--lx-panel);
   border: 1px solid #2f4747;
   border-radius: 14px;
-  max-width: calc(100% - 32px);
+  max-width: 100%;
 }
 .lx-next b {
   width: 100%;
@@ -312,6 +442,20 @@
   color: #0b1112 !important;
   border: 0;
 }
+.lx-stops {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lx-stops input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--lx-mint);
+}
 .lx-track {
   position: relative;
   flex: 1;
@@ -345,6 +489,10 @@
   height: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.lx-ticks button[aria-current="step"] {
+  border-left-color: var(--lx-mint);
+  color: var(--lx-ink) !important;
 }
 .lx-cm {
   font-variant-numeric: tabular-nums;
@@ -389,9 +537,20 @@
     top: 12px;
     transform: none;
   }
-  .lx-next {
+  .lx-switch {
+    order: 0;
+    margin-bottom: 0;
+    transform: none;
+    max-width: none;
+  }
+  .lx-foot {
     bottom: auto;
     top: 12px;
+    left: 10px;
+    right: 58px;
+  }
+  .lx-caption {
+    font-size: 12.5px;
   }
   .lx-bar {
     flex-wrap: wrap;
@@ -416,54 +575,26 @@
     min-width: 0;
     flex: 1;
   }
+  .lx-labels {
+    --half: 86px;
+  }
   .lx-labels span {
     font-size: 11px;
   }
+  /* O lado (direito ou esquerdo) é o que importa na placa: ela quebra a linha em vez de cortar. */
+  .lx-labels span.sign {
+    width: 156px;
+    max-width: none;
+    padding: 6px 8px;
+    font-size: 13.5px;
+    line-height: 1.25;
+    white-space: normal;
+  }
 }
 
-/* Viagem completa: etapas no topo e cartão entre uma etapa e outra. */
-.lx-steps {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  max-width: calc(100% - 24px);
-  overflow-x: auto;
-  padding: 4px 6px;
-  background: var(--lx-panel);
-  border: 1px solid #2f4747;
-  border-radius: 999px;
-  scrollbar-width: none;
-}
-.lx-steps b {
-  font-size: 12px;
-  padding: 0 8px;
-  white-space: nowrap;
-}
-.lx-steps button {
-  white-space: nowrap;
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background: none;
-  color: var(--lx-dim);
-  cursor: pointer;
-}
-.lx-steps button[data-done="true"] {
-  color: inherit;
-}
-.lx-steps button[aria-current="step"] {
-  border-color: #3b5a54;
-  background: #12201f;
-  color: inherit;
-}
+/* Viagem completa: o que acontece no caminho, no fim de um trecho. */
 .lx-trip {
-  max-width: min(560px, calc(100% - 32px));
+  max-width: min(560px, 100%);
 }
 .lx-trip p {
   width: 100%;
@@ -474,4 +605,10 @@
 .lx-trip p a {
   color: var(--lx-dim);
   white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-shot,
+  .lx-caption {
+    animation: none;
+  }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { medicalSources } from "@/lib/medicineData";
-import { journeyIds, journeys } from "./lumenJourneys";
+import { journeyHref, journeyIds, journeys, legRoute } from "./lumenJourneys";
 import { lumenForPart, lumenRoutes, prepareRoute, routeIds } from "./lumenRoutes";
 import { swallowAt } from "./lumenScene";
 
@@ -10,7 +10,7 @@ describe("viagens completas", () => {
   it("cada etapa usa um trajeto que existe, começa num trecho que existe e cita fontes cadastradas", () => {
     for (const id of journeyIds)
       for (const leg of journeys[id].legs) {
-        for (const r of [leg.route, leg.alt].filter(Boolean)) expect(lumenRoutes[r!]).toBeDefined();
+        for (const r of [leg.route, ...(leg.variants ?? [])]) expect(lumenRoutes[r]).toBeDefined();
         if (leg.from) expect(lumenRoutes[leg.route].regions.some((r) => r.id === regionOf(leg.from!))).toBe(true);
         expect(leg.then.length).toBeGreaterThan(0);
         for (const note of leg.then) expect(medicalSources[note.sourceId], note.sourceId).toBeDefined();
@@ -26,7 +26,7 @@ describe("viagens completas", () => {
     const kidney = legs.find((l) => l.route === "rim")!;
     expect(kidney.reverse).toBe(true);
     const last = legs[legs.length - 1];
-    expect([last.route, last.alt].sort()).toEqual(["uretra-feminina", "uretra-masculina"]);
+    expect([last.route, ...last.variants!].sort()).toEqual(["uretra-feminina", "uretra-masculina"]);
     expect(last.reverse).toBe(true);
   });
 
@@ -38,6 +38,19 @@ describe("viagens completas", () => {
     expect(going[going.length - 1]).toBe("alveolos");
     expect(back).toEqual([...going].reverse());
     expect(legs.slice(half).every((l) => l.reverse)).toBe(true);
+  });
+
+  it("quem escolhe a boca ou o brônquio esquerdo volta pelo mesmo caminho", () => {
+    const legs = journeys.ar.legs;
+    for (const via of ["via-aerea", "via-aerea-boca", "via-aerea-esquerda", "via-aerea-boca-esquerda"]) {
+      expect(legRoute(legs[0], via)).toBe(via);
+      expect(legRoute(legs[legs.length - 1], via)).toBe(via);
+      // As etapas sem escolha não mudam.
+      expect(legRoute(legs[1], via)).toBe("alveolos");
+    }
+    expect(legRoute(legs[0], "uretra-feminina")).toBe("via-aerea");
+    expect(journeyHref("ar", 2, "via-aerea-boca")).toBe("/medicina/anatomia/3d?viagem=ar&etapa=3&via=via-aerea-boca");
+    expect(journeyHref("ar")).toBe("/medicina/anatomia/3d?viagem=ar&etapa=1");
   });
 
   it("todo trajeto ligado a outro começa num trecho que existe", () => {

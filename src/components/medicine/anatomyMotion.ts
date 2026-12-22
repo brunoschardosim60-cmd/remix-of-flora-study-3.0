@@ -1,5 +1,4 @@
-import { Color, MeshStandardMaterial, Vector4 } from "three";
-import { biologicalMaterial } from "./labTissue";
+import { MeshStandardMaterial, Vector4 } from "three";
 
 /**
  * Batimento do coração no corpo em movimento. Todas as peças perto do coração (câmaras, valvas,
@@ -77,7 +76,7 @@ export function activity(raw: string, layer: string) {
 
 export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: Vector4, accent: boolean) {
   const compile = base.onBeforeCompile;
-  base.customProgramCacheKey = () => "flora-living-5";
+  base.customProgramCacheKey = () => "flora-living-6";
   base.onBeforeCompile = (shader, renderer) => {
     compile.call(base, shader, renderer);
     shader.uniforms.bodyClock = { value: clock };
@@ -136,14 +135,14 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
    float activeStage=step(0.,phase)*(1.-step(1.,phase));
    float pulse=.65+.35*sin(phase*12.566);
    totalEmissiveRadiance+=vec3(.58,.39,.13)*activeStage*bodyClock.y*pulse;
- }else totalEmissiveRadiance+=lessonFocus*(vec3(.025,.08,.075)+wave*bodyClock.y*vec3(.14,.105,.035));
+ }else if(lessonFocus>0.){
+   // Destaque: a cor do tecido fica, com um contorno de luz. A onda só corre onde algo é conduzido (tubo, nervo, músculo).
+   float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.4);
+   float carried=(organKind==0.||organKind==5.||organKind==7.)?wave*bodyClock.y:0.;
+   totalEmissiveRadiance+=vec3(.012,.04,.034)+rim*vec3(.14,.5,.4)+carried*vec3(.14,.105,.035);
+ }
  `,
       );
   };
   return base;
-}
-export function focusTissue(color: string, kind: number, clock: Vector4) {
-  const m = movingMaterial(biologicalMaterial(color, "viscera", 7), kind, clock, true);
-  m.color.lerp(new Color(0.18, 0.67, 0.53), 0.28);
-  return m;
 }

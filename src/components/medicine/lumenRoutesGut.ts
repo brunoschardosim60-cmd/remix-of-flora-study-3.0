@@ -1,4 +1,5 @@
 import type { LumenRoute } from "./lumenRoutes";
+import { mouthParts } from "./lumenAirway";
 
 /**
  * Trajetos do tubo digestivo: da boca ao esôfago (com a deglutição), do esôfago ao piloro e do ceco ao canal anal.
@@ -13,6 +14,7 @@ const esophagus = "#e8b9ad",
   antrum = "#dc8a74",
   colon = "#e6b19f",
   rectum = "#e0a08f";
+const mouth = mouthParts();
 
 export const gutRoutes: Record<GutId, LumenRoute> = {
   "boca-faringe": {
@@ -30,7 +32,7 @@ export const gutRoutes: Record<GutId, LumenRoute> = {
         name: "Cavidade oral",
         color: "#d98a86",
         up: "superior",
-        features: [{ kind: "mound", at: 0.55, width: 0.55, toward: { inferior: 1 }, height: 0.55, spread: 1.1, color: "#d67c7a" }],
+        features: [mouth.tongue, mouth.teeth],
       },
       {
         id: "istmo",
@@ -38,7 +40,8 @@ export const gutRoutes: Record<GutId, LumenRoute> = {
         color: "#d98a86",
         up: "superior",
         features: [
-          { kind: "leaf", at: 0.5, length: 0.85, width: 0.42, toward: { superior: 1 }, hang: true, swallow: 1.15, color: "#dc8d86" },
+          { kind: "velum", at: 0.5, width: 0.2, depth: 0.3 },
+          { kind: "leaf", at: 0.5, length: 0.8, width: 0.5, toward: { superior: 1 }, hang: true, swallow: 1.15, color: "#dc8580" },
           { kind: "mound", at: 0.55, width: 0.3, toward: { right: 1 }, height: 0.35, spread: 0.5, color: "#cf7a70" },
           { kind: "mound", at: 0.55, width: 0.3, toward: { left: 1 }, height: 0.35, spread: 0.5, color: "#cf7a70" },
         ],
@@ -99,7 +102,7 @@ export const gutRoutes: Record<GutId, LumenRoute> = {
         at: ["cavidade-oral", 0.08],
         title: "Dentes e mastigação",
         text: "Os dentes cortam, trituram e esmagam o alimento. O adulto tem 32 dentes permanentes: 8 incisivos, 4 caninos, 8 pré-molares e 12 molares. A criança tem 20 dentes de leite.",
-        observe: "Os dentes ficam nas bordas da boca, fora deste caminho pelo meio.",
+        observe: "As duas arcadas ficam em volta deste caminho pelo meio.",
         sourceId: "openstaxEsophagus",
       },
       {

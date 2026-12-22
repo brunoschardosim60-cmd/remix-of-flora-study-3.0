@@ -1,17 +1,19 @@
 import type { RouteId } from "./lumenRoutes";
+import { airwayIds } from "./lumenAirway";
 
 /**
  * Viagens completas: trajetos por dentro encadeados de ponta a ponta (o alimento da boca ao ânus,
  * a água de um gole até a urina, o ar na ida e na volta, o sangue pelos pulmões).
  * Cada etapa é um trajeto; `reverse` percorre o trajeto do fim para o começo.
- * Entre uma etapa e outra aparece o que acontece no caminho, com a fonte.
+ * Na tela é um caminho só: ao fim de uma etapa a câmera passa sozinha para a próxima, e o que acontece
+ * no caminho aparece como legenda, com a fonte.
  */
 export type JourneyId = "alimento" | "agua" | "ar" | "sangue";
 export type JourneyNote = { text: string; sourceId: string };
 export type JourneyLeg = {
   route: RouteId;
-  /** Trajeto alternativo para a mesma etapa (uretra masculina ou feminina). */
-  alt?: RouteId;
+  /** Outros caminhos para a mesma etapa: uretra masculina ou feminina, nariz ou boca, brônquio direito ou esquerdo. */
+  variants?: RouteId[];
   /** Trecho onde a etapa começa ("regiao" ou "regiao:fração"). */
   from?: string;
   reverse?: boolean;
@@ -86,7 +88,7 @@ export const journeys: Record<JourneyId, Journey> = {
       },
       {
         route: "uretra-masculina",
-        alt: "uretra-feminina",
+        variants: ["uretra-feminina"],
         reverse: true,
         then: [{ text: "Fim da viagem. Por dia saem de 1 a 2 litros de urina.", sourceId: "openstaxUrine" }],
       },
@@ -97,8 +99,11 @@ export const journeys: Record<JourneyId, Journey> = {
     title: "Viagem do ar · ida e volta",
     short: "Viagem do ar",
     legs: [
-      { route: "via-aerea", then: [{ text: "Na carina a traqueia se divide nos dois brônquios principais. Seguimos pelo direito.", sourceId: "openstaxRespiratoryAnatomy" }] },
-      { route: "bronquio-direito", then: [{ text: "Os brônquios continuam se dividindo até os bronquíolos e os alvéolos.", sourceId: "openstaxRespiratoryAnatomy" }] },
+      {
+        route: "via-aerea",
+        variants: airwayIds,
+        then: [{ text: "Os brônquios continuam se dividindo até os bronquíolos e os alvéolos.", sourceId: "openstaxRespiratoryAnatomy" }],
+      },
       {
         route: "alveolos",
         then: [
@@ -109,9 +114,17 @@ export const journeys: Record<JourneyId, Journey> = {
           },
         ],
       },
-      { route: "alveolos", reverse: true, then: [{ text: "O ar volta pelos bronquíolos até os brônquios.", sourceId: "openstaxRespiratoryAnatomy" }] },
-      { route: "bronquio-direito", reverse: true, then: [{ text: "Do brônquio principal o ar sobe pela traqueia.", sourceId: "openstaxRespiratoryAnatomy" }] },
-      { route: "via-aerea", reverse: true, then: [{ text: "Fim da viagem: o ar sai pelo nariz, e a próxima inspiração começa tudo de novo.", sourceId: "openstaxBreathing" }] },
+      {
+        route: "alveolos",
+        reverse: true,
+        then: [{ text: "O ar volta pelos bronquíolos até os brônquios e daí sobe pela traqueia.", sourceId: "openstaxRespiratoryAnatomy" }],
+      },
+      {
+        route: "via-aerea",
+        variants: airwayIds,
+        reverse: true,
+        then: [{ text: "Fim da viagem: o ar saiu, e a próxima inspiração começa tudo de novo.", sourceId: "openstaxBreathing" }],
+      },
     ],
   },
   sangue: {
@@ -135,4 +148,6 @@ export const journeys: Record<JourneyId, Journey> = {
 
 export const journeyIds = Object.keys(journeys) as JourneyId[];
 export const isJourneyId = (value: string | null | undefined): value is JourneyId => !!value && value in journeys;
-export const journeyHref = (id: JourneyId, leg = 0, alt = false) => `/medicina/anatomia/3d?viagem=${id}&etapa=${leg + 1}${alt ? "&alt=1" : ""}`;
+/** Endereço de uma etapa. `via` guarda o caminho escolhido (boca, brônquio esquerdo) e vale para as etapas que o têm. */
+export const journeyHref = (id: JourneyId, leg = 0, via?: string | null) => `/medicina/anatomia/3d?viagem=${id}&etapa=${leg + 1}${via ? `&via=${via}` : ""}`;
+export const legRoute = (leg: JourneyLeg, via?: string | null): RouteId => leg.variants?.find((r) => r === via) ?? leg.route;
