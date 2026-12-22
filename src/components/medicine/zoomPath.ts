@@ -1,4 +1,5 @@
 import type { Specimen } from "./labData";
+import { cardiacPart } from "./cardiacVessels";
 
 /**
  * Régua de zoom do Explorar: o mesmo órgão acompanha o estudante do corpo inteiro até a molécula.
@@ -45,12 +46,6 @@ const hemoglobin: ZoomOrgan["molecule"] = {
   label: "Hemoglobina",
   note: "Proteína das hemácias. Cada molécula tem quatro grupos heme, e cada heme liga uma molécula de oxigênio.",
 };
-const genericCell: ZoomOrgan["cell"] = {
-  lab: "cell",
-  label: "Célula humana",
-  note: "Modelo geral de célula nucleada com organelas. Não representa um tipo celular específico deste órgão.",
-  general: true,
-};
 const dna: ZoomOrgan["molecule"] = {
   lab: "dna",
   label: "DNA",
@@ -78,7 +73,7 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       label: "Cardiomiócito",
       note: "Célula muscular cardíaca com miofibrilas, sarcômeros e muitas mitocôndrias. Discos intercalares a ligam às vizinhas.",
     },
-    molecule: hemoglobin,
+    molecule: dna,
   },
   lungs: {
     name: "Pulmões",
@@ -135,7 +130,11 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       label: "Lóbulo hepático",
       note: "Lâminas de hepatócitos entre a veia central e as tríades portais. Sangue e bile correm em sentidos opostos.",
     },
-    cell: genericCell,
+    cell: {
+      lab: "hepatocyte",
+      label: "Hepatócito",
+      note: "Localize as reservas de glicogênio e o retículo. Na lateral, duas membranas delimitam o canalículo por onde passa a bile.",
+    },
     molecule: dna,
   },
   kidneys: {
@@ -153,7 +152,11 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       label: "Néfron",
       note: "Corpúsculo renal, túbulos, alça e ducto coletor: a unidade que filtra o sangue e forma a urina.",
     },
-    cell: genericCell,
+    cell: {
+      lab: "proximalCell",
+      label: "Célula do túbulo proximal",
+      note: "Acima, as microvilosidades formam a borda em escova. Na base, as mitocôndrias se alinham entre pregas da membrana.",
+    },
     molecule: dna,
   },
 };
@@ -161,7 +164,7 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
 export const organKeys = Object.keys(zoomOrgans) as OrganKey[];
 
 export function isOrganKey(value: string | null | undefined): value is OrganKey {
-  return !!value && value in zoomOrgans;
+  return !!value && Object.prototype.hasOwnProperty.call(zoomOrgans, value);
 }
 
 /** Vasos e nervos que levam o nome do órgão irrigam ou inervam o órgão, mas não fazem parte dele. */
@@ -169,6 +172,7 @@ const supplyingStructure = /\b(arter(y|ies)|veins?|venous|nerves?|plexus|ganglio
 
 /** Órgão a que pertence uma estrutura do atlas, pelo nome original da malha. */
 export function organForPart(raw: string): OrganKey | undefined {
+  if (cardiacPart(raw)) return "heart";
   if (supplyingStructure.test(raw)) return undefined;
   return organKeys.find((key) => zoomOrgans[key].match.test(raw));
 }
@@ -185,6 +189,8 @@ const labOrgan: Partial<Record<Specimen, OrganKey>> = {
 const unitPlace: Partial<Record<Specimen, [OrganKey, ZoomLevel]>> = {
   alveolus: ["lungs", "tecido"],
   lobule: ["liver", "tecido"],
+  hepatocyte: ["liver", "celula"],
+  proximalCell: ["kidneys", "celula"],
   nephron: ["kidneys", "tecido"],
   myocyte: ["heart", "celula"],
   neuron: ["brain", "celula"],

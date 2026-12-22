@@ -31,6 +31,10 @@ O script scripts/buildDissection.mjs seleciona estruturas, reduz polígonos, ada
 
 O arquivo zanatomy-thorax-v1.glb é uma seleção de 59 peças de zanatomy-musculoskeletal-hd-v2.glb, do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D), sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Os dados Draco das peças foram mantidos, com reindexação dos nós e dos buffers. O encaixe didático, a mudança de proporções e o movimento respiratório são aplicados durante a execução. A fonte e os créditos completos constam na seção seguinte.
 
+## `zanatomy-heart-vessels-v1.glb`
+
+Seleção de 41 peças de `zanatomy-cardiovascular-hd-v2.glb` do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D/DBCLS). Adaptação sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). O script `scripts/buildVascularHeart.mjs` reindexa os nós, malhas e buffers e preserva as transformações e os dados Draco das peças originais. As cores e os nomes em português são aplicados em tempo de execução.
+
 ## Exportações oficiais Z-Anatomy HD v2 (geração anterior preservada)
 
 Arquivos: `zanatomy-surface-hd-v2.glb`, `zanatomy-musculoskeletal-hd-v2.glb`, `zanatomy-cardiovascular-hd-v2.glb`, `zanatomy-nervous-hd-v2.glb` e `zanatomy-organs-hd-v2.glb`. A superfície continua ativa; os quatro pacotes sistêmicos permanecem como geração anterior rastreável.

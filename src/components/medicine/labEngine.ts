@@ -176,7 +176,7 @@ export function labEngine(
     scene.add(outline);
   }
 
-  const blood = s === "heart" ? circulation(model) : null;
+  const blood = s === "heart" && !model.cardiacFrame ? circulation(model) : null;
   if (blood) {
     scene.add(blood.root);
     blood.root.visible = false;
@@ -503,6 +503,7 @@ export function labEngine(
     const standing = !p && isBody(s) && !canvas.closest(".fl-inline");
     const target = p ? p.center.clone().add(p.mesh.position) : middle.clone();
     if (standing) target.y -= extent.y * 0.065;
+    if (!p && model.cardiacFrame && camera.aspect > 1) target.y -= extent.y * 0.027;
     let direction = p
       ? camera.position.clone().sub(controls.target).normalize()
       : s === "bacillus"
@@ -531,7 +532,7 @@ export function labEngine(
           (!p && flow
             ? 1.3
             : !p && !isBody(s) && animated && camera.aspect > 1
-              ? s === "lung"
+              ? model.cardiacFrame ? 1.15 : s === "lung"
                 ? 1.16
                 : 1.09
               : 1),
@@ -613,7 +614,7 @@ export function labEngine(
     camera.fov = 83;
     camera.updateProjectionMatrix();
     const entry: Partial<Record<Specimen, string>> = {
-      heart: "VH_F_left_ventricle",
+      heart: model.cardiacFrame ? "Left ventricle" : "VH_F_left_ventricle",
       lung: "VH_F_right_superior_bronchopulmonary_segment",
       liver: "VH_F_right_anterosuperior_segment",
       brain: "Allen_body_of_lateral_ventricle_L",
@@ -622,7 +623,7 @@ export function labEngine(
     };
     const part = id === null ? items.find((p) => p.raw === entry[s] && p.mesh.visible) : items[id];
     camera.position.copy(part?.center ?? middle);
-    anchor = s === "heart" ? camera.position.clone() : undefined;
+    anchor = s === "heart" && !model.cardiacFrame ? camera.position.clone() : undefined;
     drift.set(0, 0, 0);
     camera.rotation.order = "YXZ";
     const destinations: Record<string, string> = {

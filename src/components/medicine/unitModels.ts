@@ -74,7 +74,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     finish: Finish = "cell",
     open = false,
   ) {
-    const geom = geos.length === 1 ? geos[0] : mergeGeometries(geos.map((g) => g.toNonIndexed()));
+    const geom = geos.length === 1 ? geos[0] : mergeGeometries(geos.map((g) => g.index ? g.toNonIndexed() : g));
     const material = biologicalMaterial(color, finish);
     if (open) material.side = T.DoubleSide;
     add(new T.Mesh(geom, material), name, info, color, 0);
@@ -125,7 +125,7 @@ export function unitModel(kind: UnitKind, add: Add) {
       "Faixa escura do sarcômero, onde estão os filamentos grossos. As pontes de miosina puxam a actina e o sarcômero encurta.",
       "#7d2733",
       fibrils.flatMap(([y, z]) =>
-        zLines.slice(0, -1).map((x) => rod([x + sarcomere * 0.24, y, z], [x + sarcomere * 0.76, y, z], 0.036, 0.036, 10)),
+        zLines.slice(0, -1).map((x) => rod([x + sarcomere * 0.24, y, z], [x + sarcomere * 0.76, y, z], 0.036, 0.036, 18)),
       ),
       "muscle",
     );
@@ -202,7 +202,7 @@ export function unitModel(kind: UnitKind, add: Add) {
       "Capilar",
       "O miocárdio é muito vascularizado. O sangue dos capilares traz o oxigênio que as mitocôndrias consomem.",
       "#b02c3a",
-      [tube([[-1.05, -0.34, -0.2], [-0.4, -0.3, -0.22], [0.2, -0.33, -0.18], [1.05, -0.3, -0.22]], 0.06)],
+      [tube([[-1.05, -0.34, -0.2], [-0.4, -0.3, -0.22], [0.2, -0.33, -0.18], [1.05, -0.3, -0.22]], 0.051, 0.043, 24)],
       "vessel",
     );
     return;

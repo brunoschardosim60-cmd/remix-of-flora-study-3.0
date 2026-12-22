@@ -1,5 +1,7 @@
 import { eyeModel } from "./eyeModel";
-import {microModel} from "./microModels";
+import { cardiacPart } from "./cardiacVessels";
+import { repairAnatomyName } from "./anatomyNameRepair";
+import {microModel, erythrocyte} from "./microModels";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { regionalName } from "./labRegions";
 import { bedside } from "./labBed";
@@ -46,7 +48,7 @@ export type LabPart = PartInfo & {
   atoms?: Atom[];
 };
 type Translate = (raw: string, layer: "organs", index: number) => string;
-export type LabGroup = { root: Group; items: LabPart[]; bounds: Box3 };
+export type LabGroup = { root: Group; items: LabPart[]; bounds: Box3; cardiacFrame?: Matrix4 };
 function makeGroup() {
   const root = new Group(),
     items: LabPart[] = [];
@@ -122,9 +124,9 @@ function organAppearance(s: Specimen, name: string, i: number): [string, Finish]
   ];
 }
 
-async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
+async function organ(s: Specimen, translate: Translate, signal: AbortSignal, vascularHeart: boolean) {
   const response = await fetch(
-    isRegion(s)
+    vascularHeart ? "/medicine/models/zanatomy-heart-vessels-v1.glb" : isRegion(s)
       ? "/medicine/models/zanatomy-" + specimens[s][1] + "-hd-v2.glb"
       : "/medicine/models/nih-hra-" + specimens[s][1] + "-v1.glb",
     { signal },
@@ -154,6 +156,13 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
     }
   }
   scene.updateMatrixWorld(true);
+  if (vascularHeart) {
+    scene.traverse(obj => {
+      if (obj instanceof Mesh && obj.userData.anatomyName === "Inferior vena cava (thoracic part)") {
+        trimCava(obj.geometry, obj.matrixWorld);
+      }
+    });
+  }
   const bounds = new Box3().setFromObject(scene);
   const scale = 2 / Math.max(...bounds.getSize(new Vector3()).toArray());
   const norm = new Matrix4()
@@ -170,7 +179,9 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
     if (placement.determinant() < 0) flipWinding(geometry);
     obj.geometry.dispose();
     obj.material.dispose();
-    const [color, finish]: [string, Finish] = isRegion(s)
+    if (vascularHeart) obj.name = repairAnatomyName(obj.userData.anatomyName);
+    const cardiac = vascularHeart ? cardiacPart(obj.name) : undefined;
+    const [color, finish]: [string, Finish] = cardiac ? [cardiac.color, cardiac.finish] : isRegion(s)
       ? s === "face"
         ? [
             // Um único tom de pele; só lábios, sobrancelhas e cílios têm cor própria.
@@ -187,6 +198,7 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
           ]
       : organAppearance(s, obj.name, idx);
     const title =
+      cardiac?.name ??
       obj.userData.regionTitle ??
       heartAnatomyForMeshName(obj.name)?.name ??
       translate(obj.name, "organs", idx);
@@ -196,7 +208,45 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal) {
     idx++;
   });
   if (s === "face") addEyes(model, norm);
-  return model.finish();
+  const result = model.finish();
+  if (vascularHeart) result.cardiacFrame = norm;
+  return result;
+}
+
+// Só na peça de estudo, secciona a cava abaixo do átrio para enquadrar o
+// miocárdio. Interpola as bordas no plano, sem comprimir ou deslocar o vaso.
+function trimCava(geometry: BufferGeometry, world: Matrix4) {
+  const { position, normal } = geometry.attributes;
+  const index = geometry.index;
+  const points: number[] = [], normals: number[] = [];
+  const vertices = Array.from({ length: position.count }, (_, i) => {
+    const p = new Vector3().fromBufferAttribute(position, i);
+    const n = new Vector3().fromBufferAttribute(normal, i);
+    return { p, n, d: p.clone().applyMatrix4(world).y - 1.222 };
+  });
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    const face = [i, i + 1, i + 2].map(k => vertices[index?.getX(k) ?? k]);
+    const clipped: { p: Vector3; n: Vector3 }[] = [];
+    face.forEach((a, j) => {
+      const b = face[(j + 1) % 3];
+      if (a.d >= 0) clipped.push(a);
+      if ((a.d < 0) !== (b.d < 0)) {
+        const t = a.d / (a.d - b.d);
+        clipped.push({ p: a.p.clone().lerp(b.p, t), n: a.n.clone().lerp(b.n, t).normalize() });
+      }
+    });
+    for (let j = 2; j < clipped.length; j++) {
+      for (const { p, n } of [clipped[0], clipped[j - 1], clipped[j]]) {
+        points.push(p.x, p.y, p.z);
+        normals.push(n.x, n.y, n.z);
+      }
+    }
+  }
+  geometry.setIndex(null);
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
 }
 
 function flipWinding(geometry: BufferGeometry) {
@@ -427,7 +477,14 @@ async function molecule(id: string, signal: AbortSignal) {
   return model.finish();
 }
 
-export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal) {
+export function singleRedCell() {
+  const model = makeGroup();
+  const cell = new Mesh(erythrocyte(0, 0, 0, 0.47, -0.26), biologicalMaterial("#c1253a", "cell", 3));
+  model.add(cell, "Hemácia", "O formato bicôncavo fica evidente ao girar a célula. Avance até a molécula para ver a hemoglobina.", "#c1253a");
+  return model.finish();
+}
+
+export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal, vascularHeart = s === "heart") {
   if (s === "male" || s === "female") return bedside(s === "female", signal);
   if (isBacterium(s)) return Promise.resolve(bacteria(s === "coccus"));
   if (isMicro(s)){const model=makeGroup();microModel(s,model.add);return Promise.resolve(model.finish())}
@@ -437,5 +494,5 @@ export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal) 
     return Promise.resolve(model.finish());
   }
   if (isMolecule(s)) return molecule(specimens[s][1], signal);
-  return organ(s, translate, signal);
+  return organ(s, translate, signal, vascularHeart && s === "heart");
 }

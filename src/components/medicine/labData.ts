@@ -34,7 +34,7 @@ export const specimens = {
   heart: [
     "Coração",
     "heart-interior",
-    "Câmaras, septo, valvas e músculos papilares. O modelo não inclui a superfície coronária externa.",
+    "Vista interna com câmaras, septo, valvas e músculos papilares. Ative Fluxo para seguir o sangue.",
   ],
   lung: [
     "Pulmões",
@@ -49,6 +49,16 @@ export const specimens = {
     "Célula humana",
     "",
     "Célula animal nucleada em corte. Selecione uma organela para ver sua função e use Isolar para examiná-la.",
+  ],
+  hepatocyte: [
+    "Hepatócito",
+    "",
+    "Célula do fígado em corte. Compare a face sinusoidal com o canalículo biliar na lateral. As dimensões das organelas são ilustrativas.",
+  ],
+  proximalCell: [
+    "Célula do túbulo proximal",
+    "",
+    "Epitélio renal em corte. A borda em escova fica no alto, voltada para o filtrado. Observe as mitocôndrias entre as pregas da base.",
   ],
   mitosis: [
     "Mitose",
@@ -126,7 +136,7 @@ export type Specimen = keyof typeof specimens;
 export const collections: { title: string; items: Specimen[] }[] = [
   { title: "Órgãos", items: ["heart", "lung", "brain", "eye", "liver", "left", "right"] },
   { title: "Unidades dos órgãos", items: ["myocyte", "alveolus", "lobule", "nephron", "neuron"] },
-  { title: "Microscopia", items: ["cell", "mitosis", "blood", "ribosome", "bacillus", "coccus", "virus"] },
+  { title: "Microscopia", items: ["cell", "hepatocyte", "proximalCell", "mitosis", "blood", "ribosome", "bacillus", "coccus", "virus"] },
   { title: "Moléculas", items: ["dna", "hb"] },
   { title: "Corpo", items: ["male", "female"] },
   { title: "Regiões", items: ["skull", "face", "hand", "foot", "spine", "chest"] },
@@ -138,8 +148,10 @@ export const isMolecule = (s: Specimen) => s === "dna" || s === "hb";
 export const isBacterium = (s: Specimen) => s === "bacillus" || s === "coccus";
 export const isUnit = (s: Specimen) => ["myocyte", "alveolus", "lobule", "nephron", "neuron"].includes(s);
 export const isMicro = (s: Specimen) =>
-  isBacterium(s) || isUnit(s) || ["cell", "mitosis", "blood", "ribosome", "virus"].includes(s);
+  isBacterium(s) || isUnit(s) || ["cell", "hepatocyte", "proximalCell", "mitosis", "blood", "ribosome", "virus"].includes(s);
 const unitSources: Partial<Record<Specimen, [string, string]>> = {
+  hepatocyte: ["Colorado State University · Hepatócitos ↗", "https://vivo.colostate.edu/hbooks/pathphys/digestion/liver/histo_hcytes.html"],
+  proximalCell: ["Loyola University Chicago · Túbulo proximal ↗", "https://www.stritch.luc.edu/lumen/meded/histo/frames/histo16.html"],
   myocyte: ["OpenStax · Músculo cardíaco ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-2-cardiac-muscle-and-electrical-activity"],
   alveolus: ["OpenStax · Sistema respiratório ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/22-1-organs-and-structures-of-the-respiratory-system"],
   lobule: ["OpenStax · Fígado ↗", "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-6-accessory-organs-in-digestion-the-liver-pancreas-and-gallbladder"],
