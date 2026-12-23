@@ -1,0 +1,202 @@
+/** O que aparece em cada imagem do mapa. Peças: Z-Anatomy (CC BY-SA 4.0) e Human Reference Atlas (CC BY 4.0). Medidas em metros, as mesmas do corpo 3D: x para a esquerda da pessoa, y para cima, z para a frente. */
+export type Look = { is: RegExp; not?: RegExp; file?: string; color: string; alpha?: number; glass?: boolean; edge?: number; base?: number; glow?: number; /** Tira o que passa deste plano (x de lado, z de frente). */ cut?: number; /** Só a superfície mais próxima, sem o que está atrás dela. */ front?: boolean; /** Só uma fatia no meio do corpo, com esta metade de largura. */ thin?: number };
+export type Plate = { id: string; view: "frente" | "lado"; /** Caixa na imagem: de frente [x0, y0, x1, y1]; de lado [-z0, y0, -z1, y1]. */ box: [number, number, number, number]; height: number; looks: Look[] };
+
+const bracos = /\barm|forearm|elbow|cubital|wrist|palm|hand|bicipital|radial foveola|deltoid|nail plate\.|perionyx\.|hair|eyebrow|eyelash/i;
+const pele = (alpha = 0.5, base = 0.035, not = /hair|eyebrow|eyelash/i): Look => ({ is: /./, not, file: "surface", color: "#9fd8cf", glass: true, alpha, edge: 1.9, base });
+const osso = (is: RegExp, alpha = 0.35, base = 0.05): Look => ({ is, file: "musculoskeletal", color: "#e9ddc0", glass: true, alpha, edge: 1.4, base });
+const coluna = /^vertebra|atlas \(c1\)|axis \(c2\)|^sacrum|^coccyx/i;
+const gradil = /\brib\.|^(manubrium|body of sternum|xiphoid)|costal cartilage|clavicle|scapula/i;
+const bacia = /hip bone|ilium|ischium|pubis|^sacrum|^coccyx/i;
+
+const cerebro = /gyrus|gyri|lobule|cuneus|pole|insula|sulcus|sulci|lat_fis|temporal plane|cerebell|vermis|^pons|medulla oblongata|midbrain|spinal dura/i;
+
+export const plates: Plate[] = [
+  {
+    id: "corpo",
+    view: "frente",
+    box: [-0.32, 0, 0.32, 1.74],
+    height: 520,
+    looks: [
+      pele(0.62, 0.05),
+      osso(/^(vertebra|atlas|axis|sacrum|manubrium|body of sternum)|\brib\.|hip bone|femur|tibia|humerus|radius\.|ulna|clavicle|frontal bone|parietal bone|mandible|maxilla/i, 0.22, 0.02),
+      { is: /lobe of (right|left) lung$/i, file: "organs", color: "#d58f8f", alpha: 0.55 },
+      { is: /^(right|left) (atrium|ventricle)$/i, file: "cardiovascular", color: "#c8424a", alpha: 0.9 },
+      { is: /^liver$|^stomach$/i, file: "organs", color: "#b0655a", alpha: 0.6 },
+      { is: /^kidney\.[lr]$/i, file: "vayu-human-internal-systems", color: "#c9705f", alpha: 0.8 },
+      { is: /^urinary bladder$/i, file: "organs", color: "#e8c26a", alpha: 0.8 },
+    ],
+  },
+  {
+    id: "cabeca",
+    view: "lado",
+    box: [-0.145, 1.37, 0.125, 1.73],
+    height: 760,
+    looks: [
+      pele(0.55, 0.03),
+      osso(coluna, 0.5, 0.1),
+      { is: cerebro, file: "nervous", color: "#d9aea6", glass: true, alpha: 0.34, base: 0.05, edge: 1.2, front: true },
+      { is: /^oesophagus$/i, file: "organs", color: "#c98a63", alpha: 0.85 },
+      { is: /^trachea$/i, file: "organs", color: "#9cc9d6", alpha: 0.85 },
+      { is: /^(thyroid|cricoid) cartilage$/i, file: "musculoskeletal", color: "#cfe0dd", alpha: 0.55 },
+      { is: /^(laryngopharynx|oropharynx|nasopharynx)$/i, file: "organs", color: "#e08d86", alpha: 0.55 },
+      { is: /^mucosa of nasal cavity$/i, file: "organs", color: "#e8a49c", alpha: 0.75 },
+      { is: /^tongue$/i, file: "organs", color: "#d8656a", alpha: 0.95 },
+      { is: /^(soft palate|uvula of palate)$/i, file: "organs", color: "#f0a7a0", alpha: 1 },
+      { is: /^epiglottis$/i, file: "organs", color: "#ffd9a0", alpha: 1, glow: 0.3 },
+      { is: /(upper|lower) .*(incisor|canine|premolar|molar)/i, file: "musculoskeletal", color: "#f5efdf", alpha: 1 },
+    ],
+  },
+  {
+    id: "peito",
+    view: "frente",
+    box: [-0.2, 1.11, 0.2, 1.62],
+    height: 820,
+    looks: [
+      pele(0.4, 0.02),
+      osso(gradil, 0.3, 0.02),
+      { is: /lobe of (right|left) lung$/i, file: "organs", color: "#e39a98", glass: true, alpha: 0.75, edge: 1.3, base: 0.16 },
+      { is: /^(right|left) (atrium|ventricle)$/i, file: "cardiovascular", color: "#b8434a", glass: true, alpha: 0.5, base: 0.12 },
+      { is: /^(laryngopharynx|oropharynx)$/i, file: "organs", color: "#e08d86", alpha: 0.6 },
+      { is: /^(thyroid|cricoid) cartilage$/i, file: "musculoskeletal", color: "#cfe0dd", alpha: 0.75 },
+      { is: /^trachea$|bronch/i, file: "organs", color: "#a9dbe6", alpha: 1, glow: 0.18 },
+    ],
+  },
+  {
+    id: "coracao",
+    view: "frente",
+    box: [-0.14, 1.19, 0.14, 1.44],
+    height: 760,
+    looks: [
+      { is: /lobe of (right|left) lung$/i, file: "organs", color: "#e39a98", glass: true, alpha: 0.45, edge: 1.4, base: 0.05 },
+      { is: /^thoracic aorta$/i, file: "cardiovascular", color: "#d2474c", alpha: 0.75 },
+      { is: /^(superior vena cava|inferior vena cava.*)$/i, file: "cardiovascular", color: "#4a72b8", alpha: 1 },
+      { is: /^(left|right) (superior|inferior) pulmonary vein$/i, file: "cardiovascular", color: "#d2474c", alpha: 1 },
+      { is: /^left (atrium|ventricle)$/i, file: "cardiovascular", color: "#d2474c", alpha: 0.75 },
+      { is: /^right (atrium|ventricle)$/i, file: "cardiovascular", color: "#4a72b8", alpha: 0.7 },
+      { is: /^(ascending aorta|aortic arch|brachiocephalic trunk|left common carotid artery|left subclavian artery)$/i, file: "cardiovascular", color: "#d2474c", alpha: 1 },
+      { is: /^(pulmonary trunk|bifurcation of pulmonary trunk|(left|right) pulmonary artery)$/i, file: "cardiovascular", color: "#4a72b8", alpha: 1 },
+    ],
+  },
+  {
+    id: "digestao",
+    view: "frente",
+    box: [-0.2, 0.76, 0.2, 1.54],
+    height: 1050,
+    looks: [
+      pele(0.4, 0.02),
+      osso(bacia, 0.3, 0.03),
+      osso(gradil, 0.16, 0.01),
+      { is: /^(laryngopharynx|oropharynx)$/i, file: "organs", color: "#e08d86", alpha: 0.8 },
+      { is: /^oesophagus$/i, file: "organs", color: "#d79a72", alpha: 1 },
+      { is: /^liver$/i, file: "organs", color: "#a24a40", glass: true, alpha: 0.55, base: 0.12 },
+      { is: /^(ascending|transverse|descending|sigmoid) colon$/i, file: "organs", color: "#c98a63", alpha: 0.95 },
+      { is: /^VH_F_(caecum|rectum)$/i, file: "hra-extras", color: "#c98a63", alpha: 0.95 },
+      { is: /^jejunum$/i, file: "organs", color: "#e0a48e", alpha: 0.85 },
+      { is: /^duodenum$/i, file: "organs", color: "#e2b07a", alpha: 1 },
+      { is: /^stomach$/i, file: "organs", color: "#dc8576", alpha: 0.95 },
+    ],
+  },
+  {
+    id: "bile",
+    view: "frente",
+    box: [-0.13, 1.03, 0.09, 1.28],
+    height: 640,
+    looks: [
+      { is: /^liver$/i, file: "organs", color: "#b8564a", glass: true, alpha: 0.8, edge: 1.3, base: 0.16 },
+      { is: /^duodenum$/i, file: "organs", color: "#e0a48e", alpha: 0.7 },
+      { is: /^pancreas$/i, file: "organs", color: "#e2b36c", alpha: 0.6 },
+      { is: /^pancreatic duct$/i, file: "organs", color: "#fff0c2", alpha: 1 },
+      { is: /^gallbladder$/i, file: "organs", color: "#7f9a44", alpha: 0.95 },
+      { is: /^bile duct$/i, file: "organs", color: "#9dbb52", alpha: 1, glow: 0.3 },
+    ],
+  },
+  {
+    id: "figado",
+    view: "frente",
+    box: [-0.13, 0.98, 0.12, 1.34],
+    height: 700,
+    looks: [
+      { is: /^liver$/i, file: "organs", color: "#b8564a", glass: true, alpha: 0.8, edge: 1.3, base: 0.16 },
+      { is: /^(right|left) (atrium|ventricle)$/i, file: "cardiovascular", color: "#b8434a", glass: true, alpha: 0.5, base: 0.1 },
+      { is: /^jejunum$/i, file: "organs", color: "#e0a48e", alpha: 0.45 },
+      { is: /^duodenum$/i, file: "organs", color: "#e2b07a", alpha: 0.6 },
+      { is: /^inferior vena cava/i, file: "cardiovascular", color: "#3f64a8", alpha: 0.9 },
+      { is: /^hepatic veins$/i, file: "cardiovascular", color: "#6f9be0", alpha: 1 },
+      { is: /^(hepatic portal vein|superior mesenteric vein|splenic vein)$/i, file: "cardiovascular", color: "#8f7fd6", alpha: 1, glow: 0.2 },
+    ],
+  },
+  {
+    id: "rim",
+    view: "frente",
+    box: [0.0, 1.0, 0.125, 1.175],
+    height: 760,
+    looks: [
+      { is: /^abdominal aorta$|^left renal artery$/i, file: "cardiovascular", color: "#d2474c", alpha: 0.85 },
+      { is: /^left renal vein$/i, file: "cardiovascular", color: "#4a72b8", alpha: 0.5 },
+      { is: /kidney_capsule_L/i, file: "hra-renal", color: "#d98270", glass: true, alpha: 0.8, base: 0.26, edge: 1.2 },
+      { is: /renal_pyramid.*_L(_|$)/i, file: "hra-renal", color: "#b04a48", alpha: 0.6 },
+      { is: /calyx.*_L(_|$)|renal_pelvis_L|left_ureter$/i, file: "hra-renal", color: "#f3cd6b", alpha: 1, glow: 0.2 },
+    ],
+  },
+  {
+    id: "rins",
+    view: "frente",
+    box: [-0.13, 0.79, 0.13, 1.2],
+    height: 820,
+    looks: [
+      osso(/hip bone|^vertebra (l|t1[12])|^sacrum/i, 0.28, 0.03),
+      { is: /^abdominal aorta$|^(left|right) renal artery$/i, file: "cardiovascular", color: "#d2474c", alpha: 0.75 },
+      { is: /^inferior vena cava \(abd|^(left|right) renal vein$/i, file: "cardiovascular", color: "#4a72b8", alpha: 0.5 },
+      { is: /kidney_capsule/i, file: "hra-renal", color: "#d98270", glass: true, alpha: 0.8, base: 0.2, edge: 1.2 },
+      { is: /renal_pyramid/i, file: "hra-renal", color: "#b04a48", alpha: 0.75 },
+      { is: /calyx|renal_pelvis|_ureter$/i, file: "hra-renal", color: "#f3cd6b", alpha: 1, glow: 0.2 },
+      { is: /^urinary bladder$/i, file: "organs", color: "#eebf5b", alpha: 0.85 },
+    ],
+  },
+  {
+    id: "pelve-homem",
+    view: "lado",
+    box: [-0.135, 0.68, 0.115, 0.95],
+    height: 700,
+    looks: [
+      { ...pele(0.6, 0.03, bracos), thin: 0.13 },
+      osso(/^sacrum|^coccyx|^vertebra l5/i, 0.55, 0.12),
+      { is: /^VH_F_rectum$/i, file: "hra-extras", color: "#c98a63", alpha: 0.75 },
+      { is: /hip bone\.r/i, file: "musculoskeletal", color: "#e9ddc0", glass: true, alpha: 0.18, base: 0.02 },
+      { is: /corpus cavernosum|corpus spongiosum|glans penis/i, file: "organs", color: "#dca090", glass: true, alpha: 0.7, base: 0.2 },
+      { is: /^testis\.r$/i, file: "organs", color: "#d8b49a", alpha: 0.6 },
+      { is: /^prostate$/i, file: "organs", color: "#cf7f73", alpha: 0.6 },
+      { is: /^urethra$/i, file: "organs", color: "#ffe08a", alpha: 1, glow: 0.35 },
+      { is: /^urinary bladder$/i, file: "organs", color: "#eebf5b", alpha: 0.8 },
+    ],
+  },
+  {
+    id: "pelve-mulher",
+    view: "lado",
+    box: [-0.135, 0.68, 0.115, 0.95],
+    height: 700,
+    looks: [
+      { is: /^VH_F_skin$/i, file: "hra-female", color: "#9fd8cf", glass: true, alpha: 0.6, base: 0.03, edge: 1.9, thin: 0.13 },
+      { is: /VH_F_(sacrum|coccyx)/i, file: "hra-female", color: "#e9ddc0", glass: true, alpha: 0.5, base: 0.12 },
+      { is: /^VH_F_rectum$/i, file: "hra-extras", color: "#c98a63", alpha: 0.75 },
+      { is: /uterus|uterine|cervix|ovary|fallopian|vagina/i, file: "hra-female,hra-pelvic", color: "#dd8890", glass: true, alpha: 0.7, base: 0.2 },
+      { is: /female_urethra/i, file: "hra-pelvic", color: "#ffe08a", alpha: 1, glow: 0.35 },
+      { is: /bladder/i, file: "hra-female,organs", color: "#eebf5b", alpha: 0.8 },
+    ],
+  },
+  {
+    id: "cerebro",
+    view: "lado",
+    box: [-0.1, 1.5, 0.11, 1.71],
+    height: 700,
+    looks: [
+      pele(0.45, 0.02),
+      { is: cerebro, file: "nervous", color: "#dcb2a8", glass: true, alpha: 0.42, base: 0.08, edge: 1.2, front: true },
+      { is: /spinal cord|spinal dura/i, file: "nervous", color: "#e8d3a2", glass: true, alpha: 0.4, base: 0.06 },
+      { is: /^lateral ventricle\.[rl]$/i, file: "nervous", color: "#6fc7e8", alpha: 0.75 },
+      { is: /^(third ventricle|aqueduct of midbrain|fourth ventricle)$/i, file: "nervous", color: "#8fe0ff", alpha: 1, glow: 0.3 },
+      { is: /^central canal/i, file: "nervous", color: "#8fe0ff", alpha: 1, glow: 0.3 },
+    ],
+  },
+];

@@ -355,6 +355,7 @@ function lips() {
       out.copy(border).lerp(face, smooth(v / 0.08)).lerp(shade, 0.6 * smooth((v - 0.35) / 0.6));
     },
   );
+  red3d.name = skin.name = "Lábios";
   return { red: red3d, skin };
 }
 
@@ -363,18 +364,22 @@ export type Moving = { geometry: T.BufferGeometry; shape: (fold: number) => (v: 
 
 /** Todas as peças da boca. `soft` usa o material da mucosa; `teeth` e `skin` têm o seu. */
 export function mouthPieces(withLips: boolean) {
-  const soft: T.BufferGeometry[] = [tongue()],
+  const called = (g: T.BufferGeometry, name: string) => {
+    g.name = name;
+    return g;
+  };
+  const soft: T.BufferGeometry[] = [called(tongue(), "Língua")],
     teeth = new Map<Kind, T.Matrix4[]>();
   for (const jaw of ["upper", "lower"] as const) {
     const d = dentition(jaw);
-    soft.push(d.gum);
+    soft.push(called(d.gum, "Gengiva"));
     for (const t of d.teeth) teeth.set(t.kind, [...(teeth.get(t.kind) ?? []), t.matrix]);
   }
   for (const side of [-1, 1]) {
     // Arco palatoglosso: prega da própria parede, na frente da tonsila palatina.
     const ridge = (v: number, w: number) => Math.exp(-(((v - 0.5) / 0.2) ** 2)) * smooth(w / 0.3) * smooth((1 - w) / 0.25);
     soft.push(
-      sheet(
+      called(sheet(
         26,
         40,
         (v, w, out) => {
@@ -384,19 +389,19 @@ export function mouthPieces(withLips: boolean) {
           out.set(out.x * pull, axis + (out.y - axis) * pull, out.z);
         },
         (v, w, out) => out.set("#d98a86").lerp(new T.Color("#c96a66"), 0.8 * ridge(v, w)),
-      ),
+      ), "Arco palatoglosso"),
     );
     const spot = wall(1.2, side * 98 * rad);
-    soft.push(painted(lump([0.36, 0.56, 0.27], 0.1, 40, side), "#cc7069").translate(spot.x * 0.97, spot.y, spot.z));
+    soft.push(called(painted(lump([0.36, 0.56, 0.27], 0.1, 40, side), "#cc7069").translate(spot.x * 0.97, spot.y, spot.z), "Tonsila palatina"));
   }
   const moving: Moving[] = [
-    { rows: 34, cols: 72, shape: velum, geometry: painted(sheet(34, 72, velum(0)), (p, out) => out.set("#dd8f89").lerp(new T.Color("#c96d68"), smooth((1.3 - p.z) / 0.4))) },
-    { rows: 40, cols: 28, shape: uvula, geometry: painted(sheet(40, 28, uvula(0)), (p, out) => out.set("#d98a85").lerp(new T.Color("#c96d68"), smooth((p.y - 0.55) / 0.4))) },
+    { rows: 34, cols: 72, shape: velum, geometry: called(painted(sheet(34, 72, velum(0)), (p, out) => out.set("#dd8f89").lerp(new T.Color("#c96d68"), smooth((1.3 - p.z) / 0.4))), "Palato mole") },
+    { rows: 40, cols: 28, shape: uvula, geometry: called(painted(sheet(40, 28, uvula(0)), (p, out) => out.set("#d98a85").lerp(new T.Color("#c96d68"), smooth((p.y - 0.55) / 0.4))), "Úvula") },
   ];
   return {
     soft,
     moving,
-    teeth: [...teeth].map(([kind, matrices]) => ({ geometry: crown(kind), matrices })),
+    teeth: [...teeth].map(([kind, matrices]) => ({ geometry: called(crown(kind), kind === "premolar" ? "Dente pré-molar" : `Dente ${kind}`), matrices })),
     ...(withLips ? { lips: lips() } : {}),
     /** Pontos que passam perto da câmera: ali a luz baixa. */
     near: [new T.Vector3(0, 0.6, edgeZ), new T.Vector3(...uvulaTip), new T.Vector3(0, 0.78, 6.4), new T.Vector3(0, -0.52, 6.2), new T.Vector3(0, -0.45, 3.4)],

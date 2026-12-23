@@ -28,7 +28,7 @@ export function piece(route: Piece, ids?: string[], move: Vec = [0, 0, 0]): Piec
   const carry = (r: Region): Region => ({
     ...r,
     room: r.room && { ...r.room, center: add(r.room.center, move) },
-    features: r.features?.map((f) => (f.kind === "tuft" ? { ...f, center: add(f.center, move) } : f.kind === "mouth" ? { ...f, at: add(f.at, move) } : f)),
+    features: r.features?.map((f) => (f.kind === "tuft" ? { ...f, center: add(f.center, move) } : f.kind === "mouth" ? { ...f, at: add(f.at, move) } : f.kind === "bore" && f.path ? { ...f, path: f.path.map((p) => add(p, move)) } : f)),
   });
   return {
     regions: route.regions.filter((r) => has(r.id)).map((r) => (move.some(Boolean) ? carry(r) : r)),
@@ -40,7 +40,7 @@ export function piece(route: Piece, ids?: string[], move: Vec = [0, 0, 0]): Piec
 
 /** O mesmo pedaço percorrido no outro sentido. O texto de volta, quando existe, passa a ser o principal. */
 export function flip(part: Piece): Piece {
-  const turned = (f: Feature): Feature => ("at" in f && typeof f.at === "number" ? ({ ...f, at: 1 - f.at } as Feature) : f);
+  const turned = (f: Feature): Feature => ("at" in f && typeof f.at === "number" ? ({ ...f, at: 1 - f.at, ...(f.kind === "bore" && f.lean ? { lean: -f.lean } : {}) } as Feature) : f);
   // Um nó marca o começo do seu trecho; ao contrário, quem começa ali é o trecho anterior.
   const knots = part.knots.map((k, i) => ({ ...k, region: part.knots[Math.max(0, i - 1)].region, cut: undefined })).reverse();
   return {
@@ -48,6 +48,23 @@ export function flip(part: Piece): Piece {
     knots,
     stations: [...part.stations].reverse().map((s) => ({ ...s, at: [s.at[0], Math.max(0.05, Math.min(0.9, 1 - s.at[1] - 0.25))], title: s.back?.title ?? s.title, text: s.back?.text ?? s.text })),
     landmarks: part.landmarks.map((m) => ({ ...m, at: [m.at[0], 1 - m.at[1]] })),
+  };
+}
+
+/** O mesmo trajeto, ampliado: caminhos finos demais ganham tamanho para se ver o que há neles. */
+export function enlarge<R extends Piece>(route: R, k: number, scale: string): R {
+  const big = (p: Vec): Vec => [p[0] * k, p[1] * k, p[2] * k];
+  const grown = (f: Feature): Feature => {
+    if (f.kind === "bore") return { ...f, radius: f.radius * k, length: f.length * k, ...(f.lip ? { lip: f.lip * k } : {}), ...(f.path ? { path: f.path.map(big) } : {}) };
+    if (f.kind === "mound") return { ...f, height: f.height * k };
+    if (f.kind === "chamber") return { ...f, radius: f.radius * k };
+    return f;
+  };
+  return {
+    ...route,
+    regions: route.regions.map((r) => ({ ...r, scale: r.scale ?? scale, features: r.features?.map(grown) })),
+    knots: route.knots.map((n) => ({ ...n, p: big(n.p), r: n.r * k })),
+    landmarks: route.landmarks.map((m) => ({ ...m, ...(m.p ? { p: big(m.p) } : {}), ...(m.depth ? { depth: m.depth * k } : {}) })),
   };
 }
 

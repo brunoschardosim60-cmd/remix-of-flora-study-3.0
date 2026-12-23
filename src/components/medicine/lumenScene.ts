@@ -4,6 +4,7 @@ import {
   angleOf,
   bloodPush,
   breathAt,
+  contraction,
   insideOpening,
   landmarkPoint,
   openingRim,
@@ -22,18 +23,24 @@ import {
   type Annex,
   type Cargo,
   type Feature,
+  type Dir,
   type FlowState,
+  type Landmark,
   type LumenRoute,
   type Mode,
   type PreparedRoute,
   type Region,
-  type Room,
 } from "./lumenRoutes";
+import { boreSleeve, boresOf, insideBore } from "./lumenBore";
+import { insideRoom, roomSwell } from "./lumenRoom";
+import { contentName, partAt, readName } from "./lumenNames";
 import { mouthPieces } from "./lumenMouth";
 import { lump, mix, painted, sheet, smooth } from "./lumenShapes";
 
-/** `sign`: placa maior, com uma frase embaixo do nome. */
-export type LumenLabel = { name: string; x: number; y: number; sign?: string };
+/** `sign`: placa maior, com uma frase embaixo do nome. `soft`: nome do próprio trecho, mais discreto. */
+export type LumenLabel = { name: string; x: number; y: number; sign?: string; soft?: boolean };
+/** O que a pessoa tocou: o nome da estrutura e o trecho em que ela está. */
+export type LumenPick = { name: string; region: string };
 export type LumenFrame = {
   s: number;
   length: number;
@@ -46,6 +53,10 @@ export type LumenFrame = {
   air: number;
   beat: number;
   labels: LumenLabel[];
+  /** Onde está, na tela, a estrutura tocada. */
+  pin?: { x: number; y: number };
+  /** A câmera está olhando para trás. */
+  behind: boolean;
 };
 
 const RADIAL = 96;
@@ -157,40 +168,8 @@ float squeeze(float s, vec4 move) {
 }
 `;
 
-/** Contorno de uma sala na direção `q` (no espaço em que ela é uma esfera de raio 1). */
-function roomSwell(room: Room, q: T.Vector3, tint?: T.Color) {
-  let calm = 1,
-    dig = 0;
-  const mean = (room.radii[0] + room.radii[1] + room.radii[2]) / 3;
-  for (const mark of room.marks ?? []) {
-    const v = vectorOf(mark.toward);
-    const near = q.distanceTo(probe.set(v.x / room.radii[0], v.y / room.radii[1], v.z / room.radii[2]).normalize()) * mean;
-    const w = Math.exp(-((near / mark.size) ** 4));
-    if (mark.depth) {
-      dig += (mark.depth / mean) * w;
-      // Borda saliente em volta do orifício.
-      dig -= 0.025 * Math.exp(-(((near - mark.size * 1.35) / (mark.size * 0.4)) ** 2));
-      tint?.lerp(hollow, 0.85 * Math.exp(-((near / (mark.size * 0.8)) ** 2)));
-    } else {
-      calm = Math.min(calm, 1 - 0.85 * w);
-      if (mark.color) tint?.lerp(probeColor.set(mark.color), 0.75 * w);
-    }
-  }
-  const weave = Math.abs(Math.sin(4.3 * q.x + 2.1 * Math.sin(3.1 * q.y + 1.2) + 1.4 * q.z)) * Math.abs(Math.sin(4.9 * q.z + 1.8 * Math.sin(2.7 * q.x) - 2.2 * q.y));
-  const fold = (1 - weave) ** 5;
-  tint?.lerp(probeColor.set("#f0cdbf"), 0.35 * fold * calm);
-  return 1 - room.folds * fold * calm + dig;
-}
 const probe = new T.Vector3(),
-  probeColor = new T.Color(),
-  hollow = new T.Color("#4a151b");
-/** Distância até a parede da sala, em cm: positiva do lado de dentro. */
-function insideRoom(room: Room, p: T.Vector3) {
-  const q = new T.Vector3((p.x - room.center[0]) / room.radii[0], (p.y - room.center[1]) / room.radii[1], (p.z - room.center[2]) / room.radii[2]);
-  const l = q.length();
-  if (l < 1e-6) return 1;
-  return (roomSwell(room, q.divideScalar(l)) - l) * Math.min(...room.radii);
-}
+  probeColor = new T.Color();
 
 /** Partículas de cada função: tamanho, cor e brilho. */
 const flowLook = {
@@ -198,7 +177,7 @@ const flowLook = {
   urine: { radius: 0.02, color: "#f2cf5b", emissive: "#6e5410", opacity: 0.85, count: 150 },
   blood: { radius: 0.05, color: "#ffffff", emissive: "#000000", opacity: 1, count: 230 },
   bile: { radius: 0.016, color: "#9a9a32", emissive: "#3b3a08", opacity: 0.9, count: 140 },
-  csf: { radius: 0.006, color: "#eef7ff", emissive: "#7f95a8", opacity: 0.4, count: 120 },
+  csf: { radius: 0.014, color: "#d6efff", emissive: "#5d86a6", opacity: 0.6, count: 150 },
 } as const;
 type Stream = keyof typeof flowLook;
 
@@ -210,7 +189,7 @@ export function lumenScene(
   route: LumenRoute,
   report: (frame: LumenFrame) => void,
   start?: string | number | null,
-  options: { back?: boolean } = {},
+  options: { back?: boolean; onPick?: (pick: LumenPick | undefined) => void } = {},
 ) {
   const P: PreparedRoute = prepareRoute(route);
   const floor = 0.05;
@@ -302,6 +281,9 @@ vec4 tri(sampler2D t) {
   const color = new T.Color(),
     point = new T.Vector3();
   const regionAt = (i: number) => route.regions[P.rings[i].region];
+  /** Parede em repouso: as aberturas são recortadas nela e acompanham o movimento. */
+  const rest: FlowState = { breath: 0.5, voiding: 0, beat: 0.6, time: 0 };
+  const bores = boresOf(P, rest);
 
   // ───────────── Paredes ─────────────
 
@@ -410,7 +392,9 @@ vec4 tri(sampler2D t) {
         wave = waveOf(region),
         breath = region.features?.find((f): f is Extract<Feature, { kind: "alveoli" }> => f.kind === "alveoli")?.breath;
       const holes = !!region.features?.some((f) => f.kind === "opening"),
-        inside = own ? clips[ring.region] : [];
+        inside = own ? clips[ring.region] : [],
+        ports = own && !region.room ? bores.filter((b) => b.region === region && Math.abs(P.rings[b.ring].s - ring.s) < b.cut * 2 + b.reach) : [],
+        calm = ports.length ? ringWall(P, i, rest, true) : undefined;
       const edge = wave ? wave.depth * waveEdge(ring.u) : breath ? breath * smooth(ring.u / 0.3) : 0;
       if (edge) moving = true;
       for (let j = 0; j < cols; j++) {
@@ -418,7 +402,12 @@ vec4 tri(sampler2D t) {
           theta = (j / RADIAL) * Math.PI * 2;
         wallColor(P, i, theta, radius[(i - first) * cols + j], color);
         colors.set([color.r, color.g, color.b], k * 3);
-        open[k] = holes ? insideOpening(P, i, theta) : inside.length ? -1 : 0;
+        // Longe de qualquer abertura o valor é bem negativo, para a borda dos triângulos nunca passar de zero.
+        open[k] = holes ? Math.max(-1, insideOpening(P, i, theta)) : -1;
+        if (calm) {
+          pointOn(ring, theta, calm(theta), point);
+          for (const port of ports) open[k] = Math.max(open[k], insideBore(port, point));
+        }
         for (const room of inside) open[k] = Math.max(open[k], insideRoom(room, point.fromArray(positions, k * 3)) + 0.004);
         mid.set([ring.c.x, ring.c.y, ring.c.z], k * 3);
         tan.set([ring.t.x, ring.t.y, ring.t.z], k * 3);
@@ -491,9 +480,10 @@ vec4 tri(sampler2D t) {
     part.built = "";
   };
   /** Faz as paredes perto da câmera, desfaz as distantes e atualiza as que mudam com a função. */
-  function tendWalls(s: number, sense: number, all: boolean) {
-    const lo = s - (sense > 0 ? 7 : 26),
-      hi = s + (sense > 0 ? 26 : 7);
+  function tendWalls(s: number, sense: number, all: boolean, around: boolean) {
+    // Olhando para os lados ou para trás, as paredes de trás também são feitas.
+    const lo = s - (around ? 22 : sense > 0 ? 9 : 26),
+      hi = s + (around ? 22 : sense > 0 ? 26 : 9);
     const queue = parts
       .map((part) => ({ part, a: P.rings[part.from].s, b: P.rings[part.to].s }))
       .filter(({ part, a, b }) => {
@@ -526,7 +516,7 @@ vec4 tri(sampler2D t) {
         }
         scene.add(...part.meshes);
         part.built = key;
-      } else if (part.reads.size && part.built !== key && b > s - (sense > 0 ? 3 : 12) && a < s + (sense > 0 ? 12 : 3)) {
+      } else if (part.reads.size && part.built !== key && b > s - (sense > 0 && !around ? 3 : 12) && a < s + (sense > 0 || around ? 12 : 3)) {
         buildWall(P, part.from, part.to, true, part.meshes[0].geometry);
         part.meshes[0].geometry.computeBoundingSphere();
         part.built = key;
@@ -534,7 +524,9 @@ vec4 tri(sampler2D t) {
     }
   }
 
-  const keep = <O extends T.Object3D>(o: O) => {
+  /** `name`: o nome que aparece quando a pessoa toca na peça. */
+  const keep = <O extends T.Object3D>(o: O, name?: string) => {
+    if (name) o.userData.name = name;
     scene.add(o);
     return o;
   };
@@ -573,6 +565,7 @@ vec4 tri(sampler2D t) {
       });
       // O tubo acaba na parede da sala; a sala avança um pouco para dentro dele, para não abrir fresta.
       open[n] = Math.max(gap - 0.04, -0.6);
+      for (const port of bores) if (port.region === region) open[n] = Math.max(open[n], insideBore(port, out));
       // Um anel mais vermelho em volta de cada porta.
       if (gap > -0.5) color.lerp(new T.Color("#c9706a"), 0.5 * (1 - smooth(-gap / 0.45)));
       colors.set([color.r, color.g, color.b], n * 3);
@@ -582,6 +575,36 @@ vec4 tri(sampler2D t) {
     g.setAttribute("aOpen", new T.BufferAttribute(open, 1));
     return keep(new T.Mesh(g, material));
   });
+
+  // Aberturas laterais: o tubo de verdade atrás de cada recorte.
+  const sleeves = bores.map((bore) => {
+    const { geometry, end, radius } = boreSleeve(P, bore);
+    const mesh = keep(new T.Mesh(geometry, material));
+    // O tubo tem o nome da abertura: tocar no fundo dele também explica.
+    const titled = route.landmarks
+      .map((m) => ({ name: m.name, far: landmarkPoint(P, m, rest).point.distanceTo(bore.root) }))
+      .sort((a, b) => a.far - b.far)[0];
+    mesh.userData.name = bore.f.name ?? (titled && titled.far < bore.reach + bore.cut ? titled.name : undefined);
+    if (!bore.f.blind) mesh.add(new T.Mesh(new T.SphereGeometry(radius * 1.2, 16, 12).translate(end.x, end.y, end.z), new T.MeshBasicMaterial({ color: "#050304" })));
+    // Na câmara que contrai, a abertura vai e volta com a parede.
+    const chamber = bore.region.features?.find((f): f is Extract<Feature, { kind: "chamber" }> => f.kind === "chamber" && !!f.squeeze);
+    const at = geometry.attributes.position as T.BufferAttribute;
+    return { mesh, bore, chamber, loose: chamber && at.array.slice(), pull: chamber && bore.root.clone().sub(P.rings[bore.ring].c).multiplyScalar(-0.2 * Math.sin(Math.PI * P.rings[bore.ring].u) ** 0.6), at: P.rings[bore.ring].s, built: 0 };
+  });
+  const stays: { o: T.Object3D; a: number; b: number }[] = [];
+  function tendSleeves(s: number) {
+    for (const { o, a, b } of stays) o.visible = s > a - 28 && s < b + 28;
+    for (const sleeve of sleeves) {
+      sleeve.mesh.visible = Math.abs(sleeve.at - s) < 28;
+      if (!sleeve.mesh.visible || !sleeve.chamber || !sleeve.loose || !sleeve.pull) continue;
+      const k = contraction(state.beat ?? 0.6, sleeve.chamber.squeeze!);
+      if (Math.abs(k - sleeve.built) < 0.01) continue;
+      sleeve.built = k;
+      const at = sleeve.mesh.geometry.attributes.position as T.BufferAttribute;
+      for (let n = 0; n < at.count; n++) at.setXYZ(n, sleeve.loose[n * 3] + sleeve.pull.x * k, sleeve.loose[n * 3 + 1] + sleeve.pull.y * k, sleeve.loose[n * 3 + 2] + sleeve.pull.z * k);
+      at.needsUpdate = true;
+    }
+  }
 
   // ───────────── Peças ─────────────
 
@@ -627,7 +650,7 @@ vec4 tri(sampler2D t) {
       };
     };
     const body = painted(sheet(34, 44, at(0)), f.color ?? "#e2ab9a");
-    keep(new T.Mesh(body, material));
+    keep(new T.Mesh(body, material), "Epiglote");
     for (const v of [0.6, 0.98]) {
       const p = new T.Vector3();
       at(0)(v, 0.25, p);
@@ -643,18 +666,24 @@ vec4 tri(sampler2D t) {
     const set = mouthPieces(!!f.lips),
       group = keep(new T.Group());
     group.position.set(...f.at);
-    for (const g of set.soft) group.add(new T.Mesh(g, material));
+    const add = (g: T.BufferGeometry, m: T.Material) => {
+      const mesh = new T.Mesh(g, m);
+      mesh.userData.name = g.name;
+      group.add(mesh);
+    };
+    for (const g of set.soft) add(g, material);
     for (const m of set.moving) {
-      group.add(new T.Mesh(m.geometry, material));
+      add(m.geometry, material);
       if (f.swallow) foldable(m.geometry, m.rows, m.cols, m.shape);
     }
     for (const t of set.teeth) {
       const row = new T.InstancedMesh(t.geometry, enamel, t.matrices.length);
       t.matrices.forEach((m, n) => row.setMatrixAt(n, m));
+      row.userData.name = t.geometry.name;
       group.add(row);
     }
-    if (set.lips) group.add(new T.Mesh(set.lips.red, material));
-    if (set.lips && face) group.add(new T.Mesh(set.lips.skin, skin));
+    if (set.lips) add(set.lips.red, material);
+    if (set.lips && face) add(set.lips.skin, skin);
     group.updateMatrixWorld(true);
     nearby.push(...set.near.map((p) => p.clone().add(group.position)));
   }
@@ -686,7 +715,7 @@ vec4 tri(sampler2D t) {
         );
       }
       const g = new T.TubeGeometry(new T.CatmullRomCurve3(loop, true), 90, f.radius * (0.1 + 0.03 * rand()), 10, true);
-      keep(new T.Mesh(painted(g, (p, out) => out.copy(deep).lerp(warm, smooth((p.distanceTo(center) / f.radius - 0.55) / 0.45))), material));
+      keep(new T.Mesh(painted(g, (p, out) => out.copy(deep).lerp(warm, smooth((p.distanceTo(center) / f.radius - 0.55) / 0.45))), material), "Glomérulo");
     }
   }
 
@@ -709,7 +738,7 @@ vec4 tri(sampler2D t) {
         dark = new T.Color("#1b0a0a"),
         far = path.getLength();
       const tube = new T.TubeGeometry(path, 60, r * final.aspect ** 0.5, 48, false);
-      keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.08) / 0.55))), material));
+      keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.08) / 0.55))), material), branch.name || undefined);
       const cap = new T.SphereGeometry(r * 1.05, 24, 16).translate(...path.getPoint(1).toArray());
       keep(new T.Mesh(cap, new T.MeshBasicMaterial({ color: "#050304" })));
     }
@@ -739,11 +768,14 @@ vec4 tri(sampler2D t) {
     if (!f || f.kind !== "split" || !ring) return;
     const edge = new T.SphereGeometry(1, 32, 40).scale((f.gap ?? 0) + 0.055, f.child * ring.aspect * 0.8, 0.2);
     edge.translate(ring.c.x, ring.c.y, ring.c.z - 0.02);
-    keep(new T.Mesh(painted(edge, "#e6a79d"), material));
+    keep(new T.Mesh(painted(edge, "#e6a79d"), material), "Septo · vômer");
   });
 
   for (const region of route.regions) {
+    const before = scene.children.length;
     stubs(P, region);
+    // Um ramo só existe perto do trecho dele: a artéria pulmonar não pode atravessar a aorta mais adiante.
+    for (const o of scene.children.slice(before)) stays.push({ o, a: P.spans[region.id][0], b: P.spans[region.id][1] });
     for (const f of region.features ?? []) {
       if (f.kind === "mouth") mouth(f);
       else if (f.kind === "tuft") tuft(f);
@@ -765,7 +797,7 @@ vec4 tri(sampler2D t) {
           shaft.setZ(j, shaft.getZ(j) + 0.009 * Math.sin(3.14 * u));
         }
         hair.computeVertexNormals();
-        const mesh = keep(new T.InstancedMesh(hair, new T.MeshStandardMaterial({ color: "#56392e", roughness: 0.64 }), f.count));
+        const mesh = keep(new T.InstancedMesh(hair, new T.MeshStandardMaterial({ color: "#56392e", roughness: 0.64 }), f.count), "Pelos do vestíbulo");
         let seed = 11;
         const rand = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
         const m = new T.Matrix4(),
@@ -881,7 +913,7 @@ vec4 tri(sampler2D t) {
   gl_Position = projectionMatrix * mvPosition;`,
       );
     };
-    const mesh = keep(new T.InstancedMesh(geometry, coat, count));
+    const mesh = keep(new T.InstancedMesh(geometry, coat, count), "Vilosidades");
     mesh.frustumCulled = false;
     return { mesh, mid, along, move, holds: new Int32Array(furRings).fill(-1) };
   })();
@@ -955,6 +987,7 @@ vec4 tri(sampler2D t) {
           new T.MeshStandardMaterial({ color: look.color, emissive: look.emissive, transparent: look.opacity < 1, opacity: look.opacity, roughness: mode === "blood" ? 0.45 : 0.2, side: T.DoubleSide }),
           look.count,
         ),
+        "@" + mode,
       );
       mesh.frustumCulled = false;
       const motes = Array.from({ length: look.count }, () => ({ s: rand() * P.length, theta: rand() * Math.PI * 2, f: rand() * 0.7, speed: 0.7 + rand() * 0.6, spin: spinner(), bolus: 0.3 + rand() * 0.4 }));
@@ -981,6 +1014,7 @@ vec4 tri(sampler2D t) {
           new T.MeshPhysicalMaterial(clear ? { roughness: 0.05, transparent: true, opacity: 0.5, clearcoat: 1 } : { roughness: 0.58, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
           cap,
         ),
+        "@meal",
       );
       mesh.frustumCulled = false;
       for (let n = 0; n < cap; n++) mesh.setColorAt(n, color.set(first.color));
@@ -1016,13 +1050,13 @@ vec4 tri(sampler2D t) {
       }
     }),
   );
-  const tendons = chords.length ? keep(new T.InstancedMesh(new T.CylinderGeometry(0.014, 0.014, 1, 5, 1).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: "#f0dfd2", roughness: 0.35 }), chords.length)) : undefined;
+  const tendons = chords.length ? keep(new T.InstancedMesh(new T.CylinderGeometry(0.014, 0.014, 1, 5, 1).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: "#f0dfd2", roughness: 0.35 }), chords.length), "Cordas tendíneas") : undefined;
   if (tendons) tendons.frustumCulled = false;
 
   // Troca de gases: no alvéolo o oxigênio vai do ar para a parede; no capilar ele vem da parede para o sangue.
   const trade = route.regions.find((r) => r.features?.some((f) => f.kind === "gas") || (r.features?.some((f) => f.kind === "alveoli") && r.features.some((f) => f.kind === "sphere")));
   const gasSeeds = Array.from({ length: trade ? 110 : 0 }, (_, n) => ({ oxygen: n % 2 === 0, s: mix(P.spans[trade!.id][0], P.spans[trade!.id][1], rand()), theta: rand() * Math.PI * 2, phase: rand() }));
-  const gas = trade ? keep(new T.InstancedMesh(new T.SphereGeometry(0.018, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), gasSeeds.length)) : undefined;
+  const gas = trade ? keep(new T.InstancedMesh(new T.SphereGeometry(0.018, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), gasSeeds.length), "@gas") : undefined;
   if (gas) {
     gas.frustumCulled = false;
     gasSeeds.forEach((g, n) => gas.setColorAt(n, color.set(g.oxygen ? "#59b8ff" : "#c08cff")));
@@ -1031,7 +1065,7 @@ vec4 tri(sampler2D t) {
 
   // Jato de urina do outro óstio, dentro da bexiga.
   const spout = route.landmarks.find((m) => m.name === "Óstio ureteral direito" && m.p);
-  const jets = spout ? keep(new T.InstancedMesh(new T.SphereGeometry(0.035, 8, 6), new T.MeshStandardMaterial({ color: "#f5d877", emissive: "#7a5c12", transparent: true, opacity: 0.85 }), 60)) : undefined;
+  const jets = spout ? keep(new T.InstancedMesh(new T.SphereGeometry(0.035, 8, 6), new T.MeshStandardMaterial({ color: "#f5d877", emissive: "#7a5c12", transparent: true, opacity: 0.85 }), 60), "@urine") : undefined;
   if (jets) jets.frustumCulled = false;
   const jetSeeds = Array.from({ length: 60 }, () => [rand() - 0.5, rand() - 0.5, rand()]);
 
@@ -1045,6 +1079,12 @@ vec4 tri(sampler2D t) {
     hold = 0,
     yaw = 0,
     pitch = 0,
+    /** Para onde o olhar volta sozinho: 0 é a frente e π é para trás. */
+    home = 0,
+    /** Segundos desde que a pessoa parou de arrastar. */
+    idle = 9,
+    homing = false,
+    picked: { name: string; region: string; point: T.Vector3 } | undefined,
     playing = false,
     // A velocidade sobe e desce aos poucos: sem arranque nem freada.
     drive = 0,
@@ -1061,7 +1101,16 @@ vec4 tri(sampler2D t) {
     disposed = false,
     reported = 0,
     air = 0;
+  let drag: { x: number; y: number; id: number; far: number } | undefined;
   const camUp = new T.Vector3(0, 1, 0);
+  const m4 = new T.Matrix4(),
+    size3 = new T.Vector3(1, 1, 1),
+    still = new T.Quaternion(),
+    turned = new T.Quaternion();
+  /** Ângulo entre -π e π. */
+  const wrapped = (x: number) => x - Math.PI * 2 * Math.floor((x + Math.PI) / (Math.PI * 2));
+  /** Para que lado do caminho a câmera olha: 1 para o fim, -1 para o começo. */
+  const viewSense = () => (facing > 0.5 ? -1 : 1) * (Math.cos(yaw) < 0 ? -1 : 1);
   const lastLook = new T.Vector3();
   let fresh = true;
   // Alcance da parede em cada anel: a luz e a névoa acompanham, como num endoscópio que se ajusta à cavidade.
@@ -1087,7 +1136,28 @@ vec4 tri(sampler2D t) {
     for (let k = a; k < b; k++) sum += reach[k];
     return sum / (b - a);
   };
-  const marks = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
+  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
+  // O nome do trecho se repete ao longo dele, na parede livre: há sempre algo escrito adiante.
+  const named = marks.length;
+  for (const region of route.regions) {
+    const span = P.spans[region.id];
+    if (!span || region.bare || region.room || region.id.endsWith("-divisao")) continue;
+    const long = span[1] - span[0],
+      times = Math.max(1, Math.round(long / 6));
+    for (let k = 0; k < times; k++) {
+      const u = (k + 0.62) / times,
+        spots = (["left", "right", "anterior", "posterior", "superior", "inferior"] as Dir[]).map((d) => {
+          const mark: Landmark = { name: region.name, at: [region.id, u], toward: { [d]: 1 } };
+          const place = landmarkPoint(P, mark, state),
+            across = 1 - Math.abs(P.rings[Math.min(P.rings.length - 1, Math.round(place.s / P.step))].t.dot(up[d]));
+          const room = Math.min(3, ...marks.slice(0, named).map((m) => m.point.distanceTo(place.point)));
+          return { mark, ...place, score: across > 0.3 ? room + (d === "left" || d === "right" ? 0.4 : 0) : -1 };
+        });
+      const best = spots.sort((a, b) => b.score - a.score)[0];
+      // Um trecho curto que já tem o próprio nome escrito não precisa de outro.
+      if (best.score > 0.25 && !marks.some((m) => m.name === region.name && Math.abs(m.s - best.s) < 3)) marks.push({ ...best.mark, s: best.s, point: best.point, soft: true });
+    }
+  }
   const sight = new T.Raycaster();
   // Na digestão a câmera vai com o bolo: o palato sobe e a epiglote se dobra enquanto ela passa pela faringe.
   const gulp = folding.length && P.spans.istmo && P.spans["esfincter-superior"] ? [P.spans.istmo[0] + 0.3, P.spans["esfincter-superior"][1]] : undefined;
@@ -1150,9 +1220,21 @@ vec4 tri(sampler2D t) {
     lastLook.copy(look);
     fresh = false;
     const right = new T.Vector3().crossVectors(look, camUp).normalize();
-    const dir = look.clone().applyAxisAngle(camUp, -yaw).applyAxisAngle(right, pitch).normalize();
+    const swing = wrapped(yaw);
+    // Olhando para trás, a cabeça segue a curva do caminho que ficou para trás, e não a reta oposta.
+    const behind = smooth((Math.abs(swing) - 1.3) / 1.5);
+    const dir = look.clone().applyAxisAngle(camUp, -yaw);
+    if (behind > 0) {
+      const back = lookAlong(facing > 0.5 ? 1 : -1, center),
+        straight = look.clone().negate();
+      dir.applyQuaternion(still.identity().slerp(turned.setFromUnitVectors(straight, back), behind));
+      still.identity();
+    }
+    dir.applyAxisAngle(right.copy(dir).cross(camUp).normalize(), pitch).normalize();
+    // Quem está olhando em volta manda na câmera: ela só vira a cabeça sozinha para quem olha para a frente.
+    const free = 1 - smooth((Math.hypot(swing, pitch) - 0.15) / 0.5);
     for (const g of glances) {
-      const weight = Math.exp(-(((s - (back ? g.home : g.s)) / g.width) ** 2));
+      const weight = free * Math.exp(-(((s - (back ? g.home : g.s)) / g.width) ** 2));
       if (weight < 0.01) continue;
       const axis = dir.clone().cross(g.dir);
       if (axis.lengthSq() > 1e-4) dir.applyAxisAngle(axis.normalize(), Math.min(g.turn, dir.angleTo(g.dir)) * weight);
@@ -1162,18 +1244,14 @@ vec4 tri(sampler2D t) {
     camera.lookAt(center.clone().add(dir));
   }
 
-  const m4 = new T.Matrix4(),
-    size3 = new T.Vector3(1, 1, 1),
-    still = new T.Quaternion(),
-    turned = new T.Quaternion();
 
   /** Partículas do trecho em que a câmera está. */
   function flowMotes(dt: number) {
-    const sense = facing > 0.5 ? -1 : 1;
+    const sense = viewSense();
     const lo = Math.max(0, s - (sense < 0 ? 7 : 1.5)),
       hi = Math.min(P.length, s + (sense < 0 ? 1.5 : 7));
     const near = modeAt(ringAt(s).i),
-      far = modeAt(ringAt(hi).i);
+      far = modeAt(ringAt(sense < 0 ? lo : hi).i);
     for (const { mode, mesh, motes } of streams) {
       mesh.visible = mode === near || mode === far;
       if (!mesh.visible) continue;
@@ -1320,18 +1398,25 @@ vec4 tri(sampler2D t) {
     if (!names || (facing > 0 && facing < 1) || veil > 0.3) return labels;
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
-      sense = back ? -1 : 1;
-    const toward = new T.Vector3();
+      sense = viewSense();
+    const toward = new T.Vector3(),
+      gaze = camera.getWorldDirection(new T.Vector3());
     // Só as placas da próxima divisão: as da seguinte esperam a vez.
     const ahead = marks.filter((m) => m.sign && (m.s - s) * sense > -0.4).map((m) => (m.s - s) * sense),
       nearest = Math.min(...ahead);
-    for (const [n, mark] of marks.entries()) {
-      // Só o que está à frente, no sentido em que a câmera anda. As placas aparecem de mais longe.
-      const front = (mark.s - s) * sense,
-        inRoom = !!route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region].room;
-      if (front < (inRoom ? -5 : -0.4) || front > (mark.sign || inRoom ? 7 : 4) || (mark.sign && front > nearest + 1.2)) continue;
+    // Num tubo largo se enxerga mais longe.
+    const range = 4.5 + 4 * glow;
+    const order = marks
+      .map((mark, n) => ({ mark, n, front: (mark.s - s) * sense }))
+      .filter(({ mark, front }) => front > -5 && front < 9 && toward.copy(mark.point).sub(camera.position).dot(gaze) > 0)
+      // Primeiro as estruturas, depois os nomes de trecho; as mais próximas antes.
+      .sort((a, b) => +!!a.mark.soft - +!!b.mark.soft || Math.abs(a.front) - Math.abs(b.front));
+    for (const { mark, n, front } of order) {
+      if (labels.length > (w < 760 ? 5 : 8)) break;
+      const inRoom = !!route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region].room;
+      if (front < (inRoom ? -5 : -1.2) || front > (mark.sign || inRoom ? 7 : range) || (mark.sign && front > nearest + 1.2)) continue;
       // Paredes que se movem (esfíncteres, glote) levam o ponto junto.
-      if (!mark.p) Object.assign(mark, landmarkPoint(P, route.landmarks[n], state));
+      if (!mark.p && !mark.soft) Object.assign(mark, landmarkPoint(P, route.landmarks[n], state));
       const p = mark.point.clone().project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.92) continue;
       // Só nomeia o que a câmera enxerga: um esfíncter fechado ou uma curva escondem o que vem depois.
@@ -1346,9 +1431,59 @@ vec4 tri(sampler2D t) {
         hi = Math.max(s, mark.s) + 0.5;
       const walls = parts.filter((c) => P.rings[c.to].s >= lo && P.rings[c.from].s <= hi).flatMap((c) => c.meshes.slice(0, 1));
       if (sight.intersectObjects(inRoom ? [] : walls, false).length) continue;
-      labels.push({ name: mark.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, sign: back ? undefined : mark.sign });
+      const x = ((p.x + 1) / 2) * w,
+        y = ((1 - p.y) / 2) * h;
+      // O nome do trecho só entra onde sobra espaço.
+      if (mark.soft && labels.some((l) => Math.abs(l.x - x) < 190 && Math.abs(l.y - y) < 42)) continue;
+      labels.push({ name: mark.name, x, y, sign: back || sense < 0 ? undefined : mark.sign, soft: mark.soft });
     }
     return labels;
+  }
+
+  /** Onde a estrutura escolhida está na tela. */
+  function pinned() {
+    if (!picked) return;
+    const p = picked.point.clone().project(camera);
+    if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return;
+    return { x: ((p.x + 1) / 2) * canvas.clientWidth, y: ((1 - p.y) / 2) * canvas.clientHeight };
+  }
+  /** O que está no ponto tocado da tela: a peça, a estrutura mais próxima ou o próprio trecho. */
+  function probeAt(x: number, y: number): LumenPick | undefined {
+    sight.setFromCamera(new T.Vector2(x, y), camera);
+    sight.near = 0.01;
+    sight.far = 40;
+    const seen: T.Object3D[] = [];
+    scene.traverseVisible((o) => {
+      if (o instanceof T.Mesh && !(o.material instanceof T.MeshBasicMaterial && !o.userData.name)) seen.push(o);
+    });
+    const hit = sight.intersectObjects(seen, false).find((h) => {
+      // O vão recortado de uma abertura não conta: o olhar passa por ele.
+      const open = (h.object as T.Mesh).geometry.attributes.aOpen as T.BufferAttribute | undefined;
+      if (!open || !h.face) return true;
+      return (open.getX(h.face.a) + open.getX(h.face.b) + open.getX(h.face.c)) / 3 <= 0;
+    });
+    if (!hit) return (picked = undefined);
+    const p = hit.point,
+      own = readName(hit.object);
+    // Anel mais próximo do ponto, para saber o trecho.
+    let i = 0,
+      near = Infinity;
+    for (let k = Math.max(0, Math.round((s - 26) / P.step)); k < Math.min(P.rings.length, (s + 26) / P.step); k++) {
+      const d = P.rings[k].c.distanceToSquared(p);
+      if (d < near) {
+        near = d;
+        i = k;
+      }
+    }
+    const ring = P.rings[i],
+      region = route.regions[ring.region],
+      wide = region.room ? Math.min(...region.room.radii) * 0.4 : Math.max(0.22, Math.min(1.1, Math.sqrt(near) * 0.55));
+    // Coisas que passam têm o nome do que são naquele trecho.
+    const goods = own?.startsWith("@") ? contentName(own.slice(1), region) : own;
+    const mark = goods ? undefined : marks.filter((m) => !m.soft && m.point.distanceTo(p) < wide * (m.sign ? 1.4 : 1)).sort((a, b) => a.point.distanceTo(p) - b.point.distanceTo(p))[0];
+    const name = goods ?? mark?.name ?? partAt(P, i, angleOf(ring, p.clone().sub(ring.c))) ?? region.name;
+    picked = { name, region: region.id, point: p.clone() };
+    return { name, region: region.id };
   }
 
   const ended = () => (route.roundTrip ? back && s <= floor + 0.06 : s >= P.stop - 0.06);
@@ -1378,7 +1513,8 @@ vec4 tri(sampler2D t) {
         s = target = leap.to;
         back = leap.back;
         facing = back ? 1 : 0;
-        yaw = pitch = 0;
+        yaw = home = pitch = 0;
+        picked = undefined;
         fresh = landed = true;
         leap = undefined;
       }
@@ -1401,9 +1537,15 @@ vec4 tri(sampler2D t) {
     drive += ((moving ? cruise(region, ring.r) * pace : 0) - drive) * Math.min(1, dt * 2.6);
     if (drive > 0.01) target = Math.max(floor, Math.min(P.stop, target + dt * drive * sense));
     s += (target - s) * Math.min(1, dt * 4.5);
-    if (Math.abs(target - s) > 0.02) {
-      yaw *= 1 - Math.min(1, dt * 1.6);
-      pitch *= 1 - Math.min(1, dt * 1.6);
+    // Quem arrasta olha para onde quiser. Andando, depois de alguns segundos sem tocar, o olhar volta ao caminho.
+    if (drag) idle = 0;
+    else idle += dt;
+    if (homing || (Math.abs(target - s) > 0.02 && idle > 3.5 && !picked)) {
+      const rest = wrapped(home - yaw),
+        k = Math.min(1, dt * (homing ? 4.2 : 1.6));
+      yaw += rest * k;
+      pitch *= 1 - k;
+      if (homing && Math.abs(rest) + Math.abs(pitch) < 0.01) homing = false;
     }
 
     // A função acompanha a viagem: a ida é uma inspiração, a volta é a expiração. Parada, a respiração segue o ritmo dela.
@@ -1430,13 +1572,14 @@ vec4 tri(sampler2D t) {
         }
     }
 
-    tendWalls(s, sense, landed || !reported);
+    tendWalls(s, sense, landed || !reported, Math.cos(yaw) < 0.6);
+    tendSleeves(s);
     tendFur(s);
     flowMotes(dt);
     carryLoad(dt, landed || !reported);
     smallParts();
 
-    const open = ahead[facing > 0.5 ? 1 : 0][ringAt(s).i];
+    const open = ahead[viewSense() < 0 ? 1 : 0][ringAt(s).i];
     glow += (Math.min(1, Math.max(0, (open - 0.7) / 2)) - glow) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     // No coração as câmaras são grandes, mas a valva fechada fica perto da lâmpada: luz de apoio mais fraca.
     const bloody = (region.mode ?? route.mode) === "blood";
@@ -1457,19 +1600,18 @@ vec4 tri(sampler2D t) {
 
     if (now - reported > 90) {
       reported = now;
-      report({ s, length: P.length, stop: P.stop, back: back || facing > 0.5, done: ended() && !leap, air, beat: state.beat ?? 0, labels: visibleNames() });
+      report({ s, length: P.length, stop: P.stop, back: back || facing > 0.5, done: ended() && !leap, air, beat: state.beat ?? 0, labels: visibleNames(), pin: pinned(), behind: Math.cos(yaw) < 0 });
     }
   }
   frame = requestAnimationFrame(tick);
 
   // Arrastar olha em volta; rolar ou setas avançam.
-  let drag: { x: number; y: number; id: number } | undefined;
   const events = new AbortController();
   const on = { signal: events.signal };
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId, far: 0 };
       canvas.setPointerCapture(e.pointerId);
     },
     on,
@@ -1478,14 +1620,26 @@ vec4 tri(sampler2D t) {
     "pointermove",
     (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      yaw = Math.max(-1.3, Math.min(1.3, yaw + (e.clientX - drag.x) * 0.005));
-      pitch = Math.max(-1, Math.min(1, pitch - (e.clientY - drag.y) * 0.005));
-      drag = { ...drag, x: e.clientX, y: e.clientY };
+      homing = false;
+      yaw = wrapped(yaw + (e.clientX - drag.x) * 0.0055);
+      pitch = Math.max(-1.35, Math.min(1.35, pitch - (e.clientY - drag.y) * 0.0055));
+      drag = { ...drag, x: e.clientX, y: e.clientY, far: drag.far + Math.hypot(e.clientX - drag.x, e.clientY - drag.y) };
     },
     on,
   );
   const release = () => (drag = undefined);
-  canvas.addEventListener("pointerup", release, on);
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      // Um toque parado pergunta o que é aquilo; arrastar só vira a cabeça.
+      if (drag && drag.far < 6) {
+        const box = canvas.getBoundingClientRect();
+        options.onPick?.(probeAt(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2));
+      }
+      release();
+    },
+    on,
+  );
   canvas.addEventListener("pointercancel", release, on);
   const nudge = (delta: number) => {
     playing = false;
@@ -1525,8 +1679,27 @@ vec4 tri(sampler2D t) {
     names(on: boolean) {
       names = on;
     },
+    /** Volta a olhar para a frente. */
     center() {
-      yaw = pitch = 0;
+      home = 0;
+      homing = true;
+    },
+    /** Vira a cabeça para trás, e de novo para a frente. */
+    turn(behind: boolean) {
+      home = behind ? Math.PI : 0;
+      homing = true;
+    },
+    /** Escolhe uma estrutura pelo nome escrito na tela. */
+    choose(name: string): LumenPick | undefined {
+      const mark = marks.filter((m) => m.name === name).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
+      if (!mark) return;
+      const region = route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region];
+      picked = { name: mark.name, region: region.id, point: mark.point };
+      return { name: mark.name, region: region.id };
+    },
+    /** Esquece a estrutura escolhida. */
+    unpick() {
+      picked = undefined;
     },
     dispose() {
       disposed = true;

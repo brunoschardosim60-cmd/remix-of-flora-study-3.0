@@ -1,4 +1,5 @@
 import type { LumenRoute } from "./lumenRoutes";
+import { enlarge } from "./lumenWeld";
 
 /**
  * Caminhos da bile (do fígado ao duodeno) e do líquor (pelos ventrículos do encéfalo). Medidas em centímetros.
@@ -10,10 +11,11 @@ const ependyma = "#dcbab1",
   bile = "#c9a283";
 
 export const bodyRoutes: Record<BodyId, LumenRoute> = {
-  ventriculos: {
+  // Os ventrículos são estreitos: ampliados, dá para ver o plexo, o aqueduto e as três saídas.
+  ventriculos: enlarge({
     id: "ventriculos",
-    title: "Ventrículos do encéfalo · o caminho do líquor",
-    short: "Ventrículos do encéfalo",
+    title: "Dentro do cérebro · o caminho do líquor pelos ventrículos",
+    short: "Cérebro por dentro (líquor)",
     organ: "brain",
     mode: "csf",
     regions: [
@@ -40,8 +42,8 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         up: "superior",
         features: [
           { kind: "mound", at: 0.45, width: 0.25, toward: { posterior: 1, superior: 0.4 }, height: 0.1, spread: 0.5, frill: 10, color: "#b84b4f" },
-          { kind: "mound", at: 0.75, width: 0.08, toward: { left: 1 }, height: -0.12, spread: 0.3 },
-          { kind: "mound", at: 0.75, width: 0.08, toward: { right: 1 }, height: -0.12, spread: 0.3 },
+          { kind: "bore", at: 0.7, toward: { left: 1 }, radius: 0.1, length: 1.6, bend: { anterior: 1 } },
+          { kind: "bore", at: 0.7, toward: { right: 1 }, radius: 0.1, length: 1.6, bend: { anterior: 1 } },
         ],
       },
       { id: "abertura", name: "Abertura mediana", color: ependyma, up: "superior" },
@@ -68,43 +70,43 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       {
         at: ["corpo-lateral", 0.08],
         title: "Ventrículo lateral",
-        text: "O líquor, ou líquido cerebrospinal, é produzido pelo plexo corioide, presente nos ventrículos. A produção total é de cerca de 500 mL por dia.",
-        observe: "O tecido avermelhado e franjado no assoalho é o plexo corioide.",
+        text: "O cérebro tem quatro espaços cheios de líquido, os ventrículos, todos ligados. Você está no maior deles; há um em cada metade do cérebro. O líquido é o líquor: o plexo corioide fabrica cerca de 500 mL por dia.",
+        observe: "O tecido vermelho e franjado no chão é o plexo corioide, a fábrica do líquor.",
         sourceId: "openstaxCnsCirculation",
       },
       {
         at: ["forame", 0.2],
         title: "Forame interventricular",
-        text: "Dos ventrículos laterais, o líquor passa pelos forames interventriculares e chega ao terceiro ventrículo, na linha média.",
+        text: "É a passagem do ventrículo lateral para o terceiro ventrículo, que fica bem no meio do cérebro. Há uma de cada lado.",
         observe: "O caminho estreita bastante antes de entrar no terceiro ventrículo.",
         sourceId: "openstaxCnsCirculation",
       },
       {
         at: ["terceiro", 0.15],
         title: "Terceiro ventrículo",
-        text: "Uma cavidade estreita e alta na linha média. Do terceiro ventrículo, o líquor segue pelo aqueduto cerebral até o quarto ventrículo.",
+        text: "Uma fenda estreita e alta no meio do cérebro. Os dois ventrículos laterais despejam o líquor aqui, e dele o líquor segue pelo aqueduto.",
         observe: "No teto também há plexo corioide.",
         sourceId: "openstaxCnsCirculation",
       },
       {
         at: ["aqueduto", 0.15],
         title: "Aqueduto cerebral",
-        text: "Canal que liga o terceiro ao quarto ventrículo. Neste modelo, é o trecho mais fino de todo o caminho do líquor.",
-        observe: "Repare como a luz da câmera quase toca as paredes.",
-        sourceId: "openstaxCnsCirculation",
+        text: "Um canal de cerca de 15 mm, o ponto mais estreito do caminho. Se ele se fecha, o líquor se acumula atrás e os ventrículos incham: é uma causa comum de hidrocefalia.",
+        observe: "Repare como a passagem aperta de repente.",
+        sourceId: "statpearlsAqueduct",
       },
       {
         at: ["quarto", 0.2],
         title: "Quarto ventrículo",
-        text: "Do quarto ventrículo, o líquor sai pelas aberturas mediana e laterais para o espaço subaracnóideo, em volta do encéfalo e da medula.",
-        observe: "As duas aberturas escuras nos lados são as aberturas laterais.",
+        text: "Fica entre o cerebelo e o tronco do encéfalo. É daqui que o líquor sai: por duas aberturas laterais e uma no meio.",
+        observe: "Olhe para os dois lados: cada abertura lateral é um tubo que leva para fora do cérebro.",
         sourceId: "openstaxCnsCirculation",
       },
       {
         at: ["subaracnoide", 0.15],
         title: "Espaço subaracnóideo",
-        text: "O líquor circula ao redor do sistema nervoso central e é reabsorvido pelas granulações aracnóideas para os seios da dura-máter.",
-        observe: "Aqui termina o percurso pelos ventrículos.",
+        text: "Você saiu do cérebro. O líquor corre por fora dele e da medula, protegendo contra pancadas. Depois passa pelas granulações aracnóideas e volta para o sangue.",
+        observe: "Fim do caminho: fabricado do sangue, o líquor volta para o sangue.",
         sourceId: "openstaxCnsCirculation",
       },
     ],
@@ -112,13 +114,13 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Plexo corioide", at: ["corpo-lateral", 0.5], toward: { inferior: 1, right: 0.5 } },
       { name: "Plexo corioide do terceiro ventrículo", at: ["terceiro", 0.4], toward: { superior: 1 } },
       { name: "Plexo corioide do quarto ventrículo", at: ["quarto", 0.45], toward: { posterior: 1, superior: 0.4 } },
-      { name: "Abertura lateral esquerda", at: ["quarto", 0.75], toward: { left: 1 }, depth: 0.2 },
-      { name: "Abertura lateral direita", at: ["quarto", 0.75], toward: { right: 1 }, depth: 0.2 },
+      { name: "Abertura lateral esquerda", at: ["quarto", 0.7], toward: { left: 1 }, depth: 0.05 },
+      { name: "Abertura lateral direita", at: ["quarto", 0.7], toward: { right: 1 }, depth: 0.05 },
     ],
     stop: ["subaracnoide", 0.45],
-  },
+  }, 2.6, "ampliado"),
 
-  "vias-biliares": {
+  "vias-biliares": enlarge({
     id: "vias-biliares",
     title: "Vias biliares · do fígado ao duodeno",
     short: "Vias biliares",
@@ -132,14 +134,14 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         name: "Ducto hepático comum",
         color: bile,
         up: "anterior",
-        features: [{ kind: "mound", at: 0.06, width: 0.07, toward: { left: 1 }, height: -0.38, spread: 0.32 }],
+        features: [{ kind: "bore", at: 0.16, toward: { left: 1 }, radius: 0.2, length: 3.4, lean: -0.25, bend: { superior: 1 } }],
       },
       {
         id: "cistico",
         name: "Junção com o ducto cístico",
         color: bile,
         up: "anterior",
-        features: [{ kind: "mound", at: 0.5, width: 0.1, toward: { right: 1, anterior: 0.3 }, height: -0.42, spread: 0.3 }],
+        features: [{ kind: "bore", at: 0.5, toward: { right: 1, anterior: 0.3 }, radius: 0.17, length: 3.6, lean: -0.15, bend: { anterior: 1, superior: 0.4 }, folds: 0.22 }],
       },
       { id: "coledoco", name: "Ducto colédoco", color: "#c69d80", up: "anterior", features: [{ kind: "folds", count: 4, depth: 0.12 }] },
       {
@@ -148,7 +150,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         color: "#c99a7f",
         up: "anterior",
         features: [
-          { kind: "mound", at: 0.3, width: 0.07, toward: { left: 1, posterior: 0.3 }, height: -0.4, spread: 0.3 },
+          { kind: "bore", at: 0.1, toward: { left: 1, posterior: 0.3 }, radius: 0.085, length: 4, lean: -0.15, bend: { superior: 1 }, color: "#dcb893" },
           { kind: "sphincter", at: 0.6, width: 0.16, closed: 0.75 },
         ],
       },
@@ -207,13 +209,13 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       },
     ],
     landmarks: [
-      { name: "Chegada do ducto hepático esquerdo", at: ["hepatico-comum", 0.06], toward: { left: 1 }, depth: 0.2 },
+      { name: "Chegada do ducto hepático esquerdo", at: ["hepatico-comum", 0.16], toward: { left: 1 }, depth: 0.05 },
       { name: "Ducto cístico", at: ["cistico", 0.5], toward: { right: 1, anterior: 0.3 }, depth: 0.2 },
-      { name: "Ducto pancreático principal", at: ["ampola", 0.3], toward: { left: 1, posterior: 0.3 }, depth: 0.2 },
+      { name: "Ducto pancreático principal", at: ["ampola", 0.1], toward: { left: 1, posterior: 0.3 }, depth: 0.2 },
       { name: "Esfíncter da ampola", at: ["ampola", 0.6], toward: { anterior: 1 } },
     ],
     stop: ["duodeno", 0.5],
-  },
+  }, 1.7, "ampliado"),
 
 };
 

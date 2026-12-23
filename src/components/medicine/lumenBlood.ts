@@ -22,10 +22,10 @@ const rightHeart: Piece = {
       features: [
         { kind: "chamber", radius: 2.1, squeeze: "atrial" },
         { kind: "ridges", count: 9, depth: 0.16, toward: { anterior: 1 }, spread: 1.3 },
-        { kind: "mound", at: 0.3, width: 0.12, toward: { anterior: 1, superior: 0.5, right: 0.3 }, height: -0.5, spread: 0.4 },
+        { kind: "bore", at: 0.3, toward: { anterior: 1, superior: 0.5, right: 0.3 }, radius: 0.55, length: 2.4, blind: true, folds: 0.12, bend: { left: 1 } },
         { kind: "mound", at: 0.5, width: 0.14, toward: { left: 1, posterior: 0.6 }, height: -0.12, spread: 0.45, color: "#e8b8aa" },
-        { kind: "mound", at: 0.55, width: 0.12, toward: { inferior: 1, posterior: 0.4 }, height: -0.35, spread: 0.35 },
-        { kind: "mound", at: 0.78, width: 0.07, toward: { inferior: 1, left: 0.5 }, height: -0.18, spread: 0.2 },
+        { kind: "bore", at: 0.55, toward: { inferior: 1, posterior: 0.4 }, radius: 0.62, length: 7, bend: { inferior: 1 }, color: "#b5686a" },
+        { kind: "bore", at: 0.78, toward: { inferior: 1, left: 0.5 }, radius: 0.24, length: 3.4, bend: { left: 1, posterior: 0.6 }, color: "#b5686a" },
       ],
     },
     {
@@ -158,10 +158,10 @@ const leftHeart: Piece = {
       up: "superior",
       features: [
         { kind: "chamber", radius: 1.8, squeeze: "atrial" },
-        { kind: "mound", at: 0.35, width: 0.1, toward: { right: 1, inferior: 0.6 }, height: -0.3, spread: 0.3 },
-        { kind: "mound", at: 0.45, width: 0.1, toward: { posterior: 1, left: 0.7, superior: 0.4 }, height: -0.3, spread: 0.3 },
-        { kind: "mound", at: 0.52, width: 0.1, toward: { posterior: 1, left: 0.7, inferior: 0.5 }, height: -0.3, spread: 0.3 },
-        { kind: "mound", at: 0.58, width: 0.1, toward: { anterior: 1, left: 1, superior: 0.5 }, height: -0.45, spread: 0.35 },
+        { kind: "bore", at: 0.35, toward: { right: 1, inferior: 0.6 }, radius: 0.42, length: 4.5, bend: { inferior: 1 }, color: "#c4605a" },
+        { kind: "bore", at: 0.38, toward: { posterior: 0.6, left: 1, superior: 0.75 }, radius: 0.4, length: 4.5, bend: { left: 1, superior: 0.6 }, color: "#c4605a" },
+        { kind: "bore", at: 0.5, toward: { posterior: 1, left: 0.8, inferior: 0.75 }, radius: 0.4, length: 4.5, bend: { left: 1, inferior: 0.6 }, color: "#c4605a" },
+        { kind: "bore", at: 0.66, toward: { anterior: 1, left: 1, superior: 0.5 }, radius: 0.45, length: 2.2, blind: true, folds: 0.14, bend: { anterior: 1 } },
       ],
     },
     {
@@ -207,9 +207,9 @@ const leftHeart: Piece = {
       color: artery,
       up: "superior",
       features: [
-        { kind: "mound", at: 0.22, width: 0.07, toward: { superior: 1 }, height: -0.45, spread: 0.3 },
-        { kind: "mound", at: 0.42, width: 0.06, toward: { superior: 1 }, height: -0.35, spread: 0.26 },
-        { kind: "mound", at: 0.6, width: 0.06, toward: { superior: 1 }, height: -0.35, spread: 0.26 },
+        { kind: "bore", at: 0.2, toward: { superior: 1, right: 0.12 }, radius: 0.5, length: 7, bend: { right: 1 } },
+        { kind: "bore", at: 0.52, toward: { superior: 1 }, radius: 0.33, length: 7, bend: { superior: 1, left: 0.3 } },
+        { kind: "bore", at: 0.82, toward: { superior: 1, left: 0.12 }, radius: 0.37, length: 7, bend: { left: 1 } },
       ],
     },
     { id: "aorta-descendente", name: "Aorta descendente", color: artery, up: "anterior" },
@@ -278,15 +278,15 @@ const leftHeart: Piece = {
   ],
   landmarks: [
     { name: "Óstio de outra veia pulmonar", at: ["atrio-esquerdo", 0.35], toward: { right: 1, inferior: 0.6 }, depth: 0.2 },
-    { name: "Aurícula esquerda", at: ["atrio-esquerdo", 0.58], toward: { anterior: 1, left: 1, superior: 0.5 }, depth: 0.3 },
+    { name: "Aurícula esquerda", at: ["atrio-esquerdo", 0.66], toward: { anterior: 1, left: 1, superior: 0.5 }, depth: 0.3 },
     { name: "Valva mitral", at: ["mitral", 0.5], toward: { anterior: 1 }, depth: 0.4 },
     { name: "Cordas tendíneas", at: ["ventriculo-esquerdo", 0.18], toward: { anterior: 1, left: 0.5 }, depth: 0.35 },
     { name: "Músculo papilar", at: ["ventriculo-esquerdo", 0.32], toward: { anterior: 1, left: 0.5 } },
     { name: "Trabéculas cárneas", at: ["ventriculo-esquerdo", 0.6], toward: { posterior: 1 } },
     { name: "Valva aórtica", at: ["valva-aortica", 0.5], toward: { anterior: 1 }, depth: 0.4 },
-    { name: "Tronco braquiocefálico", at: ["arco", 0.22], toward: { superior: 1 }, depth: 0.15 },
-    { name: "Artéria carótida comum esquerda", at: ["arco", 0.42], toward: { superior: 1 }, depth: 0.15 },
-    { name: "Artéria subclávia esquerda", at: ["arco", 0.6], toward: { superior: 1 }, depth: 0.15 },
+    { name: "Tronco braquiocefálico", at: ["arco", 0.2], toward: { superior: 1, right: 0.12 }, depth: 0.15 },
+    { name: "Artéria carótida comum esquerda", at: ["arco", 0.52], toward: { superior: 1 }, depth: 0.15 },
+    { name: "Artéria subclávia esquerda", at: ["arco", 0.82], toward: { superior: 1, left: 0.12 }, depth: 0.15 },
   ],
 };
 

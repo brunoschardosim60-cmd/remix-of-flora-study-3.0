@@ -20,8 +20,8 @@ const kidney: Piece = {
       up: "anterior",
       features: [
         { kind: "chamber", radius: 1.15 },
-        { kind: "mound", at: 0.42, width: 0.09, toward: { inferior: 1, right: 0.6, anterior: 0.3 }, height: -1.0, spread: 0.26 },
-        { kind: "mound", at: 0.66, width: 0.08, toward: { left: 1, posterior: 0.3 }, height: -0.9, spread: 0.25 },
+        { kind: "bore", at: 0.42, toward: { inferior: 1, right: 0.6, anterior: 0.3 }, radius: 0.36, length: 4.2, bend: { right: 1, anterior: 0.4 } },
+        { kind: "bore", at: 0.66, toward: { left: 1, posterior: 0.3 }, radius: 0.33, length: 4, bend: { posterior: 1, superior: 0.5 } },
       ],
     },
     {
@@ -31,7 +31,7 @@ const kidney: Piece = {
       up: "anterior",
       features: [
         { kind: "chamber", radius: 0.6 },
-        { kind: "mound", at: 0.55, width: 0.1, toward: { posterior: 1, right: 0.4 }, height: -0.6, spread: 0.26 },
+        { kind: "bore", at: 0.55, toward: { posterior: 1, right: 0.4 }, radius: 0.24, length: 3, bend: { right: 1, superior: 0.5 } },
       ],
     },
     { id: "colo-do-calice", name: "Colo do cálice menor", color: "#e2aa9b", up: "anterior" },
@@ -439,10 +439,10 @@ const nephron: Piece = {
       tint: "#f0c94f",
       // Outros túbulos desembocam no mesmo ducto.
       features: [
-        { kind: "mound", at: 0.24, width: 0.035, toward: { left: 1, anterior: 0.3 }, height: -0.4, spread: 0.55 },
-        { kind: "mound", at: 0.44, width: 0.035, toward: { right: 1, posterior: 0.4 }, height: -0.4, spread: 0.5 },
-        { kind: "mound", at: 0.62, width: 0.035, toward: { anterior: 1, left: 0.3 }, height: -0.4, spread: 0.5 },
-        { kind: "mound", at: 0.8, width: 0.035, toward: { left: 1, posterior: 0.5 }, height: -0.42, spread: 0.5 },
+        { kind: "bore", at: 0.24, toward: { left: 1, anterior: 0.3 }, radius: 0.26, length: 4, lean: -0.25, bend: { superior: 1 } },
+        { kind: "bore", at: 0.44, toward: { right: 1, posterior: 0.4 }, radius: 0.25, length: 4, lean: -0.25, bend: { superior: 1 } },
+        { kind: "bore", at: 0.62, toward: { anterior: 1, left: 0.3 }, radius: 0.26, length: 4, lean: -0.25, bend: { superior: 1 } },
+        { kind: "bore", at: 0.8, toward: { left: 1, posterior: 0.5 }, radius: 0.27, length: 4, lean: -0.25, bend: { superior: 1 } },
       ],
     },
   ],
@@ -551,9 +551,10 @@ const bladder: Region = {
     marks: [
       // Trígono: a área lisa e mais rosada entre os óstios e a saída.
       { toward: { inferior: 1, posterior: 0.62 }, size: 1.35, depth: 0, color: "#e58f86" },
-      { toward: { right: 1.31, inferior: 2.2, posterior: 2.2 }, size: 0.17, depth: 0.3 },
     ],
   },
+  // O ureter direito chega em espelho ao esquerdo, atravessando a parede de lado.
+  features: [{ kind: "bore", at: 0.62, toward: { right: 1.31, inferior: 2.2, posterior: 2.2 }, radius: 0.12, length: 5, lip: 0.05, path: [[-1.75, -25.5, -0.35], [-2.5, -24.3, -1.4], [-3.4, -21.6, -2.5]] }],
 };
 const ureter: Piece = {
   regions: [...ureterPart.regions.filter((r) => r.id !== "pelve" && r.id !== "bexiga").map((r) => ({ ...r, speed: 2.3 })), bladder],

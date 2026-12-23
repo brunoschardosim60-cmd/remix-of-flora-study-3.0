@@ -18,7 +18,8 @@
   font: inherit;
   color: inherit;
 }
-.lx svg:not(.lx-map) {
+.lx button > svg,
+.lx a > svg {
   width: 16px;
   height: 16px;
 }
@@ -114,7 +115,7 @@
   inset: 0;
   pointer-events: none;
 }
-.lx-labels span {
+.lx-labels button {
   position: absolute;
   transform: translate(-6px, -50%);
   padding: 3px 8px 3px 14px;
@@ -127,8 +128,48 @@
   max-width: 46vw;
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
 }
-.lx-labels span::before {
+.lx-labels button:hover,
+.lx-labels button:focus-visible,
+.lx-labels button.on {
+  background: #f8dfab;
+  color: #1a1410;
+}
+/* Nome do próprio trecho: mais discreto que o das estruturas. */
+.lx-labels button.soft:not(.on, :hover, :focus-visible) {
+  border-color: rgba(238, 244, 241, 0.28);
+  background: rgba(8, 12, 12, 0.5);
+  color: #d6e2de;
+}
+.lx-labels button.soft::before {
+  background: #9fb3ad;
+}
+.lx-pin {
+  position: absolute;
+  z-index: 39;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 2px solid #f8dfab;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(5, 3, 4, 0.5), inset 0 0 0 1px rgba(5, 3, 4, 0.4);
+  pointer-events: none;
+  animation: lx-pin 1.6s ease-out infinite;
+}
+@keyframes lx-pin {
+  from {
+    transform: scale(0.75);
+  }
+  60%,
+  to {
+    transform: scale(1.1);
+    opacity: 0.55;
+  }
+}
+.lx-labels button::before {
   content: "";
   position: absolute;
   left: 4px;
@@ -139,16 +180,16 @@
   border-radius: 50%;
   background: #f8dfab;
 }
-.lx-labels span.flip {
+.lx-labels button.flip {
   transform: translate(calc(-100% + 6px), -50%);
   padding: 3px 14px 3px 8px;
 }
-.lx-labels span.flip::before {
+.lx-labels button.flip::before {
   left: auto;
   right: 4px;
 }
 /* Placas da carina: lidas de longe, com a diferença entre os dois lados. */
-.lx-labels span.sign {
+.lx-labels button.sign {
   transform: translate(-50%, -50%);
   padding: 7px 14px;
   border-radius: 12px;
@@ -159,10 +200,10 @@
   font-weight: 600;
   text-align: center;
 }
-.lx-labels span.sign::before {
+.lx-labels button.sign::before {
   display: none;
 }
-.lx-labels span.sign small {
+.lx-labels button.sign small {
   display: block;
   color: var(--lx-mint);
   font-size: 11.5px;
@@ -224,6 +265,62 @@
 .lx-card[data-open="false"] > :is(p, a) {
   display: none;
 }
+.lx-card[hidden] {
+  display: none;
+}
+.lx-about {
+  border-color: rgba(248, 223, 171, 0.5);
+}
+.lx-about small {
+  color: #f8dfab;
+}
+.lx-card.lx-about h2 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.lx-card.lx-about h2 button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  justify-content: center;
+  border-radius: 50%;
+  background: #1b2829;
+}
+.lx-card.lx-about h2 svg {
+  transform: none;
+}
+.lx-about dl {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lx-about dt {
+  color: var(--lx-mint);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lx-about dd {
+  margin: 0 0 8px;
+}
+.lx-about dt.keep,
+.lx-about dt.keep + dd {
+  margin: 0;
+  padding: 6px 10px 0;
+  background: rgba(248, 223, 171, 0.1);
+  color: #f8dfab;
+}
+.lx-about dt.keep {
+  border-radius: 8px 8px 0 0;
+}
+.lx-about dt.keep + dd {
+  padding: 2px 10px 8px;
+  border-radius: 0 0 8px 8px;
+  color: var(--lx-ink);
+}
 .lx-card p {
   margin: 0 0 8px;
   font-size: 13.5px;
@@ -247,44 +344,264 @@
   font-size: 12px;
   color: var(--lx-dim);
 }
-.lx-map {
+/* Mapa do corpo: a parte da pessoa onde a câmera está, e a pessoa inteira ao lado. */
+.lx .lx-map {
   position: absolute;
   right: 16px;
   top: 16px;
-  width: 150px;
-  height: 190px;
-  padding: 6px;
+  display: grid;
+  grid-template: "view body" auto "name name" auto / 176px 58px;
+  gap: 6px 8px;
+  padding: 8px;
   background: var(--lx-panel);
   border: 1px solid #253535;
-  border-radius: 12px;
+  border-radius: 14px;
+  color: var(--lx-ink);
+  text-align: left;
+  cursor: zoom-in;
 }
-.lx-map polyline {
+.lx .lx-map:hover,
+.lx .lx-map:focus-visible {
+  border-color: var(--lx-mint);
+}
+.lx-map-view {
+  grid-area: view;
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0d1717;
+}
+.lx-map-plate {
+  position: relative;
+  transform-origin: 0 0;
+  transition:
+    transform 0.7s ease-out,
+    width 0.7s ease-out;
+  animation: lx-in 0.6s;
+}
+.lx-map-plate img,
+.lx-atlas-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.lx .lx-map-plate svg,
+.lx .lx-map-body svg,
+.lx .lx-atlas-plate svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lx-map-plate polyline,
+.lx-atlas-plate polyline {
   fill: none;
-  stroke: rgba(225, 167, 156, 0.38);
+  stroke: rgba(255, 255, 255, 0.42);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.lx-map .lx-done {
-  stroke: #e9a99c;
+.lx-map-plate .past,
+.lx-atlas-plate .past {
+  stroke: #ffe27a;
 }
-.lx-map circle {
-  fill: var(--lx-mint);
+.lx-map-plate circle,
+.lx-atlas-plate circle {
+  fill: #fff7d6;
+  stroke: #0b1112;
+  paint-order: stroke;
+}
+.lx-map-plate .halo,
+.lx-atlas-plate .halo {
+  fill: rgba(255, 226, 122, 0.38);
   stroke: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lx-beat 1.6s ease-in-out infinite;
+}
+@keyframes lx-beat {
+  50% {
+    transform: scale(1.35);
+    opacity: 0.45;
+  }
+}
+.lx .side {
+  position: absolute;
+  top: 5px;
+  font-size: 10px;
+  line-height: 15px;
+  width: 15px;
+  text-align: center;
+  border-radius: 4px;
+  background: rgba(8, 12, 12, 0.7);
+  color: #b8cdc8;
+}
+.lx .lx-map-more {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 15px;
+  height: 15px;
+  color: #dbe9e6;
+}
+.lx-map-body {
+  grid-area: body;
+  position: relative;
+  align-self: center;
+}
+.lx-map-body img {
+  display: block;
+  width: 100%;
+}
+.lx-map-body rect {
+  fill: rgba(255, 226, 122, 0.16);
+  stroke: #ffe27a;
+  stroke-width: 14;
+  transition: all 0.7s;
+}
+.lx-map-name {
+  grid-area: name;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.lx-map-name small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--lx-dim);
+}
+.lx-atlas {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(5, 9, 9, 0.72);
+  animation: lx-in 0.2s;
+}
+.lx-atlas-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 100%;
+  width: min(760px, 100%);
+  padding: 14px 16px;
+  overflow: hidden;
+  background: #101a1a;
+  border: 1px solid #2b3d3d;
+  border-radius: 16px;
+}
+.lx-atlas header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lx-atlas h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.lx-atlas h2 small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--lx-dim);
+}
+.lx-atlas nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lx-atlas nav button {
+  padding: 5px 11px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+.lx-atlas nav button[aria-pressed="true"] {
+  border-color: var(--lx-mint);
+  color: var(--lx-mint);
+}
+.lx-atlas nav i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #ffe27a;
+}
+.lx-atlas-main {
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+}
+.lx-atlas-plate {
+  position: relative;
+  flex: 0 1 auto;
+  height: min(54vh, 640px);
+  min-width: 0;
+  max-width: 62%;
+  border-radius: 10px;
+  background: #0b1414;
+}
+.lx-atlas ol {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+.lx .lx-atlas ol button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-left: 3px solid #2b3d3d;
+  border-radius: 0 8px 8px 0;
+  background: none;
+  font-size: 14px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.lx .lx-atlas ol button:hover {
+  background: #18302d;
+}
+.lx .lx-atlas ol button[aria-current="step"] {
+  border-left-color: #ffe27a;
+  color: #ffe27a;
+}
+.lx-atlas p {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--lx-dim);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-map-plate,
+  .lx-map-body rect,
+  .halo {
+    transition: none;
+    animation: none !important;
+  }
+}
+.lx-move button[aria-pressed="true"] {
+  border-color: var(--lx-mint);
+  color: var(--lx-mint);
 }
 .lx-move {
   position: absolute;
   right: 16px;
-  top: 50%;
-  transform: translateY(-20%);
+  top: 322px;
   display: grid;
   gap: 6px;
 }
 .lx-move button {
-  display: grid;
-  place-items: center;
-  width: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
   height: 38px;
-  border-radius: 50%;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
   border: 1px solid #2b3d3d;
   background: var(--lx-panel);
   cursor: pointer;
@@ -433,9 +750,40 @@
 }
 @media (max-width: 760px) {
   .lx-hint,
-  .lx-map,
   .lx-ticks {
     display: none;
+  }
+  .lx .lx-map {
+    left: 10px;
+    right: auto;
+    top: 62px;
+    grid-template: "view" auto / 88px;
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .lx-map-body,
+  .lx-map-name,
+  .lx-map .side {
+    display: none;
+  }
+  .lx-atlas {
+    padding: 8px;
+  }
+  .lx-atlas-box {
+    padding: 10px 12px;
+  }
+  .lx-atlas-main {
+    gap: 10px;
+  }
+  .lx-atlas-plate {
+    height: auto;
+    width: 56%;
+    max-width: 56%;
+    align-self: flex-start;
+  }
+  .lx .lx-atlas ol button {
+    padding: 8px;
+    font-size: 13px;
   }
   .lx-track {
     padding-bottom: 0;
@@ -459,6 +807,22 @@
     right: 10px;
     top: 12px;
     transform: none;
+  }
+  .lx-move button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .lx-move span {
+    display: none;
+  }
+  .lx-card.lx-about {
+    max-height: 48%;
+    width: calc(100% - 20px);
+  }
+  .lx-about dl {
+    font-size: 13.5px;
   }
   .lx-switch {
     order: 0;
@@ -495,11 +859,11 @@
   .lx-labels {
     --half: 86px;
   }
-  .lx-labels span {
+  .lx-labels button {
     font-size: 11px;
   }
   /* O lado (direito ou esquerdo) é o que importa na placa: ela quebra a linha em vez de cortar. */
-  .lx-labels span.sign {
+  .lx-labels button.sign {
     width: 156px;
     max-width: none;
     padding: 6px 8px;
@@ -510,6 +874,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lx-pin {
+    animation: none;
+  }
   .lx-shot {
     animation: none;
   }

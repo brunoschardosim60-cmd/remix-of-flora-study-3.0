@@ -70,6 +70,12 @@ export type Feature =
   | { kind: "palate" }
   /** Abertura na parede para um tubo vizinho (`annex`). `width` é meia altura no trecho e `spread` meia largura em radianos. */
   | { kind: "opening"; at: number; width: number; toward: Combo; spread: number; depth: number; annex: string }
+  /**
+   * Abertura de um tubo por onde a câmera não passa: buraco recortado na parede e um tubo de verdade atrás dela,
+   * com `length` cm, que vira para `bend` e some no escuro. `lean` inclina o tubo para a frente do trecho (negativo: para trás).
+   * `path` dá o caminho exato; `blind`: fundo cego, que se vê; `folds`: pregas em anel; `lip`: borda saliente.
+   */
+  | { kind: "bore"; at: number; toward: Combo; radius: number; length: number; lean?: number; bend?: Combo; path?: Vec[]; blind?: boolean; folds?: number; lip?: number; color?: string; name?: string }
   | { kind: "sphere" }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronUp, Crosshair, FastForward, Gauge, HeartPulse, Pause, Play, RotateCcw, Tag, Utensils, Waves, Wind } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, FastForward, Gauge, HeartPulse, Pause, Play, RotateCcw, Tag, Undo2, Utensils, Waves, Wind, X } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
 import { cardiac, listedIds, lumenRoutes, placeAt, pumpAt, startAt, type RouteId } from "./lumenRoutes";
-import { lumenScene, type LumenFrame } from "./lumenScene";
+import { lumenScene, type LumenFrame, type LumenPick } from "./lumenScene";
+import { aboutOf } from "./lumenAbout";
+import { LumenMap } from "./LumenMap";
 import "./lumen.css";
 
 /** Fase do ciclo cardíaco para o rótulo do botão. */
@@ -18,15 +20,15 @@ type Engine = ReturnType<typeof lumenScene>;
 type Shot = { key: number; route: RouteId; start?: string | null; back: boolean };
 
 const paces = [1, 2, 0.5];
-const resting: LumenFrame = { s: 0, length: 1, stop: 1, back: false, done: false, air: 0, beat: 0, labels: [] };
+const resting: LumenFrame = { s: 0, length: 1, stop: 1, back: false, done: false, air: 0, beat: 0, labels: [], behind: false };
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function LumenLayer({ shot, onReady, onFrame, onFail }: { shot: Shot; onReady: (shot: Shot, engine: Engine) => void; onFrame: (key: number, frame: LumenFrame) => void; onFail: () => void }) {
+function LumenLayer({ shot, onReady, onFrame, onPick, onFail }: { shot: Shot; onReady: (shot: Shot, engine: Engine) => void; onFrame: (key: number, frame: LumenFrame) => void; onPick: (pick?: LumenPick) => void; onFail: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let engine: Engine | undefined;
     try {
-      engine = lumenScene(canvas.current!, lumenRoutes[shot.route], (frame) => onFrame(shot.key, frame), shot.start, { back: shot.back });
+      engine = lumenScene(canvas.current!, lumenRoutes[shot.route], (frame) => onFrame(shot.key, frame), shot.start, { back: shot.back, onPick });
       onReady(shot, engine);
     } catch {
       onFail();
@@ -59,6 +61,9 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const [names, setNames] = useState(true);
   const [pace, setPace] = useState(1);
   const [failed, setFailed] = useState(false);
+  /** O que a pessoa tocou, e se a viagem estava andando antes. */
+  const [picked, setPicked] = useState<LumenPick>();
+  const resume = useRef(false);
   // No celular o cartão começa recolhido para não cobrir a cena; um toque abre o texto.
   const [reading, setReading] = useState(() => window.innerWidth >= 760);
 
@@ -89,6 +94,17 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
     if (key === newestRef.current) setFrame(next);
   }, []);
   const onFail = useCallback(() => setFailed(true), []);
+  const moving = useRef(playing);
+  moving.current = playing;
+  /** Tocar em algo para a viagem e explica o que é. */
+  const onPick = useCallback((pick?: LumenPick) => {
+    if (!pick) return;
+    setPicked((before) => {
+      if (!before) resume.current = moving.current;
+      return pick;
+    });
+    setPlaying(false);
+  }, []);
   // No instante da troca a camada nova ainda não existe: a geometria antiga não serve ao caminho novo.
   const engine = live?.key === newest && last.route === id ? live.engine : undefined;
 
@@ -97,12 +113,24 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   useEffect(() => engine?.names(names), [engine, names]);
   useEffect(() => engine?.pace(pace), [engine, pace]);
   useEffect(() => engine?.play(playing), [engine, playing]);
+  // Seguiu viagem ou trocou de caminho: a explicação sai da frente.
+  useEffect(() => {
+    if (!playing && engine) return;
+    engine?.unpick();
+    setPicked(undefined);
+  }, [playing, engine]);
+  const close = () => {
+    engine?.unpick();
+    setPicked(undefined);
+    if (resume.current) setPlaying(true);
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const at = e.target as HTMLElement | null;
       if (at?.closest("input, select, textarea")) return;
       if (e.key === "ArrowUp" || e.key === "w") engine?.step(0.35);
       else if (e.key === "ArrowDown" || e.key === "s") engine?.step(-0.35);
+      else if (e.key === "Escape") return closeRef.current();
       else if (e.key === " " && !at?.closest("button, a")) {
         setPlaying((p) => !p);
         e.preventDefault();
@@ -115,6 +143,8 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
     return () => window.removeEventListener("keydown", key);
   }, [engine]);
 
+  const closeRef = useRef(close);
+  closeRef.current = close;
   const P = engine?.prepared;
   // O quadro só vale quando já é do caminho na tela.
   const ready = !!P && frame.length === P.length;
@@ -131,6 +161,8 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const source = medicalSources[(frame.back && station.back?.sourceId) || station.sourceId];
   const region = route.regions.find((r) => P?.spans[r.id] && frame.s >= P.spans[r.id][0] && frame.s < P.spans[r.id][1]) ?? route.regions[0];
   const pump = pumpAt(route, region);
+  const about = picked && aboutOf(route, picked);
+  const aboutSource = about && medicalSources[about.about.sourceId];
 
   /** Troca de ramo sem sair do lugar: nariz ou boca, pulmão, lobo, uretra. */
   const switchTo = (next: RouteId) => {
@@ -177,23 +209,6 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
     }
     return placed;
   })();
-  // Mapa: o corpo visto de frente e um pouco de lado, para as curvas para trás também aparecerem.
-  const map = useMemo(() => {
-    const flat = (p: { x: number; y: number; z: number }) => [p.x + 0.45 * p.z, -p.y] as const;
-    const pts = (P?.rings ?? []).filter((_, i) => i % 6 === 0).map((r) => flat(r.eye));
-    if (!pts.length) pts.push([0, 0]);
-    const xs = pts.map((p) => p[0]),
-      ys = pts.map((p) => p[1]);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2,
-      cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    // Caixa com tamanho mínimo: caminhos curtos aparecem curtos.
-    const half = Math.max(8, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.5, ((Math.max(...ys) - Math.min(...ys)) / 2 + 1.5) * 0.8);
-    return { flat, pts, half, box: [cx - half, cy - half * 1.25, half * 2, half * 2.5].join(" ") };
-  }, [P]);
-  const here = P ? Math.min(P.rings.length - 1, Math.max(0, Math.round(frame.s / P.step))) : 0;
-  const dot = P ? map.flat(P.rings[here].eye) : null;
-  const line = (pts: (readonly [number, number])[]) => pts.map((p) => p.join(",")).join(" ");
-
   return (
     <div className="lx">
       <header className="lx-top">
@@ -210,26 +225,57 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             </option>
           ))}
         </select>
-        <span className="lx-hint">Vai sozinho · arraste para olhar em volta · role para andar</span>
+        <span className="lx-hint">Toque no que quiser entender · arraste para olhar em volta · role para andar</span>
       </header>
 
       <div className="lx-stage" onWheelCapture={() => setPlaying(false)}>
         {shots.map((shot, i) => (
           <div key={shot.key} className="lx-shot" data-first={shot.key === 0} style={{ zIndex: i }}>
-            <LumenLayer shot={shot} onReady={onReady} onFrame={onFrame} onFail={onFail} />
+            <LumenLayer shot={shot} onReady={onReady} onFrame={onFrame} onPick={onPick} onFail={onFail} />
           </div>
         ))}
         {failed && <p className="lx-fail">Não foi possível iniciar a visualização 3D neste navegador.</p>}
-        <div className="lx-labels" aria-hidden="true">
+        {frame.pin && about && <i className="lx-pin" style={{ left: frame.pin.x, top: frame.pin.y }} />}
+        <div className="lx-labels">
           {labels.map((l, i) => (
-            <span key={l.name + i} className={[l.x > window.innerWidth * 0.6 && !l.sign ? "flip" : "", l.sign ? "sign" : ""].join(" ").trim() || undefined} style={{ left: l.sign ? `clamp(var(--half), ${l.x}px, calc(100% - var(--half)))` : l.x, top: l.y }}>
+            <button key={l.name + i} aria-label={"O que é: " + l.name} onClick={() => onPick(engine?.choose(l.name))} className={[l.x > window.innerWidth * 0.6 && !l.sign ? "flip" : "", l.sign ? "sign" : "", l.soft ? "soft" : "", picked?.name === l.name ? "on" : ""].join(" ").trim() || undefined} style={{ left: l.sign ? `clamp(var(--half), ${l.x}px, calc(100% - var(--half)))` : l.x, top: l.y }}>
               {l.name}
               {l.sign && <small>{l.sign}</small>}
-            </span>
+            </button>
           ))}
         </div>
 
-        <article className="lx-card" aria-live="polite" data-open={reading}>
+        {about && (
+          <article className="lx-card lx-about" aria-live="polite" data-open="true">
+            <small>
+              Você tocou em <i>· {region.name}</i>
+            </small>
+            <h2>
+              {about.name}
+              <button aria-label="Fechar a explicação" onClick={close}>
+                <X />
+              </button>
+            </h2>
+            <dl>
+              <dt>O que é</dt>
+              <dd>{about.about.is}</dd>
+              <dt>Para que serve</dt>
+              <dd>{about.about.does}</dd>
+              {about.about.keep && (
+                <>
+                  <dt className="keep">Guarde isto</dt>
+                  <dd>{about.about.keep}</dd>
+                </>
+              )}
+            </dl>
+            {aboutSource && (
+              <a href={aboutSource.url} target="_blank" rel="noreferrer">
+                {aboutSource.organization} · {aboutSource.title} ↗
+              </a>
+            )}
+          </article>
+        )}
+        <article className="lx-card" hidden={!!about} aria-live={about ? "off" : "polite"} data-open={reading}>
           <small>
             {region.name}
             {region.scale && <i> · {region.scale}</i>}
@@ -254,11 +300,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
           )}
         </article>
 
-        <svg className="lx-map" viewBox={map.box} aria-label="Onde você está no caminho" style={{ strokeWidth: map.half * 0.055 }}>
-          <polyline points={line(map.pts)} />
-          <polyline className="lx-done" points={line(map.pts.slice(0, Math.floor(here / 6) + 1))} />
-          {dot && <circle cx={dot[0]} cy={dot[1]} r={map.half * 0.07} />}
-        </svg>
+        {ready && P && <LumenMap id={id} route={route} prepared={P} s={frame.s} go={go} />}
 
         <div className="lx-move">
           <button
@@ -269,6 +311,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             }}
           >
             <ChevronUp />
+            <span>Avançar</span>
           </button>
           <button
             aria-label="Recuar"
@@ -278,9 +321,11 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             }}
           >
             <ChevronDown />
+            <span>Recuar</span>
           </button>
-          <button aria-label="Olhar para a frente" onClick={() => engine?.center()}>
-            <Crosshair />
+          <button aria-label={frame.behind ? "Olhar para a frente" : "Olhar para trás"} aria-pressed={frame.behind} onClick={() => engine?.turn(!frame.behind)}>
+            <Undo2 />
+            <span>{frame.behind ? "Olhar à frente" : "Olhar para trás"}</span>
           </button>
         </div>
 

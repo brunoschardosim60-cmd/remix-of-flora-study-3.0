@@ -78,7 +78,7 @@ const heart: Piece = (() => {
         ],
         landmarks: here.landmarks.map((m) => (m.name === "Óstio da veia cava inferior" ? { ...m, name: "Óstio da veia cava superior", toward: { superior: 1, posterior: 0.3 } } : m)),
       },
-      { "atrio-direito": { ...blood, features: [...features, { kind: "mound", at: 0.55, width: 0.12, toward: { superior: 1, posterior: 0.3 }, height: -0.4, spread: 0.4 }] } },
+      { "atrio-direito": { ...blood, features: [...features, { kind: "bore", at: 0.55, toward: { superior: 1, posterior: 0.3 }, radius: 0.6, length: 7, bend: { superior: 1 }, color: "#b5686a" }] } },
     ),
     undefined,
     HEART,

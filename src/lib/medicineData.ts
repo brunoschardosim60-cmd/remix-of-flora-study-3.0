@@ -727,6 +727,22 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "CC BY-NC-SA 4.0",
     attribution: "Access for free at openstax.org.",
   },
+  openstaxBlood: {
+    title: "Sangue: visão geral — Anatomia e Fisiologia 2e",
+    organization: "OpenStax, Rice University",
+    url: "https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood",
+    reviewedAt: "2026-12-23",
+    license: "CC BY-NC-SA 4.0",
+    attribution: "Access for free at openstax.org.",
+  },
+  statpearlsAqueduct: {
+    title: "Neuroanatomia: aqueduto cerebral",
+    organization: "StatPearls",
+    url: "https://www.statpearls.com/point-of-care/43039",
+    reviewedAt: "2026-12-23",
+    license: "CC BY-NC-ND 4.0",
+    attribution: "StatPearls Publishing.",
+  },
   openstaxErythrocytes: {
     title: "Eritrócitos — Anatomia e Fisiologia 2e",
     organization: "OpenStax, Rice University",

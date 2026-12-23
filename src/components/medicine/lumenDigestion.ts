@@ -31,7 +31,7 @@ const pharynx: Piece = {
       up: "anterior",
       features: [
         { kind: "leaf", at: 0.28, length: 1.15, width: 1.1, swallow: 2.25 },
-        { kind: "mound", at: 0.56, width: 0.13, toward: { anterior: 1 }, height: -0.8, spread: 0.5 },
+        { kind: "bore", at: 0.5, toward: { anterior: 1 }, radius: 0.55, length: 9, lean: 0.75, bend: { inferior: 1 }, folds: 0.07, color: "#e3a59b" },
       ],
     },
   ],
@@ -288,7 +288,7 @@ const smallBowel: Piece = {
       features: [
         { kind: "plicae", count: 9, height: 0.16 },
         { kind: "mound", at: 0.45, width: 0.06, toward: { left: 1, posterior: 0.5 }, height: 0.16, spread: 0.3, color: "#d48f74" },
-        { kind: "mound", at: 0.45, width: 0.02, toward: { left: 1, posterior: 0.5 }, height: -0.06, spread: 0.08 },
+        { kind: "bore", at: 0.45, toward: { left: 1, posterior: 0.5 }, radius: 0.1, length: 3, lean: -0.5, bend: { superior: 1 }, color: "#c69d80", lip: 0.05 },
         { kind: "villi", length: [0.05, 0.09], spacing: 0.05 },
       ],
     },
@@ -694,13 +694,13 @@ const large = dress(
   {
     ceco: {
       scale: shortened,
-      features: undefined,
       room: {
         center: CECUM,
         radii: [3.3, 3.4, 3.2],
         folds: 0.12,
-        marks: [{ toward: { inferior: 1, left: 0.55, posterior: 0.5 }, size: 0.32, depth: 0.5 }],
       },
+      // O apêndice é um tubo de fundo cego.
+      features: [{ kind: "bore", at: 0.5, toward: { inferior: 1, left: 0.55, posterior: 0.5 }, radius: 0.3, length: 6, blind: true, bend: { left: 1, inferior: 0.4 } }],
     },
     ascendente: { scale: shortened, features: extra(largeBowel, "ascendente", churn(5, 3.1, 0.14, 1.0)) },
     "flexura-direita": { scale: shortened, features: extra(largeBowel, "flexura-direita", churn(5, 3.1, 0.14, 1.0)) },
