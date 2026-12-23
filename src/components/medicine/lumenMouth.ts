@@ -4,7 +4,7 @@ import { lump, mix, painted, sample, sheet, smooth } from "./lumenShapes";
 
 /**
  * Peças da boca, nas coordenadas dela (z para a frente, dentes entre z 2 e z 6,5).
- * Coroas com largura e altura médias de dentes permanentes, um pouco reduzidas para a arcada caber no tubo;
+ * Coroas com largura e altura médias de dentes permanentes; a arcada tem cerca de 5,5 cm de largura, como no adulto;
  * o número e a ordem dos dentes, o palato mole e os arcos seguem OpenStax Anatomy and Physiology 2e (23.3).
  */
 const rad = Math.PI / 180;
@@ -58,11 +58,11 @@ const crowns: Record<"upper" | "lower", [Kind, number, number, number][]> = {
   ],
 };
 /** Meia largura, profundidade e centro de cada arcada. */
-const arch = { upper: { half: 2.2, depth: 4.75 }, lower: { half: 2.1, depth: 4.55 } };
+const arch = { upper: { half: 2.72, depth: 4.95 }, lower: { half: 2.6, depth: 4.72 } };
 const square = 2.7;
 const back = 1.7;
 /** Meia abertura entre as arcadas: a mandíbula abre mais na frente. */
-const gape = (z: number) => 0.34 + 0.3 * smooth((z - 2) / 4.4);
+const gape = (z: number) => 0.36 + 0.36 * smooth((z - 2) / 4.4);
 const level = 0.12;
 
 /** Coroa num cubo de lado 1: colo em y 0, borda em y 1, face de fora em +z. */
@@ -142,7 +142,7 @@ function dentition(jaw: "upper" | "lower") {
     const phi = phiAt(run + (w * size) / 2);
     run += w * size;
     contacts.push(run);
-    const tall = h * 0.92;
+    const tall = h * 0.98;
     for (const side of [-1, 1]) {
       const at = spot(side * phi),
         out = facing(side * phi);
@@ -209,7 +209,7 @@ function tongue() {
     new T.Vector3(0, -1.16, 4.9),
     new T.Vector3(0, -1.1, 5.95),
   ]);
-  const width = [0.9, 1.25, 1.66, 1.68, 1.42, 1.1, 0.7],
+  const width = [0.95, 1.4, 1.95, 2.0, 1.72, 1.3, 0.8],
     height = [0.3, 0.46, 0.6, 0.62, 0.54, 0.4, 0.22];
   const lateral = new T.Vector3(1, 0, 0),
     dorsal = new T.Vector3(),
@@ -307,14 +307,15 @@ const uvula = (fold: number) => {
 
 // ───────────── Lábios ─────────────
 
-/** Lábios vistos de fora: mucosa por dentro, vermelhão e a pele em volta. */
-function lips() {
+/** Lábios vistos de fora: mucosa por dentro, vermelhão e a pele em volta. Com `shut`, o de baixo sobe junto com a mandíbula. */
+function lips(shut = 0) {
   const reach = [0, -0.06, -0.12, -0.1, 0.03, 0.2, 0.36, 0.46],
     depth = [6.95, 7.1, 7.28, 7.45, 7.56, 7.55, 7.46, 7.38];
   const around = (w: number, offset: number, z: number, out: T.Vector3) => {
     const a = w * Math.PI * 2,
       x = 2.0 * Math.cos(a),
-      y = 1.2 * Math.sin(a);
+      y = 1.2 * Math.sin(a),
+      lift = y < 0 ? -0.68 * shut * y : 0;
     const nx = x / 4,
       ny = y / 1.44,
       l = Math.hypot(nx, ny),
@@ -323,7 +324,7 @@ function lips() {
     // Arco do cupido no lábio de cima; o de baixo é mais cheio.
     const bow = y > 0 ? 0.13 * Math.exp(-(((Math.abs(x) - 0.42) / 0.26) ** 2)) - 0.1 * Math.exp(-((x / 0.17) ** 2)) : 0.1 * Math.exp(-((x / 0.9) ** 2));
     const spread = offset > 0 ? offset * full + bow * smooth(offset / 0.5) : offset * full;
-    return out.set(x + (nx / l) * spread, 0.05 + y + (ny / l) * spread, 6.95 + (z - 6.95) * (0.62 + 0.38 * rise));
+    return out.set(x + (nx / l) * spread, 0.05 + y + lift + (ny / l) * spread, 6.95 + (z - 6.95) * (0.62 + 0.38 * rise));
   };
   const inside = new T.Color("#d98a86"),
     red = new T.Color("#bd6663"),
@@ -362,18 +363,44 @@ function lips() {
 /** Peça que muda de forma na deglutição. */
 export type Moving = { geometry: T.BufferGeometry; shape: (fold: number) => (v: number, w: number, out: T.Vector3) => void; rows: number; cols: number };
 
-/** Todas as peças da boca. `soft` usa o material da mucosa; `teeth` e `skin` têm o seu. */
+/** Dobradiça da mandíbula: um eixo de lado a lado, atrás. `close` é o giro que encosta os dentes. */
+export const jawHinge = { y: level, z: -2.4, close: 0.158 };
+/** Leva um ponto (nas coordenadas da boca) junto com a mandíbula. */
+export function withJaw(p: T.Vector3, shut: number, side = 0) {
+  const a = jawHinge.close * shut,
+    y = p.y - jawHinge.y,
+    z = p.z - jawHinge.z;
+  return p.set(p.x + side, jawHinge.y + y * Math.cos(a) + z * Math.sin(a), jawHinge.z + z * Math.cos(a) - y * Math.sin(a));
+}
+
+/** Os lábios abertos com a forma fechada guardada junto: a placa de vídeo passa de uma para a outra. */
+function movingLips() {
+  const open = lips(),
+    shut = lips(1);
+  for (const key of ["red", "skin"] as const) {
+    open[key].morphAttributes = { position: [shut[key].attributes.position], normal: [shut[key].attributes.normal] };
+  }
+  return open;
+}
+
+/** Todas as peças da boca. `soft` usa o material da mucosa; `teeth` e `skin` têm o seu. As de `jaw` andam com a mandíbula. */
 export function mouthPieces(withLips: boolean) {
   const called = (g: T.BufferGeometry, name: string) => {
     g.name = name;
     return g;
   };
-  const soft: T.BufferGeometry[] = [called(tongue(), "Língua")],
-    teeth = new Map<Kind, T.Matrix4[]>();
-  for (const jaw of ["upper", "lower"] as const) {
-    const d = dentition(jaw);
-    soft.push(called(d.gum, "Gengiva"));
-    for (const t of d.teeth) teeth.set(t.kind, [...(teeth.get(t.kind) ?? []), t.matrix]);
+  const soft: T.BufferGeometry[] = [],
+    jaw: T.BufferGeometry[] = [called(tongue(), "Língua")],
+    teeth: { geometry: T.BufferGeometry; matrices: T.Matrix4[]; jaw: boolean }[] = [];
+  const shapes = new Map<Kind, T.BufferGeometry>();
+  for (const side of ["upper", "lower"] as const) {
+    const d = dentition(side),
+      lower = side === "lower";
+    (lower ? jaw : soft).push(called(d.gum, "Gengiva"));
+    for (const kind of new Set(d.teeth.map((t) => t.kind))) {
+      if (!shapes.has(kind)) shapes.set(kind, called(crown(kind), kind === "premolar" ? "Dente pré-molar" : `Dente ${kind}`));
+      teeth.push({ geometry: shapes.get(kind)!, matrices: d.teeth.filter((t) => t.kind === kind).map((t) => t.matrix), jaw: lower });
+    }
   }
   for (const side of [-1, 1]) {
     // Arco palatoglosso: prega da própria parede, na frente da tonsila palatina.
@@ -392,7 +419,7 @@ export function mouthPieces(withLips: boolean) {
       ), "Arco palatoglosso"),
     );
     const spot = wall(1.2, side * 98 * rad);
-    soft.push(called(painted(lump([0.36, 0.56, 0.27], 0.1, 40, side), "#cc7069").translate(spot.x * 0.97, spot.y, spot.z), "Tonsila palatina"));
+    soft.push(called(painted(lump([0.46, 0.92, 0.5], 0.13, 48, side), "#cc7069").translate(spot.x * 0.97, spot.y, spot.z), "Tonsila palatina"));
   }
   const moving: Moving[] = [
     { rows: 34, cols: 72, shape: velum, geometry: called(painted(sheet(34, 72, velum(0)), (p, out) => out.set("#dd8f89").lerp(new T.Color("#c96d68"), smooth((1.3 - p.z) / 0.4))), "Palato mole") },
@@ -400,9 +427,10 @@ export function mouthPieces(withLips: boolean) {
   ];
   return {
     soft,
+    jaw,
     moving,
-    teeth: [...teeth].map(([kind, matrices]) => ({ geometry: called(crown(kind), kind === "premolar" ? "Dente pré-molar" : `Dente ${kind}`), matrices })),
-    ...(withLips ? { lips: lips() } : {}),
+    teeth,
+    ...(withLips ? { lips: movingLips() } : {}),
     /** Pontos que passam perto da câmera: ali a luz baixa. */
     near: [new T.Vector3(0, 0.6, edgeZ), new T.Vector3(...uvulaTip), new T.Vector3(0, 0.78, 6.4), new T.Vector3(0, -0.52, 6.2), new T.Vector3(0, -0.45, 3.4)],
   };

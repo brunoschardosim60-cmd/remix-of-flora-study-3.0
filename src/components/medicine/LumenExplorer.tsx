@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronUp, FastForward, Gauge, HeartPulse, Pause, Play, RotateCcw, Tag, Undo2, Utensils, Waves, Wind, X } from "lucide-react";
+import { Apple, ArrowLeft, ChevronDown, ChevronUp, Droplets, FastForward, Gauge, HeartPulse, Pause, Play, RotateCcw, Tag, Undo2, Utensils, Volume2, VolumeX, Waves, Wind, X } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
 import { cardiac, listedIds, lumenRoutes, placeAt, pumpAt, startAt, type RouteId } from "./lumenRoutes";
+import { flowOf } from "./lumenNames";
 import { lumenScene, type LumenFrame, type LumenPick } from "./lumenScene";
 import { aboutOf } from "./lumenAbout";
 import { LumenMap } from "./LumenMap";
@@ -50,6 +51,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
 
   // Lugar exato onde o outro ramo começa, quando a troca acontece no meio do caminho.
   const landing = useRef<{ start?: string; back: boolean }>();
+  const trackBox = useRef<HTMLDivElement>(null);
   const serial = useRef(0);
   const shown = useRef(id);
   const [shots, setShots] = useState<Shot[]>(() => [{ key: 0, route: id, start, back: false }]);
@@ -60,6 +62,11 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const [slow, setSlow] = useState(true);
   const [names, setNames] = useState(true);
   const [pace, setPace] = useState(1);
+  /** Só o líquido, sem os pedaços do alimento na frente. */
+  const [liquid, setLiquid] = useState(false);
+  const [sound, setSound] = useState(false);
+  /** Bexiga cheia, com a câmera dentro da urina. */
+  const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   /** O que a pessoa tocou, e se a viagem estava andando antes. */
   const [picked, setPicked] = useState<LumenPick>();
@@ -112,6 +119,9 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   useEffect(() => engine?.slow(slow), [engine, slow]);
   useEffect(() => engine?.names(names), [engine, names]);
   useEffect(() => engine?.pace(pace), [engine, pace]);
+  useEffect(() => engine?.liquid(liquid), [engine, liquid]);
+  useEffect(() => engine?.sound(sound), [engine, sound]);
+  useEffect(() => engine?.fill(full), [engine, full]);
   useEffect(() => engine?.play(playing), [engine, playing]);
   // Seguiu viagem ou trocou de caminho: a explicação sai da frente.
   useEffect(() => {
@@ -161,6 +171,8 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const source = medicalSources[(frame.back && station.back?.sourceId) || station.sourceId];
   const region = route.regions.find((r) => P?.spans[r.id] && frame.s >= P.spans[r.id][0] && frame.s < P.spans[r.id][1]) ?? route.regions[0];
   const pump = pumpAt(route, region);
+  const food = !!region.cargo && !region.cargo.clear;
+  const flow = flowOf(route, region);
   const about = picked && aboutOf(route, picked);
   const aboutSource = about && medicalSources[about.about.sourceId];
 
@@ -180,7 +192,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const ticks = (() => {
     if (!P) return [];
     // Largura aproximada da trilha e do nome anterior, em porcentagem da trilha: o nome só aparece se couber.
-    const track = Math.max(200, window.innerWidth - 520);
+    const track = Math.max(160, trackBox.current?.clientWidth ?? window.innerWidth - 700);
     let free = -1;
     const marks = route.regions
       .map((r) => ({ name: r.name, at: P.spans[r.id]?.[0] ?? 0, id: r.id }))
@@ -290,9 +302,12 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
           {/* O "observe" descreve a cena de quem entra; na volta ele sai. */}
           {!frame.back && (
             <p className="lx-observe">
-              <b>Observe</b> {station.observe}
+              <b>Observe</b> {full && region.id === "bexiga" ? "Cheia, a bexiga guarda de 500 a 600 mL. A parede estica, as pregas se alisam e ela cresce para cima. A câmera está dentro da urina." : station.observe}
             </p>
           )}
+          <button className="lx-flow" aria-label={"O que passa aqui: " + flow.name} onClick={() => onPick({ name: flow.name, region: region.id })}>
+            <i style={{ background: flow.color }} /> Passa aqui: <b>{flow.name}</b>
+          </button>
           {source && (
             <a href={source.url} target="_blank" rel="noreferrer">
               {source.organization} · {source.title} ↗
@@ -355,7 +370,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
         <button className="lx-play" aria-label={playing ? "Pausar" : "Percorrer"} onClick={() => setPlaying(!playing)}>
           {playing ? <Pause /> : <Play />}
         </button>
-        <div className="lx-track">
+        <div className="lx-track" ref={trackBox}>
           <input
             type="range"
             aria-label="Posição no caminho"
@@ -388,6 +403,19 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             <Gauge /> {slow ? "Lento" : "Real"}
           </button>
         )}
+        {region.id === "bexiga" && (
+          <button aria-pressed={full} title={full ? "Voltar a ter pouca urina" : "Encher a bexiga de urina"} onClick={() => setFull(!full)}>
+            <Droplets /> {full ? "Bexiga cheia" : "Encher a bexiga"}
+          </button>
+        )}
+        {food && (
+          <button aria-pressed={liquid} title={liquid ? "Mostrar de novo os pedaços do alimento" : "Esconder os pedaços e ver só o líquido"} onClick={() => setLiquid(!liquid)}>
+            {liquid ? <Droplets /> : <Apple />} {liquid ? "Só líquido" : "Com pedaços"}
+          </button>
+        )}
+        <button aria-pressed={sound} title={sound ? "Desligar o som" : "Ouvir a respiração, o coração, a mastigação e o intestino"} onClick={() => setSound(!sound)}>
+          {sound ? <Volume2 /> : <VolumeX />} Som
+        </button>
         <button aria-pressed={names} onClick={() => setNames(!names)}>
           <Tag /> Nomes
         </button>

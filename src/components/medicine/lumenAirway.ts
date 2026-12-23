@@ -34,11 +34,11 @@ const moved = ([x, y, z]: Vec, dy: number, dz: number): Vec => [x, y + dy, z + d
  */
 export const mouthKnots: Knot[] = [
   { p: [0, 0.05, 10.2], r: 1.1, aspect: 0.6, region: "labios" },
-  { p: [0, 0.05, 7.0], r: 2.0, aspect: 0.6, region: "cavidade-oral" },
-  { p: [0, 0.1, 6.2], r: 2.75, aspect: 0.58, region: "cavidade-oral" },
-  { p: [0, 0.25, 4.2], r: 3.1, aspect: 0.52, region: "cavidade-oral" },
-  { p: [0, 0.2, 2.3], r: 2.7, aspect: 0.58, region: "istmo" },
-  { p: [0, -0.1, 0.7], r: 1.9, aspect: 0.78, region: "istmo" },
+  { p: [0, 0.05, 7.0], r: 2.1, aspect: 0.6, region: "cavidade-oral" },
+  { p: [0, 0.1, 6.2], r: 3.2, aspect: 0.54, region: "cavidade-oral" },
+  { p: [0, 0.25, 4.2], r: 3.65, aspect: 0.47, region: "cavidade-oral" },
+  { p: [0, 0.2, 2.3], r: 3.0, aspect: 0.55, region: "istmo" },
+  { p: [0, -0.1, 0.7], r: 1.95, aspect: 0.78, region: "istmo" },
 ];
 /** Ponta da úvula, nas coordenadas da boca. */
 export const uvulaTip: Vec = [0, 0.22, 0.95];
@@ -69,6 +69,10 @@ const MOUTH: [number, number] = [-2.2, 0.9];
 
 // ───────────── Entrada pelo nariz ─────────────
 
+/** Óstios das tubas auditivas: dois canais que sobem para trás e para fora, até a orelha média. */
+const tubes = (at: number): Feature[] =>
+  (["right", "left"] as const).map((side) => ({ kind: "bore", at, toward: { [side]: 1, posterior: 0.1 }, radius: 0.13, length: 2.6, bend: { posterior: 1, superior: 0.6 }, color: "#cf817b", lip: 0.07, name: "Óstio da tuba auditiva" }));
+
 const noseRegions: Region[] = [
   { id: "vestibulo", name: "Vestíbulo nasal", color: skin, up: "superior", mirror: true, features: [{ kind: "hairs", count: 170 }] },
   { id: "cavidade-nasal", name: "Cavidade nasal", color: mucosa, up: "superior", mirror: true, features: [{ kind: "conchae" }] },
@@ -83,6 +87,7 @@ const noseRegions: Region[] = [
       { kind: "mound", at: 0.28, width: 0.12, toward: { right: 1, posterior: 0.2 }, height: 0.3, spread: 0.45 },
       { kind: "mound", at: 0.28, width: 0.12, toward: { left: 1, posterior: 0.2 }, height: 0.3, spread: 0.45 },
       { kind: "mound", at: 0.4, width: 0.2, toward: { posterior: 1, superior: 0.6 }, height: 0.22, spread: 0.9 },
+      ...tubes(0.22),
     ],
   },
   {
@@ -212,18 +217,50 @@ export const throat: Piece = {
     { p: [0, -3.7, 0.15], r: 1.15, region: "orofaringe" },
   ],
   stations: [],
-  landmarks: [{ name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 } }],
+  landmarks: [
+    { name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 } },
+    { name: "Coana direita", at: ["orofaringe", 0.27], toward: { superior: 1 }, p: [-0.58, 1.2, 2.4] },
+    { name: "Coana esquerda", at: ["orofaringe", 0.28], toward: { superior: 1 }, p: [0.58, 1.2, 2.4] },
+    { name: "Septo · vômer", at: ["orofaringe", 0.29], toward: { superior: 1 }, p: [0, 1.7, 2.3] },
+    { name: "Óstio da tuba auditiva", at: ["orofaringe", 0.3], toward: { right: 1 }, p: [-0.92, 0.72, 0.6] },
+    { name: "Óstio da tuba auditiva", at: ["orofaringe", 0.31], toward: { left: 1 }, p: [0.92, 0.72, 0.6] },
+  ],
 };
-/** A nasofaringe vista da boca: sobe atrás do palato mole e fecha no teto. */
+/** A nasofaringe vista da boca: sobe atrás do palato mole até as duas coanas, com a luz das narinas ao fundo. */
 export const nasoAnnex: Annex = {
   id: "nasofaringe",
-  regions: [{ id: "naso", name: "Nasofaringe", color: mucosa, up: "anterior" }],
+  lamp: 0.5,
+  regions: [
+    {
+      id: "naso",
+      name: "Nasofaringe",
+      color: mucosa,
+      up: "anterior",
+      features: [
+        { kind: "mound", at: 0.62, width: 0.16, toward: { right: 1, posterior: 0.2 }, height: 0.26, spread: 0.45 },
+        { kind: "mound", at: 0.62, width: 0.16, toward: { left: 1, posterior: 0.2 }, height: 0.26, spread: 0.45 },
+        { kind: "mound", at: 0.55, width: 0.2, toward: { posterior: 1, superior: 0.6 }, height: 0.2, spread: 0.8 },
+        ...tubes(0.68),
+      ],
+    },
+    {
+      id: "naso-coanas",
+      name: "Coanas",
+      color: mucosa,
+      up: "superior",
+      features: [{ kind: "split", axis: "right", child: 0.52, gap: 0.08 }],
+      stubs: [
+        { name: "Coana direita", toward: "right", angle: 0, length: 5.4, light: true },
+        { name: "Coana esquerda", toward: "left", angle: 0, length: 5.4, light: true },
+      ],
+    },
+  ],
   knots: [
-    { p: [0, -1.0, -0.35], r: 0.95, region: "naso" },
-    { p: [0, -0.3, -0.2], r: 1.05, region: "naso" },
-    { p: [0, 0.6, 0.3], r: 1.1, region: "naso" },
-    { p: [0, 1.2, 1.0], r: 0.95, region: "naso" },
-    { p: [0, 1.45, 1.7], r: 0.08, region: "naso" },
+    { p: [0, -1.0, -0.35], r: 1.05, region: "naso" },
+    { p: [0, -0.3, -0.25], r: 1.1, region: "naso" },
+    { p: [0, 0.65, 0.35], r: 1.12, region: "naso" },
+    { p: [0, 1.12, 1.45], r: 1.08, aspect: 1.15, region: "naso-coanas" },
+    { p: [0, 1.2, 2.4], r: 1.02, aspect: 2.3, region: "naso-coanas" },
   ],
 };
 const oralStations: Station[] = [

@@ -96,7 +96,7 @@ export type Room = {
   marks?: { toward: Combo; size: number; depth: number; color?: string }[];
 };
 /** Conteúdo que vai à frente da câmera. `size` é a fração da luz, `gap` a distância entre pedaços em cm e `stray` o quanto se espalham. */
-export type Cargo = { count: number; size: number; gap: number; stray: number; color: string; sink?: number; clear?: boolean };
+export type Cargo = { count: number; size: number; gap: number; stray: number; color: string; sink?: number; clear?: boolean; /** O quanto cada pedaço ainda tem a cor do alimento de origem (1) ou a cor de todos (0). */ mixed?: number; /** 1: os pedaços formam um bolo só. */ cluster?: number; /** Quanto líquido corre junto. */ wet?: number; /** Restos que ficam grudados na parede. */ trace?: number; /** Encosta na parede de trás, longe da laringe. */ rear?: number; /** Distância da câmera, em cm, quando não é a de costume. */ front?: number };
 export type Region = {
   id: string;
   name: string;
@@ -136,7 +136,7 @@ export type Station = {
 };
 /** `sign`: placa maior, lida de longe, com esta frase embaixo do nome. */
 export type Landmark = { name: string; at: [string, number]; toward: Combo; depth?: number; sign?: string; /** Lugar exato, quando não está na parede do tubo. */ p?: Vec };
-export type Branch = { name: string; toward: Dir; angle: number; length: number };
+export type Branch = { name: string; toward: Dir; angle: number; length: number; /** No fim do ramo se vê a luz do dia (as narinas). */ light?: boolean };
 /** Escolha de caminho sem sair do lugar, oferecida entre `from` e `until`. `forward`: só na ida. */
 export type Switch = { label: string; from?: [string, number]; until: [string, number]; forward?: boolean; options: { label: string; route: RouteId; on?: boolean }[] };
 export type LumenRoute = {
@@ -163,7 +163,9 @@ export type LumenRoute = {
   /** Chegando ao fim, a câmera se vira e volta pelo mesmo caminho. */
   roundTrip?: boolean;
   /** Pontos em que a câmera vira a cabeça enquanto passa. `turn` em radianos, `width` em centímetros; `back` é a fração na volta. */
-  glances?: { at: [string, number]; back?: number; toward: Combo; turn: number; width: number }[];
+  glances?: { at: [string, number]; back?: number; toward: Combo; turn: number; width: number; /** Só enquanto o palato ainda não subiu: a câmera sobe até `peek` e olha para `see`. */ before?: "swallow"; peek?: Vec; see?: Combo }[];
+  /** Pontos em que a viagem espera, para se ver algo acontecer: a mastigação, o palato e a epiglote fechando. */
+  holds?: { at: [string, number]; seconds: number; why?: "chew" | "nose" | "leaf" }[];
   switches?: Switch[];
 };
 
@@ -623,7 +625,10 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
     } else if (f.kind === "folds") {
       const back = toward("posterior");
       const ease = region.features!.some((x) => x.kind === "sphincter") ? relaxAt(P.sAt(region.id, 0.5), state) : state.voiding;
-      const depth = f.depth * r * (1 - 0.8 * ease);
+      // As pregas nascem e somem aos poucos, menos onde o trecho vizinho as continua.
+      const goesOn = (k: number) => P.route.regions[k]?.features?.some((x) => x.kind === "folds" && x.count === f.count);
+      const born = (goesOn(ring.region - 1) ? 1 : smooth((s - s0) / Math.min(0.9, (s1 - s0) * 0.3))) * (goesOn(ring.region + 1) ? 1 : smooth((s1 - s) / Math.min(0.9, (s1 - s0) * 0.3)));
+      const depth = f.depth * r * (1 - 0.8 * ease) * born;
       shapes.push((theta, rho) => rho - depth * Math.max(0, Math.cos(f.count * wrap(theta - back))) ** 4);
     } else if (f.kind === "conchae") {
       const conchae: [number, number, number, number][] = [

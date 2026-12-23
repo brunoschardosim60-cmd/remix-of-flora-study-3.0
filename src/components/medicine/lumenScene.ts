@@ -30,11 +30,14 @@ import {
   type Mode,
   type PreparedRoute,
   type Region,
+  type Room,
 } from "./lumenRoutes";
 import { boreSleeve, boresOf, insideBore } from "./lumenBore";
-import { insideRoom, roomSwell } from "./lumenRoom";
+import { insideRoom, roomSwell, stretched, urineLevel } from "./lumenRoom";
 import { contentName, partAt, readName } from "./lumenNames";
-import { mouthPieces } from "./lumenMouth";
+import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
+import { mouthPieces, withJaw, jawHinge } from "./lumenMouth";
+import { lumenSound } from "./lumenSound";
 import { lump, mix, painted, sheet, smooth } from "./lumenShapes";
 
 /** `sign`: placa maior, com uma frase embaixo do nome. `soft`: nome do próprio trecho, mais discreto. */
@@ -211,7 +214,8 @@ export function lumenScene(
   camera.add(lamp, fill, beam, beam.target);
   lamp.position.set(-.035, .04, .02);
   fill.position.set(.15, -.09, -.18);
-  scene.add(camera, new T.HemisphereLight("#ffede5", "#e1a397", .28));
+  const sky = new T.HemisphereLight("#ffede5", "#e1a397", .28);
+  scene.add(camera, sky);
 
   const map = mucosaTexture();
   const clock = { uTime: { value: 0 }, uBreath: { value: 0 } };
@@ -284,6 +288,8 @@ vec4 tri(sampler2D t) {
   /** Parede em repouso: as aberturas são recortadas nela e acompanham o movimento. */
   const rest: FlowState = { breath: 0.5, voiding: 0, beat: 0.6, time: 0 };
   const bores = boresOf(P, rest);
+  /** Aberturas dos tubos vizinhos (as tubas auditivas vistas da boca). */
+  const portsOf = new Map([[P, bores]]);
 
   // ───────────── Paredes ─────────────
 
@@ -393,7 +399,7 @@ vec4 tri(sampler2D t) {
         breath = region.features?.find((f): f is Extract<Feature, { kind: "alveoli" }> => f.kind === "alveoli")?.breath;
       const holes = !!region.features?.some((f) => f.kind === "opening"),
         inside = own ? clips[ring.region] : [],
-        ports = own && !region.room ? bores.filter((b) => b.region === region && Math.abs(P.rings[b.ring].s - ring.s) < b.cut * 2 + b.reach) : [],
+        ports = !region.room ? (portsOf.get(P) ?? []).filter((b) => b.region === region && Math.abs(P.rings[b.ring].s - ring.s) < b.cut * 2 + b.reach) : [],
         calm = ports.length ? ringWall(P, i, rest, true) : undefined;
       const edge = wave ? wave.depth * waveEdge(ring.u) : breath ? breath * smooth(ring.u / 0.3) : 0;
       if (edge) moving = true;
@@ -531,6 +537,7 @@ vec4 tri(sampler2D t) {
     return o;
   };
 
+  let bladder: { room: Room; wall: T.Mesh; water: T.Mesh; span: [number, number] } | undefined;
   // Salas: bexiga, ceco e cápsula. O elipsoide é aberto onde os tubos chegam e saem.
   rooms.forEach(({ room, index, region }) => {
     const around = P.rings.map((ring, i) => ({ ring, i })).filter(({ ring }) => Math.abs(ring.region - index) <= 1 && clips[ring.region].includes(room) && Math.abs(insideRoom(room, ring.c)) < ring.r + 0.6);
@@ -573,7 +580,21 @@ vec4 tri(sampler2D t) {
     });
     g.setAttribute("color", new T.BufferAttribute(colors, 3));
     g.setAttribute("aOpen", new T.BufferAttribute(open, 1));
-    return keep(new T.Mesh(g, material));
+    if (region.id !== "bexiga") return keep(new T.Mesh(g, material));
+    // Bexiga cheia: a mesma parede, esticada e com as pregas alisadas, guardada como segunda forma.
+    const taut = { ...room, folds: room.folds * 0.15 };
+    const full = sheet(rows, cols, (v, w, out) => {
+      const a = v * Math.PI,
+        b = w * Math.PI * 2;
+      q.set(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b));
+      const swell = roomSwell(q.y > -0.45 ? taut : room, q);
+      stretched(room, out.set(room.center[0] + q.x * room.radii[0] * swell, room.center[1] + q.y * room.radii[1] * swell, room.center[2] + q.z * room.radii[2] * swell), 1);
+    });
+    g.morphAttributes = { position: [full.attributes.position], normal: [full.attributes.normal] };
+    const wall = keep(new T.Mesh(g, material));
+    wall.frustumCulled = false;
+    const water = keep(new T.Mesh(new T.CircleGeometry(1, 72).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ color: "#eec23a", transparent: true, opacity: 0.55, roughness: 0.06, clearcoat: 1, side: T.DoubleSide, depthWrite: false })), "@urine");
+    bladder = { room, wall, water, span: P.spans[region.id] };
   });
 
   // Aberturas laterais: o tubo de verdade atrás de cada recorte.
@@ -611,9 +632,10 @@ vec4 tri(sampler2D t) {
   /** Lugares claros perto da câmera: a lâmpada baixa quando ela chega neles. */
   const nearby: T.Vector3[] = [];
   /** Peças que se movem na deglutição: epiglote, palato mole e úvula. */
-  const folding: { shape: (fold: number) => void; built: number }[] = [];
-  function foldable(geometry: T.BufferGeometry, rows: number, cols: number, at: (fold: number) => (v: number, w: number, out: T.Vector3) => void) {
+  const folding: { of: "palate" | "leaf"; shape: (fold: number) => void; built: number }[] = [];
+  function foldable(of: "palate" | "leaf", geometry: T.BufferGeometry, rows: number, cols: number, at: (fold: number) => (v: number, w: number, out: T.Vector3) => void) {
     folding.push({
+      of,
       built: 0,
       shape(fold) {
         const next = sheet(rows, cols, at(fold));
@@ -656,34 +678,45 @@ vec4 tri(sampler2D t) {
       at(0)(v, 0.25, p);
       nearby.push(p);
     }
-    if (f.swallow && route.mode === "chyme") foldable(body, 34, 44, at);
+    if (f.swallow && route.mode === "chyme") foldable("leaf", body, 34, 44, at);
   }
 
   const enamel = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.16, side: T.DoubleSide });
   const skin = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: T.DoubleSide });
+  /** Boca que mastiga: a mandíbula leva os dentes de baixo, a gengiva e a língua; os lábios acompanham. */
+  let jaw: { hinge: T.Group; origin: T.Vector3; lips: T.Mesh[]; shut: number; side: number; reach: number; from: number; to: number } | undefined;
   /** Dentes, gengivas, língua, palato mole e lábios. */
   function mouth(f: Extract<Feature, { kind: "mouth" }>, face = true) {
     const set = mouthPieces(!!f.lips),
-      group = keep(new T.Group());
+      group = keep(new T.Group()),
+      hinge = new T.Group(),
+      lower = new T.Group();
     group.position.set(...f.at);
-    const add = (g: T.BufferGeometry, m: T.Material) => {
+    // Tudo o que está em `lower` gira em volta da dobradiça.
+    hinge.position.set(0, jawHinge.y, jawHinge.z);
+    lower.position.set(0, -jawHinge.y, -jawHinge.z);
+    group.add(hinge.add(lower));
+    const add = (g: T.BufferGeometry, m: T.Material, to = group) => {
       const mesh = new T.Mesh(g, m);
       mesh.userData.name = g.name;
-      group.add(mesh);
+      to.add(mesh);
+      return mesh;
     };
     for (const g of set.soft) add(g, material);
+    for (const g of set.jaw) add(g, material, lower);
     for (const m of set.moving) {
       add(m.geometry, material);
-      if (f.swallow) foldable(m.geometry, m.rows, m.cols, m.shape);
+      if (f.swallow) foldable("palate", m.geometry, m.rows, m.cols, m.shape);
     }
     for (const t of set.teeth) {
       const row = new T.InstancedMesh(t.geometry, enamel, t.matrices.length);
       t.matrices.forEach((m, n) => row.setMatrixAt(n, m));
       row.userData.name = t.geometry.name;
-      group.add(row);
+      (t.jaw ? lower : group).add(row);
     }
-    if (set.lips) add(set.lips.red, material);
-    if (set.lips && face) add(set.lips.skin, skin);
+    const lips = set.lips ? [add(set.lips.red, material), ...(face ? [add(set.lips.skin, skin)] : [])] : [];
+    // Só mastiga quem come: a água passa direto.
+    if (f.swallow && P.spans.labios && !route.regions[0].cargo?.clear) jaw = { hinge, origin: group.position.clone(), lips, shut: 0, side: 0, reach: 0, from: P.spans.labios[1], to: P.spans["cavidade-oral"][1] };
     group.updateMatrixWorld(true);
     nearby.push(...set.near.map((p) => p.clone().add(group.position)));
   }
@@ -737,8 +770,22 @@ vec4 tri(sampler2D t) {
       const tint = new T.Color(region.color),
         dark = new T.Color("#1b0a0a"),
         far = path.getLength();
-      const tube = new T.TubeGeometry(path, 60, r * final.aspect ** 0.5, 48, false);
+      const tube = new T.TubeGeometry(path, 60, r * final.aspect ** (branch.light ? 0 : 0.5), 48, false);
+      if (branch.light) {
+        // A cavidade nasal é alta e estreita: o tubo reto ganha a altura da coana.
+        const at = tube.attributes.position;
+        for (let k = 0; k < at.count; k++) {
+          const axis = final.c.y + ((at.getZ(k) - final.c.z) * final.t.y) / final.t.z;
+          at.setY(k, axis + (at.getY(k) - axis) * final.aspect);
+        }
+        tube.computeVertexNormals();
+      }
       keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.08) / 0.55))), material), branch.name || undefined);
+      if (branch.light) {
+        // No fundo, a narina: um ponto de luz do dia.
+        daylight(path.getPoint(0.97), final.t, r * 0.5);
+        continue;
+      }
       const cap = new T.SphereGeometry(r * 1.05, 24, 16).translate(...path.getPoint(1).toArray());
       keep(new T.Mesh(cap, new T.MeshBasicMaterial({ color: "#050304" })));
     }
@@ -824,6 +871,13 @@ vec4 tri(sampler2D t) {
   function neighbour(annex: Annex) {
     const A = prepareRoute({ regions: annex.regions, knots: annex.knots, stop: [annex.regions[annex.regions.length - 1].id, 1] });
     const seam = seamsOf(A);
+    const ports = boresOf(A, rest);
+    portsOf.set(A, ports);
+    for (const port of ports) {
+      const { geometry, end, radius } = boreSleeve(A, port);
+      const mesh = keep(new T.Mesh(geometry, material), port.f.name);
+      mesh.add(new T.Mesh(new T.SphereGeometry(radius * 1.2, 16, 12).translate(end.x, end.y, end.z), new T.MeshBasicMaterial({ color: "#050304" })));
+    }
     for (let from = 0, i = 1; i < A.rings.length; i++)
       if (seam(i - 1) || i === A.rings.length - 1) {
         keep(new T.Mesh(buildWall(A, from, seam(i - 1) ? i - 1 : i, false), material));
@@ -866,7 +920,48 @@ vec4 tri(sampler2D t) {
           (v, _w, out) => out.copy(rim).lerp(tube, v),
         );
         keep(new T.Mesh(sleeve, material));
+        if (annex.id === "nasofaringe") nose(A, region.id, f);
       }
+  }
+  /** Coanas vistas de baixo, com o vômer no meio e as pontas das conchas, e o palato que as fecha na deglutição. */
+  function nose(A: PreparedRoute, region: string, f: Extract<Feature, { kind: "opening" }>) {
+    const end = A.rings[A.rings.length - 1];
+    const split = A.route.regions[end.region].features?.find((x): x is Extract<Feature, { kind: "split" }> => x.kind === "split");
+    if (split) {
+      const tall = split.child * end.aspect;
+      const edge = new T.SphereGeometry(1, 24, 40).scale((split.gap ?? 0) + 0.05, tall * 0.98, 0.18).translate(end.c.x, end.c.y, end.c.z);
+      keep(new T.Mesh(painted(edge, "#e6a79d"), material), "Septo · vômer");
+      for (const side of [-1, 1])
+        for (const [name, y, size] of [
+          ["Concha inferior", -0.5, 0.3],
+          ["Concha média", 0.12, 0.24],
+        ] as const) {
+          const tail = lump([size * 0.72, size, 1.5], 0.07, 28, y).translate(end.c.x + side * (split.child * 2 - 0.14), end.c.y + y * tall, end.c.z + 1.35);
+          keep(new T.Mesh(painted(tail, "#d0716c"), material), name);
+        }
+    }
+    if (route.mode !== "chyme") return;
+    // Da borda da frente até a de trás: o palato mole sobe, vai para trás e tampa a passagem.
+    const cols = 40,
+      from: T.Vector3[] = [],
+      to: T.Vector3[] = [];
+    for (let k = 0; k <= cols; k++) {
+      const psi = Math.PI * (1 - k / cols);
+      from.push(openingRim(P, region, f, -psi, rest, new T.Vector3()));
+      to.push(openingRim(P, region, f, psi, rest, new T.Vector3()));
+    }
+    const shelf = (fold: number) => (v: number, w: number, out: T.Vector3) => {
+      const k = Math.round(w * cols),
+        round = Math.sin(Math.PI * w);
+      // A borda livre avança no meio e é um pouco grossa.
+      const u = v < 0.86 ? v / 0.86 : 1 - (v - 0.86) * 0.5,
+        go = Math.min(1, fold * (0.75 + 0.35 * round));
+      out.copy(from[k]).lerp(to[k], u * go);
+      out.y += fold * round * (0.42 * Math.sin(Math.PI * Math.min(1, u * 0.62)) + (v > 0.86 ? 0.16 : 0));
+    };
+    const cover = painted(sheet(26, cols, shelf(0)), "#d98a85");
+    keep(new T.Mesh(cover, material), "Palato mole");
+    foldable("palate", cover, 26, cols, shelf);
   }
   for (const annex of route.annexes ?? []) neighbour(annex);
 
@@ -1002,33 +1097,48 @@ vec4 tri(sampler2D t) {
   );
   const tints = route.regions.map((r) => [new T.Color(r.tint ?? "#a3121b"), new T.Color(r.tintTo ?? r.tint ?? "#a3121b")]);
 
-  /** Alimento: pedaços que vão à frente da câmera, apertados pela parede, e mudam de aspecto a cada trecho. */
+  /** Alimento: pedaços que vão à frente da câmera, batem nas paredes e mudam de aspecto a cada trecho. */
   const load = (() => {
     const first = route.regions.find((r) => r.cargo)?.cargo;
     if (!first) return;
-    const cap = 20;
-    const make = (clear: boolean) => {
-      const mesh = keep(
-        new T.InstancedMesh(
-          clear ? lump([1, 1, 1], 0.08, 24) : lump([1, 1, 1], 0.15, 40, 2),
-          new T.MeshPhysicalMaterial(clear ? { roughness: 0.05, transparent: true, opacity: 0.5, clearcoat: 1 } : { roughness: 0.58, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
-          cap,
-        ),
-        "@meal",
-      );
+    const cap = 20,
+      clear = !!first.clear;
+    const many = (geometry: T.BufferGeometry, look: T.MeshPhysicalMaterialParameters, count: number, name: string) => {
+      const mesh = keep(new T.InstancedMesh(geometry, new T.MeshPhysicalMaterial(look), count), name);
       mesh.frustumCulled = false;
-      for (let n = 0; n < cap; n++) mesh.setColorAt(n, color.set(first.color));
+      for (let n = 0; n < count; n++) {
+        mesh.setMatrixAt(n, new T.Matrix4().makeScale(0, 0, 0));
+        mesh.setColorAt(n, color.set(first.color));
+      }
       return mesh;
     };
-    const clear = !!first.clear;
+    const drops = 260,
+      crumbs = clear ? 0 : 80;
     return {
       cap,
-      mesh: make(clear),
+      drops,
+      crumbs,
+      clear,
+      mesh: many(clear ? lump([1, 1, 1], 0.08, 24) : lump([1, 1, 1], 0.17, 40, 2), clear ? { roughness: 0.05, transparent: true, opacity: 0.5, clearcoat: 1, emissive: "#3d7d99", emissiveIntensity: 0.5 } : { roughness: 0.55, clearcoat: 0.45, clearcoatRoughness: 0.35 }, cap, "@meal"),
+      /** O líquido que corre junto: gotas soltas e fios que escorrem pela parede. */
+      juice: many(new T.SphereGeometry(1, 10, 8), clear ? { roughness: 0.04, transparent: true, opacity: 0.45, clearcoat: 1, emissive: "#3d7d99", emissiveIntensity: 0.6 } : { roughness: 0.12, transparent: true, opacity: 0.72, clearcoat: 1, clearcoatRoughness: 0.08 }, drops, "@juice"),
+      /** Restos presos à parede, por onde o alimento já passou. */
+      rest: crumbs ? many(lump([1, 1, 1], 0.12, 22, 5), { roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3 }, crumbs, "@residue") : undefined,
       // Tudo muda aos poucos de um trecho para o outro.
-      now: { ...first, sink: first.sink ?? 0, show: 0 },
+      now: { ...first, sink: first.sink ?? 0, mixed: first.mixed ?? 0, cluster: first.cluster ?? 0, wet: first.wet ?? 0, rear: first.rear ?? 0, front: 1.4, show: 0 },
       tint: new T.Color(first.color),
+      tints: route.regions.map((r) => new T.Color((r.cargo ?? first).color)),
       phase: 0,
-      bits: Array.from({ length: cap }, (_, n) => ({ at: ((n + 1) * 0.618034) % 1, theta: rand() * Math.PI * 2, far: Math.sqrt(rand()), big: 0.78 + rand() * 0.44, spin: spinner(), axis: new T.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(), shade: 0.85 + rand() * 0.3 })),
+      /** O quanto a comida já foi mastigada, de 0 a 1. */
+      chewed: 0,
+      bits: Array.from({ length: cap }, (_, n) => {
+        // Direções espalhadas por igual numa esfera: juntos, os pedaços formam o bolo.
+        const y = 1 - (2 * (n + 0.5)) / cap,
+          turn = n * 2.399963,
+          flat = Math.sqrt(1 - y * y);
+        return { at: ((n + 1) * 0.618034) % 1, seed: rand(), big: 0.78 + rand() * 0.44, spin: spinner(), axis: new T.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(), way: new T.Vector3(flat * Math.cos(turn), y, flat * Math.sin(turn)), origin: new T.Color(plate[n % plate.length]), shade: 0.88 + rand() * 0.24 };
+      }),
+      wetBits: Array.from({ length: drops }, () => ({ s: rand() * P.length, theta: rand() * Math.PI * 2, f: rand(), speed: 0.7 + rand() * 0.6, big: 0.55 + rand() * 0.75, shade: 0.85 + rand() * 0.4 })),
     };
   })();
 
@@ -1100,7 +1210,23 @@ vec4 tri(sampler2D t) {
     frame = 0,
     disposed = false,
     reported = 0,
-    air = 0;
+    air = 0,
+    /** Ver só o líquido, sem os pedaços; `juicy` passa de um para o outro. */
+    liquid = false,
+    juicy = 0,
+    /** Bexiga: quanto se quer dela cheia, quanto ela já encheu e se a câmera está dentro da urina. */
+    wanted = 0,
+    filled = 0,
+    drowned = 0,
+    sound: ReturnType<typeof lumenSound>,
+    /** Deglutição: o palato fecha o nariz e a epiglote fecha a laringe, cada um no seu tempo. */
+    palate = 0,
+    leaf = 0,
+    loop = 0,
+    /** O quanto o olhar ainda procura o caminho do nariz, antes de engolir. */
+    seeking = 1,
+    /** Altura da câmera atrás do palato, de 0 a 1. */
+    peek = 0;
   let drag: { x: number; y: number; id: number; far: number } | undefined;
   const camUp = new T.Vector3(0, 1, 0);
   const m4 = new T.Matrix4(),
@@ -1136,7 +1262,7 @@ vec4 tri(sampler2D t) {
     for (let k = a; k < b; k++) sum += reach[k];
     return sum / (b - a);
   };
-  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
+  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean; filled?: number })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
   // O nome do trecho se repete ao longo dele, na parede livre: há sempre algo escrito adiante.
   const named = marks.length;
   for (const region of route.regions) {
@@ -1161,6 +1287,9 @@ vec4 tri(sampler2D t) {
   const sight = new T.Raycaster();
   // Na digestão a câmera vai com o bolo: o palato sobe e a epiglote se dobra enquanto ela passa pela faringe.
   const gulp = folding.length && P.spans.istmo && P.spans["esfincter-superior"] ? [P.spans.istmo[0] + 0.3, P.spans["esfincter-superior"][1]] : undefined;
+  /** Paradas da viagem: a câmera espera até a pessoa ver a mastigação, o palato e a epiglote. */
+  const holds = (route.holds ?? []).map((h) => ({ ...h, s: P.sAt(...h.at), left: h.seconds }));
+  const holdFor = (why: "nose" | "leaf") => holds.find((h) => h.why === why);
 
   function ringAt(value: number) {
     const x = Math.min(P.rings.length - 1.001, Math.max(0, value / P.step));
@@ -1173,6 +1302,13 @@ vec4 tri(sampler2D t) {
     return out.copy(a.eye).lerp(b.eye, k);
   }
   const glances = (route.glances ?? []).map((g) => ({ ...g, s: P.sAt(...g.at), home: P.sAt(g.at[0], g.back ?? g.at[1]), dir: vectorOf(g.toward) }));
+  /** Olhar antes de engolir: a câmera sobe atrás do palato, como o espelho do exame, e vê as coanas. */
+  const search = glances.find((g) => g.before);
+  const pitchOf = (v: T.Vector3) => {
+    // 0 para baixo, 90 graus para a frente, 180 para cima: o giro passa sempre pela frente, sem virar de ponta-cabeça.
+    const a = Math.atan2(v.z, -v.y);
+    return a < -Math.PI / 2 ? a + Math.PI * 2 : a;
+  };
   function resize() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1;
@@ -1219,28 +1355,41 @@ vec4 tri(sampler2D t) {
     }
     lastLook.copy(look);
     fresh = false;
-    const right = new T.Vector3().crossVectors(look, camUp).normalize();
+    const above = camUp.clone();
+    if (search && !back) {
+      // Quem se vira para trás olha para a boca, e não para o nariz.
+      const weight = seeking * Math.exp(-(((s - search.s) / search.width) ** 2)) * (1 - smooth((Math.abs(wrapped(yaw)) - 1.2) / 1));
+      if (weight > 0.01) {
+        const goal = mix(pitchOf(search.dir), pitchOf(vectorOf(search.see ?? search.toward)), peek),
+          turn = (goal - pitchOf(look)) * weight;
+        look.applyAxisAngle(up.right, turn);
+        above.applyAxisAngle(up.right, turn);
+        if (search.peek) center.lerp(probe.set(...search.peek), peek * smooth(weight * 1.05));
+      }
+    }
+    const right = new T.Vector3().crossVectors(look, above).normalize();
     const swing = wrapped(yaw);
     // Olhando para trás, a cabeça segue a curva do caminho que ficou para trás, e não a reta oposta.
     const behind = smooth((Math.abs(swing) - 1.3) / 1.5);
-    const dir = look.clone().applyAxisAngle(camUp, -yaw);
+    const dir = look.clone().applyAxisAngle(above, -yaw);
     if (behind > 0) {
       const back = lookAlong(facing > 0.5 ? 1 : -1, center),
         straight = look.clone().negate();
       dir.applyQuaternion(still.identity().slerp(turned.setFromUnitVectors(straight, back), behind));
       still.identity();
     }
-    dir.applyAxisAngle(right.copy(dir).cross(camUp).normalize(), pitch).normalize();
+    dir.applyAxisAngle(right.copy(dir).cross(above).normalize(), pitch).normalize();
     // Quem está olhando em volta manda na câmera: ela só vira a cabeça sozinha para quem olha para a frente.
     const free = 1 - smooth((Math.hypot(swing, pitch) - 0.15) / 0.5);
     for (const g of glances) {
+      if (g.before) continue;
       const weight = free * Math.exp(-(((s - (back ? g.home : g.s)) / g.width) ** 2));
       if (weight < 0.01) continue;
       const axis = dir.clone().cross(g.dir);
       if (axis.lengthSq() > 1e-4) dir.applyAxisAngle(axis.normalize(), Math.min(g.turn, dir.angleTo(g.dir)) * weight);
     }
     camera.position.copy(center);
-    camera.up.copy(camUp);
+    camera.up.copy(above);
     camera.lookAt(center.clone().add(dir));
   }
 
@@ -1299,55 +1448,160 @@ vec4 tri(sampler2D t) {
     }
   }
 
-  /** O alimento à frente da câmera. */
+  const ballAt = new T.Vector3(),
+    way = new T.Vector3(),
+    roll = new T.Quaternion();
+  /** Quanto o tubo está aberto na distância `at`, contando a onda e os esfíncteres. */
+  function gapAt(at: number) {
+    const { i, a, b, k } = ringAt(at);
+    const region = route.regions[a.region],
+      wave = waveOf(region),
+      half = mix(a.r, b.r, k) * Math.min(1, a.aspect);
+    let room = half * (wave ? 1 - squeezeAt(wave, at, state.time ?? 0) * waveEdge(a.u) : 1);
+    if (region.features?.some((f) => f.kind === "sphincter")) {
+      const wall = ringWall(P, i, state);
+      for (let j = 0; j < 6; j++) room = Math.min(room, wall((j / 6) * Math.PI * 2));
+    }
+    return { half, room };
+  }
+  /** O alimento à frente da câmera: pedaços que se mastigam, se juntam num bolo, se desfazem e engrossam de novo. */
   function carryLoad(dt: number, snap: boolean) {
     if (!load) return;
-    const want: (Cargo & { sink?: number }) | undefined = regionAt(ringAt(Math.min(P.stop, s + 1.2)).i).cargo;
+    const { i: hereAt, a: here } = ringAt(s);
+    const place = regionAt(ringAt(Math.min(P.stop, s + (regionAt(hereAt).bare ? 0 : 1.2))).i),
+      want = place.cargo;
     const now = load.now,
       k = snap ? 1 : Math.min(1, dt * 1.6);
     now.show += ((want ? 1 : 0) - now.show) * k;
     if (want) {
       for (const key of ["count", "size", "gap", "stray"] as const) now[key] += (want[key] - now[key]) * k;
-      now.sink += ((want.sink ?? 0) - now.sink) * k;
+      for (const key of ["sink", "mixed", "cluster", "wet", "rear"] as const) now[key] += ((want[key] ?? 0) - now[key]) * k;
+      now.front += ((want.front ?? 0.95 + here.r * Math.min(1, here.aspect) * (0.55 + 0.9 * now.size)) - now.front) * k;
       load.tint.lerp(color.set(want.color), k);
     }
-    load.mesh.visible = now.show > 0.02;
-    if (!load.mesh.visible) return;
-    const long = Math.max(0.5, now.count * now.gap),
-      here = ringAt(s).a;
-    const front = 0.75 + here.r * Math.min(1, here.aspect) * (0.45 + 0.9 * now.size);
-    // Poucos pedaços (o bolo) vão juntos com a câmera; o quimo e a pasta escorrem devagar.
-    if (working) load.phase += (dt * 0.22 * smooth((now.count - 4) / 5)) / long;
-    load.bits.forEach((bit, n) => {
-      const u = (((bit.at + load.phase) % 1) + 1) % 1,
-        at = s + front + u * long;
-      const { i, a, b, k: part } = ringAt(at);
-      const region = route.regions[a.region],
-        wave = waveOf(region);
-      const half = mix(a.r, b.r, part) * Math.min(1, a.aspect);
-      const pinch = wave ? 1 - squeezeAt(wave, at, state.time ?? 0) * waveEdge(a.u) : 1;
-      let room = half * pinch;
-      if (region.features?.some((f) => f.kind === "sphincter")) {
-        const wall = ringWall(P, i, state);
-        for (let j = 0; j < 6; j++) room = Math.min(room, wall((j / 6) * Math.PI * 2));
+    const clockNow = state.time ?? 0,
+      shown0 = now.show * (1 - juicy);
+    juicy += ((liquid ? 1 : 0) - juicy) * (snap ? 1 : Math.min(1, dt * 4));
+    load.mesh.visible = shown0 > 0.02;
+    const chewed = place.id === "labios" ? load.chewed : 0,
+      count = now.count + 9 * chewed,
+      size = now.size * (1 - 0.5 * chewed),
+      mixed = now.mixed * (1 - 0.3 * chewed);
+    const long = Math.max(0.3, now.count * now.gap);
+    if (load.mesh.visible) {
+      // Poucos pedaços vão juntos com a câmera; o quimo e a pasta escorrem devagar.
+      if (working) load.phase += (dt * 0.22 * smooth((now.count - 4) / 5) * (1 - now.cluster)) / long;
+      // O bolo: uma bola só, que encosta numa parede e na outra.
+      const mid = Math.min(P.length - 0.05, s + now.front + 0.25),
+        tube = gapAt(mid),
+        ring = ringAt(mid).a;
+      const ball = Math.min(tube.half * size, tube.room * 0.88),
+        longer = Math.min(1.7, (tube.half * size) / Math.max(1e-3, ball));
+      const [bx, by] = bounce(clockNow, 0.37);
+      eyeAt(mid, ballAt);
+      const sway = now.stray * Math.max(0, tube.room - ball) * 0.96;
+      ballAt.addScaledVector(ring.n, bx * sway).addScaledVector(ring.b, by * sway);
+      ballAt.addScaledVector(up.posterior, now.rear * Math.max(0, tube.room - ball));
+      ballAt.y -= now.sink * tube.half * now.cluster;
+      load.bits.forEach((bit, n) => {
+        const u = (((bit.at + load.phase) % 1) + 1) % 1,
+          at = s + now.front + u * long;
+        const { a, b, k: part } = ringAt(at),
+          region = route.regions[a.region],
+          oral = region.id === "labios" || region.id === "cavidade-oral";
+        const { half, room } = gapAt(at);
+        const full = half * size * bit.big,
+          fit = Math.min(full, room * 0.9),
+          stretch = Math.min(1.7, full / Math.max(1e-3, fit));
+        const edge = smooth(u / 0.1) * smooth((1 - u) / 0.12),
+          shown = shown0 * smooth(count - n) * mix(oral ? 1 : edge, 1, now.cluster) * (at < P.length - 0.1 ? 1 : 0);
+        point.copy(a.c).lerp(b.c, part);
+        const [x, y] = bounce(clockNow * (oral ? 1.6 : 1), bit.seed);
+        if (oral) {
+          // Em cima da língua e entre os molares; a língua joga a comida de um lado para o outro.
+          point.x += x * now.stray * Math.max(0, mix(a.r, b.r, part) * 0.6 - fit);
+          point.y += -now.sink * half + 0.1 * half * Math.abs(y);
+        } else {
+          const off = now.stray * Math.max(0, room - fit);
+          point.addScaledVector(a.n, x * off).addScaledVector(a.b, y * off);
+          point.y -= now.sink * half;
+        }
+        roll.setFromAxisAngle(bit.axis, clockNow * (0.5 + bit.seed)).multiply(bit.spin);
+        // Dentro do bolo, cada pedaço tem o seu lugar, e o conjunto rola.
+        way.copy(bit.way).applyQuaternion(turned.setFromAxisAngle(up.right, clockNow * 0.5));
+        const along = way.dot(ring.t);
+        way.multiplyScalar(ball * 0.5).addScaledVector(ring.t, along * ball * 0.5 * (longer - 1)).add(ballAt);
+        point.lerp(way, now.cluster);
+        if (jaw && jaw.shut + Math.abs(jaw.side) > 0 && s < jaw.to) {
+          point.sub(jaw.origin);
+          if (point.z > 2) withJaw(point, jaw.shut, jaw.side * 0.4);
+          point.add(jaw.origin);
+        }
+        const wide = mix(fit, ball * 0.62 * bit.big, now.cluster);
+        load.mesh.setMatrixAt(n, m4.compose(point, roll, size3.setScalar(wide * mix(stretch, 1, 0.5)).multiplyScalar(shown)));
+        load.mesh.setColorAt(n, color.copy(load.tint).multiplyScalar(bit.shade).lerp(bit.origin, mixed));
+      });
+      load.mesh.instanceMatrix.needsUpdate = true;
+      if (load.mesh.instanceColor) load.mesh.instanceColor.needsUpdate = true;
+    }
+
+    // Líquido: gotas que correm no meio e fios que escorrem pela parede.
+    const wet = now.show * mix(now.wet, Math.max(0.85, now.wet), juicy),
+      sense = viewSense(),
+      lo = Math.max(0, s - (sense < 0 ? 7 : 1.5)),
+      hi = Math.min(P.length, s + (sense < 0 ? 1.5 : 7));
+    load.juice.visible = wet > 0.02;
+    if (load.juice.visible) {
+      load.wetBits.forEach((drop, n) => {
+        const onWall = n % 5 < 2;
+        if (working) drop.s += (onWall ? 0.35 : 0.8) * drop.speed * dt;
+        if (drop.s < lo - 1 || drop.s > hi + 1) drop.s = lo + rand() * (hi - lo);
+        if (drop.s < lo) drop.s = hi - rand() * 0.5;
+        if (drop.s > hi) drop.s = lo + rand() * 0.5;
+        const { i, a } = ringAt(drop.s),
+          region = route.regions[a.region];
+        const alive = region.cargo && !region.bare && Math.abs(drop.s - s) > 0.6 ? smooth(wet * load.drops - n) : 0;
+        const wide = (0.012 + 0.013 * Math.min(2.6, a.r)) * drop.big * mix(1, 1.35, juicy);
+        pointOn(a, drop.theta, alive ? wallRadius(P, i, drop.theta, state) * (onWall ? 0.99 : 0.92 * Math.sqrt(drop.f)) : 0, point);
+        if (onWall) {
+          // Fio achatado contra a parede, comprido no sentido em que escorre.
+          way.copy(a.c).sub(point).normalize();
+          m4.makeBasis(probe.crossVectors(way, a.t).normalize(), way, a.t).scale(size3.set(wide * 1.2, wide * 0.3, wide * (3 + 6 * drop.f)).multiplyScalar(alive)).setPosition(point);
+        } else m4.compose(point, still, size3.setScalar(wide * alive));
+        load.juice.setMatrixAt(n, m4);
+        load.juice.setColorAt(n, color.copy(load.tints[a.region]).multiplyScalar(drop.shade));
+      });
+      load.juice.instanceMatrix.needsUpdate = true;
+      if (load.juice.instanceColor) load.juice.instanceColor.needsUpdate = true;
+    }
+
+    // Resquícios: cada pedacinho tem lugar fixo na parede e só aparece onde o alimento já passou.
+    if (load.rest) {
+      const step = 0.17,
+        first = Math.floor((s - (sense < 0 ? 9 : 3)) / step),
+        reachOf = s + now.front + long * 0.6;
+      for (let n = 0; n < load.crumbs; n++) {
+        const id = first + n,
+          at = id * step,
+          slot = ((id % load.crumbs) + load.crumbs) % load.crumbs;
+        const { i, a } = ringAt(at),
+          region = route.regions[a.region],
+          stay = at > 0 && at < P.length - 0.2 && hashOf(id, 3) < (region.cargo?.trace ?? 0) ? smooth((reachOf - at) / 0.8) * smooth(Math.abs(at - s) / 0.35) : 0;
+        if (!stay) {
+          load.rest.setMatrixAt(slot, m4.makeScale(0, 0, 0));
+          continue;
+        }
+        const theta = hashOf(id, 11) * Math.PI * 2,
+          wide = Math.min(0.17, a.r * 0.075) * (0.45 + hashOf(id, 17));
+        pointOn(a, theta, wallRadius(P, i, theta, state) * 0.99, point);
+        way.copy(a.c).sub(point).normalize();
+        roll.setFromUnitVectors(up.superior, way).multiply(turned.setFromAxisAngle(up.superior, hashOf(id, 23) * 6.28));
+        load.rest.setMatrixAt(slot, m4.compose(point, roll, size3.set(wide, wide * 0.62, wide * (1 + 0.4 * hashOf(id, 31))).multiplyScalar(stay * now.show)));
+        load.rest.setColorAt(slot, color.copy(load.tints[a.region]).multiplyScalar(0.95 + 0.4 * hashOf(id, 29)));
       }
-      const full = half * now.size * bit.big,
-        fit = Math.min(full, room * 0.9);
-      const shown = now.show * smooth(now.count - n) * smooth(u / 0.1) * smooth((1 - u) / 0.12) * (at < P.length - 0.1 ? 1 : 0);
-      point.copy(a.c).lerp(b.c, part);
-      const off = now.stray * bit.far * Math.max(0, room - fit);
-      const spin = bit.theta + (state.time ?? 0) * 0.15;
-      point.addScaledVector(a.n, off * Math.cos(spin)).addScaledVector(a.b, off * Math.sin(spin));
-      point.y -= now.sink * half;
-      // Apertado pela parede, o pedaço afina e se alonga.
-      const longer = Math.min(1.7, full / Math.max(1e-3, fit));
-      turned.setFromUnitVectors(up.anterior, a.t).multiply(still.setFromAxisAngle(up.anterior, bit.theta));
-      still.identity();
-      load.mesh.setMatrixAt(n, m4.compose(point, turned, size3.set(fit, fit, fit * 1.12 * longer).multiplyScalar(shown)));
-      load.mesh.setColorAt(n, color.copy(load.tint).multiplyScalar(bit.shade));
-    });
-    load.mesh.instanceMatrix.needsUpdate = true;
-    if (load.mesh.instanceColor) load.mesh.instanceColor.needsUpdate = true;
+      load.rest.instanceMatrix.needsUpdate = true;
+      if (load.rest.instanceColor) load.rest.instanceColor.needsUpdate = true;
+    }
   }
 
   function smallParts() {
@@ -1417,13 +1671,18 @@ vec4 tri(sampler2D t) {
       if (front < (inRoom ? -5 : -1.2) || front > (mark.sign || inRoom ? 7 : range) || (mark.sign && front > nearest + 1.2)) continue;
       // Paredes que se movem (esfíncteres, glote) levam o ponto junto.
       if (!mark.p && !mark.soft) Object.assign(mark, landmarkPoint(P, route.landmarks[n], state));
+      if (bladder && mark.p && filled !== mark.filled && route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region].id === "bexiga") {
+        // Ao encher, a parede leva os nomes com ela.
+        stretched(bladder.room, mark.point.set(...mark.p), smooth(filled));
+        mark.filled = filled;
+      }
       const p = mark.point.clone().project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.92) continue;
       // Só nomeia o que a câmera enxerga: um esfíncter fechado ou uma curva escondem o que vem depois.
       toward.copy(mark.point).sub(camera.position);
       const far = toward.length();
       // Com o palato erguido, a úvula está encostada na faringe e não à vista.
-      if (far < 0.25 || (mark.name === "Úvula" && folding.some((f) => f.built > 0.3))) continue;
+      if (far < 0.25 || (palate > 0.3 && /^(Úvula|Coana|Para a nasofaringe)/.test(mark.name))) continue;
       sight.set(camera.position, toward.normalize());
       sight.near = 0.02;
       sight.far = far * 0.95;
@@ -1433,6 +1692,8 @@ vec4 tri(sampler2D t) {
       if (sight.intersectObjects(inRoom ? [] : walls, false).length) continue;
       const x = ((p.x + 1) / 2) * w,
         y = ((1 - p.y) / 2) * h;
+      // As duas tonsilas têm o mesmo nome: perto uma da outra, basta uma vez.
+      if (labels.some((l) => l.name === mark.name && Math.hypot(l.x - x, l.y - y) < 260)) continue;
       // O nome do trecho só entra onde sobra espaço.
       if (mark.soft && labels.some((l) => Math.abs(l.x - x) < 190 && Math.abs(l.y - y) < 42)) continue;
       labels.push({ name: mark.name, x, y, sign: back || sense < 0 ? undefined : mark.sign, soft: mark.soft });
@@ -1534,7 +1795,16 @@ vec4 tri(sampler2D t) {
     } else if (!back && facing > 0) facing = Math.max(0, facing - dt);
     const sense = back ? -1 : 1;
     const moving = playing && !leap && !(arrived && !back);
-    drive += ((moving ? cruise(region, ring.r) * pace : 0) - drive) * Math.min(1, dt * 2.6);
+    // Chegando a uma parada, a câmera freia, espera o que há para ver e só então segue.
+    let brake = 1;
+    for (const h of holds) {
+      const far = h.s - target;
+      if (Math.abs(far) > 0.75) h.left = h.seconds;
+      if (!moving || back || h.left <= 0 || far < -0.12 || far > 0.75) continue;
+      if (far < 0.05) h.left -= dt * Math.max(1, pace);
+      brake = h.left <= 0 ? 1 : far < 0.05 ? 0 : Math.min(brake, 0.12 + far);
+    }
+    drive += ((moving ? cruise(region, ring.r) * pace * brake : 0) - drive) * Math.min(1, dt * (brake < 1 ? 9 : 2.6));
     if (drive > 0.01) target = Math.max(floor, Math.min(P.stop, target + dt * drive * sense));
     s += (target - s) * Math.min(1, dt * 4.5);
     // Quem arrasta olha para onde quiser. Andando, depois de alguns segundos sem tocar, o olhar volta ao caminho.
@@ -1564,12 +1834,52 @@ vec4 tri(sampler2D t) {
     clock.uTime.value = state.time ?? 0;
     clock.uBreath.value = state.breath;
     if (gulp) {
-      const fold = smooth((s - gulp[0]) / 1.1) * (1 - smooth((s - gulp[1]) / 1.2));
-      for (const f of folding)
+      const nosy = holdFor("nose"),
+        leafy = holdFor("leaf");
+      if (landed) palate = leaf = 0;
+      loop += dt;
+      const inside = s > gulp[0] && s < gulp[1];
+      let up1 = inside,
+        down = inside && s > P.spans.istmo[1];
+      if (inside && nosy && leafy) {
+        // Parada no olhar para o nariz, a passagem fica aberta; parada na epiglote, a pessoa vê engolir de novo e de novo.
+        const again = !playing && s > nosy.s + 0.1 && s < leafy.s + 0.6 && swallowLoop(loop);
+        up1 = playing ? s > nosy.s + 0.2 || (s > nosy.s - 0.2 && nosy.left < 1.7) : s >= leafy.s + 0.6 || again;
+        down = playing ? s > leafy.s + 0.2 || (s > leafy.s - 0.2 && leafy.left < leafy.seconds - 0.7) : up1;
+      }
+      if (working) {
+        palate = Math.min(1, Math.max(0, palate + (up1 ? dt : -dt) / 0.75));
+        leaf = Math.min(1, Math.max(0, leaf + (down ? dt : -dt) / 0.95));
+      }
+      const here = !!nosy && Math.abs(s - nosy.s) < 0.12;
+      seeking += ((nosy && (s > nosy.s + 0.12 || (playing && nosy.left < 0.35)) ? 0 : 1) - seeking) * (landed ? 1 : Math.min(1, dt * 2.4));
+      // Sobe, olha as coanas por alguns segundos e desce antes de o palato fechar.
+      const lift = here && (!playing || (nosy.left > 2.9 && nosy.left < nosy.seconds - 0.5)) ? 1 : 0;
+      peek = Math.min(1, Math.max(0, peek + (lift ? dt / 1.6 : -dt / 1.2)));
+      for (const f of folding) {
+        const fold = smooth(f.of === "leaf" ? leaf : palate);
         if (Math.abs(f.built - fold) > 0.012 || (f.built !== fold && (fold === 0 || fold === 1))) {
           f.shape(fold);
           f.built = fold;
         }
+      }
+    }
+    if (jaw) {
+      // De fora se vê a mordida inteira; com a câmera dentro da boca, a mandíbula só balança.
+      const wide = s < jaw.to + 1 ? mix(0.2, 0.97, smooth((jaw.from - s - 0.1) / 0.5)) : 0;
+      jaw.reach += (wide - jaw.reach) * (landed ? 1 : Math.min(1, dt * 5));
+      const bite = chewAt(state.time ?? 0);
+      jaw.shut = bite.shut * jaw.reach;
+      jaw.side = bite.side * 0.2 * jaw.reach;
+      jaw.hinge.rotation.x = -jawHinge.close * jaw.shut;
+      jaw.hinge.position.x = jaw.side;
+      for (const lip of jaw.lips) if (lip.morphTargetInfluences) lip.morphTargetInfluences[0] = jaw.shut;
+      if (load) {
+        const eaten = smooth((s - jaw.from + 0.4) / 0.5);
+        if (working && s < jaw.to) load.chewed = Math.min(1, load.chewed + dt / 6.5);
+        if (landed || (playing && s < 0.3)) load.chewed = 0;
+        load.chewed = Math.max(load.chewed, eaten);
+      }
     }
 
     tendWalls(s, sense, landed || !reported, Math.cos(yaw) < 0.6);
@@ -1578,6 +1888,39 @@ vec4 tri(sampler2D t) {
     flowMotes(dt);
     carryLoad(dt, landed || !reported);
     smallParts();
+    if (bladder) {
+      filled += Math.sign(wanted - filled) * Math.min(Math.abs(wanted - filled), dt / 2.6);
+      const full = smooth(filled),
+        level = urineLevel(bladder.room, full);
+      if (bladder.wall.morphTargetInfluences) bladder.wall.morphTargetInfluences[0] = full;
+      bladder.water.position.set(bladder.room.center[0], level.y + 0.025 * Math.sin(time * 1.7), bladder.room.center[2]);
+      bladder.water.scale.set(level.x * 1.03, 1, level.z * 1.03);
+      const inside = s > bladder.span[0] + 0.2 && s < bladder.span[1] - 0.1;
+      (bladder.water.material as T.MeshPhysicalMaterial).opacity = 0.55 * smooth(Math.abs(level.y - camera.position.y) / 1.1);
+      bladder.water.visible = s > bladder.span[0] - 3 && s < bladder.span[1] + 2;
+      const under = inside ? smooth((level.y - camera.position.y + 0.1) / 0.3) : 0;
+      drowned += (under - drowned) * Math.min(1, dt * 5);
+      // Dentro da urina tudo fica amarelado.
+      (scene.fog as T.FogExp2).color.set("#050304").lerp(color.set("#5e430a"), drowned);
+      (scene.background as T.Color).copy((scene.fog as T.FogExp2).color);
+      color.set("#f6cb4c");
+      lamp.color.set("#ffebdc").lerp(color, drowned);
+      beam.color.set("#fff2e6").lerp(color, drowned);
+      fill.color.set(vascular ? "#ffc3b7" : "#ffddd2").lerp(color, drowned);
+      sky.color.set("#ffede5").lerp(color, drowned);
+    }
+    sound?.tick(dt, {
+      mode: region.mode ?? route.mode,
+      on: working || route.pump === "meal",
+      air,
+      beat: state.beat ?? 0,
+      push: bloodPush(state.beat ?? 0),
+      heart: /^(atrio|ventriculo|valva-(aortica|pulmonar|tricuspide|mitral)|mitral|tricuspide)/.test(region.id),
+      shut: jaw?.shut ?? 0,
+      chewed: load?.chewed ?? 1,
+      swallow: palate,
+      wet: load?.now.wet ?? 0,
+    });
 
     const open = ahead[viewSense() < 0 ? 1 : 0][ringAt(s).i];
     glow += (Math.min(1, Math.max(0, (open - 0.7) / 2)) - glow) * (landed || !reported ? 1 : Math.min(1, dt * 3));
@@ -1585,7 +1928,7 @@ vec4 tri(sampler2D t) {
     const bloody = (region.mode ?? route.mode) === "blood";
     // Em cavidade grande, a luz de apoio estouraria no brilho da mucosa molhada.
     material.clearcoat = mix(vascular ? 0.55 : 0.44, 0.1, Math.min(1, glow * 1.6));
-    (scene.fog as T.FogExp2).density = mix(0.12, 0.016, glow);
+    (scene.fog as T.FogExp2).density = mix(0.12, 0.016, glow) + 0.075 * drowned;
     place();
     const closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);
     // Num tubo fino a parede fica colada na lâmpada: a luz baixa na mesma medida em que ela se aproxima.
@@ -1668,6 +2011,20 @@ vec4 tri(sampler2D t) {
     work(on: boolean) {
       working = on;
     },
+    /** Esconde os pedaços do alimento e deixa só o líquido, para ver melhor o caminho. */
+    liquid(on: boolean) {
+      liquid = on;
+    },
+    /** Enche a bexiga, ou deixa só um pouco de urina no fundo. */
+    fill(on: boolean) {
+      wanted = on ? 1 : 0;
+    },
+    /** Liga ou desliga o som da viagem. */
+    sound(on: boolean) {
+      if (on === !!sound) return;
+      sound?.stop();
+      sound = on ? lumenSound() : undefined;
+    },
     /** Câmera lenta do batimento. */
     slow(on: boolean) {
       slow = on;
@@ -1703,6 +2060,7 @@ vec4 tri(sampler2D t) {
     },
     dispose() {
       disposed = true;
+      sound?.stop();
       cancelAnimationFrame(frame);
       events.abort();
       resizer.disconnect();

@@ -1,7 +1,7 @@
 import type { LumenRoute, Region, Vec } from "./lumenRoutes";
 import { nasoAnnex } from "./lumenAirway";
 import { circuit } from "./lumenBlood";
-import { cargo, upToJejunum } from "./lumenDigestion";
+import { cargo, swallowing, upToJejunum } from "./lumenDigestion";
 import { bodySwitch, tuftGlance, urinary } from "./lumenUrinary";
 import { dress, piece, weld, type Piece } from "./lumenWeld";
 
@@ -17,7 +17,15 @@ const zoom = "vista muito ampliada",
 const HEART: Vec = [0, -26, 3],
   KIDNEY: Vec = [0, -49, 3.5];
 
-const water = upToJejunum(Object.fromEntries(Object.entries(cargo).map(([id, c]) => [id, { ...c, size: c.size * 0.7, stray: Math.max(0.35, c.stray), color: "#9fd4ea", clear: true }])));
+const gulp = {
+  at: ["labios", 0.05] as [string, number],
+  title: "Um gole de água",
+  text: "A água não precisa ser mastigada: a língua a empurra direto para a garganta. Engolir um líquido leva cerca de 1 segundo; um alimento sólido leva de 4 a 8.",
+  observe: "Acompanhe as gotas claras: elas vão mostrar o caminho até o sangue e o rim.",
+  sourceId: "openstaxEsophagus",
+};
+const drink = upToJejunum(Object.fromEntries(Object.entries(cargo).map(([id, c]) => [id, { ...c, count: Math.max(12, c.count), gap: 0.3, size: Math.max(0.15, c.size * 0.5), stray: Math.max(0.4, c.stray), color: "#9fd4ea", mixed: 0, cluster: 0, trace: 0, wet: /labios|cavidade/.test(id) ? 0 : 0.7, front: undefined, clear: true }])));
+const water: Piece = { ...drink, stations: [gulp, ...drink.stations.filter((st) => !["labios", "cavidade-oral"].includes(st.at[0]))] };
 
 const absorbed: Piece = {
   regions: [
@@ -129,7 +137,8 @@ const route = (woman: boolean): LumenRoute => ({
   ...weld(water, absorbed, heart, filtered, kidneyDown(woman)),
   annexes: [nasoAnnex],
   stop: ["meato", 0.95],
-  glances: [tuftGlance],
+  glances: [...swallowing.glances, tuftGlance],
+  holds: swallowing.holds,
   switches: [bodySwitch("agua", "agua-feminina", woman)],
 });
 export const waterRoutes = { agua: route(false), "agua-feminina": route(true) };

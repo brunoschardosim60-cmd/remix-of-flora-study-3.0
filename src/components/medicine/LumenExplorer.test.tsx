@@ -6,7 +6,7 @@ import type { LumenFrame } from "./lumenScene";
 import type { LumenRoute, PreparedRoute } from "./lumenRoutes";
 
 type Fake = { route: LumenRoute; prepared: PreparedRoute; start: unknown; back: boolean; emit: (s: number, more?: Partial<LumenFrame>) => void; play: ReturnType<typeof vi.fn> };
-const { engines } = vi.hoisted(() => ({ engines: [] as Fake[] }));
+const { engines, liquid, sound, fill } = vi.hoisted(() => ({ engines: [] as Fake[], liquid: vi.fn(), sound: vi.fn(), fill: vi.fn() }));
 
 // O jsdom não tem WebGL: o motor vira um controle remoto que diz onde a câmera está.
 vi.mock("./lumenScene", async () => {
@@ -17,7 +17,7 @@ vi.mock("./lumenScene", async () => {
       const play = vi.fn();
       const emit: Fake["emit"] = (s, more) => report({ s, length: prepared.length, stop: prepared.stop, back, done: false, air: 0, beat: 0, labels: [], behind: false, ...more });
       engines.push({ route, prepared, start, back, emit, play });
-      return { prepared, play, work: vi.fn(), slow: vi.fn(), names: vi.fn(), pace: vi.fn(), step: vi.fn(), center: vi.fn(), turn: vi.fn(), choose: vi.fn((name: string) => ({ name, region: prepared.route.regions[0].id })), unpick: vi.fn(), seek: vi.fn(), dispose: vi.fn() };
+      return { prepared, play, work: vi.fn(), slow: vi.fn(), names: vi.fn(), pace: vi.fn(), liquid, sound, fill, step: vi.fn(), center: vi.fn(), turn: vi.fn(), choose: vi.fn((name: string) => ({ name, region: prepared.route.regions[0].id })), unpick: vi.fn(), seek: vi.fn(), dispose: vi.fn() };
     },
   };
 });

@@ -234,7 +234,7 @@ const maleUrethra: Piece = {
     },
   ],
   knots: [
-    { p: [0, -11.2, 6.2], r: 0.22, region: "meato" },
+    { p: [0, -11.2, 6.2], r: 0.15, region: "meato" },
     { p: [0, -10.4, 6.2], r: 0.36, region: "esponjosa" },
     { p: [0, -8.4, 6.1], r: 0.3, region: "esponjosa" },
     { p: [0, -5.6, 5.9], r: 0.3, region: "esponjosa" },
@@ -347,7 +347,7 @@ const femaleUrethra: Piece = {
     },
   ],
   knots: [
-    { p: [0, -4.5, 3.3], r: 0.22, region: "meato" },
+    { p: [0, -4.5, 3.3], r: 0.16, region: "meato" },
     { p: [0, -4, 3.1], r: 0.32, region: "uretra" },
     { p: [0, -2.6, 2.3], r: 0.32, region: "uretra" },
     { p: [0, -1.6, 1.7], r: 0.3, region: "colo-vesical" },
@@ -618,26 +618,25 @@ export const urinary = (woman: boolean): Piece => weld(nephron, below(woman));
 
 const urine = (woman: boolean): LumenRoute => ({
   id: woman ? "urina-feminina" : "urina",
-  listed: "urina",
-  title: "Xixi · do rim até sair",
-  short: "Xixi",
+  title: woman ? "Xixi da mulher · do rim até sair" : "Xixi do homem · do rim até sair",
+  short: woman ? "Xixi da mulher" : "Xixi do homem",
   organ: "kidneys",
   mode: "urine",
   opensOut: true,
   ...urinary(woman),
   stop: ["meato", 0.95],
   glances: [tuftGlance],
-  switches: [bodySwitch("urina", "urina-feminina", woman)],
+  switches: [{ ...bodySwitch("urina", "urina-feminina", woman), from: undefined }],
 });
 /** No começo a câmera olha para o glomérulo. */
 export const tuftGlance = { at: ["capsula", 0.02] as [string, number], toward: { right: 1, posterior: 0.35, inferior: 0.1 }, turn: 1.2, width: 0.9 };
 export const bodySwitch = (man: LumenRoute["id"], woman: LumenRoute["id"], now: boolean): NonNullable<LumenRoute["switches"]>[number] => ({
-  label: "Uretra",
+  label: "Corpo",
   from: ["pelvico", 0.1],
   until: ["bexiga", 0.98],
   options: [
-    { label: "Masculina", route: man, on: !now },
-    { label: "Feminina", route: woman, on: now },
+    { label: "Homem", route: man, on: !now },
+    { label: "Mulher", route: woman, on: now },
   ],
 });
 export const urinaryRoutes = { urina: urine(false), "urina-feminina": urine(true) };

@@ -45,7 +45,7 @@ export const aboutName: Record<string, About> = {
   "Para a nasofaringe": a(airway, "O caminho que sobe para trás do nariz.", "É por onde o ar do nariz desce. Ao engolir, o palato mole sobe e fecha esta passagem."),
 
   // ───── Boca
-  Lábios: a(mouth, "Músculo coberto de pele por fora e de mucosa por dentro.", "Seguram a comida dentro da boca e ajudam a falar."),
+  Lábios: a(mouth, "Pele por fora, mucosa por dentro e, no meio, o músculo orbicular da boca.", "Controlam o que entra e o que sai da boca e ajudam a falar."),
   "Dentes incisivos": a(mouth, "Os oito dentes da frente, finos e afiados.", "Cortam a comida, como quando você morde uma maçã.", "Incisivo corta, canino rasga, molar mói."),
   "Dente incisivo": a(mouth, "Um dos oito dentes da frente, finos e afiados.", "Corta a comida.", "Incisivo corta, canino rasga, molar mói."),
   "Dente canino": a(mouth, "Um dos quatro dentes pontudos, ao lado dos incisivos.", "Rasga e fura a comida."),
@@ -99,6 +99,8 @@ export const aboutName: Record<string, About> = {
   "Colunas anais": a(bowel, "Pregas em pé, com vasos dentro.", "Entre elas ficam os seios anais, que soltam muco para ajudar a passagem das fezes."),
   "Esfíncter anal interno": a(bowel, "O anel de dentro, de músculo liso.", "Fecha o ânus sozinho, sem você mandar.", "Interno: involuntário. Externo: você controla."),
   "Esfíncter anal externo": a(bowel, "O anel de fora, de músculo esquelético.", "Você o controla: segura ou libera a evacuação.", "Interno: involuntário. Externo: você controla."),
+  "Comida sendo mastigada": a(mouth, "Pedaços de comida entre os dentes e a língua.", "Os dentes cortam e esmagam, e a saliva molha e começa a digerir o amido.", "Mastigar é a primeira parte da digestão."),
+  Saliva: a(mouth, "O líquido das glândulas salivares, quase todo água.", "Molha a comida, junta os pedaços e limpa a boca.", "São de 1 a 1,5 litro por dia."),
   "Bolo alimentar": a(mouth, "Comida mastigada e molhada de saliva, juntada num bocado só.", "Macio e úmido, ele desce sem arranhar a garganta.", "Só vira 'quimo' no estômago."),
   Quimo: a("openstaxStomach", "A mistura cremosa de comida com suco gástrico.", "Sai do estômago aos poucos para o intestino absorver o que presta.", "Bolo é na boca; quimo é do estômago para a frente."),
   "Fezes se formando": a(bowel, "O que sobrou da comida, ainda mole, perdendo água.", "O intestino grosso absorve a água e o resto vai ficando firme.", "Dos cerca de 500 mL que chegam por dia, só uns 150 mL viram fezes."),

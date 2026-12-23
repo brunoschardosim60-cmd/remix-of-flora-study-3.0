@@ -39,44 +39,37 @@ const pharynx: Piece = {
   stations: [
     {
       at: ["labios", 0.05],
-      title: "Lábios",
-      text: "Por fora os lábios são pele; por dentro viram mucosa. O músculo orbicular da boca controla o que entra e o que sai.",
-      observe: "Daqui para dentro a parede já é mucosa úmida.",
+      title: "Boca e mastigação",
+      text: "Os dentes cortam, trituram e esmagam a comida. O adulto tem 32 dentes permanentes: 8 incisivos, 4 caninos, 8 pré-molares e 12 molares. A criança tem 20 dentes de leite.",
+      observe: "A mandíbula sobe e desce, e os pedaços ficam menores a cada mordida.",
       sourceId: "openstaxEsophagus",
     },
     {
       at: ["cavidade-oral", 0.08],
-      title: "Dentes e mastigação",
-      text: "Os dentes cortam, trituram e esmagam o alimento. O adulto tem 32 dentes permanentes: 8 incisivos, 4 caninos, 8 pré-molares e 12 molares. A criança tem 20 dentes de leite.",
-      observe: "Incisivos na frente, caninos pontudos ao lado e molares largos atrás.",
-      sourceId: "openstaxEsophagus",
-    },
-    {
-      at: ["cavidade-oral", 0.42],
-      title: "Língua e saliva",
+      title: "Língua, saliva e bolo",
       text: "A língua junta o alimento num bolo. Por dia saem de 1 a 1,5 litro de saliva, quase toda água (99,4%), e a amilase salivar já começa a quebrar os carboidratos. As papilas filiformes dão aspereza; as fungiformes têm botões gustativos.",
-      observe: "A língua ocupa o assoalho da boca; o palato duro forma o teto.",
+      observe: "Os pedaços coloridos viram um bolo só antes de chegar à garganta.",
       sourceId: "openstaxEsophagus",
     },
     {
       at: ["istmo", 0.15],
       title: "Palato mole e úvula",
       text: "O palato duro é formado pelas maxilas e pelos palatinos. O palato mole, atrás dele, é sobretudo músculo esquelético, e dele pende a úvula. As tonsilas palatinas ficam dos lados, entre os arcos palatoglosso e palatofaríngeo.",
-      observe: "Ao engolir, a úvula e o palato mole sobem e fecham a passagem para o nariz.",
+      observe: "A úvula pende no meio, com uma tonsila de cada lado. Ela vai subir na hora de engolir.",
       sourceId: "openstaxEsophagus",
     },
     {
-      at: ["orofaringe", 0.15],
-      title: "Fase voluntária",
+      at: ["orofaringe", 0.1],
+      title: "O caminho do nariz se fecha",
       text: "Para engolir, a língua sobe e recua contra o palato e empurra o bolo para a orofaringe. Até aqui o movimento é voluntário. A orofaringe é passagem do ar e do alimento; a nasofaringe, acima, é só do ar.",
-      observe: "A abertura escura acima leva à nasofaringe.",
+      observe: "A câmera sobe um instante atrás do palato. As duas aberturas são as coanas, as saídas do nariz. Depois o palato e a úvula sobem e fecham a passagem.",
       sourceId: "openstaxEsophagus",
     },
     {
-      at: ["laringofaringe", 0.1],
-      title: "Epiglote",
+      at: ["orofaringe", 0.72],
+      title: "A epiglote fecha",
       text: "Na respiração a epiglote fica erguida e parada, e o ar entra na laringe. Ao engolir, a laringe sobe e a epiglote se dobra sobre a glote, fechando o caminho para a traqueia.",
-      observe: "Veja a epiglote se dobrar sobre a entrada da laringe enquanto o bolo passa.",
+      observe: "A folha clara na parede da frente é a epiglote. Ela se dobra e tampa a laringe, e o bolo passa por trás.",
       sourceId: "openstaxEsophagus",
     },
     {
@@ -636,33 +629,38 @@ const extra = (part: Piece, id: string, ...more: NonNullable<Region["features"]>
 type Cargo = NonNullable<Region["cargo"]>;
 /** O alimento muda no caminho: bolo, quimo líquido, pasta e, no fim, fezes formadas. */
 export const cargo: Record<string, Cargo> = {
-  labios: { count: 1, size: 0.3, gap: 0.8, stray: 0, sink: 0.55, color: "#d9b277" },
-  "cavidade-oral": { count: 1, size: 0.3, gap: 0.8, stray: 0, sink: 0.42, color: "#d9b277" },
-  istmo: { count: 2, size: 0.36, gap: 0.6, stray: 0.1, sink: 0.3, color: "#d3aa6d" },
-  orofaringe: { count: 3, size: 0.42, gap: 0.6, stray: 0.1, color: "#d3aa6d" },
-  laringofaringe: { count: 3, size: 0.42, gap: 0.6, stray: 0.1, color: "#d3aa6d" },
-  "esfincter-superior": { count: 3, size: 0.6, gap: 0.6, stray: 0.05, color: "#cfa567" },
-  esofago: { count: 4, size: 0.62, gap: 0.6, stray: 0.05, color: "#cfa567" },
-  "esfincter-inferior": { count: 4, size: 0.6, gap: 0.6, stray: 0.05, color: "#cba263" },
-  cardia: { count: 10, size: 0.24, gap: 0.5, stray: 0.6, color: "#c8a463" },
-  corpo: { count: 18, size: 0.2, gap: 0.42, stray: 0.8, color: "#c4a460" },
-  antro: { count: 18, size: 0.17, gap: 0.4, stray: 0.7, color: "#c0a25c" },
-  "canal-pilorico": { count: 12, size: 0.2, gap: 0.35, stray: 0.5, color: "#bda05a" },
-  bulbo: { count: 16, size: 0.15, gap: 0.35, stray: 0.7, color: "#b89c50" },
-  duodeno: { count: 18, size: 0.16, gap: 0.35, stray: 0.6, color: "#b39745" },
-  jejuno: { count: 18, size: 0.17, gap: 0.36, stray: 0.55, color: "#b1914a" },
-  ileo: { count: 16, size: 0.2, gap: 0.4, stray: 0.5, color: "#a5834a" },
-  "ileo-distal": { count: 16, size: 0.24, gap: 0.42, stray: 0.45, color: "#997643" },
-  "valva-ileocecal": { count: 14, size: 0.36, gap: 0.45, stray: 0.3, color: "#94703e" },
-  ceco: { count: 14, size: 0.3, gap: 0.6, stray: 0.4, color: "#8f6a3a" },
-  ascendente: { count: 14, size: 0.27, gap: 0.75, stray: 0.45, color: "#8a6436" },
-  "flexura-direita": { count: 12, size: 0.32, gap: 0.8, stray: 0.35, color: "#845e32" },
-  transverso: { count: 11, size: 0.36, gap: 0.9, stray: 0.25, color: "#7d582e" },
-  "flexura-esquerda": { count: 10, size: 0.4, gap: 0.95, stray: 0.15, color: "#77532b" },
-  descendente: { count: 9, size: 0.44, gap: 0.9, stray: 0.08, color: "#724f29" },
-  sigmoide: { count: 9, size: 0.48, gap: 0.85, stray: 0.04, color: "#6d4b27" },
-  reto: { count: 9, size: 0.46, gap: 0.85, stray: 0.03, color: "#694725" },
-  "canal-anal": { count: 9, size: 0.86, gap: 0.6, stray: 0.02, color: "#674524" },
+  // Na boca a comida chega colorida, em pedaços; a mastigação e a saliva juntam tudo num bolo só.
+  labios: { count: 5, size: 0.27, gap: 0.42, stray: 0.95, sink: 0.36, front: 3.2, color: "#dcb67a", mixed: 1, cluster: 0 },
+  "cavidade-oral": { count: 14, size: 0.13, gap: 0.09, stray: 0.4, sink: 0.36, front: 1.7, color: "#dcb67a", mixed: 0.8, cluster: 0.55 },
+  istmo: { count: 14, size: 0.3, gap: 0.1, stray: 0.1, sink: 0.42, front: 1.5, color: "#d8b075", mixed: 0.5, cluster: 1 },
+  orofaringe: { count: 14, size: 0.36, gap: 0.1, stray: 0.25, rear: 0.7, color: "#d8b075", mixed: 0.45, cluster: 1 },
+  laringofaringe: { count: 14, size: 0.36, gap: 0.1, stray: 0.25, rear: 0.7, color: "#d6ae73", mixed: 0.42, cluster: 1, trace: 0.12 },
+  "esfincter-superior": { count: 14, size: 0.44, gap: 0.1, stray: 0.5, color: "#d6ae73", mixed: 0.4, cluster: 1, trace: 0.12 },
+  // No esôfago ele desce encostando nas paredes e deixa um rastro que a próxima onda limpa.
+  esofago: { count: 14, size: 0.42, gap: 0.1, stray: 1, color: "#d3ab70", mixed: 0.36, cluster: 1, trace: 0.22 },
+  "esfincter-inferior": { count: 14, size: 0.44, gap: 0.1, stray: 0.6, color: "#d3ab70", mixed: 0.34, cluster: 1, trace: 0.2 },
+  // No estômago o bolo se desfaz e vira quimo: cada vez mais líquido e de uma cor só.
+  cardia: { count: 16, size: 0.13, gap: 0.3, stray: 1, color: "#d6b67f", mixed: 0.3, cluster: 0.1, wet: 0.5, trace: 0.2 },
+  corpo: { count: 18, size: 0.1, gap: 0.32, stray: 1, color: "#d8bd88", mixed: 0.22, wet: 0.75, trace: 0.25 },
+  antro: { count: 16, size: 0.085, gap: 0.28, stray: 1, color: "#d6bf8a", mixed: 0.12, wet: 0.9, trace: 0.25 },
+  "canal-pilorico": { count: 12, size: 0.1, gap: 0.25, stray: 0.8, color: "#d4bf86", mixed: 0.08, wet: 1, trace: 0.2 },
+  bulbo: { count: 12, size: 0.07, gap: 0.3, stray: 1, color: "#d0bb74", mixed: 0.05, wet: 1, trace: 0.2 },
+  // A bile entra no duodeno e tinge o quimo de amarelo-esverdeado.
+  duodeno: { count: 10, size: 0.07, gap: 0.35, stray: 1, color: "#b3aa3e", wet: 1, trace: 0.2 },
+  jejuno: { count: 10, size: 0.07, gap: 0.36, stray: 1, color: "#b8a443", wet: 1, trace: 0.2 },
+  ileo: { count: 10, size: 0.08, gap: 0.4, stray: 1, color: "#ad9343", wet: 0.9, trace: 0.22 },
+  "ileo-distal": { count: 10, size: 0.1, gap: 0.42, stray: 0.9, color: "#a28341", wet: 0.85, trace: 0.25 },
+  "valva-ileocecal": { count: 10, size: 0.14, gap: 0.45, stray: 0.7, color: "#99773e", wet: 0.85, trace: 0.25 },
+  // No intestino grosso a água sai, a massa escurece, engrossa e os pedaços vão se juntando.
+  ceco: { count: 14, size: 0.13, gap: 0.5, stray: 1, color: "#926d3b", wet: 0.8, trace: 0.4 },
+  ascendente: { count: 14, size: 0.15, gap: 0.55, stray: 1, color: "#8c6637", wet: 0.65, trace: 0.45 },
+  "flexura-direita": { count: 13, size: 0.17, gap: 0.55, stray: 0.95, color: "#866033", wet: 0.5, trace: 0.45 },
+  transverso: { count: 12, size: 0.2, gap: 0.55, stray: 0.9, color: "#7f5a2f", wet: 0.35, trace: 0.42 },
+  "flexura-esquerda": { count: 11, size: 0.23, gap: 0.5, stray: 0.7, color: "#78542b", wet: 0.25, trace: 0.4 },
+  descendente: { count: 10, size: 0.27, gap: 0.45, stray: 0.5, color: "#725029", wet: 0.15, trace: 0.4 },
+  sigmoide: { count: 10, size: 0.31, gap: 0.42, stray: 0.3, color: "#6d4b27", wet: 0.08, trace: 0.36 },
+  reto: { count: 10, size: 0.32, gap: 0.42, stray: 0.15, color: "#694725", wet: 0.05, trace: 0.32 },
+  "canal-anal": { count: 10, size: 0.6, gap: 0.42, stray: 0.05, color: "#674524", wet: 0.05, trace: 0.25 },
 };
 const loaded = (part: Piece, load: Record<string, Cargo>) => dress(part, Object.fromEntries(part.regions.map((r) => [r.id, { cargo: load[r.id] }])));
 
@@ -723,6 +721,14 @@ const cecum = large.landmarks.map((m) =>
 /** Até o jejuno, para a viagem da água, que dali passa para o sangue. */
 export const upToJejunum = (load: Record<string, Cargo>) => loaded(weld(upper, piece(small, ["duodeno", "jejuno"])), load);
 export const throatAnnex = nasoAnnex;
+/** Engolir devagar: antes, o olhar sobe para trás do palato e vê o caminho do nariz, que fecha; depois a epiglote se dobra. */
+export const swallowing: Required<Pick<LumenRoute, "glances" | "holds">> = {
+  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.9, before: "swallow", peek: [0, -0.15, -0.3], see: { anterior: 1, superior: 0.42 } }],
+  holds: [
+    { at: ["orofaringe", 0.42], seconds: 8.4, why: "nose" },
+    { at: ["orofaringe", 0.66], seconds: 2.8, why: "leaf" },
+  ],
+};
 
 export const digestion: LumenRoute = {
   id: "digestao",
@@ -734,4 +740,6 @@ export const digestion: LumenRoute = {
   ...loaded(weld(upper, small, { ...large, landmarks: cecum }), cargo),
   annexes: [nasoAnnex],
   stop: ["canal-anal", 0.97],
+  glances: swallowing.glances,
+  holds: [{ at: ["labios", 0.4], seconds: 7, why: "chew" }, ...swallowing.holds],
 };

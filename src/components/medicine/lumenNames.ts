@@ -1,5 +1,5 @@
 import type * as T from "three";
-import { angleOf, vectorOf, type Combo, type PreparedRoute, type Region } from "./lumenRoutes";
+import { angleOf, vectorOf, type Combo, type LumenRoute, type Mode, type PreparedRoute, type Region } from "./lumenRoutes";
 
 /** Nome da peça tocada, quando ela tem um. */
 export const readName = (o: T.Object3D | null): string | undefined => {
@@ -18,12 +18,21 @@ export function contentName(kind: string, region: Region): string {
   if (kind === "blood") return region.id === "capilar" ? "Sangue trocando os gases" : fresh.test(region.id) ? "Sangue com oxigênio" : "Sangue com pouco oxigênio";
   if (kind === "urine") return /^(capsula|proximal|alca|distal)/.test(region.id) ? "Filtrado" : "Urina";
   if (kind === "residue") return "Resquícios na parede";
+  if (kind === "juice" && !region.cargo?.clear) return /^(labios|cavidade-oral|istmo|orofaringe|laringofaringe|esfincter-superior|esofago|esfincter-inferior)$/.test(region.id) ? "Saliva" : /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto|canal-anal)/.test(region.id) ? "Fezes se formando" : "Quimo";
   // Alimento: a água segue água até ser absorvida; a comida muda de nome no caminho.
   if (region.cargo?.clear) return "Água";
+  if (/^(labios|cavidade-oral)$/.test(region.id)) return "Comida sendo mastigada";
   if (/^(labios|cavidade-oral|istmo|orofaringe|laringofaringe|esfincter-superior|esofago|esfincter-inferior)$/.test(region.id)) return "Bolo alimentar";
   if (/^(ceco|ascendente|flexura|transverso)/.test(region.id)) return "Fezes se formando";
   if (/^(descendente|sigmoide|reto|canal-anal)$/.test(region.id)) return "Fezes";
   return "Quimo";
+}
+
+/** O que corre no trecho, com a cor que tem ali. */
+const flowColor: Record<Mode, string> = { air: "#cfe9f7", urine: "#f2cf5b", blood: "#a3121b", bile: "#9a9a32", csf: "#d6efff", chyme: "#dcb67a" };
+export function flowOf(route: LumenRoute, region: Region) {
+  const mode = region.mode ?? route.mode;
+  return { name: contentName(mode, region), color: mode === "chyme" ? (region.cargo?.color ?? flowColor.chyme) : (region.tint ?? flowColor[mode]) };
 }
 
 const wrap = (x: number) => x - Math.PI * 2 * Math.floor((x + Math.PI) / (Math.PI * 2));
