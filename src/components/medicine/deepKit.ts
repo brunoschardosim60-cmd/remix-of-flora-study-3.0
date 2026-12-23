@@ -48,6 +48,8 @@ export type Look = {
   pebble?: [step: number, lift: number, dark: number];
   /** Furinhos nas faces viradas para cima (Z), como a boca das glândulas: passo, raio (0 a 0,5) e quanto escurece. */
   holes?: [step: number, radius: number, dark: number];
+  /** Balanço de hastes em pé (de Z = 0 a 1): amplitude, batidas e tamanho da onda. */
+  sway?: [amount: number, speed: number, wave: number];
 };
 
 const noise = `
@@ -84,13 +86,24 @@ export function matter(color: Paint, look: Look = {}) {
     uPebble: { value: new T.Vector3(...(look.pebble ?? [1, 0, 0])) },
     uShift: { value: new T.Vector3() },
     uHoles: { value: new T.Vector3(...(look.holes ?? [1, 0, 0])) },
+    uSway: { value: new T.Vector4(...(look.sway ?? [0, 0, 0]), 0) },
   };
-  m.defines = { ...m.defines, ...(look.bands && { DEEP_BANDS: 1 }), ...(look.dots && { DEEP_DOTS: 1 }), ...(look.lines && { DEEP_LINES: 1 }), ...(look.pebble && { DEEP_PEBBLE: 1 }), ...(look.holes && { DEEP_HOLES: 1 }) };
+  m.defines = { ...m.defines, ...(look.bands && { DEEP_BANDS: 1 }), ...(look.dots && { DEEP_DOTS: 1 }), ...(look.lines && { DEEP_LINES: 1 }), ...(look.pebble && { DEEP_PEBBLE: 1 }), ...(look.holes && { DEEP_HOLES: 1 }), ...(look.sway && { DEEP_SWAY: 1 }) };
   m.userData.uniforms = uniforms;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRoot; varying vec3 vSide;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRoot; varying vec3 vSide; uniform vec4 uSway;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        #ifdef DEEP_SWAY
+        { vec3 org=vec3(0.);
+          #ifdef USE_INSTANCING
+            org=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+          #endif
+          // Batida: vai depressa e esticado, volta devagar e dobrado.
+          float ph=uSway.w*uSway.y-(org.y+org.x*.4)*uSway.z, s=sin(ph+.7*sin(ph)), k=transformed.z*transformed.z, back=.5-.5*cos(ph);
+          transformed.y+=uSway.x*k*s; transformed.x+=uSway.x*.35*k*back; transformed.z-=abs(uSway.x)*k*(.28*s*s+.22*back); }
+        #endif`)
       .replace("#include <project_vertex>", `vRoot=transformed; vSide=objectNormal;
         #ifdef USE_INSTANCING
           vRoot=(instanceMatrix*vec4(transformed,1.)).xyz; vSide=normalize(mat3(instanceMatrix)*objectNormal);
@@ -432,6 +445,7 @@ export class Kit {
   matter(color: Paint, look?: Look) {
     const m = matter(color, look);
     this.trash.add(m);
+    if (look?.sway) this.ticks.push((t) => { m.userData.uniforms.uSway.value.w = t; });
     return m;
   }
   add(name: string, g: T.BufferGeometry, m: T.Material, parent: T.Object3D = this.root) {

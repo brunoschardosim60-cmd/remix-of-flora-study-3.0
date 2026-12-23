@@ -1,7 +1,7 @@
 import * as T from "three";
 import { retreat } from "./deepFibre";
 import { loose } from "./deepMuscle";
-import { Kit, blob, circle, curve, cutTube, honeycomb, matrixOf, mix, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { join, Kit, blob, circle, curve, cutTube, honeycomb, matrixOf, mix, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 
 /** Impulso que corre: 0 a 1 ao longo do caminho, com um respiro entre um e outro. */
 const spike = (t: number, period = 2.4) => (t % period) / (period * 0.62);
@@ -177,15 +177,15 @@ export function no() {
   return kit;
 }
 
-export type Gate = "sodio" | "bomba" | "glicose" | "receptor" | "ureia";
+export type Gate = "sodio" | "bomba" | "glicose" | "receptor" | "ureia" | "agua" | "membrana";
 /** Molécula: a membrana cortada, com uma proteína que deixa passar. Unidade: 1 nm. */
 export function canal(kind: Gate = "sodio") {
-  const kit = new Kit(127), rnd = kit.rnd, acid = kind === "bomba", sweet = kind === "glicose";
+  const kit = new Kit(127), rnd = kit.rnd, acid = kind === "bomba", sweet = kind === "glicose", wet = kind === "agua", plain = kind === "membrana";
   kit.unit = 1e-9;
   kit.haze = 58;
   kit.back = acid ? "#1a1210" : "#0b141c";
   // Fosfolipídios: cabeça que gosta de água para fora, duas caudas de gordura para dentro.
-  const heads: Item[] = [], tails: Item[] = [], far: Item[] = [], core = 2.45, X = 44, Y = 46, s = 0.82, sheet = (y: number, x: number) => 0.35 * Math.sin(y * 0.09) + 0.2 * Math.sin(x * 0.11);
+  const heads: Item[] = [], tails: Item[] = [], far: Item[] = [], core = plain ? 0.3 : 2.45, X = 44, Y = 46, s = 0.82, sheet = (y: number, x: number) => 0.35 * Math.sin(y * 0.09) + 0.2 * Math.sin(x * 0.11);
   const zero = sheet(0, 0);
   for (let i = 0; i * s < X; i++) for (let j = Math.floor(-Y / s); j * s < Y; j++) {
     const x = -i * s - 0.2 - rnd() * 0.25, y = (j + (i % 2) * 0.5) * s + (rnd() - 0.5) * 0.25, d = Math.hypot(x, y);
@@ -203,7 +203,7 @@ export function canal(kind: Gate = "sodio") {
   kit.many("Cauda de gordura", new T.CapsuleGeometry(0.115, 1, 3, 6).rotateZ(Math.PI / 2), kit.matter("#f3dfa0", { soft: 0.5, tone: 0 }), tails);
   // Proteína: hélices que atravessam a membrana em volta de uma passagem. A frente fica aberta.
   const tints = ["#5fa8e8", "#7bc8d8", "#6f86df", "#8fb4f2"], domains: T.Group[] = [];
-  for (let q = 0; q < 4; q++) {
+  if (!plain) for (let q = 0; q < 4; q++) {
     const g = new T.Group(), a0 = Math.PI * (0.32 + q * 0.45), parts: { g: T.BufferGeometry; c: T.Color }[] = [];
     kit.root.add(g);
     domains.push(g);
@@ -241,6 +241,23 @@ export function canal(kind: Gate = "sodio") {
     wander("Hidrogênio (H⁺)", "#ffffff", 0.2, 170, 4, 24);
     wander("Cloreto (Cl⁻)", "#58d273", 0.34, 90, 4, 24);
     wander("ATP", "#ffd84f", 0.4, 40, -20, -4.5);
+  } else if (wet || plain) {
+    // Água: três átomos em V. Pela porta passa uma de cada vez, em fila.
+    const drop = join([{ g: new T.SphereGeometry(0.15, 14, 10), c: "#e8483d" }, { g: new T.SphereGeometry(0.1, 10, 8).translate(0.1, 0.08, 0), c: "#f2f5f7" }, { g: new T.SphereGeometry(0.1, 10, 8).translate(-0.1, 0.08, 0), c: "#f2f5f7" }]), coat = kit.matter("#ffffff", { soft: 0.6, gloss: 0.4, tone: 0 });
+    const cloud = [...Array.from({ length: 420 }, (): Item => ({ p: [kit.between(-20, 6), kit.between(-22, 22), kit.between(3.2, 14)], s: 1, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5] })), ...Array.from({ length: 160 }, (): Item => ({ p: [kit.between(-8, 6), kit.between(-16, 16), kit.between(-12, -3.4)], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5] }))], sea = kit.many("Água", drop, coat, cloud), mat = new T.Matrix4();
+    kit.ticks.push((t) => { cloud.forEach((it, i) => sea.setMatrixAt(i, matrixOf({ ...it, p: [it.p[0] + 0.25 * Math.sin(t * 1.1 + i), it.p[1] + 0.25 * Math.cos(t * 0.9 + i * 2), it.p[2] + 0.2 * Math.sin(t * 1.3 + i * 3)], spin: t * 0.7 + i }, mat))); sea.instanceMatrix.needsUpdate = true; });
+    stream = sea;
+    if (wet) {
+      const file = Array.from({ length: 34 }, (_, i): Item => ({ p: [0, 0, 0], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], spin: i })), row = kit.many("Água", drop, coat, file);
+      kit.ticks.push((t) => { file.forEach((it, i) => { const z = 6 - ((t * 1.1 + i * 0.36) % 12.2); row.setMatrixAt(i, matrixOf({ ...it, p: [0.1 + 0.04 * Math.sin(i * 2.4 + t * 3), 0.05 * Math.cos(i * 1.7 + t * 2.2), z], spin: i + t }, mat)); }); row.instanceMatrix.needsUpdate = true; });
+      stream = row;
+    } else {
+      // Colesterol e proteínas no meio das gorduras.
+      kit.many("Colesterol", new T.CapsuleGeometry(0.17, 0.95, 4, 8).rotateX(Math.PI / 2), kit.matter("#f1d24a", { soft: 0.6 }), Array.from({ length: 60 }, (_, i): Item => ({ p: [i < 26 ? -0.02 : kit.between(-8, -0.6), kit.between(-16, 16) + (i === 0 ? 0 : 0.2), (i % 2 ? 1 : -1) * 1.1], x: [1, 0, 0] })));
+      kit.many("Proteína da membrana", blob([1.7, 1.9, 2.9], 0.18, 5, 24, 18), kit.matter("#5fa8e8", { soft: 0.55, grain: 0.9, bump: 0.4, tone: 0.14 }), [[-1.6, 7.6, 0.2], [-6, -8.4, 0.3], [-13, 3, 0], [-17, 13, 0.2], [-15, -16, 0]].map((p) => ({ p: p as P3, c: vary("#ffffff", 0.2, rnd) })));
+      kit.mark("Colesterol", 0.15, 2.4, 1.1);
+      kit.mark("Proteína da membrana", 0.1, 7.6, 1.2);
+    }
   } else if (sweet) {
     stream = flow("Glicose", "#f7f2e6", 0.42, 6, true, 0);
     flow("Sódio (Na⁺)", "#b98cff", 0.24, 12, true, 0.04, [0, 0.2]);
@@ -252,10 +269,10 @@ export function canal(kind: Gate = "sodio") {
     wander("Sódio (Na⁺)", "#b98cff", 0.24, 18, -22, -4);
     wander("Potássio (K⁺)", "#58d2a8", 0.3, 150, -22, -4);
   }
-  kit.mark(name(kind), -0.6, 1.7, 1.2);
-  kit.mark("Fosfolipídio", -0.3, 4.6, 1.95);
-  kit.mark("Cauda de gordura", -0.3, 4.9, 0.4);
+  if (!plain) kit.mark(name(kind), -0.6, 1.7, 1.2);
+  kit.mark("Fosfolipídio", -0.3, plain ? -0.4 : 4.6, 1.95);
+  kit.mark("Cauda de gordura", -0.3, plain ? -2.2 : 4.9, 0.4);
   kit.follow(stream.name, stream, 0.1, 0, 0);
   return kit;
 }
-const name = (k: Gate) => ({ sodio: "Canal de sódio", bomba: "Bomba de ácido", glicose: "Transportador de glicose", receptor: "Receptor", ureia: "Canal de ureia" })[k];
+const name = (k: Gate) => ({ sodio: "Canal de sódio", bomba: "Bomba de ácido", glicose: "Transportador de glicose", receptor: "Receptor", ureia: "Canal de ureia", agua: "Aquaporina", membrana: "Membrana da célula" })[k];
