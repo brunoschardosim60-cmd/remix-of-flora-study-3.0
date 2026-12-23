@@ -13,7 +13,7 @@ import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
   MathUtils, Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
-  Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
+  TOUCH, Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -58,6 +58,25 @@ function tissue(layer: LayerId, color: string) {
   return biologicalMaterial(color,layer==="surface"?"skin":layer==="skeletal"?"bone":
     layer==="muscular"?(color==="#ac3930"?"muscle":"valve"):layer==="vascular"?"vessel":
     layer==="nervous"?"brain":color==="#b57575"?"lung":"viscera",7);
+}
+
+/** Para que lado a peça corre perto de um ponto (fibras, vaso, osso longo) e a grossura dela ali, em metros. */
+function grainOf(mesh: Mesh, point: Vector3) {
+  const pos = mesh.geometry.attributes.position, v = new Vector3(), world = mesh.matrixWorld;
+  for (let reach = .012; reach < .2; reach *= 2) {
+    const near: Vector3[] = [], step = Math.max(1,Math.floor(pos.count/20000));
+    for (let i = 0; i < pos.count; i += step) if (v.fromBufferAttribute(pos,i).applyMatrix4(world).distanceTo(point) < reach) near.push(v.clone());
+    if (near.length < 24) continue;
+    const c = near.reduce((s,p)=>s.add(p),new Vector3()).divideScalar(near.length), m = [0,0,0,0,0,0];
+    for (const p of near) { p.sub(c); m[0]+=p.x*p.x; m[1]+=p.x*p.y; m[2]+=p.x*p.z; m[3]+=p.y*p.y; m[4]+=p.y*p.z; m[5]+=p.z*p.z; }
+    const axis = new Vector3(.31,.87,.38);
+    for (let i = 0; i < 40; i++) axis.set(m[0]*axis.x+m[1]*axis.y+m[2]*axis.z,m[1]*axis.x+m[3]*axis.y+m[4]*axis.z,m[2]*axis.x+m[4]*axis.y+m[5]*axis.z).normalize();
+    const total = m[0]+m[3]+m[5], along = near.reduce((s,p)=>s+p.dot(axis)**2,0);
+    const off = near.reduce((s,p)=>s+Math.sqrt(Math.max(0,p.lengthSq()-p.dot(axis)**2)),0)/near.length;
+    // Sem direção clara neste tamanho: olha um pedaço maior.
+    if (along/total > .62 || reach > .09) return { axis, radius: off, clear: along/total };
+  }
+  return { axis: new Vector3(0,1,0), radius: .004, clear: 0 };
 }
 
 export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
@@ -592,6 +611,18 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
 
   let start: Vector2 | null = null;
   const ray = new Raycaster();
+  /** O que está visível num ponto da tela (de -1 a 1), já descontando o que foi cortado. */
+  function hitAt(x: number, y: number) {
+    ray.setFromCamera(new Vector2(x, y),camera);
+    return firstHit();
+  }
+  function firstHit() {
+    const visible = [...records.values()].filter(p=>p.mesh.visible && (p.mesh.material!==outline||live?.key==="skin") && (!live||subset?.has(p.id))).map(p=>p.mesh);
+    return ray.intersectObjects(visible,false).find(item => {
+      const material = (item.object as Mesh).material as MeshStandardMaterial;
+      return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
+    });
+  }
   function down(event: PointerEvent) {
     start = event.isPrimary && event.button===0 ? new Vector2(event.clientX,event.clientY) : null;
   }
@@ -599,12 +630,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(live?.growth)return;
     if (!start || start.distanceTo(new Vector2(event.clientX,event.clientY))>5) return;
     const box = canvas.getBoundingClientRect();
-    ray.setFromCamera(new Vector2((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2),camera);
-    const visible = [...records.values()].filter(p=>p.mesh.visible && (p.mesh.material!==outline||live?.key==="skin") && (!live||subset?.has(p.id))).map(p=>p.mesh);
-    const hit = ray.intersectObjects(visible,false).find(item => {
-      const material = (item.object as Mesh).material as MeshStandardMaterial;
-      return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
-    });
+    const hit = hitAt((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2);
     callbacks.pick(hit ? records.get(hit.object.userData.atlasId) ?? null : null);
     start = null;
   }
@@ -630,6 +656,113 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
           draw();
         },
       };
+    },
+    /** Zoom sem fim: quem chama cuida da roda e da pinça; o atlas continua girando. */
+    deep(on: boolean) {
+      orbit.enableZoom = !on;
+      orbit.minDistance = on ? .0003 : .025;
+      orbit.touches.TWO = on ? (-1 as TOUCH) : TOUCH.DOLLY_PAN;
+      if (on) { animating = false; orbit.autoRotate = false; }
+      else {
+        camera.near = .002; camera.updateProjectionMatrix();
+        if (camera.position.distanceTo(orbit.target) < .025) camera.position.sub(orbit.target).setLength(.06).add(orbit.target);
+      }
+      draw();
+    },
+    /** A peça sob o cursor: onde foi tocada, para onde a superfície olha e para que lado ela se estende. */
+    probe(x: number, y: number) {
+      const hit = hitAt(x,y), part = hit && records.get(hit.object.userData.atlasId);
+      if (!hit || !part) return null;
+      const normal = hit.face ? hit.face.normal.clone().transformDirection(part.mesh.matrixWorld) : new Vector3(0,0,1);
+      if (normal.dot(ray.ray.direction) > 0) normal.negate();
+      const { id, raw, title, layer } = part;
+      return { part: { id, raw, title, layer }, point: hit.point.clone(), normal, along: grainOf(part.mesh, hit.point) };
+    },
+    /** Um ponto da peça com caminho livre até ela, para chegar sem apontar. Olha de vários lados e fica com o mais aberto. */
+    reach(id: string) {
+      const record = records.get(id);
+      if (!record?.mesh.visible) return null;
+      const { mesh, raw, title, layer } = record, pos = mesh.geometry.attributes.position, box = new Box3().setFromObject(mesh);
+      const center = box.getCenter(new Vector3()), part = { id, raw, title, layer }, now = camera.position.clone().sub(orbit.target).setY(0).normalize();
+      // Pontos da própria peça, dos mais próximos do meio para os mais distantes.
+      const spots = Array.from({ length: 36 }, (_, i) => new Vector3().fromBufferAttribute(pos,Math.floor((i+.5)/36*pos.count)).applyMatrix4(mesh.matrixWorld))
+        .sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center));
+      let best: { point: Vector3; normal: Vector3; score: number } | undefined;
+      for (const turn of [0,.8,-.8,1.6,-1.6,2.4,-2.4,Math.PI]) {
+        const from = now.clone().applyAxisAngle(new Vector3(0,1,0),turn);
+        spots.forEach((spot,i) => {
+          if (best && best.score > 1.6-Math.abs(turn)*.25-i*.012) return;
+          ray.set(spot.clone().addScaledVector(from,1.2),from.clone().negate());
+          const hit = firstHit();
+          if (hit?.object !== mesh || !hit.face) return;
+          const normal = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
+          if (normal.dot(from) < 0) normal.negate();
+          // Vale mais a face virada para quem olha, perto do meio da peça e do lado em que o corpo já está.
+          const score = normal.dot(from)*1.6-Math.abs(turn)*.25-i*.012;
+          if (!best || score > best.score) best = { point: hit.point.clone(), normal, score };
+        });
+      }
+      if (best) return { part, point: best.point, normal: best.normal, along: grainOf(mesh,best.point) };
+      const near = spots[0];
+      return { part, point: near, normal: now.clone(), along: grainOf(mesh,near) };
+    },
+    /** Voa até a frente de um ponto, olhando a superfície de frente. */
+    glide(point: Vector3, height: number, normal: Vector3) {
+      const side = normal.clone();
+      if (Math.hypot(side.x,side.z) < .25) side.add(camera.position.clone().sub(orbit.target).setY(0).setLength(.5));
+      side.y = MathUtils.clamp(side.y,-.75,.75);
+      camera.near = .002; camera.updateProjectionMatrix();
+      focus(point,height/2/Math.tan(MathUtils.degToRad(camera.fov/2)),side);
+    },
+    gliding: () => animating,
+    /** Posição da câmera e do centro do giro: serve para saber se alguém girou o boneco no meio do caminho. */
+    pose() { return [...camera.position.toArray(), ...orbit.target.toArray()]; },
+    /** Onde um ponto do corpo aparece na tela (de 0 a 1), ou nada se estiver fora dela. */
+    place(point: Vector3) {
+      const p = point.clone().project(camera);
+      return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1 ? { x: p.x/2+.5, y: .5-p.y/2 } : null;
+    },
+    /** Altura real (em metros) do que a tela mostra na distância do ponto. */
+    height(point: Vector3 = orbit.target) {
+      const depth = point.clone().sub(camera.position).dot(camera.getWorldDirection(new Vector3()));
+      return 2*Math.max(1e-4,depth)*Math.tan(MathUtils.degToRad(camera.fov/2));
+    },
+    /** Chega perto do ponto até a tela mostrar `height` metros. `keep` diz quanto ele continua fora do centro;
+     *  `face` gira o boneco para olhar a superfície de frente; `home` devolve o corpo inteiro ao meio da tela. */
+    near(point: Vector3 = orbit.target.clone(), height: number, keep = 1, face?: { normal: Vector3; turn: number }, home = 0) {
+      const ahead = camera.getWorldDirection(new Vector3()), rel = point.clone().sub(camera.position), depth = Math.max(1e-4,rel.dot(ahead));
+      const aside = rel.addScaledVector(ahead,-depth), want = height/2/Math.tan(MathUtils.degToRad(camera.fov/2));
+      if (face && face.turn > 0) {
+        // Gira pelo lado mais curto e não vira de ponta-cabeça.
+        const yaw = Math.atan2(ahead.x,ahead.z), pitch = Math.asin(MathUtils.clamp(ahead.y,-1,1)), flat = Math.hypot(face.normal.x,face.normal.z);
+        const to = flat > .25 ? Math.atan2(-face.normal.x,-face.normal.z) : yaw, lean = MathUtils.clamp(Math.asin(MathUtils.clamp(-face.normal.y,-1,1)),-1,1);
+        const y = yaw+face.turn*Math.atan2(Math.sin(to-yaw),Math.cos(to-yaw)), p = pitch+face.turn*(lean-pitch);
+        ahead.set(Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p));
+        const right = new Vector3().crossVectors(ahead,camera.up).normalize(), top = new Vector3().crossVectors(right,ahead);
+        const oldRight = new Vector3().setFromMatrixColumn(camera.matrixWorld,0), oldUp = new Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+        const x = aside.dot(oldRight), v = aside.dot(oldUp);
+        aside.set(0,0,0).addScaledVector(right,x).addScaledVector(top,v);
+      }
+      animating = false;
+      orbit.target.copy(point).addScaledVector(aside,-keep*want/depth);
+      if (home > 0) {
+        const back = new Vector3(0,.87,0).sub(orbit.target);
+        orbit.target.addScaledVector(back.addScaledVector(ahead,-back.dot(ahead)),home);
+      }
+      camera.position.copy(orbit.target).addScaledVector(ahead,-want);
+      camera.near = Math.min(.002,want*.35);
+      camera.updateProjectionMatrix();
+      camera.lookAt(orbit.target);
+      camera.updateMatrixWorld();
+      draw();
+    },
+    /** Direção no plano da tela, em radianos, de um eixo do corpo. */
+    slant(axis: Vector3) {
+      const right = new Vector3().setFromMatrixColumn(camera.matrixWorld,0), up = new Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+      const x = axis.dot(right), y = axis.dot(up);
+      if (Math.hypot(x,y) < .25) return 0;
+      const a = Math.atan2(y,x);
+      return a > Math.PI/2 ? a-Math.PI : a <= -Math.PI/2 ? a+Math.PI : a;
     },
     /** Sai do modo em movimento e volta ao atlas (o atlas manda as camadas de novo com `show`). */
     leave(){

@@ -10,7 +10,9 @@ import type { PathologyOrganId } from "@/lib/medicalPathology";
 import { listedIds, lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
 import { atlasCoverageByLayer, medicalSources } from "@/lib/medicineData";
 import { motionTitle, useBodyMotion } from "./bodyMotion";
+import type { DeepTarget } from "./DeepZoom";
 import "./immersive-atlas.css";
+import "./deep-zoom.css";
 
 type Engine = ReturnType<typeof createAtlas>;
 type Translate = Parameters<typeof createAtlas>[1]["translate"];
@@ -20,6 +22,14 @@ const startDepth = 1.5;
 const label = (layer:LayerId) => layers.find(l=>l.id===layer)?.label;
 const side = ["Frente","Perfil esquerdo","Costas","Perfil direito"];
 const AtlasPathology = lazy(() => import("./AtlasPathology"));
+const DeepZoom = lazy(() => import("./DeepZoom").then(m => ({ default: m.DeepZoom })));
+/** `?zoom=1` abre o zoom; `?zoom=vascular:Left ventricle&nivel=3` já vai até a peça e entra. */
+function deepFrom(params: URLSearchParams): DeepTarget | null {
+  const zoom = params.get("zoom");
+  if (!zoom) return null;
+  const layer = layers.find(l=>zoom.startsWith(l.id+":"))?.id;
+  return layer ? { layer, raw: zoom.slice(layer.length+1), level: Math.min(6,Math.max(0,Number(params.get("nivel")) || 0)) } : {};
+}
 
 const pathologyFor: Record<OrganKey, PathologyOrganId> = { heart:"heart", lungs:"lungs", brain:"brain", liver:"liver", kidneys:"kidney" };
 const organOfPathology: Record<PathologyOrganId, OrganKey> = { heart:"heart", lungs:"lungs", brain:"brain", liver:"liver", kidney:"kidneys" };
@@ -82,6 +92,10 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
       tour: params.get("percurso") === "1", coronary: organParam==="heart" && entry.id==="orgao" && params.get("fluxo")==="coronario" } : null;
   });
   const [step, setStep] = useState<ZoomLevel>("corpo");
+  // Zoom contínuo: da peça do corpo até o átomo, sem sair do boneco.
+  const [deep, setDeep] = useState<DeepTarget | null>(()=>deepFrom(params));
+  const [deepLevel, setDeepLevel] = useState(0);
+  const diving = !system && !task && !lost && !trip && !!deep && engineId > 0;
   const travelling = !system && !task && !lost && !!trip && engineId > 0 && (atlasParts.length > 0 || !pending);
   function goToScale(level: ZoomLevel, key?: OrganKey) {
     if (!key || (!trip && level === "corpo")) return;
@@ -91,6 +105,15 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     setTrip(null); setStep("corpo");
     if (window.innerWidth <= 820) setPanel(null);
     if (params.has("escala")) setParams({}, {replace:true});
+  }
+  function enterDeep(target: DeepTarget = {}) {
+    setPart(null); setSolo(false); setSpin(false); setOnly(false); setSpread(0); setPathology(null); setOrganView(null); setTrip(null);
+    if (window.innerWidth <= 820) setPanel(null);
+    setDeepLevel(0); setDeep(target);
+  }
+  function exitDeep() {
+    setDeep(null); setDeepLevel(0);
+    if (params.has("zoom")) setParams({}, {replace:true});
   }
   const organ = trip?.organ ?? partOrgan ?? organView ?? (isOrganKey(organParam) ? organParam : undefined);
   const organInfo = partOrgan ? zoomOrgans[partOrgan] : undefined;
@@ -102,6 +125,8 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
   const picker = useRef<(p:Part|null)=>void>(()=>{});
   picker.current = p => {
     if (system) { motion.pick(p); return; }
+    // No zoom, quem cuida do toque é o próprio zoom.
+    if (diving) return;
     if (task) {
       if (!p || correct) return;
       setGuess(p);
@@ -215,6 +240,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     focus(challenges[index].region);
   }
   function isolate(p:Part) {
+    if (diving) { setDeep({id:p.id}); if (window.innerWidth<=820) setPanel(null); return; }
     setPart(p); setSolo(true); setSpin(false); api.current?.fit(p.id);
     setPanel(null);
   }
@@ -248,17 +274,18 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
   const active = depth===null ? (count===1 ? label(layers.find(l=>stack[l.id])!.id) : "Combinação manual") : Number.isInteger(depth) ? presets[depth] :
     presets[Math.floor(depth)] + " → " + presets[Math.ceil(depth)];
   const ready = !lost && !pending && !failed.length;
-  return <div className="ia-lab" data-flight={travelling || undefined} ref={lab} aria-label="Atlas 3D imersivo">
+  return <div className="ia-lab" data-flight={travelling || undefined} data-deep={diving ? (deepLevel ? "dentro" : "corpo") : undefined} ref={lab} aria-label="Atlas 3D imersivo">
     <header className="ia-top">
       {travelling ?
         <button aria-label="Sair do zoom" onClick={()=>setTrip({level:"corpo",organ:trip.organ,exit:true})}><ArrowLeft/><span>Atlas</span></button> :
+        diving ? <button aria-label="Voltar ao atlas" onClick={exitDeep}><ArrowLeft/><span>Atlas</span></button> :
         <button aria-label="Voltar à Medicina" title="Voltar à Medicina" onClick={()=>navigate("/medicina")}><ArrowLeft/></button>}
       <div className="ia-brand"><HeartPulse/><span>Flora <em>Atlas</em></span></div>
       <div className="ia-mode" role="group" aria-label="Modo do atlas">
         <button aria-pressed={!system} onClick={()=>{if(system)setParams({});}}><Compass/>Explorar</button>
         <button aria-pressed={system} onClick={()=>{if(!system)enterMotion();}}><Play/>Em movimento</button>
       </div>
-      {system ? motion.header : !task && <ZoomLadder current={travelling ? step : "corpo"} organ={organ} onZoom={goToScale} compact />}
+      {system ? motion.header : !task && !diving && <ZoomLadder current={travelling ? step : "corpo"} organ={organ} onZoom={goToScale} compact />}
       <nav aria-label="Ferramentas do atlas">
         {system ? motion.nav : <>
           {!task && <>
@@ -344,6 +371,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
       {!system && !task && part && <aside className="ia-info">
         <div className="ia-line"><small>{label(part.layer)} · {solo?"Isolado":"Seleção"}</small><button aria-label="Limpar seleção" onClick={clearSelection}><X/></button></div>
         <h2>{part.title}</h2><p>{part.raw}</p>
+        <button className="ia-enter ia-inside" onClick={()=>enterDeep({id:part.id})}><Microscope/>Ver de perto, até o átomo <ChevronRight/></button>
         {organInfo && <div className="ia-organ-info">
           <small>Parte de: {organInfo.name}</small>
           <p>{organInfo.function}</p>
@@ -365,11 +393,13 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
       {system ? !motion.schematic && <div className="ia-hint"><MousePointer2/> {motion.hint}</div>
         : !task && !part && !organView && <>
           <button className="ia-tour ia-coronary" onClick={()=>setTrip({organ:"heart",level:"orgao",coronary:true})}><HeartPulse/><span>Seguir o sangue</span><Play/></button>
-          <button className="ia-tour" title="Percorrer do corpo à molécula" onClick={()=>setTrip({organ:organ ?? "heart",level:"orgao",tour:true})}><Microscope/><span>Do corpo à molécula</span><Play/></button>
+          <button className="ia-tour" title="Aproximar qualquer parte do corpo até o átomo" onClick={()=>enterDeep()}><Microscope/><span>Do corpo ao átomo</span><Play/></button>
         </>}
       <a className="ia-credit" href="/medicine/models/ATTRIBUTION.md" target="_blank" rel="noreferrer">{system ? motion.credit : "Z-Anatomy · CC BY-SA 4.0"}</a>
     </div>
-    {travelling ? <ScaleExplorer atlas={api.current!} destination={trip} onStep={setStep} onExit={exitScale}/> : system ? motion.bottom : task ? <div className="ia-bottom ia-test" aria-live="polite">
+    {travelling ? <ScaleExplorer atlas={api.current!} destination={trip} onStep={setStep} onExit={exitScale}/> :
+    diving ? <Suspense fallback={<div className="ia-bottom"/>}><DeepZoom key={engineId} atlas={api.current!} canvas={canvas.current!} parts={atlasParts} target={deep} stack={stack}
+      show={(id)=>{ if (!stack[id] || Object.values(stack).filter(Boolean).length>1) setLayer(id,true); }} toggle={id=>setLayer(id,true)} onLevel={setDeepLevel} onExit={exitDeep}/></Suspense> : system ? motion.bottom : task ? <div className="ia-bottom ia-test" aria-live="polite">
       <div><small>Identificação · {quiz!+1}/{challenges.length}</small><strong>Encontre no modelo: {task.name}</strong></div>
       <div>{guess && (correct ? <span><Check/> Acertou!</span> : <span>{guess.title} · Tente novamente</span>)}<small>Primeira tentativa · {score}/{attempts}</small></div>
       <button onClick={()=>quiz!+1===challenges.length ? reset() : startQuiz(quiz!+1)}>{quiz!+1===challenges.length?"Concluir":correct?"Próxima":"Pular"}<ChevronRight/></button>
