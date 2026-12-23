@@ -1,4 +1,5 @@
 import { MeshStandardMaterial, Vector4 } from "three";
+import { cardiacPart } from "./cardiacVessels";
 
 /**
  * Batimento do coração no corpo em movimento. Todas as peças perto do coração (câmaras, valvas,
@@ -69,7 +70,7 @@ export function activity(raw: string, layer: string) {
   if (/stomach/i.test(raw)) return 18;
   if (/liver|spleen|gallbladder|pancreas/i.test(raw)) return 4;
   if (/oesophagus|jejunum|duodenum|colon|ileum|rectum|ureter\.|ductus deferens/i.test(raw)) return 5;
-  if (/aorta|pulmonary trunk|coronary artery/i.test(raw)) return 6;
+  if (cardiacPart(raw)?.vessel === "artery" || /aorta|pulmonary trunk|coronary artery/i.test(raw)) return 6;
   if (layer === "muscular") return 7;
   if (/urinary.bladder/i.test(raw)) return 8;
   if (/lens\./i.test(raw)) return 9;

@@ -24,13 +24,15 @@ export function Anatomy3DStudio({ focus }: { focus?: string }) {
   const inside = resolveRoute(params.get("lumen") ?? params.get("viagem"), params.get("trecho"));
   if (inside) return <LumenExplorer key="por-dentro" route={inside.route} start={inside.trecho} onRoute={goRoute} />;
   const sample = params.get("lab");
+  const vascularHeart = sample === "heart" && params.get("vista") !== "interna" && params.get("estudo") !== "1";
   // `orgao` acompanha a régua de zoom: trocar de modelo ou voltar ao atlas mantém o órgão em estudo.
   const zoomOrgan = params.get("orgao");
   const keep = zoomOrgan ? { orgao: zoomOrgan } : {};
   if (validSpecimen(sample))
     return (
       <LabViewer
-        key={sample}
+        key={vascularHeart ? "heart-vessels" : sample}
+        vascularHeart={vascularHeart}
         specimen={sample}
         zoomOrgan={zoomOrgan}
         study={params.get("estudo") === "1"}

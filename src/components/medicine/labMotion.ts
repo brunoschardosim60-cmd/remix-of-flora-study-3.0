@@ -1,4 +1,5 @@
 import { isBody } from "./labData";
+import { heartShift as atlasShift } from "./anatomyMotion";
 import { prepareBedMotion } from "./labBed";
 import { BufferAttribute, MathUtils, Vector3 } from "three";
 import type { LabGroup, LabPart } from "./labModels";
@@ -61,6 +62,29 @@ export function prepareMotion(model: LabGroup, s: Specimen) {
     return;
   }
   if (!beats(s)) return;
+  // Usa o mesmo campo de contração do tórax nos vasos e no miocárdio.
+  if (model.cardiacFrame) {
+    const inverse = model.cardiacFrame.clone().invert();
+    const scale = model.cardiacFrame.elements[0];
+    const point = new Vector3();
+    for (const { mesh } of model.items) {
+      const g = mesh.geometry, position = g.attributes.position;
+      const targets = [0, 1].map(() => new BufferAttribute(new Float32Array(position.count * 3), 3));
+      for (let i = 0; i < position.count; i++) {
+        point.fromBufferAttribute(position, i).applyMatrix4(inverse);
+        const p = point.toArray();
+        for (let j = 0; j < 2; j++) {
+          const [x, y, z] = atlasShift(p, j, 1 - j);
+          targets[j].setXYZ(i, x * scale, y * scale, z * scale);
+        }
+      }
+      g.morphTargetsRelative = true;
+      g.morphAttributes.position = targets;
+      mesh.updateMorphTargets();
+      g.computeBoundingSphere();
+    }
+    return;
+  }
   const v = new Vector3(),
     d = new Vector3(),
     radial = new Vector3(),
@@ -151,7 +175,7 @@ export function pose(part: LabPart, s: Specimen, state: ReturnType<typeof phaseA
   if (s === "heart") {
     morph[0] = state.atrial;
     morph[1] = state.ventricular;
-    if (part.raw.includes("valve")) {
+    if (part.raw.startsWith("VH_F_") && part.raw.includes("valve")) {
       const closure = part.raw.includes("mitral") ? 0.31 : 0.44;
       morph[2] = /mitral|tricuspid/.test(part.raw) ? state.inlet * (1 + closure) - closure : state.outlet;
     }

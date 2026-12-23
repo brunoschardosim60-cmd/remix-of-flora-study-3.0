@@ -1,0 +1,57 @@
+.ia-lab .ia-tour.ia-coronary {bottom:66px;border-color:#f6bca850;color:#ffd5c9;background:#352630}
+@media(max-width:920px) {.ia-lab .ia-tour.ia-coronary {bottom:118px}}
+@media(max-width:560px) {.ia-lab .ia-tour.ia-coronary {bottom:134px}}
+.ia-lab .sf-vessels .cj-launch {grid-column:1/-1;justify-content:center;background:var(--mint);color:#0e2826;margin-top:4px}
+.ia-lab .sf-vessels:has(.cj-launch) {top:calc(4% + 47px)}
+.ia-lab .sf-vessels:has(.cj-launch) button {min-height:27px}
+.cj-overlay {color:#f7f3e8;text-shadow:0 1px 4px #081318,0 0 12px #10101d;background:radial-gradient(ellipse 45% 50% at 5% 10%,#07161db0,transparent),linear-gradient(transparent 79%,#05111677)}
+.cj-caption {position:absolute;top:5%;left:3.4%;max-width:min(26%,340px);padding:8px 0}
+.ia-lab .cj-caption small {color:var(--mint);letter-spacing:.09em;text-transform:uppercase;font-size:11px}
+.cj-caption strong {display:block;font:normal clamp(21px,2.2vw,32px)/1.12 Georgia,serif;text-wrap:balance;margin:.38em 0}
+.ia-lab .cj-caption p {font:14px/1.53 system-ui;text-wrap:pretty;color:#f6f3eb;margin:0}
+.cj-view {position:absolute;top:5%;right:3.4%;display:grid;gap:6px;pointer-events:auto;padding:6px;border:1px solid var(--line);background:var(--plate);border-radius:14px}
+.cj-view div {display:flex;gap:4px}
+.cj-view div button:first-child {flex:1;justify-content:center}
+.ia-lab .cj-view button[aria-pressed=true] {color:#102623;background:var(--mint)}
+.cj-view select,.cj-controls select {border:1px solid #a3d0c334;background:#142931;color:#f4faf8;border-radius:9px;padding:8px;font:600 13px system-ui;cursor:pointer}
+.cj-legend,.cj-footer {display:flex;align-items:center;gap:16px;position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:max-content;max-width:98%;font-size:12px}
+.cj-legend {padding:8px 14px;border-radius:16px;background:#0a171ed9;border:1px solid var(--line)}
+.cj-legend span {display:flex;align-items:center;gap:7px}
+.cj-legend i {width:10px;height:10px;border:2px solid #ffd383;background:#b93327;box-shadow:0 0 5px #ffc36499;border-radius:50%}
+.cj-legend span:nth-child(2) i {background:#93f8ff;border-color:#b9ffff;box-shadow:0 0 5px #8cffff}
+.cj-footer {bottom:2%;color:#d7e2e2;font-size:11px}
+.cj-footer a {color:var(--mint);pointer-events:auto;text-decoration:underline}
+.cj-controls output {font-size:12px;font-variant-numeric:tabular-nums;color:var(--ice)}
+.ia-lab .cj-controls {gap:clamp(4px,1.4vw,26px)}
+.ia-lab .cj-controls .sf-track {padding:0 20px}
+.ia-lab .cj-controls .sf-track div {margin-inline:-20px}
+.ia-lab .cj-controls .sf-track button {width:auto;padding:0 3px}
+.ia-lab .cj-controls .sf-track button[aria-current] {background:#8bffdb16;color:var(--mint)}
+.cj-controls .sf-track input {background:linear-gradient(to right,#ff8367 0%,#ffb07b 35%,#f0d4ce 50%,#75b7ff 70%,#748cff 100%) center / 100% 4px no-repeat}
+@media(max-width:1000px) {
+  .ia-lab .cj-controls {gap:4px;padding-inline:10px}
+  .cj-caption {max-width:32%}
+  .ia-lab .cj-caption p {font-size:12px}
+}
+@media(max-width:759px) {
+  .ia-lab .sf-vessels:has(.cj-launch) {top:58px}
+  .ia-lab .sf-vessels .cj-launch {margin:0}
+  .cj-caption {top:12px;left:14px;max-width:calc(54% - 15px)}
+  .ia-lab .cj-caption small {font-size:9px;letter-spacing:.04em}
+  .cj-caption strong {font-size:19px}
+  .ia-lab .cj-caption p {font-size:11px;line-height:1.35}
+  .cj-view {top:16px;right:8px;width:43%;padding:4px}
+  .cj-view select {width:100%;font-size:11px;padding:6px 2px}
+  .ia-lab .cj-view button {min-height:29px;font-size:11px;padding:0 5px;gap:3px}
+  .cj-legend {gap:9px;bottom:10%;font-size:10px;padding:8px}
+  .cj-footer {font-size:10px;bottom:2%;gap:6px;max-width:94%;text-align:center}
+  .ia-lab .cj-controls .sf-track button {font-size:clamp(8px,2.52vw,11px);padding:0}
+  .ia-lab .cj-controls .sf-track {padding:0 4px}
+  .ia-lab .cj-controls .sf-track div {margin:0}
+}
+@media(max-height:540px) {
+  .ia-lab .cj-caption p,.cj-footer,.cj-controls output {display:none}
+  .cj-legend {bottom:2%}
+  .ia-lab .cj-controls .sf-track button {font-size:10px}
+  .cj-view {max-width:210px}
+}

@@ -67,7 +67,7 @@ function mucosaTexture() {
   mucosaCanvas ??= drawMucosa();
   const texture = new T.CanvasTexture(mucosaCanvas);
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.colorSpace = T.SRGBColorSpace;
+  texture.colorSpace = T.NoColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
@@ -76,40 +76,58 @@ function drawMucosa() {
     canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const g = canvas.getContext("2d")!;
-  g.fillStyle = "#fff";
+  // Mapa de dados linear. R é a altura, G é o pigmento e B é a rede capilar.
+  // O relevo não acompanha o desenho dos vasos, evitando sulcos artificiais.
+  g.fillStyle = "#000";
   g.fillRect(0, 0, size, size);
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 2400; i++) {
-    g.fillStyle = `rgba(${150 + rand() * 60},${60 + rand() * 40},${60 + rand() * 30},${0.05 + rand() * 0.07})`;
-    const r = 1 + rand() * 5;
-    g.beginPath();
-    g.arc(rand() * size, rand() * size, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  const paths: [number, number][][] = [];
-  for (let k = 0; k < 70; k++) {
-    let x = rand() * size,
-      y = rand() * size,
-      a = rand() * Math.PI * 2;
-    const path: [number, number][] = [[x, y]];
-    for (let j = 0; j < 18 + rand() * 30; j++) {
-      a += (rand() - 0.5) * 0.9;
-      x += Math.cos(a) * 7;
-      y += Math.sin(a) * 7;
-      path.push([x, y]);
+  const tile = (count: number) => {
+    const values = Float32Array.from({ length: count * count }, () => rand() - .5);
+    const ease = (v: number) => v * v * (3 - 2 * v);
+    return (x: number, y: number) => {
+      const sx = x * count / size, sy = y * count / size;
+      const i = Math.floor(sx), j = Math.floor(sy);
+      const u = ease(sx - i), v = ease(sy - j);
+      const line = (row: number) => values[row * count + i] * (1 - u) + values[row * count + (i + 1) % count] * u;
+      return line(j) * (1 - v) + line((j + 1) % count) * v;
+    };
+  };
+  const low = tile(6), medium = tile(19), grain = tile(62), pores = tile(184);
+  g.lineCap = "round";
+  function branch(x: number, y: number, angle: number, width: number, depth: number) {
+    const n = 8 + depth * 5;
+    for (let j = 0; j < n; j++) {
+      angle += (rand() - .5) * .58;
+      const x1 = x + Math.cos(angle) * 7, y1 = y + Math.sin(angle) * 7;
+      const r = width * (1 - j / n * .69);
+      for (const offsetX of [-size, 0, size]) for (const offsetY of [-size, 0, size]) {
+        const px = x + offsetX, py = y + offsetY;
+        if (px < -18 || px > size + 18 || py < -18 || py > size + 18) continue;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(x1 + offsetX, y1 + offsetY);
+        g.lineWidth = r * 3.4;
+        g.strokeStyle = "rgba(0,0,255,.10)";
+        g.stroke();
+        g.lineWidth = r;
+        g.strokeStyle = "rgba(0,0,255,.53)";
+        g.stroke();
+      }
+      x = x1; y = y1;
+      if (depth && (j === 4 || j === 11))
+        branch(x, y, angle + (j === 4 ? .77 : -.64), width * .59, depth - 1);
     }
-    paths.push(path);
   }
-  for (const [ox, oy] of [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i * size, j * size]))) {
-    paths.forEach((path, k) => {
-      g.strokeStyle = `rgba(${120 + (k % 3) * 20},20,${36 + (k % 4) * 8},${0.22 + (k % 5) * 0.06})`;
-      g.lineWidth = 0.7 + (k % 4) * 0.45;
-      g.beginPath();
-      path.forEach(([x, y], j) => (j ? g.lineTo(x + ox, y + oy) : g.moveTo(x + ox, y + oy)));
-      g.stroke();
-    });
+  for (let i = 0; i < 10; i++) branch(rand() * size, rand() * size, rand() * Math.PI * 2, 1.45 + rand() * 1.35, 2);
+  const pixels = g.getImageData(0, 0, size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const k = (y * size + x) * 4;
+    const a = low(x, y), b = medium(x, y), c = grain(x, y), d = pores(x, y);
+    pixels.data[k] = 128 + 56 * b + 65 * c + 40 * d;
+    pixels.data[k + 1] = 128 + 130 * a + 65 * b + 44 * c + 16 * d;
   }
+  g.putImageData(pixels, 0, 0);
   return canvas;
 }
 
@@ -204,12 +222,17 @@ export function lumenScene(
   scene.background = new T.Color("#050304");
   scene.fog = new T.FogExp2("#050304", 0.07);
   const camera = new T.PerspectiveCamera(80, 1, 0.004, 60);
-  const lamp = new T.PointLight("#fff1e2", 0.85, 0, 2);
-  // A lâmpada cai com a distância (paredes próximas); o preenchimento não cai e só acende em cavidades grandes.
-  const fill = new T.PointLight("#ffeadd", 0, 0, 0);
-  camera.add(lamp, fill);
-  lamp.position.set(0, 0.04, 0.02);
-  scene.add(camera, new T.AmbientLight("#ffe9e2", 0.05));
+  const vascular = route.mode === "blood";
+  const lamp = new T.PointLight("#ffebdc", .64, 0, 1.65);
+  const fill = new T.PointLight(vascular ? "#ffc3b7" : "#ffddd2", .58, 0, 0);
+  // Cone amplo com penumbra. A luz acompanha inclusive a rotação livre da câmera.
+  const beam = new T.SpotLight("#fff2e6", 2.2, 14, .98, .84, .7);
+  beam.position.set(-.035, .018, 0);
+  beam.target.position.set(.08, -.04, -3);
+  camera.add(lamp, fill, beam, beam.target);
+  lamp.position.set(-.035, .04, .02);
+  fill.position.set(.15, -.09, -.18);
+  scene.add(camera, new T.HemisphereLight("#ffede5", "#e1a397", .28));
 
   const map = mucosaTexture();
   const clock = { uTime: { value: 0 }, uBreath: { value: 0 } };
@@ -217,10 +240,10 @@ export function lumenScene(
     vertexColors: true,
     map,
     bumpMap: map,
-    bumpScale: 1.4,
-    roughness: 0.34,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.22,
+    bumpScale: vascular ? .46 : .78,
+    roughness: vascular ? .32 : .38,
+    clearcoat: vascular ? .55 : .44,
+    clearcoatRoughness: .27,
     side: T.DoubleSide,
   });
   // Projeção triplanar: a textura é lida pela posição no espaço, sem costura e sem estrela no fundo da bexiga.
@@ -262,7 +285,17 @@ vec4 tri(sampler2D t) {
     shader.fragmentShader = (tri + shader.fragmentShader)
       .replace("#include <bumpmap_pars_fragment>", bump)
       // O vão de uma abertura é recortado ponto a ponto, com a borda lisa. Peças sem `aOpen` valem 0 e ficam inteiras.
-      .replace("#include <map_fragment>", "if (vOpen > 0.0) discard;\n#ifdef USE_MAP\n  diffuseColor *= tri( map );\n#endif");
+      .replace("#include <map_fragment>", `
+        if (vOpen > 0.0) discard;
+        vec3 tissue = tri(map).rgb;
+        float pigment = tissue.g - .5;
+        float network = tissue.b * ${vascular ? "0.12" : "0.56"};
+        diffuseColor.rgb *= 1. + pigment * vec3(.42,.69,.73) - network * vec3(.46,1.,.86);
+      `)
+      .replace("#include <roughnessmap_fragment>", `
+        #include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + pigment*.22 + (tissue.r-.5)*.17,.26,.56);
+      `);
   };
 
   const state: FlowState = { breath: 0.5, voiding: 0, beat: 0.6, time: 0 };
@@ -676,7 +709,7 @@ vec4 tri(sampler2D t) {
         dark = new T.Color("#1b0a0a"),
         far = path.getLength();
       const tube = new T.TubeGeometry(path, 60, r * final.aspect ** 0.5, 48, false);
-      keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.45) / 0.5))), material));
+      keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.08) / 0.55))), material));
       const cap = new T.SphereGeometry(r * 1.05, 24, 16).translate(...path.getPoint(1).toArray());
       keep(new T.Mesh(cap, new T.MeshBasicMaterial({ color: "#050304" })));
     }
@@ -724,8 +757,15 @@ vec4 tri(sampler2D t) {
         // Pelos do vestíbulo: apontam para a narina, como um filtro na entrada.
         const index = route.regions.indexOf(region);
         const rings = P.rings.map((r, i) => [r, i] as const).filter(([r]) => r.region === index && r.u < 0.85);
-        const hair = new T.CylinderGeometry(0.0015, 0.0058, 1, 6, 1).translate(0, 0.5, 0);
-        const mesh = keep(new T.InstancedMesh(hair, new T.MeshStandardMaterial({ color: "#4a352a", roughness: 0.5, metalness: 0.05 }), f.count));
+        const hair = new T.CylinderGeometry(0.00045, 0.0041, 1, 6, 10).translate(0, 0.5, 0);
+        const shaft = hair.attributes.position;
+        for (let j = 0; j < shaft.count; j++) {
+          const u = shaft.getY(j);
+          shaft.setX(j, shaft.getX(j) + 0.037 * u * u);
+          shaft.setZ(j, shaft.getZ(j) + 0.009 * Math.sin(3.14 * u));
+        }
+        hair.computeVertexNormals();
+        const mesh = keep(new T.InstancedMesh(hair, new T.MeshStandardMaterial({ color: "#56392e", roughness: 0.64 }), f.count));
         let seed = 11;
         const rand = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
         const m = new T.Matrix4(),
@@ -738,7 +778,10 @@ vec4 tri(sampler2D t) {
           const inward = root.clone().sub(ring.c).normalize().negate();
           const dir = inward.multiplyScalar(0.75).addScaledVector(ring.t, -0.65).add(new T.Vector3(0, -0.15, 0)).normalize();
           q.setFromUnitVectors(up.superior, dir);
-          m.compose(root, q, new T.Vector3(1, Math.min(rho * 0.85, 0.22 + rand() * 0.38), 1));
+          const length = Math.min(rho * 0.85, 0.22 + rand() * 0.38),
+            width = 0.62 + 0.48 * rand();
+          q.multiply(new T.Quaternion().setFromAxisAngle(up.superior, rand() * 6.28));
+          m.compose(root, q, new T.Vector3(width, length, width));
           mesh.setMatrixAt(h, m);
         }
       }
@@ -1396,15 +1439,19 @@ vec4 tri(sampler2D t) {
     const open = ahead[facing > 0.5 ? 1 : 0][ringAt(s).i];
     glow += (Math.min(1, Math.max(0, (open - 0.7) / 2)) - glow) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     // No coração as câmaras são grandes, mas a valva fechada fica perto da lâmpada: luz de apoio mais fraca.
-    fill.intensity = ((region.mode ?? route.mode) === "blood" ? 1.8 : 3) * glow;
+    const bloody = (region.mode ?? route.mode) === "blood";
     // Em cavidade grande, a luz de apoio estouraria no brilho da mucosa molhada.
-    material.clearcoat = mix(0.85, 0.1, Math.min(1, glow * 1.6));
-    (scene.fog as T.FogExp2).density = 0.07 * (1 - 0.8 * glow);
+    material.clearcoat = mix(vascular ? 0.55 : 0.44, 0.1, Math.min(1, glow * 1.6));
+    (scene.fog as T.FogExp2).density = mix(0.12, 0.016, glow);
     place();
     const closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);
-    // Num tubo fino a parede fica colada na lâmpada: a luz baixa junto, para não estourar.
-    const bore = Math.min(1, near(s) / 0.55) ** 1.7;
-    lamp.intensity += (0.85 * bore * Math.min(1, Math.max(0.4, closest / 0.55)) - lamp.intensity) * Math.min(1, dt * 5);
+    // Num tubo fino a parede fica colada na lâmpada: a luz baixa na mesma medida em que ela se aproxima.
+    const clearance = Math.min(near(s), closest * 1.6, 1.1);
+    lamp.intensity += (0.93 * clearance ** 1.65 - lamp.intensity) * Math.min(1, dt * 5);
+    lamp.position.set(-0.035, 0.04, 0.02).multiplyScalar(Math.min(1, near(s) / 0.3));
+    fill.intensity = 0.36 + (bloody ? 1.1 : 1.6) * glow;
+    beam.intensity = (bloody ? 2.5 : 2.1) + 1.7 * glow;
+    beam.distance = 9 + 10 * glow;
     renderer.toneMappingExposure = 0.95 * (1 - smooth(veil));
     renderer.render(scene, camera);
 

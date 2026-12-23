@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { biologicalMaterial } from "./labTissue";
 import { isUnit, unitModel } from "./unitModels";
+import { epithelialCell } from "./epithelialCells";
 import { mitosisModel } from "./mitosisModel";
 type Vec = [number, number, number];
 type Add = (mesh: T.Mesh, name: string, detail: string, color: string, step: number) => void;
@@ -43,6 +44,7 @@ export const roughPoint = (k: number, t: number): Vec => [
 ];
 const series = <T>(n: number, fn: (i: number) => T) => Array.from({ length: n }, (_, i) => fn(i));
 export function microModel(kind: string, add: Add) {
+  if (kind === "hepatocyte" || kind === "proximalCell") return epithelialCell(kind, add);
   if (isUnit(kind)) {
     unitModel(kind, add);
     return;
@@ -502,19 +504,19 @@ export function microModel(kind: string, add: Add) {
  * Tamanhos, proporções e funções de OpenStax A&P 2e, 18.3 e 18.4. A quantidade de cada célula é ilustrativa.
  */
 const um = 0.068;
+export const erythrocyte = (x: number, y: number, z: number, rx: number, ry: number) => {
+  const geo = new T.SphereGeometry(1, 40, 28),
+    p = geo.attributes.position;
+  // Disco bicôncavo: grosso na borda e fino no centro.
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (0.12 + 0.62 * (p.getX(i) ** 2 + p.getY(i) ** 2)));
+  geo.computeVertexNormals();
+  return geo
+    .scale(3.75 * um, 3.75 * um, 3.75 * um)
+    .rotateX(rx)
+    .rotateY(ry)
+    .translate(x, y, z);
+};
 function bloodSmear(part: (name: string, info: string, color: string, geos: T.BufferGeometry[], step?: number) => T.Mesh) {
-  const disc = (x: number, y: number, z: number, rx: number, ry: number) => {
-    const geo = new T.SphereGeometry(1, 40, 28),
-      p = geo.attributes.position;
-    // Disco bicôncavo: grosso na borda e fino no centro.
-    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (0.12 + 0.62 * (p.getX(i) ** 2 + p.getY(i) ** 2)));
-    geo.computeVertexNormals();
-    return geo
-      .scale(3.75 * um, 3.75 * um, 3.75 * um)
-      .rotateX(rx)
-      .rotateY(ry)
-      .translate(x, y, z);
-  };
   let seed = 11;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const ring = (n: number, cx: number, cy: number, r: number, size: number, spread: number) =>
@@ -546,7 +548,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
       g.computeBoundingSphere();
       return g.boundingSphere!.center.distanceTo(new T.Vector3(x, y, z)) < 0.5;
     });
-    if (clear && !taken) reds.push(disc(x, y, z, (rand() - 0.5) * 1.8, (rand() - 0.5) * 1.8));
+    if (clear && !taken) reds.push(erythrocyte(x, y, z, (rand() - 0.5) * 1.8, (rand() - 0.5) * 1.8));
   }
   part(
     "Hemácias",

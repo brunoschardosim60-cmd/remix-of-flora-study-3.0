@@ -28,6 +28,7 @@ const profiles: Record<Finish, number[]> = {
 const noise = `
 varying vec3 samplePoint;
 uniform vec4 tissueParams;
+uniform float scatterWeight;
 float pixelHash(vec3 p){
   p = fract(p*vec3(.1031,.11369,.13787));
   p += dot(p, p.yxz+19.19);
@@ -59,13 +60,15 @@ export function biologicalMaterial(
 ) {
   const [roughness, variation, bump, fibres] = profiles[finish];
   const mat = new MeshStandardMaterial({ color, roughness, side: DoubleSide, clipShadows: true });
-  mat.customProgramCacheKey = () => (windows ? "flora-tissue-cut" : "flora-tissue-v4");
+  mat.customProgramCacheKey = () => (windows ? "flora-tissue-cut" : "flora-tissue-v5");
+  const scatter = { bone: .025, muscle: .27, skin: .14, vessel: .28, valve: .24, lung: .25, brain: .17, viscera: .22, kidney: .21, cell: .15 }[finish];
   mat.onBeforeCompile = (shader) => {
     if (windows) {
       shader.uniforms.wetMargin = windows.wet;
       shader.uniforms.opening = windows.centers;
       shader.uniforms.openCount = windows.count;
     }
+    shader.uniforms.scatterWeight = { value: scatter };
     shader.uniforms.tissueParams = { value: [frequency, variation, bump, fibres] };
     shader.vertexShader =
       "varying vec3 samplePoint;\n" +
@@ -99,14 +102,20 @@ export function biologicalMaterial(
           : ""
       }
       vec3 p=samplePoint*tissueParams.x;
-      float tissueA=grain3(p*8.)-.5;
-      float tissueB=grain3(p*36.+tissueA*1.5)-.5;
+      // Torce a amostragem de baixa frequência para quebrar a grade cartesiana.
+      vec3 sampleWarp=p + .038*sin(p.yzx*12.+sin(p.zxy*7.));
+      float tissueA=grain3(sampleWarp*8.)-.5;
+      float footprint=length(fwidth(p));
+      float tissueB=(grain3(p*36.+tissueA*1.5)-.5)*(1.-smoothstep(.009,.035,footprint));
       float tissueC=grain3(p*155.+tissueB)-.5;
       float fine=(1.-smoothstep(.002,.011,length(fwidth(p))));
-      float fiberWave=p.x*385.+p.z*92.+16.*sin(p.y*5.+tissueA*.44)+tissueB*2.;
+      float fiberWave=p.x*385.+p.z*92.+16.*sin(p.y*5.+tissueA*.44)+tissueB*3.+tissueA*7.;
       float strand=sin(fiberWave)*tissueParams.w*(1.-smoothstep(.3,3.,fwidth(fiberWave)));
       float micro=(grain3(p*500.+tissueC*1.7)-.5)*(1.-smoothstep(.0006,.0025,length(fwidth(p))));
-      float relief=(tissueB*.38+tissueC*.82*fine+strand*.26+micro*.46);
+      // Feixes largos sob as fibras finas. A frequência visível depende do tamanho do pixel.
+      float phase=p.x*96.+p.z*19.+5.*sin(4.*p.y+tissueA*.62)+tissueB*.7;
+      float bundles=cos(phase)*tissueParams.w*(1.-smoothstep(.4,3.,fwidth(phase)));
+      float relief=tissueB*.38+tissueC*.68*fine+strand*.26+micro*.46+bundles*.35;
       float tone=(1.85*tissueA+1.15*tissueB+.7*relief)*tissueParams.y;
       diffuseColor.rgb *= max(vec3(.35),1.+tone*vec3(.85,1.24,1.37));
       float stain=0.;
@@ -123,7 +132,17 @@ export function biologicalMaterial(
           "#include <roughnessmap_fragment>",
           `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(clamp(roughnessFactor + .115*tissueB+.09*relief,.26,.9),.205+.055*tissueC,stain);
+      roughnessFactor=mix(clamp(roughnessFactor + .15*tissueB+.09*relief-.08*tissueA,.24,.9),.205+.055*tissueC,stain);
+    `,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
+      // Aproximação da luz difusa nas bordas. Mantém o brilho especular separado.
+      float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      vec3 scatterTint=mix(diffuseColor.rgb,sqrt(max(vec3(0.),diffuseColor.rgb)),.45);
+      outgoingLight+=scatterWeight*grazing*grazing*scatterTint*vec3(1.,.74,.62)*(1.-stain*.65);
+      #include <opaque_fragment>
     `,
         )
         .replace(

@@ -8,6 +8,7 @@ import {contextOrgan,doubledGut,femaleContext,tissueTint,type LivingSettings} fr
 import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
 import {heartWall,lookColors,paleTrunk} from "./organLook";
+import { cardiacPart } from "./cardiacVessels";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
@@ -21,6 +22,7 @@ import { cutPosition, emptyStack, inRegion, isSuperficialVessel, layers, views, 
 
 type NativePart = Part & { mesh: Mesh; base: MeshStandardMaterial; tint: string; kind: number };
 type Callbacks = {
+  initialRegion?: Region;
   translate: (name: string, layer: Exclude<LayerId,"surface">, index: number) => string;
   catalog: (parts: Part[]) => void;
   status: (pending: number, failed: string[]) => void;
@@ -142,6 +144,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const follicle=new Mesh(new SphereGeometry(1,18,14),new MeshStandardMaterial({color:"#ffca8c",emissive:"#7a430d"}));
   follicle.visible=false;scene.add(implant,follicle);
   let embryo:ReturnType<typeof processScene>|undefined;
+  let travelling = false;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
   // Coração isolado com aparência de peça real; guarda o material original para desfazer.
@@ -156,10 +159,11 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     for (const id of group) {
       const p = records.get(id);
       if (!p) continue;
-      const color = heartWall.test(p.raw) ? lookColors.myocardium : paleTrunk.test(p.raw) ? lookColors.trunk : "";
+      const cardiac = cardiacPart(p.raw);
+      const color = cardiac?.color ?? (heartWall.test(p.raw) ? lookColors.myocardium : paleTrunk.test(p.raw) ? lookColors.trunk : "");
       if (!color) continue;
       looked.set(p, p.base);
-      p.base = biologicalMaterial(color, heartWall.test(p.raw) ? "muscle" : "vessel", 7);
+      p.base = biologicalMaterial(color, cardiac?.finish ?? (heartWall.test(p.raw) ? "muscle" : "vessel"), 7);
     }
   }
   // Patologia: cópia doente do órgão isolado, ao lado dele.
@@ -197,7 +201,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     focus(middle, Math.max(.035, size.y, size.z, size.x / camera.aspect) * 2.3, camera.position.clone().sub(orbit.target));
   }
   const target = new Vector3(), destination = new Vector3();
-  let region: Region = "Tronco";
+  let region: Region = callbacks.initialRegion ?? "Tronco";
   // Espaço coberto por painéis à esquerda, à direita e embaixo (px): o enquadramento usa só a parte livre da cena.
   let padLeft = 0, padRight = 0, padBottom = 0;
   function freeAspect() {
@@ -213,7 +217,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   function render() {
     scheduled = 0;
-    if (disposed) return;
+    if (disposed || travelling) return;
     if (animating) {
       const factor = software || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : .2;
       camera.position.lerp(destination,factor);
@@ -245,7 +249,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const [x,y,height,width] = views[view];
     // Com as peças afastadas, a câmera recua na mesma proporção para caber tudo.
     const room = area===view ? 1 + 1.5*spread : 1;
-    focus(new Vector3(x,y,0),headroom()*room*Math.max(view==="Corpo" && subset ? 1.93 : height,width/freeAspect())/.61,new Vector3(.04,.035,1));
+    focus(new Vector3(x,y,0),headroom()*room*Math.max(view==="Corpo" ? 1.93 : height,width/freeAspect())/.61,new Vector3(.04,.035,1));
   }
   function fit(id: string) {
     const part = records.get(id);
@@ -540,7 +544,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const layer: LayerId = hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
         if (!layers.some(l => l.id===layer)) { mesh.visible=false; return; }
         const id = file + ":" + mesh.name;
-        const color = hra||supplement?tissueTint(raw):pigment(layer,raw);
+        const cardiac = layer === "vascular" ? cardiacPart(raw) : undefined;
+        const color = hra||supplement?tissueTint(raw):cardiac?.vessel ? cardiac.color : pigment(layer,raw);
         const kind=activity(raw,layer);
         const key = layer+color;
         if (!materials.has(key)) materials.set(key,tissue(layer,color));
@@ -562,7 +567,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
           "Inferior lobe of right lung":"Lobo inferior do pulmão direito",
           "Body of sternum":"Corpo do esterno","Manubrium of sternum":"Manúbrio do esterno",
         };
-        const title = hra?raw:names[term] ? names[term]+(raw.endsWith(".r")?" · lado direito":raw.endsWith(".l")?" · lado esquerdo":"") :
+        const title = hra?raw:cardiac ? cardiac.name : names[term] ? names[term]+(raw.endsWith(".r")?" · lado direito":raw.endsWith(".l")?" · lado esquerdo":"") :
           callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.atlasId = id;
@@ -608,6 +613,24 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   canvas.addEventListener("webglcontextlost",callbacks.lost);
   return {
     frame,fit,arrange,tick,positionView,
+    // A viagem usa o mesmo contexto WebGL. O atlas conserva as camadas e a pose para a volta.
+    takeCamera(landmark: RegExp, fallback: Vector3) {
+      travelling = true;
+      orbit.enabled = false;
+      const bounds = new Box3();
+      for (const part of records.values()) {
+        if (!part.id.startsWith("hra-") && landmark.test(part.raw)) bounds.expandByObject(part.mesh);
+      }
+      const focus = bounds.isEmpty() ? fallback : bounds.getCenter(new Vector3());
+      return {
+        renderer, scene, camera, focus, translate: callbacks.translate, software: !!software,
+        release() {
+          travelling = false;
+          orbit.enabled = true;
+          draw();
+        },
+      };
+    },
     /** Sai do modo em movimento e volta ao atlas (o atlas manda as camadas de novo com `show`). */
     leave(){
       if(!live)return;

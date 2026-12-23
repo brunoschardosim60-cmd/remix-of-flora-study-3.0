@@ -972,6 +972,12 @@
 }
 
 .fl-lab .fl-steps button[aria-pressed="true"]{background:#9ee9cd;color:#0d2a27}
+.fl-lab .fl-vessels {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 0}
+.fl-lab .fl-vessels button {padding:3px;min-height:28px}
+.fl-vessels button:last-child {grid-column:1 / -1}
+.fl-vessels ~ .fl-label {margin:10px 0 6px}
+.fl-catalog:has(.fl-vessels) {overflow-y:auto}
+.fl-catalog:has(.fl-vessels) .fl-list {min-height:115px}
 
 .med-app .fl-lab .fl-needle i { transition: none !important; animation: none !important; }
 

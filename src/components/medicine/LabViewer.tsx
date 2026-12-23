@@ -53,6 +53,8 @@ import {
 import { beats } from "./labMotion";
 import { maxWindows } from "./labTissue";
 import { loadLab } from "./labModels";
+import { coronaryHref } from "./coronaryPath";
+import { cardiacFilters, cardiacLegend, cardiacPart, showCardiacPart } from "./cardiacVessels";
 import { labEngine, disposeModel, type Settings } from "./labEngine";
 import { ZoomLadder } from "./ZoomLadder";
 import { zoomContextForLab, zoomOrgans } from "./zoomPath";
@@ -93,6 +95,7 @@ const normalize = (s: string) =>
 
 export function LabViewer({
   study, onStudy,
+  vascularHeart = false,
   specimen: s,
   translate,
   change,
@@ -102,6 +105,7 @@ export function LabViewer({
 }: {
   /** Órgão em estudo na régua de zoom (parâmetro `orgao` da URL). */
   zoomOrgan?: string | null;
+  vascularHeart?: boolean;
   study?: boolean;
   onStudy?: (s: Specimen, active: boolean) => void;
   specimen: Specimen;
@@ -179,8 +183,11 @@ export function LabViewer({
   const moving = beats(s);
   const tools = opt.blade || !!opt.radius;
   const [query, setQuery] = useState("");
-  const [label, , description] = specimens[s];
-  const [credit, url] = sourceFor(s);
+  const [label, , baseDescription] = specimens[s];
+  const description = vascularHeart ? cardiacLegend : baseDescription;
+  const [credit, url] = vascularHeart
+    ? ["Z-Anatomy · BodyParts3D · CC BY-SA 4.0", "/medicine/models/ATTRIBUTION.md"]
+    : sourceFor(s);
   const group = collections.find((c) => c.items.includes(s))!;
   const current = opt.selected === null ? null : parts[opt.selected];
   const ready = !!parts.length && !failed;
@@ -196,6 +203,8 @@ export function LabViewer({
     engine.current?.focus(solo ? selected : null);
   }, [parts]);
   const hidden = (id: number) => (opt.solo ? id !== opt.selected : opt.hidden.includes(id));
+  const vascularPreset = vascularHeart && !opt.solo && cardiacFilters.find(([filter]) =>
+    parts.every(part => showCardiacPart(part.raw, filter) === !hidden(part.id)))?.[0];
   function patch(changes: Partial<Settings>) {
     setOpt((old) => ({ ...old, ...changes }));
   }
@@ -232,7 +241,7 @@ export function LabViewer({
     const error = () => {
       if (!controller.signal.aborted) setFailed(true);
     };
-    loadLab(s, translate, controller.signal)
+    loadLab(s, translate, controller.signal, vascularHeart)
       .then((model) => {
         if (controller.signal.aborted) {
           disposeModel(model);
@@ -319,7 +328,7 @@ export function LabViewer({
       engine.current?.dispose();
       engine.current = null;
     };
-  }, [s, translate, retry]);
+  }, [s, translate, retry, vascularHeart]);
   useEffect(() => {
     engine.current?.breathing(bedside?.rate ?? 15);
   }, [bedside?.rate, ready]);
@@ -409,6 +418,11 @@ export function LabViewer({
     engine.current?.focus(opt.solo ? null : opt.selected);
   }
   const matches = parts.filter((p) => normalize(p.name + " " + p.raw).includes(normalize(query)));
+  if (vascularHeart) {
+    const rank = (part: PartInfo) => (hidden(part.id) ? 4 : 0) +
+      (showCardiacPart(part.raw, "coronary") ? 0 : cardiacPart(part.raw)?.vessel ? 1 : 2);
+    matches.sort((a, b) => rank(a) - rank(b));
+  }
   return (
     <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided}>
       <header className="fl-header">
@@ -426,7 +440,7 @@ export function LabViewer({
         </div>
         {!bedside && !backLabel && (() => {
           const zoom = zoomContextForLab(s, zoomOrgan);
-          return <ZoomLadder current={zoom.level} organ={zoom.organ} compact />;
+          return <ZoomLadder current={zoom.level} organ={zoom.organ} compact onZoom={(level, organ) => navigate(level === "corpo" || !organ ? "/medicina/anatomia/3d" : "?orgao=" + organ + "&escala=" + level)} />;
         })()}
         {document.fullscreenEnabled && (
           <button
@@ -480,7 +494,19 @@ export function LabViewer({
         <div className="fl-catalog">
           {!bedside && !backLabel && !tools && !cuts && !isMicro(s) && <button className="fg-start" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas</button>}
           <p>{description}</p>
-          {((isMicro(s) && !["myocyte", "neuron", "alveolus"].includes(s)) || s === "heart") && <button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
+          {vascularHeart && ready && !tools && !cuts && !inside && !practice && (
+            <div className="fl-steps fl-vessels" role="group" aria-label="Vasos do coração">
+              {cardiacFilters.map(([filter, title]) => {
+                const mask = parts.filter(p => !showCardiacPart(p.raw, filter)).map(p => p.id);
+                return <button key={filter} aria-pressed={vascularPreset === filter}
+                  onClick={() => {
+                    patch({ hidden: mask, solo: false, selected: null, spread: 0, cut: 0 });
+                    engine.current?.focus(null);
+                  }}>{title}</button>;
+              })}
+            </div>
+          )}
+          {((isMicro(s) && !["myocyte", "neuron", "alveolus", "proximalCell", "hepatocyte"].includes(s)) || s === "heart") && <button className="fg-start" onClick={()=>navigate("?sistema=viagem")}>Viajar pelo sangue</button>}
           {s === "eye" && (
             <div className="fl-eye">
               <button className="fg-start" aria-pressed={eyeState.near} onClick={() => steerEye({ near: !eyeState.near })}>
@@ -543,7 +569,10 @@ export function LabViewer({
             <button className="fg-start" onClick={() => navigate(lumenHref("digestao", "duodeno"))}>Percorrer o intestino delgado</button>
           )}
           {s==="blood"&&<button className="fg-start" onClick={()=>change("hb")}>Dentro da hemácia · Hemoglobina</button>}
-          {(s==="cell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{s==="cell"?"Ampliar ribossomo 80S":"Comparar com o 80S humano"}</button>}
+          {!backLabel && (s==="hepatocyte" || s==="proximalCell") && <button className="fg-start" onClick={() => navigate("?orgao=" + (s==="hepatocyte" ? "liver" : "kidneys") + "&escala=tecido")}>
+            {s==="hepatocyte" ? "Ver o lóbulo hepático" : "Ver o néfron"}
+          </button>}
+          {(s==="cell"||s==="hepatocyte"||s==="proximalCell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{isBacterium(s)?"Comparar com o 80S humano":"Ampliar ribossomo 80S"}</button>}
           {isBody(s) && ready && (
             <div className="fl-steps">
               {bodyViews.map(({ title, systems }) => {
@@ -624,7 +653,7 @@ export function LabViewer({
               {opt.solo ? (
                 <button onClick={isolate}>Sair do isolamento</button>
               ) : (
-                opt.hidden.length > 0 && (
+                opt.hidden.length > 0 && !vascularPreset && (
                   <>
                     <button onClick={() => toggle(opt.hidden[opt.hidden.length - 1])}>
                       Repor {parts.find((p) => p.id === opt.hidden[opt.hidden.length - 1])?.name}
@@ -810,6 +839,14 @@ export function LabViewer({
               </div>
             )}
             {!guided && <div className="fl-view">
+              {vascularHeart && !tools && !cuts && !inside && !practice && <button onClick={()=>navigate(coronaryHref)}><Droplets/>Seguir o sangue</button>}
+              {s === "heart" && !tools && !cuts && !inside && !practice && onStudy && (
+                <button className="fl-enter" onClick={() => navigate(vascularHeart
+                  ? "?lab=heart&orgao=heart&vista=interna" : "?lab=heart&orgao=heart")}>
+                  <Layers />{vascularHeart ? "Câmaras e valvas" : "Coração com vasos"}
+                </button>
+              )}
+              {(!vascularHeart || inside) &&
               <button
                 className="fl-enter"
                 onClick={() => {
@@ -820,7 +857,7 @@ export function LabViewer({
               >
                 {inside ? <ArrowLeft /> : <DoorOpen />}
                 {inside ? "Sair do interior" : "Entrar no modelo"}
-              </button>
+              </button>}
               {!inside && !tools && !practice && !opt.flow && !cuts && !isMolecule(s) && (
                 <>
                   <button
@@ -903,7 +940,7 @@ export function LabViewer({
                       {mode === "suction" ? "Aspirar" : "Pontos"}
                     </button>
                   ))}
-              {s === "heart" && !tools && (
+              {s === "heart" && !vascularHeart && !tools && (
                 <button
                   aria-pressed={opt.flow}
                   onClick={() => {
@@ -1220,6 +1257,7 @@ export function LabViewer({
                   </button>
                 </div>
                 {isMicro(s)&&!hideKey&&<small>{current.raw}</small>}
+                {vascularHeart && !practice && !hideKey && <small>{cardiacPart(current.raw)?.note}</small>}
                 {atom && (
                   <small>
                     {elements[atom.element] ?? atom.element} · {atom.name} · {atom.residue} {atom.number} ·{" "}
