@@ -1,9 +1,10 @@
 import {fitProfile} from "./atlasFit";
 import {repairAnatomyName} from "./anatomyNameRepair";
 import {bloodStreams} from "./vascularFlow";
+import {bodyPassage} from "./bodyPassage";
 import {labelPass,type Pin} from "./labLabels";
 import {activity,atrialKick,heartClock,movingMaterial} from "./anatomyMotion";
-import {contextOrgan,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
+import {contextOrgan,doubledGut,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
 import {heartWall,lookColors,paleTrunk} from "./organLook";
@@ -100,9 +101,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const outline=new MeshStandardMaterial({color:"#80a5b9",transparent:true,opacity:.145,depthWrite:false,roughness:.85});
   let subset:Set<string>|undefined;
   let live:LivingSettings|undefined;
+  let slicePlane:Plane|undefined;
   let focusIds=new Set<string>();
   // Fluxo do sangue do modo "em movimento": criado na primeira vez que esse modo abre.
   let streams:ReturnType<typeof bloodStreams>|undefined;
+  // Alimento, ar e urina andando pelos tubos do corpo.
+  let passage:ReturnType<typeof bodyPassage>|undefined;
   // Materiais do modo "em movimento" (o corpo se mexe pelo relógio `clock`), feitos só quando a peça aparece nele.
   function livingOf(part:NativePart){
     const key="live:"+part.layer+part.tint+part.kind;
@@ -281,17 +285,18 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }
     if(area.isEmpty())return;
     const size=area.getSize(new Vector3());
-    const span=Math.max(size.y,size.z,size.x/freeAspect(),.038);
+    const span=Math.max(view==="Região"?size.y*.84:size.y,size.z,size.x/freeAspect(),.038);
     focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.45:2.27),new Vector3(.05,.045,1))
   }
-  function regionBounds(live:LivingSettings){
+  function regionBounds(live:LivingSettings,cut=false){
     const {view,key}=live;
     const area=new Box3();
     const group=view==="Região"?live.ids:live.targets;
     for(const id of group){
       const p=records.get(id);if(!p)continue;
       if(view==="Região"&&key==="ovary"&&!/ovary|uterus|fallopian|uterine|cervix|Flora_/i.test(p.raw))continue;
-      if(view==="Região"&&key==="kidney"&&!/kidney|renal_pyramid/.test(p.raw))continue;
+      // O xixi é seguido até a bexiga; o corte frontal vale só para os rins.
+      if(view==="Região"&&key==="kidney"&&!(cut?/kidney|renal_pyramid/:/kidney|renal_pyramid|_ureter$|urinary.bladder/i).test(p.raw))continue;
       if(view==="Região"&&key==="heart"&&!/ventricle|atrium|leaflet/i.test(p.raw))continue;
       area.expandByObject(p.mesh);
     }
@@ -306,6 +311,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       area=null;spread=0;hidden=[];isolated=false;coverings=false;
     }
     if(!streams){streams=bloodStreams();scene.add(streams.markers)}
+    if(!passage){passage=bodyPassage();scene.add(passage.root)}
     if((live?.female??false)!==next.female){
       for(const p of records.values())fitProfile(p.mesh,p.raw,next.female)
       streams?.invalidate()
@@ -318,15 +324,19 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       streams.markers.visible=next.flow;
       if(next.flow)streams.build([...records.values()].filter(p=>subset?.has(p.id)))
     }
+    passage.build(next.growth?"":next.key,next.female,records.values());
     stack={...emptyStack,[layer]:1};
     isolated=false;
     current=next.targets[0]??"";
     outline.opacity=next.skin/100;
     renderer.clippingPlanes=[];
+    slicePlane=undefined;
     if(next.slice&&!next.growth){
-      const b=regionBounds(next);
-      if(!b.isEmpty())renderer.clippingPlanes=[new Plane(new Vector3(0,0,-1),b.max.z-(b.max.z-b.min.z)*next.slice/100)];
+      const b=regionBounds(next,true);
+      if(!b.isEmpty())slicePlane=new Plane(new Vector3(0,0,-1),b.max.z-(b.max.z-b.min.z)*next.slice/100);
     }
+    // No urinário o corte abre só os rins: ureteres e bexiga continuam inteiros.
+    if(slicePlane&&next.key!=="kidney")renderer.clippingPlanes=[slicePlane];
     implant.visible=next.growth;
     if(next.growth&&!embryo)embryo=processScene(canvas,n=>callbacks.onPoint?.(n),{root:implant,camera,render:draw});
     if(next.key==="placenta"){
@@ -388,7 +398,11 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(key==="kidney"&&!growth){
       if(/^kidney[.]|^ureter[.]/i.test(raw))visible=false;
       if(view==="Região"&&/kidney_capsule|hilum_of_kidney/.test(raw))mat=contextMat;
-      if(view==="Região"&&/urinary_bladder|ureteral_orifice|^urethra/i.test(raw))visible=false;
+    }
+    if(doubledGut.test(raw)&&(view==="Corpo"||view==="Região"))visible=false;
+    if(key==="kidney"&&mat!==contextMat&&mat!==outline){
+      const planes=slicePlane&&/kidney|renal_|calyx/.test(raw)?[slicePlane]:null;
+      if((mat.clippingPlanes?.[0]??null)!==(planes?.[0]??null)){if(!mat.clippingPlanes!==!planes)mat.needsUpdate=true;mat.clippingPlanes=planes}
     }
     mesh.visible=visible;mesh.material=mat;
     mesh.castShadow=false;mesh.receiveShadow=false;
@@ -412,6 +426,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       follicle.position.set(.052-.012*u,.909+.006*Math.sin(Math.PI*u),.021-.008*u);
     }
     if(live.flow)streams?.tick(time,level,live.view==="Corpo",live.view==="Ampliar"?focusIds:undefined,[clock.z,heartClock.x]);
+    passage?.tick(time,level,!growth&&live.view!=="Isolar",live.view==="Corpo"?1.7:live.view==="Ampliar"?.8:1.15);
     if(growth)embryo?.paint(key,true,time,level);
     draw()
   }
@@ -600,6 +615,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       live=undefined;subset=undefined;focusIds=new Set();
       renderer.clippingPlanes=[];implant.visible=false;follicle.visible=false;
       if(streams)streams.markers.visible=false;
+      passage?.build("",false,[]);passage?.tick(0,0,false,1);slicePlane=undefined;
       clearTimeout(pinTimer);callbacks.pins?.([]);
       if(wasFemale){for(const p of records.values())fitProfile(p.mesh,p.raw,false);streams?.invalidate()}
       clock.set(0,0,0,0);isolated=false;current="";
@@ -663,7 +679,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("webglcontextlost",callbacks.lost);
-      clearTimeout(pinTimer);pass?.dispose();streams?.dispose();orbit.removeEventListener("change",updatePins);
+      clearTimeout(pinTimer);pass?.dispose();streams?.dispose();passage?.dispose();orbit.removeEventListener("change",updatePins);
       orbit.dispose();
       if (!pending.size) draco.dispose();
       for (const part of records.values()) part.mesh.geometry.dispose();

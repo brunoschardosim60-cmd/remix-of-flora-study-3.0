@@ -185,6 +185,12 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.lx-card small i {
+  color: var(--lx-dim);
+  font-style: normal;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
 .lx-card h2 {
   margin: 4px 0 6px;
   font-family: Georgia, "Times New Roman", serif;
@@ -241,21 +247,6 @@
   font-size: 12px;
   color: var(--lx-dim);
 }
-.lx-card .lx-go {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--lx-mint);
-  color: #0b1112;
-  font-weight: 600;
-  cursor: pointer;
-}
 .lx-map {
   position: absolute;
   right: 16px;
@@ -269,19 +260,16 @@
 }
 .lx-map polyline {
   fill: none;
-  stroke: #e1a79c;
-  stroke-width: 0.9;
+  stroke: rgba(225, 167, 156, 0.38);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.lx-map .lx-done {
+  stroke: #e9a99c;
+}
 .lx-map circle {
   fill: var(--lx-mint);
-  stroke: #0b1112;
-  stroke-width: 0.25;
-}
-.lx-map text {
-  fill: var(--lx-dim);
-  font-size: 1.5px;
+  stroke: none;
 }
 .lx-move {
   position: absolute;
@@ -301,7 +289,7 @@
   background: var(--lx-panel);
   cursor: pointer;
 }
-/* Rodapé da cena: legenda da passagem, escolha de caminho e fim do trajeto, um embaixo do outro. */
+/* Sobre a cena: a escolha de ramo e, no fim, o recomeço. */
 .lx-foot {
   position: absolute;
   left: 16px;
@@ -317,33 +305,6 @@
 }
 .lx-foot > * {
   pointer-events: auto;
-}
-.lx-caption {
-  max-width: 640px;
-  padding: 10px 16px;
-  background: var(--lx-panel);
-  border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.5;
-  text-align: center;
-  animation: lx-caption 11s ease both;
-}
-.lx-caption p {
-  margin: 0;
-}
-.lx-caption a {
-  color: var(--lx-dim);
-  white-space: nowrap;
-}
-@keyframes lx-caption {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  8%,
-  92% {
-    opacity: 1;
-  }
 }
 /* Em cima, entre o cartão e o mapa, para não tampar o que está no caminho (úvula, carina). */
 .lx-switch {
@@ -376,38 +337,17 @@
   color: #0b1112;
   font-weight: 600;
 }
-.lx-next {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+.lx-again {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
-  background: var(--lx-panel);
-  border: 1px solid #2f4747;
-  border-radius: 14px;
-  max-width: 100%;
-}
-.lx-next b {
-  width: 100%;
-  text-align: center;
-  font-size: 12px;
-  color: var(--lx-dim);
-  font-weight: 500;
-}
-.lx-next button {
-  padding: 8px 14px;
+  padding: 11px 22px;
+  border: 0;
   border-radius: 999px;
-  border: 1px solid #3b5a54;
-  background: #12201f;
-  cursor: pointer;
-  font-size: 13px;
-}
-.lx-next .lx-exit {
   background: var(--lx-mint);
   color: #0b1112 !important;
-  border-color: transparent;
   font-weight: 600;
+  cursor: pointer;
 }
 .lx-bar {
   display: flex;
@@ -441,20 +381,6 @@
   background: var(--lx-mint);
   color: #0b1112 !important;
   border: 0;
-}
-.lx-stops {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.lx-stops input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--lx-mint);
 }
 .lx-track {
   position: relative;
@@ -490,16 +416,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.lx-ticks button:empty {
+  height: 5px;
+  bottom: 9px;
+}
 .lx-ticks button[aria-current="step"] {
   border-left-color: var(--lx-mint);
   color: var(--lx-ink) !important;
-}
-.lx-cm {
-  font-variant-numeric: tabular-nums;
-  color: var(--lx-dim);
-  font-size: 12px;
-  width: 52px;
-  text-align: right;
 }
 .lx-note {
   margin: 0;
@@ -549,9 +472,6 @@
     left: 10px;
     right: 58px;
   }
-  .lx-caption {
-    font-size: 12.5px;
-  }
   .lx-bar {
     flex-wrap: wrap;
     gap: 8px;
@@ -560,9 +480,6 @@
   .lx-bar .lx-track {
     order: -1;
     flex-basis: 100%;
-  }
-  .lx-cm {
-    display: none;
   }
   .lx-top {
     gap: 10px;
@@ -592,23 +509,8 @@
   }
 }
 
-/* Viagem completa: o que acontece no caminho, no fim de um trecho. */
-.lx-trip {
-  max-width: min(560px, 100%);
-}
-.lx-trip p {
-  width: 100%;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.lx-trip p a {
-  color: var(--lx-dim);
-  white-space: nowrap;
-}
 @media (prefers-reduced-motion: reduce) {
-  .lx-shot,
-  .lx-caption {
+  .lx-shot {
     animation: none;
   }
 }

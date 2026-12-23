@@ -349,7 +349,9 @@ export function bodyGroups(p: BodyProgram, entries: BodyProgram["parts"], parts:
   });
 }
 export const contextOrgan =
-  /^(?:stomach|oesophagus|trachea|jejunum|duodenum|liver|gallbladder|pancreas|spleen|urinary bladder|thyroid gland|tongue|right atrium|left atrium|right ventricle|left ventricle|pulmonary trunk|aortic arch|ascending aorta|thoracic aorta|abdominal aorta|superior vena cava)$|^kidney[.]|^ureter[.]|lobe of (?:left|right) lung|^\w+ colon$|^inferior vena cava|^VH_F_(?:rectum|ileum|caecum)/i;
+  /^(?:stomach|oesophagus|trachea|jejunum|duodenum|liver|gallbladder|pancreas|spleen|urinary bladder|thyroid gland|tongue|right atrium|left atrium|right ventricle|left ventricle|pulmonary trunk|aortic arch|ascending aorta|thoracic aorta|abdominal aorta|superior vena cava)$|^kidney[.]|^ureter[.]|lobe of (?:left|right) lung|^\w+ colon$|^inferior vena cava/i;
+/** O tubo digestório inteiro vem do Z-Anatomy. As peças do HRA ficam por cima dele: só aparecem ampliadas ou isoladas. */
+export const doubledGut = /^VH_F_.*(?:colon|caecum|rectum|ileum|appendix|ileocecal|duoden)/i;
 export const femaleContext =
   /ovary|uterine_tube|fallopian_tube|uterus|cervix|urinary_bladder|mammary_lobes|lactiferous_ducts/i;
 export function tissueTint(raw: string) {

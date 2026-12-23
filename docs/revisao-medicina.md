@@ -32,22 +32,19 @@ A régua de zoom usa essas unidades no nível de tecido ou de célula do órgão
 
 ### Por dentro
 
-`?lumen=` abre uma endoscopia virtual. Há treze trajetos:
+`?lumen=` abre uma endoscopia virtual. Cada viagem é um tubo só, que toca sozinho do começo ao fim:
 
-| Trajeto | Do início ao fim | Função ligada |
+| Viagem | Do início ao fim | Escolhas no caminho |
 | --- | --- | --- |
-| Via aérea | Do vestíbulo nasal, com pelos, até a carina, passando por conchas, nasofaringe, epiglote, pregas vocais e 18 anéis traqueais | Respiração |
-| Brônquio direito e brônquio esquerdo | Até a divisão lobar | Respiração |
-| Até os alvéolos | Do brônquio segmentar ao saco alveolar, ampliado e marcado "fora de escala" | Respiração e troca de O₂ e CO₂ |
-| Coração direito | Veia cava superior, átrio direito, valva tricúspide, ventrículo direito, valva pulmonar e tronco pulmonar | Batimento |
-| Coração esquerdo | Veia pulmonar, átrio esquerdo, valva mitral, ventrículo esquerdo, valva aórtica e arco da aorta com os três ramos | Batimento |
-| Ventrículos do encéfalo | Ventrículo lateral, forame interventricular, terceiro ventrículo, aqueduto, quarto ventrículo e espaço subaracnóideo | Fluxo do líquor |
-| Rim por dentro | Sobe pelo ureter, como numa ureteroscopia, até a papila renal num cálice menor | Gotas de urina vindo da papila |
-| Ureter | Da pelve renal à bexiga, com o trajeto oblíquo na parede da bexiga | Peristaltismo |
+| Respiração | Do nariz (ou da boca) ao alvéolo, passando por conchas, faringe, laringe, traqueia, carina, brônquios, bronquíolos e ducto alveolar. No alvéolo a câmera dá meia-volta e sai com o ar | Nariz ou boca, pulmão direito ou esquerdo, lobo |
+| Digestão | Da boca ao canal anal, sem trocar de cena: esôfago, estômago, duodeno, jejuno, íleo, ceco, colos, reto. O conteúdo muda de bolo para quimo e fezes | |
+| Xixi | Do glomérulo à saída: túbulos, cálices, pelve, ureter, bexiga e uretra | Uretra masculina ou feminina |
+| Sangue | Coração direito, pulmão, coração esquerdo e aorta | |
+| Água | Do gole ao xixi | Uretra masculina ou feminina |
 | Vias biliares | Ductos hepáticos, ducto cístico, colédoco, ampola hepatopancreática e duodeno | Refeição ou jejum |
-| Intestino delgado | Duodeno com a papila duodenal maior, jejuno, íleo com placas de Peyer, esfíncter ileocecal e ceco, em trechos encurtados | Segmentação e peristaltismo |
-| Uretra masculina | Do óstio externo à bexiga, passando pelo esfíncter externo, o colículo seminal e o trígono, com os óstios ureterais | Micção |
-| Uretra feminina | Até a bexiga | Micção |
+| Ventrículos do encéfalo | Ventrículo lateral, forame interventricular, terceiro ventrículo, aqueduto, quarto ventrículo e espaço subaracnóideo | |
+
+Trechos encurtados ou ampliados trazem o aviso de escala no cartão. Os endereços antigos (`?lumen=rim`, `?viagem=ar`) levam ao trecho certo da viagem inteira.
 
 `&trecho=` começa num segmento, por exemplo `traqueia`, `tricuspide` ou `aqueduto`.
 
@@ -62,7 +59,7 @@ Ao percorrer o trajeto:
 - No intestino, vilosidades de 0,5 a 1 mm cobrem as pregas circulares. Elas são instanciadas só perto da câmera, cerca de 13 mil por vez, e as pregas terminam antes do íleo distal.
 - Os nomes só aparecem quando o ponto está visível para a câmera.
 
-A geometria e as medidas ficam em `lumenRoutes.ts` e `lumenRoutesBody.ts` e são testadas:
+A geometria e as medidas ficam em `lumenRoutes.ts` e num arquivo por viagem (`lumenAirway.ts`, `lumenDigestion.ts`, `lumenUrinary.ts`, `lumenBlood.ts`, `lumenWater.ts`, `lumenRoutesBody.ts`):
 
 - A uretra masculina tem cerca de 20 cm, a feminina cerca de 4 cm e o ureter entre 26 e 32 cm.
 - A traqueia tem cerca de 11 cm, com 16 a 20 anéis. O brônquio direito é mais curto, mais largo e mais vertical que o esquerdo.
@@ -116,7 +113,7 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 | Célula | Camada 4: 19 estruturas | Envoltório nuclear duplo com 70 poros, mitocôndrias com duas membranas, peroxissomos, microtúbulos, filamentos intermediários, microfilamentos, centríolos e vesículas de secreção animadas (OpenStax 3.2 e 3.3) | Mitose passo a passo com os mesmos centríolos e microtúbulos |
 | Sangue, ribossomo e vírus | Ainda os modelos mais simples | Sem mudança | Hemácias bicôncavas em fluxo e um capsídeo com simetria real |
 | Corpo, regiões e moléculas | Vêm de BodyParts3D, Z-Anatomy e PDB | Sem mudança | Ampliar os testes de contato para mais regiões |
-| Trajetos por dentro | Treze trajetos | Camada 3: coração, encéfalo, ureter, vias biliares e alvéolos. Camada 4: rim e intestino delgado com vilosidades | Estômago com pregas gástricas e intestino grosso com haustros |
+| Trajetos por dentro | Sete viagens inteiras | Cada viagem virou um tubo só, da entrada à saída | Revisão das escalas por especialista |
 
 ## Ajustes de 21/12
 
@@ -169,6 +166,17 @@ As semanas seguem OpenStax 28.3, e o movimento do feto continua igual.
 - **Em movimento:** o relógio anda a cada quadro da tela (antes, 20 vezes por segundo) e a volta dura 20 segundos (antes, 14), para dar tempo de ler. A legenda sobre a cena traz a etapa, a explicação e "Onde olhar". O destaque acompanha as estruturas de cada etapa e mantém a cor do tecido. Quando a etapa acontece em algo que o corpo 3D não mostra, nada recebe destaque. Coração e respiração mostram o ritmo real ao lado da câmera lenta (OpenStax 19.3 e 22.3). Há atalho para o mesmo sistema no Por dentro.
 - **Testes novos:** as quatro viagens do começo ao fim, a parada nas explicações, a troca nariz e boca, a parede contínua na via aérea, as estruturas de cada etapa nos dois perfis e o relógio sem saltos.
 - **Limite:** a via aérea é um modelo feito com medidas de referência. O tamanho da úvula e dos dentes é ilustrativo.
+
+## Viagens num tubo só e corpo que se mexe (23/12)
+
+- **Sem "Continuar":** saíram as paradas, a caixinha "Parar nas explicações" e a troca de cena entre trechos. A câmera entra e segue sozinha; o cartão muda de texto conforme o lugar.
+- **Boca:** dentes em arcada, com incisivos, caninos, pré-molares e molares; língua, palato, arcos, tonsilas e úvula presos à parede.
+- **Pulmão esquerdo e lobos:** a escolha aparece antes de cada divisão e troca o ramo no mesmo lugar, sem parar. O caminho vai até o saco alveolar e volta.
+- **Digestão no corpo:** as etapas são os lugares (esôfago, estômago, intestino delgado, intestino grosso). O alimento anda pelos tubos do próprio corpo 3D, a parede abre em volta dele e aperta atrás (OpenStax 23.2). O tempo é didático.
+- **Ar e urina no corpo:** o ar entra e sai com os pulmões; a urina desce os ureteres até a bexiga.
+- **Dois cólons sobrepostos:** o corpo mostrava o cólon do Z-Anatomy e o do HRA ao mesmo tempo. Agora aparece só o primeiro.
+- **Tela mais limpa:** um painel aberto por vez, e o texto da etapa aparece num lugar só. O corpo ocupa a altura toda.
+- **Esquema:** a barra de vistas ficava escondida atrás do esquema e não dava para voltar. Corrigido.
 
 ## Prioridades por área
 

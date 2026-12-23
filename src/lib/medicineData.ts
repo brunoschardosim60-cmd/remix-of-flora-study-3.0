@@ -447,6 +447,22 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "CC BY-NC-SA 4.0",
     attribution: "Access for free at openstax.org.",
   },
+  openstaxLungs: {
+    title: "Os pulmões",
+    organization: "OpenStax, Rice University",
+    url: "https://openstax.org/books/anatomy-and-physiology-2e/pages/22-2-the-lungs",
+    reviewedAt: "2026-12-21",
+    license: "CC BY-NC-SA 4.0",
+    attribution: "Access for free at openstax.org.",
+  },
+  openstaxTubules: {
+    title: "Reabsorção tubular",
+    organization: "OpenStax, Rice University",
+    url: "https://openstax.org/books/anatomy-and-physiology-2e/pages/25-6-tubular-reabsorption",
+    reviewedAt: "2026-12-21",
+    license: "CC BY-NC-SA 4.0",
+    attribution: "Access for free at openstax.org.",
+  },
   openstaxDigestive: {
     title: "Processos e regulação do sistema digestório",
     organization: "OpenStax, Rice University",

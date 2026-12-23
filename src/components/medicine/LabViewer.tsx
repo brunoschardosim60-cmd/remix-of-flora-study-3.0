@@ -525,13 +525,10 @@ export function LabViewer({
             </div>
           )}
           {(s === "lung" || s === "alveolus") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("via-aerea"))}>Percorrer a via aérea por dentro</button>
-          )}
-          {(s === "lung" || s === "alveolus") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("alveolos"))}>Descer até os alvéolos</button>
+            <button className="fg-start" onClick={() => navigate(lumenHref("via-aerea"))}>Entrar com o ar, do nariz ao alvéolo</button>
           )}
           {(s === "heart" || s === "myocyte") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("coracao-direito"))}>Entrar no coração · átrios, valvas e ventrículos</button>
+            <button className="fg-start" onClick={() => navigate(lumenHref("sangue"))}>Entrar no coração e seguir o sangue</button>
           )}
           {(s === "brain" || s === "neuron") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("ventriculos"))}>Percorrer os ventrículos do encéfalo</button>
@@ -540,16 +537,10 @@ export function LabViewer({
             <button className="fg-start" onClick={() => navigate(lumenHref("vias-biliares"))}>Seguir a bile até o duodeno</button>
           )}
           {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("rim"))}>Entrar no rim · cálices e papila</button>
-          )}
-          {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("ureter"))}>Descer pelo ureter até a bexiga</button>
+            <button className="fg-start" onClick={() => navigate(lumenHref("urina"))}>Seguir o xixi, do rim até sair</button>
           )}
           {(s === "liver" || s === "lobule") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("intestino-delgado"))}>Percorrer o intestino delgado</button>
-          )}
-          {(s === "left" || s === "right" || s === "nephron") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("uretra-masculina", "bexiga"))}>Ver a bexiga e a uretra por dentro</button>
+            <button className="fg-start" onClick={() => navigate(lumenHref("digestao", "duodeno"))}>Percorrer o intestino delgado</button>
           )}
           {s==="blood"&&<button className="fg-start" onClick={()=>change("hb")}>Dentro da hemácia · Hemoglobina</button>}
           {(s==="cell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{s==="cell"?"Ampliar ribossomo 80S":"Comparar com o 80S humano"}</button>}

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { ArrowRight, ArrowUpRight, ChevronDown, RotateCcw } from "lucide-react";
+import { ArrowUpRight, ChevronDown, RotateCcw } from "lucide-react";
 import type { Pin } from "./labLabels";
 import type { BodyProgram } from "./bodySystems";
 import type { MotionClock } from "./motionClock";
@@ -61,20 +61,42 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
 }
 
 /** Legenda da etapa sobre a cena: o que está acontecendo, onde olhar e o mesmo sistema visto por dentro. */
-export function StepCaption({ box, order, name, info, watch, selected, onLook, inside, onInside, held, onGo, open, onOpen }: {
-  box: RefObject<HTMLElement>;
-  order: number;
-  name: string;
+type Step = {
   info: string;
   /** Estruturas da etapa, com o índice delas na lista do sistema. */
   watch: { index: number; name: string }[];
   selected: number;
   onLook: (index: number) => void;
-  inside: { label: string; href: string } | null;
-  onInside: (href: string) => void;
-  /** Parado numa explicação: falta só o toque para seguir. */
-  held: boolean;
-  onGo: () => void;
+};
+type Inside = { inside: { label: string; href: string }; onInside: (href: string) => void };
+/** O que acontece na etapa e onde olhar no corpo. */
+export function StepText({ info, watch, selected, onLook }: Step) {
+  return (
+    <div className="mv-told">
+      <p aria-live="polite" key={info}>{info}</p>
+      {watch.length > 0 && (
+        <div className="mv-look">
+          <small>Onde olhar</small>
+          {watch.map((w) => (
+            <button key={w.name} aria-pressed={selected === w.index} onClick={() => onLook(w.index)}>{w.name}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+export function InsideButton({ inside, onInside }: Inside) {
+  return (
+    <button className="mv-inside" onClick={() => onInside(inside.href)} aria-label={"Ver por dentro: " + inside.label}>
+      Por dentro<em>· {inside.label}</em> <ArrowUpRight />
+    </button>
+  );
+}
+export function StepCaption({ box, order, name, inside, onInside, open, onOpen, ...step }: Step & Omit<Inside, "inside"> & {
+  box: RefObject<HTMLElement>;
+  order: number;
+  name: string;
+  inside: Inside["inside"] | null;
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
@@ -88,22 +110,9 @@ export function StepCaption({ box, order, name, info, watch, selected, onLook, i
             <ChevronDown />
           </button>
         </h3>
-        {inside && (
-          <button className="mv-inside" onClick={() => onInside(inside.href)} aria-label={"Ver por dentro: " + inside.label}>
-            <em>Por dentro ·</em> {inside.label} <ArrowUpRight />
-          </button>
-        )}
+        {inside && <InsideButton inside={inside} onInside={onInside} />}
       </header>
-      {open && <p aria-live="polite" key={order + name}>{info}</p>}
-      {((open && watch.length > 0) || held) && (
-        <div className="mv-look">
-          {open && watch.length > 0 && <small>Onde olhar</small>}
-          {open && watch.map((w) => (
-            <button key={w.name} aria-pressed={selected === w.index} onClick={() => onLook(w.index)}>{w.name}</button>
-          ))}
-          {held && <button className="mv-go" onClick={onGo}>Continuar <ArrowRight /></button>}
-        </div>
-      )}
+      {open && <StepText {...step} />}
     </section>
   );
 }

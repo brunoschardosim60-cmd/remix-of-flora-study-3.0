@@ -137,7 +137,8 @@
 .ia-lab .ia-inside {margin:8px 0 2px}
 .ia-top .zl {flex-wrap:nowrap}
 .ia-brand {white-space:nowrap}
-@media(max-width:1180px){.ia-top nav span{display:none}}
+@media(max-width:1180px){.ia-top nav span{display:none}}
+@media(max-width:1340px){.ia-top:has(.zl) nav:not(.zl) span{display:none}}
 /* Com os modos no topo a barra fica mais larga: o texto do teste some antes dos outros. */
 @media(max-width:1440px){.ia-top nav button[aria-label="Teste prático"] span{display:none}}
 @media(max-width:700px){
@@ -157,7 +158,9 @@
 .ia-more {border-top:1px solid var(--line)}
 .ia-more summary {cursor:pointer;color:var(--sub);font-size:13px;padding:11px 0;list-style-position:inside}
 .ia-more[open] summary {color:var(--mint)}
-.ia-panel .ia-organ[aria-pressed=true] {color:var(--mint)}
+.ia-panel .ia-organ[aria-pressed=true] {color:var(--mint)}
+.ia-lab .ia-panel .ia-organ {white-space:normal;text-align:left;gap:8px}
+.ia-panel .ia-organ svg {flex-shrink:0}
 .ia-info .ia-line small {color:var(--mint);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 .ia-info .ia-actions {margin-top:10px}
 .ia-pathology {position:absolute;z-index:4;top:14px;bottom:14px;right:14px;width:min(560px,calc(100% - 28px));overflow:auto;padding:14px 18px;background:var(--plate);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 28px #04141840;scrollbar-width:thin;scrollbar-color:#526b6c transparent}

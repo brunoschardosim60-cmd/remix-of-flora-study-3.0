@@ -61,17 +61,20 @@
 .mv-caption h3 span {display:grid;place-items:center;flex-shrink:0;width:24px;height:24px;border-radius:50%;background:#97ead02a;color:var(--mint);font:600 12px system-ui,sans-serif}
 .ia-lab .mv-caption h3 svg {width:16px;height:16px;opacity:.7;transition:transform .2s}
 .mv-caption[data-open=false] h3 svg {transform:rotate(180deg)}
-.ia-lab .mv-caption p {margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#dce9e6;animation:mvTell .45s ease-out}
+.ia-lab .mv-told p {margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#dce9e6;animation:mvTell .45s ease-out}
+.mv-step-list > [data-now=true] {border-radius:9px;background:#97ead014}
+.mv-step-list .mv-told {padding:0 12px 11px}
+.ia-scene:has(.mv-steps) .ia-hint,.ia-scene:has(.mv-panel) .ia-credit {display:none}
+.mv-steps > .mv-inside {margin:0 0 10px}
 .mv-look {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .mv-look small {margin-right:3px}
 .ia-lab .mv-look button {min-height:28px;padding:0 10px;font-size:12px;border:1px solid #97ead04d;border-radius:14px;color:var(--mint);background:#97ead012}
 .ia-lab .mv-look button[aria-pressed=true] {background:#97ead038}
-.ia-lab .mv-caption .mv-inside {flex-shrink:0;min-height:28px;padding:0 10px;font-size:12px;border:1px solid #ffdf9d55;border-radius:14px;color:#ffe4ad;background:#ffdf9d12}
-.mv-inside em {font-style:normal;margin-right:4px}
-.ia-lab .mv-caption .mv-inside svg {width:13px;height:13px}
-.ia-lab .mv-look .mv-go {margin-left:auto;min-height:32px;padding:0 14px;border:0;background:var(--mint);color:#0b2a26;font-weight:650}
+.ia-lab .mv-inside {flex-shrink:0;min-height:28px;padding:0 10px;font-size:12px;border:1px solid #ffdf9d55;border-radius:14px;color:#ffe4ad;background:#ffdf9d12}
+.mv-inside em {font-style:normal;white-space:pre}
+.ia-lab .mv-inside svg {width:13px;height:13px}
 @keyframes mvTell {from{opacity:0;transform:translateY(5px)}}
-@media(prefers-reduced-motion:reduce){.ia-lab .mv-caption p{animation:none}}
+@media(prefers-reduced-motion:reduce){.ia-lab .mv-told p{animation:none}}
 
 /* Linha do tempo, no lugar da barra de camadas. */
 .ia-lab .ia-bottom.mv-bottom {gap:18px}
@@ -81,8 +84,6 @@
 .ia-lab .mv-time {display:flex;flex-direction:column;gap:2px}
 .ia-lab .mv-time small {text-transform:none;letter-spacing:0;font-size:12px;color:var(--ice)}
 .ia-lab .mv-speed {height:34px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);padding:0 6px}
-.ia-lab .mv-stops {display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ice);cursor:pointer;white-space:nowrap}
-.mv-stops input {width:16px;height:16px;margin:0;accent-color:var(--mint)}
 .ia-lab .mv-dial {display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);min-width:0}
 .mv-dial span {max-width:150px;line-height:1.25}
 .mv-dial input {width:110px;accent-color:var(--mint)}
@@ -100,7 +101,8 @@
 /* Esquema didático, em cena própria por cima do corpo. */
 .mv-schematic {position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at center,#224653,#10252e 70%)}
 .mv-schematic canvas {position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-.mv-schematic span {position:absolute;left:50%;top:66px;transform:translateX(-50%);padding:6px 12px;border-radius:9px;background:var(--plate);border:1px solid var(--line);font-size:12px;color:var(--ice);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.ia-scene .mv-views {z-index:2}
+.mv-schematic span {position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:6px 12px;border-radius:9px;background:var(--plate);border:1px solid var(--line);font-size:12px;color:var(--ice);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 .ia-lab .mv-schematic button {position:absolute;right:22px;top:50%;transform:translateY(-50%);width:38px;height:38px;background:var(--plate);border:1px solid var(--line);color:var(--ice)}
 .ia-scene:has(.mv-schematic) .ia-views {display:none}
 /* O esquema encolhe para a legenda não cobrir a parte de baixo dele. */
@@ -134,8 +136,7 @@
  .ia-scene:has(.mv-caption) .ia-tools {top:58px;right:10px;transform:none}
  .ia-lab .mv-caption h3 button {font-size:16px;gap:8px}
  .mv-inside em {display:none}
- .ia-lab .mv-caption p {font-size:13px;line-height:1.45}
- .ia-lab .mv-stops {order:5;font-size:11px;white-space:normal;max-width:98px;line-height:1.2}
+ .ia-lab .mv-told p {font-size:13px;line-height:1.45}
  .ia-lab .mv-speed {padding:0 2px}
  .mv-dial output {display:none}
  .ia-lab .mv-pins button {font-size:10px;padding:3px 5px;max-width:120px}

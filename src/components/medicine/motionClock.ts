@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { advance, phaseOf, untilHold } from "./motionSteps";
+import { phaseOf } from "./motionSteps";
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,7 +15,7 @@ export type MotionClock = {
  * Relógio do modo em movimento. Anda a cada quadro da tela, fora do estado do React: quem precisa do
  * tempo exato escuta o relógio, e a tela inteira só é refeita quando a etapa muda.
  */
-export function useMotionClock({ active, seconds, speed, stops }: { active: boolean; seconds: number; speed: number; stops: boolean }) {
+export function useMotionClock({ active, seconds, speed }: { active: boolean; seconds: number; speed: number }) {
   const at = useRef(0.04);
   const rate = useRef(0);
   const glide = useRef<{ from: number; to: number; u: number } | null>(null);
@@ -62,26 +62,20 @@ export function useMotionClock({ active, seconds, speed, stops }: { active: bool
         if (g.u >= 1) glide.current = null;
         put(g.from + (g.to - g.from) * smooth(g.u));
       } else {
-        // Arranca e para com suavidade, também ao chegar numa parada.
-        const want = running ? Math.min(speed / seconds, stops ? untilHold(at.current) * 2.5 + 0.004 : Infinity) : 0;
+        // Arranca e para com suavidade.
+        const want = running ? speed / seconds : 0;
         rate.current += (want - rate.current) * (1 - Math.exp(-dt * 7));
         if (!running && rate.current < 0.001) {
           rate.current = 0;
           return;
         }
-        const step = advance(at.current, rate.current * dt, stops && running);
-        put(step.t);
-        if (step.held) {
-          rate.current = 0;
-          run(false);
-          return;
-        }
+        put((at.current + rate.current * dt) % 1);
       }
       id = requestAnimationFrame(frame);
     };
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [active, running, speed, seconds, stops, moves, put]);
+  }, [active, running, speed, seconds, moves, put]);
 
   const clock = useMemo<MotionClock>(
     () => ({

@@ -1,13 +1,23 @@
 import type { Annex, Feature, Knot, Landmark, LumenRoute, Region, Station, Vec } from "./lumenRoutes";
+import { grow, piece, weld, type Limb, type Piece } from "./lumenWeld";
 
 /**
- * Via aérea num caminho só: do nariz (ou da boca) até a divisão lobar, passando pela carina sem parar.
- * O nariz tem as duas cavidades, que se juntam atrás do septo; a faringe se abre para a boca; e na carina
- * os dois brônquios principais existem de verdade: a câmera segue por um e o outro fica à vista.
- * Medidas em centímetros. Textos conferidos em OpenStax Anatomy and Physiology 2e (7.2, 22.1 e 23.3).
+ * Respiração num tubo só: do nariz (ou da boca) até o alvéolo, com ida e volta.
+ * O nariz tem as duas cavidades, que se juntam atrás do septo; a faringe se abre para a boca; na carina se
+ * escolhe o pulmão e, nas divisões seguintes, o lobo. O ramo que fica para trás continua à vista.
+ * Medidas em centímetros até os brônquios lobares; dali em diante a vista é ampliada aos poucos.
+ * Textos conferidos em OpenStax Anatomy and Physiology 2e (7.2, 22.1, 22.2, 22.3 e 23.3).
  */
-export type AirwayId = "via-aerea" | "via-aerea-boca" | "via-aerea-esquerda" | "via-aerea-boca-esquerda";
-export const airwayIds: AirwayId[] = ["via-aerea", "via-aerea-esquerda", "via-aerea-boca", "via-aerea-boca-esquerda"];
+type Entry = "nariz" | "boca";
+type Lobe = "direito-inferior" | "direito-medio" | "direito-superior" | "esquerdo-inferior" | "esquerdo-superior";
+const suffix = {
+  "direito-inferior": "",
+  "direito-medio": "-medio",
+  "direito-superior": "-superior",
+  "esquerdo-inferior": "-esquerda",
+  "esquerdo-superior": "-esquerda-superior",
+} as const satisfies Record<Lobe, string>;
+export type AirwayId = `via-aerea${"" | "-boca"}${(typeof suffix)[Lobe]}`;
 
 const mucosa = "#d98a86",
   pale = "#e3a59b",
@@ -16,27 +26,46 @@ const mucosa = "#d98a86",
 
 const moved = ([x, y, z]: Vec, dy: number, dz: number): Vec => [x, y + dy, z + dz];
 
-/** Língua e dentes, na posição da boca do trajeto do alimento; `dy` e `dz` levam o conjunto para outro lugar. */
-export function mouthParts(dy = 0, dz = 0): { tongue: Feature; teeth: Feature } {
+// ───────────── Boca ─────────────
+
+/**
+ * A boca, dos lábios às fauces, nas coordenadas dela. Dentes, gengivas, língua, lábios e palato mole são peças
+ * à parte (`mouth`); a parede do tubo faz o palato duro, as bochechas e o assoalho.
+ */
+export const mouthKnots: Knot[] = [
+  { p: [0, 0.05, 10.2], r: 1.1, aspect: 0.6, region: "labios" },
+  { p: [0, 0.05, 7.0], r: 2.0, aspect: 0.6, region: "cavidade-oral" },
+  { p: [0, 0.1, 6.2], r: 2.75, aspect: 0.58, region: "cavidade-oral" },
+  { p: [0, 0.25, 4.2], r: 3.1, aspect: 0.52, region: "cavidade-oral" },
+  { p: [0, 0.2, 2.3], r: 2.7, aspect: 0.58, region: "istmo" },
+  { p: [0, -0.1, 0.7], r: 1.9, aspect: 0.78, region: "istmo" },
+];
+/** Ponta da úvula, nas coordenadas da boca. */
+export const uvulaTip: Vec = [0, 0.22, 0.95];
+/** A mesma boca serve à respiração e à digestão: `dy` e `dz` a levam ao lugar; `swallow` liga a deglutição. */
+export function oral(dy = 0, dz = 0, swallow = false): Piece {
   return {
-    tongue: {
-      kind: "tongue",
-      path: ([[0, -2.0, 0.5], [0, -1.35, 0.95], [0, -0.95, 1.9], [0, -0.9, 3.2], [0, -0.92, 4.6], [0, -0.82, 5.7]] as Vec[]).map((p) => moved(p, dy, dz)),
-      width: [1.0, 1.35, 1.55, 1.6, 1.4, 0.85],
-      height: [0.3, 0.42, 0.52, 0.5, 0.42, 0.26],
-      color: tongueRed,
-    },
-    teeth: { kind: "teeth", center: moved([0, 0.14, 1.9], dy, dz), half: 2.02, depth: 4.25, scale: 0.78 },
+    regions: [
+      { id: "labios", name: "Lábios", color: "#c98580", up: "superior", bare: true, features: [{ kind: "mouth", at: [0, dy, dz], lips: true, swallow }] },
+      { id: "cavidade-oral", name: "Boca", color: mucosa, up: "superior", features: [{ kind: "palate" }] },
+      { id: "istmo", name: "Palato mole e úvula", color: mucosa, up: "superior" },
+    ],
+    knots: mouthKnots.map((k) => ({ ...k, p: moved(k.p, dy, dz) })),
+    stations: [],
+    landmarks: [
+      { name: "Dentes incisivos", at: ["cavidade-oral", 0.12], toward: { superior: 1 }, p: moved([0.4, 0.85, 6.6], dy, dz) },
+      { name: "Língua", at: ["cavidade-oral", 0.62], toward: { inferior: 1 }, p: moved([0, -0.4, 4.0], dy, dz) },
+      { name: "Palato duro", at: ["cavidade-oral", 0.55], toward: { superior: 1 } },
+      { name: "Molares", at: ["cavidade-oral", 0.8], toward: { right: 1 }, p: moved([-2.2, 0.55, 3.0], dy, dz) },
+      { name: "Palato mole", at: ["istmo", 0.45], toward: { superior: 1 }, p: moved([0.6, 1.05, 1.4], dy, dz) },
+      { name: "Úvula", at: ["istmo", 0.92], toward: { superior: 1 }, p: moved(uvulaTip, dy, dz) },
+      { name: "Tonsila palatina", at: ["istmo", 0.98], toward: { right: 1 }, p: moved([-1.55, -0.2, 1.2], dy, dz) },
+      { name: "Tonsila palatina", at: ["istmo", 0.99], toward: { left: 1 }, p: moved([1.55, -0.2, 1.2], dy, dz) },
+    ],
   };
 }
-
-/** Quanto a boca do trajeto do alimento anda para se encaixar à frente desta faringe. */
+/** Quanto a boca anda para se encaixar à frente desta faringe. */
 const MOUTH: [number, number] = [-2.2, 0.9];
-
-const palatineTonsils = (at: number, width: number): Feature[] => [
-  { kind: "mound", at, width, toward: { right: 1 }, height: 0.35, spread: 0.5, color: "#cf7a70" },
-  { kind: "mound", at, width, toward: { left: 1 }, height: 0.35, spread: 0.5, color: "#cf7a70" },
-];
 
 // ───────────── Entrada pelo nariz ─────────────
 
@@ -54,9 +83,6 @@ const noseRegions: Region[] = [
       { kind: "mound", at: 0.28, width: 0.12, toward: { right: 1, posterior: 0.2 }, height: 0.3, spread: 0.45 },
       { kind: "mound", at: 0.28, width: 0.12, toward: { left: 1, posterior: 0.2 }, height: 0.3, spread: 0.45 },
       { kind: "mound", at: 0.4, width: 0.2, toward: { posterior: 1, superior: 0.6 }, height: 0.22, spread: 0.9 },
-      // Palato mole visto por trás: uma prateleira na parede da frente, de onde pende a úvula.
-      { kind: "mound", at: 0.84, width: 0.075, toward: { anterior: 1 }, height: 0.24, spread: 0.95, color: "#dc8d86" },
-      { kind: "leaf", at: 0.86, length: 0.78, width: 0.42, toward: { anterior: 1 }, hang: true, swallow: 1.15, color: "#dc8580" },
     ],
   },
   {
@@ -65,7 +91,7 @@ const noseRegions: Region[] = [
     color: mucosa,
     up: "anterior",
     features: [
-      { kind: "opening", at: 0.36, width: 0.22, toward: { anterior: 1 }, spread: 0.9, depth: 0.45, annex: "boca", tonsils: true },
+      { kind: "opening", at: 0.36, width: 0.22, toward: { anterior: 1 }, spread: 0.9, depth: 0.45, annex: "boca" },
       { kind: "mound", at: 0.76, width: 0.09, toward: { anterior: 1 }, height: 0.24, spread: 0.75, color: tongueRed, frill: 9 },
     ],
   },
@@ -85,25 +111,18 @@ const noseKnots: Knot[] = [
   { p: [0, -1.2, 0], r: 1.1, region: "orofaringe" },
   { p: [0, -2.8, 0.15], r: 1.06, region: "orofaringe" },
 ];
-const mouthBehind = mouthParts(...MOUTH);
 /** A boca vista da faringe: vai das fauces aos lábios. */
-const mouthAnnex: Annex = {
-  id: "boca",
-  open: true,
-  lamp: 1.1,
-  regions: [
-    { id: "boca-fundo", name: "Cavidade oral", color: mucosa, up: "superior", features: [mouthBehind.tongue, mouthBehind.teeth] },
-    { id: "boca-labios", name: "Lábios", color: "#c98580", up: "superior" },
-  ],
-  knots: [
-    { p: [0, -2.25, 2.0], r: 1.5, aspect: 0.68, region: "boca-fundo" },
-    { p: [0, -2.1, 2.7], r: 2.1, aspect: 0.55, region: "boca-fundo" },
-    { p: [0, -2.0, 4.5], r: 2.4, aspect: 0.5, region: "boca-fundo" },
-    { p: [0, -2.1, 6.5], r: 2.2, aspect: 0.5, region: "boca-fundo" },
-    { p: [0, -2.2, 7.5], r: 1.4, aspect: 0.5, region: "boca-labios" },
-    { p: [0, -2.2, 8.1], r: 1.0, aspect: 0.45, region: "boca-labios" },
-  ],
-};
+const mouthAnnex: Annex = (() => {
+  const mouth = oral(...MOUTH);
+  const inside = mouth.knots.slice(1).reverse();
+  return {
+    id: "boca",
+    open: true,
+    lamp: 1.1,
+    regions: [{ id: "boca-fundo", name: "Boca", color: mucosa, up: "superior", features: [...mouth.regions[0].features!] }],
+    knots: inside.map((k) => ({ ...k, region: "boca-fundo" })),
+  };
+})();
 const noseStations: Station[] = [
   {
     at: ["vestibulo", 0.05],
@@ -145,7 +164,7 @@ const noseStations: Station[] = [
     at: ["nasofaringe", 0.72],
     title: "Palato mole e úvula",
     text: "A úvula tem forma de gota e pende da ponta do palato mole. Quando você engole, os dois balançam para cima e fecham a nasofaringe, para o alimento não subir ao nariz.",
-    observe: "Aqui a úvula é vista por trás, pendurada na parede da frente.",
+    observe: "A parede da frente é a parte de trás do palato mole. A úvula aparece logo abaixo, quando a boca se abre.",
     sourceId: "openstaxRespiratoryAnatomy",
   },
   {
@@ -167,50 +186,36 @@ const noseLandmarks: Landmark[] = [
   { name: "Septo · vômer", at: ["coanas", 0.1], toward: { superior: 1 }, depth: 0.45 },
   { name: "Óstio da tuba auditiva", at: ["nasofaringe", 0.28], toward: { right: 1, posterior: 0.2 } },
   { name: "Tonsila faríngea", at: ["nasofaringe", 0.4], toward: { posterior: 1, superior: 0.6 } },
-  { name: "Úvula", at: ["orofaringe", 0.1], toward: { anterior: 1 }, depth: 0.5 },
+  { name: "Úvula", at: ["orofaringe", 0.2], toward: { anterior: 1 }, p: [0, -1.98, 1.85] },
   { name: "Boca", at: ["orofaringe", 0.36], toward: { anterior: 1 }, depth: -1.6 },
-  { name: "Língua", at: ["orofaringe", 0.5], toward: { anterior: 1 }, depth: -0.35 },
-  { name: "Tonsila palatina", at: ["orofaringe", 0.36], toward: { right: 1, anterior: 0.95 }, depth: -0.12 },
-  { name: "Tonsila palatina", at: ["orofaringe", 0.37], toward: { left: 1, anterior: 0.95 }, depth: -0.12 },
+  { name: "Língua", at: ["orofaringe", 0.5], toward: { anterior: 1 }, p: [0, -2.7, 3.2] },
+  { name: "Tonsila palatina", at: ["orofaringe", 0.36], toward: { right: 1 }, p: [-1.5, -2.4, 2.1] },
+  { name: "Tonsila palatina", at: ["orofaringe", 0.37], toward: { left: 1 }, p: [1.5, -2.4, 2.1] },
 ];
 
 // ───────────── Entrada pela boca ─────────────
 
-const mouthInside = mouthParts(...MOUTH);
-const oralRegions: Region[] = [
-  { id: "labios", name: "Lábios", color: "#c98580", up: "superior" },
-  { id: "cavidade-oral", name: "Cavidade oral", color: mucosa, up: "superior", features: [mouthInside.tongue, mouthInside.teeth] },
-  {
-    id: "istmo",
-    name: "Palato mole e úvula",
-    color: mucosa,
-    up: "superior",
-    features: [
-      { kind: "velum", at: 0.5, width: 0.2, depth: 0.3 },
-      { kind: "leaf", at: 0.5, length: 0.8, width: 0.5, toward: { superior: 1 }, hang: true, swallow: 1.15, color: "#dc8580" },
-      ...palatineTonsils(0.72, 0.18),
-    ],
-  },
-  {
-    id: "orofaringe",
-    name: "Orofaringe",
-    color: mucosa,
-    up: "anterior",
-    features: [{ kind: "opening", at: 0.26, width: 0.2, toward: { superior: 1, posterior: 0.35 }, spread: 0.7, depth: 0.4, annex: "nasofaringe" }],
-  },
-];
-const oralKnots: Knot[] = [
-  { p: [0, -2.2, 8.1], r: 0.9, aspect: 0.45, region: "labios" },
-  { p: [0, -2.2, 7.5], r: 1.4, aspect: 0.5, region: "labios" },
-  { p: [0, -2.1, 6.5], r: 2.2, aspect: 0.5, region: "cavidade-oral" },
-  { p: [0, -2.0, 4.5], r: 2.4, aspect: 0.5, region: "cavidade-oral" },
-  { p: [0, -2.1, 2.7], r: 2.1, aspect: 0.55, region: "cavidade-oral" },
-  { p: [0, -2.25, 1.4], r: 1.5, aspect: 0.75, region: "istmo" },
-  { p: [0, -2.85, 0.35], r: 1.35, region: "orofaringe" },
-  { p: [0, -3.7, 0.15], r: 1.12, region: "orofaringe" },
-];
+const mouthInside = oral(...MOUTH);
+/** Orofaringe para quem chega pela boca: a nasofaringe se abre acima e atrás. */
+export const throat: Piece = {
+  regions: [
+    {
+      id: "orofaringe",
+      name: "Orofaringe",
+      color: mucosa,
+      up: "anterior",
+      features: [{ kind: "opening", at: 0.3, width: 0.24, toward: { superior: 1, posterior: 0.35 }, spread: 0.7, depth: 0.4, annex: "nasofaringe" }],
+    },
+  ],
+  knots: [
+    { p: [0, -2.85, 0.45], r: 1.5, region: "orofaringe" },
+    { p: [0, -3.7, 0.15], r: 1.15, region: "orofaringe" },
+  ],
+  stations: [],
+  landmarks: [{ name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 } }],
+};
 /** A nasofaringe vista da boca: sobe atrás do palato mole e fecha no teto. */
-const nasoAnnex: Annex = {
+export const nasoAnnex: Annex = {
   id: "nasofaringe",
   regions: [{ id: "naso", name: "Nasofaringe", color: mucosa, up: "anterior" }],
   knots: [
@@ -252,15 +257,6 @@ const oralStations: Station[] = [
     sourceId: "openstaxRespiratoryAnatomy",
   },
 ];
-const oralLandmarks: Landmark[] = [
-  { name: "Língua", at: ["cavidade-oral", 0.5], toward: { inferior: 1 }, depth: 0.45 },
-  { name: "Palato duro", at: ["cavidade-oral", 0.4], toward: { superior: 1 } },
-  { name: "Úvula", at: ["istmo", 0.55], toward: { superior: 1 }, depth: 0.5 },
-  { name: "Tonsila palatina", at: ["istmo", 0.72], toward: { right: 1 } },
-  { name: "Tonsila palatina", at: ["istmo", 0.73], toward: { left: 1 } },
-  { name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 } },
-];
-
 // ───────────── Da laringofaringe à carina ─────────────
 
 const lowerRegions: Region[] = [
@@ -325,96 +321,207 @@ const lowerLandmarks: Landmark[] = [
   { name: "Brônquio principal esquerdo", at: ["carina", 0.92], toward: { left: 1 }, depth: 0.5, sign: "mais estreito, longo e inclinado" },
 ];
 
-// ───────────── Brônquios principais ─────────────
+// ───────────── Árvore brônquica ─────────────
 
-type Bronchus = Pick<LumenRoute, "regions" | "knots" | "stations" | "landmarks"> & { branches: NonNullable<LumenRoute["branches"]> };
-/** Cada brônquio começa no centro da sua abertura na carina e na direção da traqueia, para a passagem não ter degrau. */
-export const bronchi: Record<"direito" | "esquerdo", Bronchus> = {
-  direito: {
-    regions: [
-      { id: "principal", name: "Brônquio principal direito", color: pale, up: "anterior", features: [{ kind: "rings", count: 4, height: 0.06 }] },
-      { id: "lobar", name: "Divisão lobar", color: pale, up: "anterior", features: [{ kind: "split", axis: "right", child: 0.42 }] },
-    ],
-    knots: [
-      { p: [-0.68, -21, -0.6], r: 0.68, region: "principal" },
-      { p: [-0.68, -21.45, -0.664], r: 0.68, region: "principal" },
-      { p: [-1.2, -22.5, -0.75], r: 0.68, region: "principal" },
-      { p: [-1.75, -23.6, -0.85], r: 0.66, region: "lobar" },
-      { p: [-2.15, -24.6, -0.95], r: 0.58, region: "lobar" },
-    ],
-    stations: [
-      {
-        at: ["principal", 0.1],
-        title: "Brônquio principal direito",
-        text: "Mais largo, mais curto e mais vertical que o esquerdo. Por isso recebe com mais frequência corpos estranhos aspirados.",
-        observe: "Este trajeto é curto e desce quase em linha reta, como continuação da traqueia.",
-        sourceId: "statpearlsBronchi",
-      },
-      {
-        at: ["lobar", 0.05],
-        title: "Brônquios lobares",
-        text: "O pulmão direito tem três brônquios lobares, um para cada lobo. Daqui a árvore brônquica continua se dividindo até os bronquíolos e os alvéolos.",
-        observe: "No modelo, a abertura lateral representa o brônquio do lobo superior; a outra segue para os lobos médio e inferior.",
-        sourceId: "statpearlsBronchi",
-      },
-    ],
-    landmarks: [
-      { name: "Para o lobo superior", at: ["lobar", 0.92], toward: { right: 1 }, depth: 0.5 },
-      { name: "Para os lobos médio e inferior", at: ["lobar", 0.92], toward: { left: 1 }, depth: 0.5 },
-    ],
-    branches: [
-      { name: "Brônquio lobar superior", toward: "right", angle: 0.9, length: 2.2 },
-      { name: "Brônquio intermédio", toward: "left", angle: 0.25, length: 2.4 },
-    ],
-  },
-  esquerdo: {
-    regions: [
-      { id: "principal", name: "Brônquio principal esquerdo", color: pale, up: "anterior", features: [{ kind: "rings", count: 8, height: 0.06 }] },
-      { id: "lobar", name: "Divisão lobar", color: pale, up: "anterior", features: [{ kind: "split", axis: "superior", child: 0.4 }] },
-    ],
-    knots: [
-      { p: [0.56, -21, -0.6], r: 0.56, region: "principal" },
-      { p: [0.56, -21.45, -0.664], r: 0.56, region: "principal" },
-      { p: [1.55, -22.35, -0.85], r: 0.56, region: "principal" },
-      { p: [2.9, -23.3, -1.05], r: 0.56, region: "principal" },
-      { p: [3.95, -24.2, -1.25], r: 0.55, region: "lobar" },
-      { p: [4.55, -25, -1.35], r: 0.5, region: "lobar" },
-    ],
-    stations: [
-      {
-        at: ["principal", 0.05],
-        title: "Brônquio principal esquerdo",
-        text: "Comparado ao direito, é mais estreito, mais longo e mais inclinado. Por isso corpos estranhos aspirados chegam aqui com menos frequência.",
-        observe: "No modelo, o trajeto é mais longo e mais horizontal que o do lado direito.",
-        sourceId: "statpearlsBronchi",
-      },
-      {
-        at: ["lobar", 0.05],
-        title: "Brônquios lobares",
-        text: "O pulmão esquerdo tem dois brônquios lobares, para os lobos superior e inferior.",
-        observe: "No modelo, uma abertura sobe para o lobo superior e a outra desce para o lobo inferior.",
-        sourceId: "statpearlsBronchi",
-      },
-    ],
-    landmarks: [
-      { name: "Para o lobo superior", at: ["lobar", 0.92], toward: { superior: 1 }, depth: 0.5 },
-      { name: "Para o lobo inferior", at: ["lobar", 0.92], toward: { inferior: 1 }, depth: 0.5 },
-    ],
-    branches: [
-      { name: "Brônquio lobar superior", toward: "superior", angle: 0.75, length: 2.2 },
-      { name: "Brônquio lobar inferior", toward: "inferior", angle: 0.45, length: 2.4 },
-    ],
-  },
+/** Onde a traqueia termina e para onde ela aponta. */
+const CARINA: Vec = [0, -21, -0.6],
+  DOWN: Vec = [0, -1.4, -0.2];
+/** Cada brônquio principal começa no centro da sua luz na carina. O direito é mais largo, curto e vertical. */
+const main = {
+  direito: { id: "principal", name: "Brônquio principal direito", r: 0.68, length: 2.7, rings: 4, turn: 0.42, toward: "right" },
+  esquerdo: { id: "principal", name: "Brônquio principal esquerdo", r: 0.56, length: 4.9, rings: 8, turn: 0.82, toward: "left" },
+} as const;
+type Side = keyof typeof main;
+const lobeName: Record<Lobe, string> = {
+  "direito-inferior": "Brônquio lobar inferior direito",
+  "direito-medio": "Brônquio lobar médio direito",
+  "direito-superior": "Brônquio lobar superior direito",
+  "esquerdo-inferior": "Brônquio lobar inferior esquerdo",
+  "esquerdo-superior": "Brônquio lobar superior esquerdo",
 };
+const cartilage = (count: number, height = 0.06): Feature[] => [{ kind: "rings", count, height }];
 
-const idOf = (entry: "nariz" | "boca", side: "direito" | "esquerdo") =>
-  `via-aerea${entry === "boca" ? "-boca" : ""}${side === "esquerdo" ? "-esquerda" : ""}` as AirwayId;
+function firstLimb(side: Side, lobe: Lobe): Limb {
+  const m = main[side];
+  const fork: Limb["fork"] =
+    side === "esquerdo"
+      ? lobe === "esquerdo-superior"
+        ? { name: "Divisão lobar", toward: "superior", child: 0.42, other: 0.44, turn: 0.75, away: 0.35 }
+        : { name: "Divisão lobar", toward: "inferior", child: 0.44, other: 0.42, turn: 0.4, away: 0.75 }
+      : lobe === "direito-superior"
+        ? { name: "Divisão lobar", toward: "right", child: 0.44, other: 0.5, turn: 0.95, away: 0.25 }
+        : { name: "Divisão lobar", toward: "left", child: 0.5, other: 0.44, turn: 0.28, away: 0.95 };
+  return { id: m.id, name: m.name, color: pale, length: m.length, r: m.r, features: cartilage(m.rings), fork };
+}
+/** Do brônquio principal ao saco alveolar, com uma divisão no fim de cada galho. */
+function limbs(side: Side, lobe: Lobe): Limb[] {
+  const out = side === "direito" ? "right" : "left";
+  const middle: Limb[] =
+    lobe === "direito-inferior" || lobe === "direito-medio"
+      ? [
+          {
+            id: "intermedio",
+            name: "Brônquio intermédio",
+            color: pale,
+            length: 2.3,
+            r: 0.5,
+            features: cartilage(3),
+            fork:
+              lobe === "direito-medio"
+                ? { name: "Divisão lobar", toward: "anterior", child: 0.38, other: 0.42, turn: 0.8, away: 0.2 }
+                : { name: "Divisão lobar", toward: "posterior", child: 0.42, other: 0.38, turn: 0.2, away: 0.8 },
+          },
+        ]
+      : [];
+  const zoom = "vista ampliada";
+  return [
+    firstLimb(side, lobe),
+    ...middle,
+    { id: "lobo", name: lobeName[lobe], color: pale, length: 2.0, r: 0.42, features: cartilage(3), fork: { name: "Divisão segmentar", toward: out, child: 0.36, other: 0.36, turn: 0.45, away: 0.5 } },
+    { id: "segmentar", name: "Brônquio segmentar", color: "#d99088", scale: zoom, length: 2.4, r: 0.4, features: cartilage(4, 0.1), fork: { name: "Nova divisão", toward: "anterior", child: 0.34, other: 0.34, turn: 0.4, away: 0.55 } },
+    { id: "bronquiolo", name: "Bronquíolo", color: "#d98d88", scale: zoom, length: 2.6, r: 0.36, features: [{ kind: "folds", count: 8, depth: 0.2 }], fork: { name: "Nova divisão", toward: "posterior", child: 0.31, other: 0.31, turn: 0.5, away: 0.5 } },
+    { id: "terminal", name: "Bronquíolo terminal", color: "#dc9790", scale: zoom, length: 2.2, r: 0.33, fork: { name: "Nova divisão", toward: out, child: 0.29, other: 0.29, turn: 0.4, away: 0.6 } },
+    { id: "respiratorio", name: "Bronquíolo respiratório", color: "#e0a097", scale: zoom, length: 2.4, r: 0.31, features: [{ kind: "alveoli", around: 6, spacing: 0.9, depth: 0.2 }], fork: { name: "Nova divisão", toward: "anterior", child: 0.3, other: 0.3, turn: 0.45, away: 0.55 } },
+    { id: "ducto", name: "Ducto alveolar", color: "#e8b0a6", scale: zoom, length: 2.8, r: 0.36, features: [{ kind: "alveoli", around: 8, spacing: 0.62, depth: 0.42, breath: 0.1 }] },
+    { id: "saco", name: "Saco alveolar", color: "#f0bab0", scale: zoom, length: 3.2, r: 0.36, features: [{ kind: "sphere" }, { kind: "alveoli", around: 9, spacing: 0.78, depth: 0.4, breath: 0.1 }] },
+  ];
+}
+const startOf = (side: Side): Vec => [CARINA[0] + (side === "direito" ? -main.direito.r : main.esquerdo.r), CARINA[1], CARINA[2]];
+export const tree = (side: Side, lobe: Lobe) => grow(startOf(side), DOWN, limbs(side, lobe), main[side]);
+/** O brônquio que fica do outro lado da carina: existe de verdade até a sua própria divisão. */
+function otherBronchus(side: Side): Annex {
+  const lobe: Lobe = side === "direito" ? "direito-inferior" : "esquerdo-inferior";
+  const g = grow(startOf(side), DOWN, [firstLimb(side, lobe)], main[side]);
+  const f = firstLimb(side, lobe).fork!;
+  g.regions[1] = { ...g.regions[1], stubs: [...g.regions[1].stubs!, { name: "", toward: f.toward, angle: f.turn, length: 2.4 }] };
+  return { id: "outro-bronquio", regions: g.regions, knots: g.knots };
+}
 
-function airway(entry: "nariz" | "boca", side: "direito" | "esquerdo"): LumenRoute {
+function treeStations(side: Side, lobe: Lobe): Station[] {
+  const right = side === "direito";
+  const list: Station[] = [
+    {
+      at: ["principal", 0.05],
+      title: main[side].name,
+      text: right
+        ? "Mais largo, mais curto e mais vertical que o esquerdo. Por isso recebe com mais frequência corpos estranhos aspirados."
+        : "Comparado ao direito, é mais estreito, mais longo e mais inclinado. Por isso corpos estranhos aspirados chegam aqui com menos frequência.",
+      observe: right ? "Ele desce quase em linha reta, como continuação da traqueia." : "Ele é mais comprido e mais deitado que o do lado direito.",
+      sourceId: "statpearlsBronchi",
+      back: { title: "De volta ao brônquio principal", text: "O ar de todo este pulmão se junta aqui e segue para a carina." },
+    },
+    {
+      at: ["principal-divisao", 0.02],
+      title: "Brônquios lobares",
+      text: right
+        ? "O pulmão direito tem três lobos: superior, médio e inferior. Cada um recebe o seu brônquio lobar."
+        : "O pulmão esquerdo tem dois lobos: superior e inferior. Cada um recebe o seu brônquio lobar.",
+      observe: "Escolha o lobo antes da divisão. O outro ramo fica à vista.",
+      sourceId: "openstaxLungs",
+      back: { title: "Os lobos se juntam", text: "O ar que sai dos lobos deste pulmão se reúne no brônquio principal." },
+    },
+    {
+      at: ["lobo", 0.08],
+      title: lobeName[lobe],
+      text: "Dentro do lobo a árvore continua se dividindo. Cada lobo reúne vários segmentos.",
+      observe: "As placas de cartilagem ainda aparecem na parede.",
+      sourceId: "openstaxLungs",
+      back: { text: "O ar dos segmentos deste lobo se junta aqui." },
+    },
+    {
+      at: ["segmentar", 0.08],
+      title: "Brônquio segmentar",
+      text: "É o brônquio terciário. Cada segmento do pulmão recebe ar do seu próprio brônquio e sangue da sua própria artéria.",
+      observe: "Daqui em diante a vista vai sendo ampliada, para o caminho continuar visível.",
+      sourceId: "openstaxLungs",
+      back: { text: "O ar deste segmento volta para o brônquio lobar." },
+    },
+    {
+      at: ["bronquiolo", 0.08],
+      title: "Bronquíolo",
+      text: "Os bronquíolos têm cerca de 1 mm de diâmetro e não têm cartilagem. Suas paredes musculares mudam o calibre da via aérea.",
+      observe: "A parede agora é pregueada, sem placas.",
+      sourceId: "openstaxRespiratoryAnatomy",
+      back: { title: "Bronquíolo", text: "O ar sai pelos mesmos bronquíolos por onde entrou." },
+    },
+    {
+      at: ["terminal", 0.1],
+      title: "Bronquíolo terminal",
+      text: "Há mais de mil bronquíolos terminais em cada pulmão. Eles levam às estruturas em que acontece a troca de gases.",
+      observe: "A parede fica lisa. Depois da próxima divisão começam os alvéolos.",
+      sourceId: "openstaxRespiratoryAnatomy",
+    },
+    {
+      at: ["respiratorio", 0.1],
+      title: "Bronquíolo respiratório",
+      text: "Aqui começa a zona respiratória. Ele é o menor tipo de bronquíolo e leva ao ducto alveolar.",
+      observe: "Os primeiros alvéolos aparecem como bolsas na parede.",
+      sourceId: "openstaxRespiratoryAnatomy",
+    },
+    {
+      at: ["ducto", 0.1],
+      title: "Ducto alveolar",
+      text: "Tubo de músculo liso e tecido conjuntivo que se abre num cacho de alvéolos. Cada alvéolo mede cerca de 200 μm de diâmetro.",
+      observe: "A parede inteira é feita de aberturas de alvéolos.",
+      sourceId: "openstaxRespiratoryAnatomy",
+    },
+    {
+      at: ["saco", 0.08],
+      title: "Saco alveolar e troca de gases",
+      text: "Pneumócitos tipo I, muito finos, cobrem até 97% da superfície; os tipo II secretam surfactante. A membrana respiratória tem cerca de 0,5 μm.",
+      observe: "Pontos azuis: oxigênio indo para o sangue. Pontos lilás: gás carbônico vindo do sangue.",
+      sourceId: "openstaxRespiratoryAnatomy",
+      back: {
+        title: "Agora o ar volta",
+        text: "Em repouso a expiração é passiva: o diafragma e os intercostais relaxam, e o pulmão se retrai e empurra o ar para fora.",
+        sourceId: "openstaxBreathing",
+      },
+    },
+  ];
+  if (lobe === "direito-inferior" || lobe === "direito-medio")
+    list.splice(2, 0, {
+      at: ["intermedio", 0.08],
+      title: "Brônquio intermédio",
+      text: "Depois do ramo do lobo superior, esta luz segue para os lobos médio e inferior.",
+      observe: "Na próxima divisão, o lobo médio fica para a frente e o inferior, para baixo.",
+      sourceId: "statpearlsBronchi",
+      back: { text: "O ar dos lobos médio e inferior sobe por aqui." },
+    });
+  return list;
+}
+function treeLandmarks(side: Side, lobe: Lobe): Landmark[] {
+  const main = firstLimb(side, lobe).fork!;
+  const flip = { right: "left", left: "right", superior: "inferior", inferior: "superior", anterior: "posterior", posterior: "anterior" } as const;
+  const upper = lobe.endsWith("superior");
+  const chosen = side === "esquerdo" ? (upper ? "Lobo superior" : "Lobo inferior") : upper ? "Lobo superior" : "Lobos médio e inferior";
+  const rest = side === "esquerdo" ? (upper ? "Lobo inferior" : "Lobo superior") : upper ? "Lobos médio e inferior" : "Lobo superior";
+  const list: Landmark[] = [
+    { name: chosen, at: ["principal-divisao", 0.92], toward: { [main.toward]: 1 }, depth: 0.5, sign: "o caminho segue por aqui" },
+    { name: rest, at: ["principal-divisao", 0.92], toward: { [flip[main.toward]]: 1 }, depth: 0.5, sign: "outro ramo" },
+    { name: "Placa de cartilagem", at: ["segmentar", 0.45], toward: { anterior: 1 } },
+    { name: "Parede muscular", at: ["bronquiolo", 0.45], toward: { posterior: 1 } },
+    { name: "Primeiros alvéolos", at: ["respiratorio", 0.5], toward: { left: 1 } },
+    { name: "Abertura de alvéolo", at: ["ducto", 0.55], toward: { anterior: 1 } },
+    { name: "Capilares na parede", at: ["saco", 0.6], toward: { superior: 1 } },
+  ];
+  if (lobe === "direito-inferior" || lobe === "direito-medio") {
+    const middle = lobe === "direito-medio";
+    list.push(
+      { name: "Lobo médio", at: ["intermedio-divisao", 0.92], toward: { anterior: 1 }, depth: 0.5, sign: middle ? "o caminho segue por aqui" : "outro ramo" },
+      { name: "Lobo inferior", at: ["intermedio-divisao", 0.92], toward: { posterior: 1 }, depth: 0.5, sign: middle ? "outro ramo" : "o caminho segue por aqui" },
+    );
+  }
+  return list;
+}
+
+// ───────────── O caminho inteiro ─────────────
+
+const idOf = (entry: Entry, lobe: Lobe) => `via-aerea${entry === "boca" ? "-boca" : ""}${suffix[lobe]}` as AirwayId;
+
+function airway(entry: Entry, lobe: Lobe): LumenRoute {
   const nose = entry === "nariz";
-  const chosen = bronchi[side],
-    otherSide = side === "direito" ? "esquerdo" : "direito";
-  const other = bronchi[otherSide];
+  const side = lobe.split("-")[0] as Side;
+  const branch = tree(side, lobe);
   const carina: Station = {
     at: ["carina", 0.05],
     title: "Carina: direito ou esquerdo?",
@@ -423,54 +530,47 @@ function airway(entry: "nariz" | "boca", side: "direito" | "esquerdo"): LumenRou
     sourceId: "statpearlsBronchi",
     back: { title: "De volta à traqueia", text: "Os dois brônquios principais se juntam na carina, e o ar dos dois pulmões sobe pela traqueia." },
   };
+  const whole = weld(
+    nose
+      ? { regions: noseRegions, knots: noseKnots, stations: noseStations, landmarks: noseLandmarks }
+      : weld({ ...mouthInside, stations: oralStations }, piece(throat)),
+    { regions: lowerRegions, knots: lowerKnots, stations: [...lowerStations, carina], landmarks: lowerLandmarks },
+    { regions: branch.regions, knots: branch.knots, stations: treeStations(side, lobe), landmarks: treeLandmarks(side, lobe) },
+  );
+  const go = (label: string, next: Lobe) => ({ label, route: idOf(entry, next) });
+  const lobes = side === "direito" ? [go("Lobo superior", "direito-superior"), go("Lobos médio e inferior", lobe === "direito-medio" ? "direito-medio" : "direito-inferior")] : [go("Lobo superior", "esquerdo-superior"), go("Lobo inferior", "esquerdo-inferior")];
   return {
-    id: idOf(entry, side),
-    listed: idOf(entry, "direito"),
-    title: nose ? "Via aérea · do nariz aos brônquios" : "Via aérea · da boca aos brônquios",
-    short: nose ? "Via aérea" : "Via aérea pela boca",
+    id: idOf(entry, lobe),
+    listed: "via-aerea",
+    title: "Respiração · do nariz ao alvéolo, ida e volta",
+    short: "Respiração",
     organ: "lungs",
     mode: "air",
-    view: "sagittal",
     outside: true,
-    regions: [...(nose ? noseRegions : oralRegions), ...lowerRegions, ...chosen.regions],
-    knots: [...(nose ? noseKnots : oralKnots), ...lowerKnots, { ...chosen.knots[0], cut: true }, ...chosen.knots.slice(1)],
-    annexes: [
-      nose ? mouthAnnex : nasoAnnex,
-      { id: "outro-bronquio", regions: other.regions, knots: other.knots, branches: other.branches },
-    ],
-    stations: [...(nose ? noseStations : oralStations), ...lowerStations, carina, ...chosen.stations],
-    landmarks: [...(nose ? noseLandmarks : oralLandmarks), ...lowerLandmarks, ...chosen.landmarks],
+    roundTrip: true,
+    ...whole,
+    annexes: [nose ? mouthAnnex : nasoAnnex, otherBronchus(side === "direito" ? "esquerdo" : "direito")],
     // Ao passar pela boca, a câmera vira a cabeça para mostrá-la.
-    glances: nose ? [{ at: ["orofaringe", 0.22], back: 0.6, toward: { anterior: 1, superior: -0.1 }, turn: 0.85, width: 0.9 }] : undefined,
-    stop: ["lobar", 0.42],
-    branches: chosen.branches,
+    glances: nose ? [{ at: ["orofaringe", 0.24], back: 0.6, toward: { anterior: 1, superior: -0.1 }, turn: 0.95, width: 1.0 }] : undefined,
+    stop: ["saco", 0.42],
     switches: [
       {
         label: "Entrar por",
         until: ["laringofaringe", 0],
         options: [
-          { label: "Nariz", route: idOf("nariz", side) },
-          { label: "Boca", route: idOf("boca", side) },
+          { label: "Nariz", route: idOf("nariz", lobe) },
+          { label: "Boca", route: idOf("boca", lobe) },
         ],
       },
-      {
-        label: "Na carina, seguir pelo",
-        from: ["traqueia", 0.72],
-        until: ["carina", 0.7],
-        forward: true,
-        options: [
-          { label: "Brônquio esquerdo", route: idOf(entry, "esquerdo") },
-          { label: "Brônquio direito", route: idOf(entry, "direito") },
-        ],
-      },
+      { label: "Pulmão", from: ["traqueia", 0.45], until: ["carina", 0.7], forward: true, options: [go("Esquerdo", "esquerdo-inferior"), go("Direito", "direito-inferior")] },
+      { label: "Seguir para", from: ["principal", 0.1], until: ["principal-divisao", 0.6], forward: true, options: lobes },
+      ...(lobe === "direito-inferior" || lobe === "direito-medio"
+        ? [{ label: "Seguir para", from: ["intermedio", 0.05] as [string, number], until: ["intermedio-divisao", 0.6] as [string, number], forward: true, options: [go("Lobo médio", "direito-medio"), go("Lobo inferior", "direito-inferior")] }]
+        : []),
     ],
-    next: [{ route: "alveolos", label: "Seguir até os alvéolos" }],
   };
 }
 
-export const airwayRoutes: Record<AirwayId, LumenRoute> = {
-  "via-aerea": airway("nariz", "direito"),
-  "via-aerea-esquerda": airway("nariz", "esquerdo"),
-  "via-aerea-boca": airway("boca", "direito"),
-  "via-aerea-boca-esquerda": airway("boca", "esquerdo"),
-};
+const lobes = Object.keys(suffix) as Lobe[];
+export const airwayRoutes = Object.fromEntries((["nariz", "boca"] as Entry[]).flatMap((entry) => lobes.map((lobe) => [idOf(entry, lobe), airway(entry, lobe)]))) as Record<AirwayId, LumenRoute>;
+export const airwayIds = Object.keys(airwayRoutes) as AirwayId[];

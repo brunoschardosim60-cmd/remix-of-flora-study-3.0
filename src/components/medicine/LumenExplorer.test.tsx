@@ -5,20 +5,18 @@ import { Anatomy3DStudio } from "./Anatomy3DStudio";
 import type { LumenFrame } from "./lumenScene";
 import type { LumenRoute, PreparedRoute } from "./lumenRoutes";
 
-type Fake = { route: LumenRoute; prepared: PreparedRoute; reverse: boolean; emit: (s: number) => void; play: ReturnType<typeof vi.fn> };
+type Fake = { route: LumenRoute; prepared: PreparedRoute; start: unknown; back: boolean; emit: (s: number, more?: Partial<LumenFrame>) => void; play: ReturnType<typeof vi.fn> };
 const { engines } = vi.hoisted(() => ({ engines: [] as Fake[] }));
 
 // O jsdom não tem WebGL: o motor vira um controle remoto que diz onde a câmera está.
 vi.mock("./lumenScene", async () => {
-  const { prepareRoute, travelOf } = await vi.importActual<typeof import("./lumenRoutes")>("./lumenRoutes");
+  const { prepareRoute } = await vi.importActual<typeof import("./lumenRoutes")>("./lumenRoutes");
   return {
-    lumenScene: (_: unknown, route: LumenRoute, onFrame: (f: LumenFrame) => void, start: string | number | undefined, { reverse }: { reverse: boolean }) => {
+    lumenScene: (_: unknown, route: LumenRoute, report: (f: LumenFrame) => void, start: unknown, { back = false }: { back?: boolean } = {}) => {
       const prepared = prepareRoute(route, 0.2);
-      const travel = travelOf(prepared, start, reverse);
-      const emit = (s: number) => onFrame({ s, length: prepared.length, stop: prepared.stop, breath: 0, beat: 0, swallow: 0, reverse, floor: travel.floor, labels: [] });
       const play = vi.fn();
-      engines.push({ route, prepared, reverse, emit, play });
-      queueMicrotask(() => emit(travel.from));
+      const emit: Fake["emit"] = (s, more) => report({ s, length: prepared.length, stop: prepared.stop, back, done: false, air: 0, beat: 0, labels: [], ...more });
+      engines.push({ route, prepared, start, back, emit, play });
       return { prepared, play, work: vi.fn(), slow: vi.fn(), names: vi.fn(), pace: vi.fn(), step: vi.fn(), center: vi.fn(), seek: vi.fn(), dispose: vi.fn() };
     },
   };
@@ -29,62 +27,69 @@ async function open(search: string) {
   render(
     <MemoryRouter initialEntries={["/medicina/anatomia/3d" + search]}>
       <Routes>
-        <Route
-          path="*"
-          element={
-            <>
-              <Anatomy3DStudio />
-              <Where />
-            </>
-          }
-        />
+        <Route path="*" element={<><Anatomy3DStudio /><Where /></>} />
       </Routes>
     </MemoryRouter>,
   );
-  await screen.findByLabelText(/Posição (na viagem|no trajeto)/, { selector: "input" });
+  await screen.findByLabelText("Posição no caminho", { selector: "input" });
   await act(async () => {});
 }
 const url = () => screen.getByTestId("url").textContent;
 const last = () => engines[engines.length - 1];
-const finish = () => act(async () => last().emit(last().reverse ? 0 : last().prepared.stop));
+const goTo = (s: number, more?: Partial<LumenFrame>) => act(async () => last().emit(s, more));
 
 describe("viagem por dentro num caminho só", () => {
   beforeEach(() => {
     engines.length = 0;
-    localStorage.clear();
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
-  afterEach(cleanup);
-
-  it.each(["ar", "alimento", "sangue", "agua"])("percorre %s até o fim sem parar entre os trechos", async (id) => {
-    await open(`?viagem=${id}`);
-    for (let guard = 0; guard < 12 && !screen.queryByText("Fim da viagem"); guard++) {
-      const before = engines.length;
-      await finish();
-      // Ou começou o trecho seguinte, ou a viagem acabou.
-      expect(engines.length > before || !!screen.queryByText("Fim da viagem")).toBe(true);
-    }
-    expect(screen.getByText("Fim da viagem")).toBeTruthy();
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
   });
 
-  it("com a caixinha marcada, para na explicação e só segue no Continuar", async () => {
-    localStorage.setItem("flora.lumen.paradas", "1");
-    await open("?viagem=ar");
-    expect(last().play).toHaveBeenLastCalledWith(false);
-    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+  it.each(["digestao", "via-aerea", "urina", "sangue", "agua"])("%s toca sozinha até o fim, na mesma cena e sem Continuar", async (id) => {
+    await open("?lumen=" + id);
     expect(last().play).toHaveBeenLastCalledWith(true);
-    const { prepared, route } = last();
-    await act(async () => last().emit(prepared.sAt(...route.stations[1].at) + 0.1));
-    expect(last().play).toHaveBeenLastCalledWith(false);
+    const { prepared } = last();
+    for (let k = 0; k <= 8; k++) {
+      await goTo((prepared.stop * k) / 8);
+      expect(screen.queryByRole("button", { name: /continuar/i })).toBeNull();
+    }
+    expect(engines).toHaveLength(1);
+    expect(last().play).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("button", { name: /Recomeçar/ })).toBeNull();
+    await goTo(prepared.stop, { done: true });
+    expect(screen.getByRole("button", { name: /Recomeçar/ })).toBeTruthy();
   });
 
-  it("troca nariz por boca no mesmo trecho e guarda a escolha até a volta", async () => {
-    await open("?viagem=ar");
-    fireEvent.click(screen.getByRole("button", { name: "Boca" }));
+  it("deixa entrar no pulmão esquerdo no mesmo lugar, sem parar", async () => {
+    await open("?lumen=via-aerea");
+    const { prepared } = last(),
+      s = prepared.sAt("traqueia", 0.9);
+    await goTo(s);
+    fireEvent.click(screen.getByRole("button", { name: "Esquerdo" }));
     await act(async () => {});
-    expect(last().route.id).toBe("via-aerea-boca");
-    expect(url()).toContain("via=via-aerea-boca");
-    for (let i = 0; i < 3; i++) await finish();
-    expect(last().route.id).toBe("via-aerea-boca");
-    expect(last().reverse).toBe(true);
+    expect(last().route.id).toMatch(/^via-aerea-esquerda/);
+    expect(String(last().start)).toMatch(/^traqueia:0\.9/);
+    expect(last().play).toHaveBeenLastCalledWith(true);
+    expect(url()).toContain("lumen=via-aerea-esquerda");
+  });
+
+  it("mostra na volta o texto da volta", async () => {
+    await open("?lumen=via-aerea");
+    const { prepared, route } = last();
+    const station = route.stations.find((x) => x.back?.title)!;
+    await goTo(prepared.sAt(...station.at) + 0.1, { back: true });
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toContain(station.back!.title);
+  });
+
+  it("abre os endereços antigos no trecho certo do caminho inteiro", async () => {
+    await open("?lumen=rim");
+    expect(last().route.id).toBe("urina");
+    expect(last().start).toBe("calice-menor");
+    cleanup();
+    await open("?viagem=ar");
+    expect(last().route.id).toBe("via-aerea");
   });
 });

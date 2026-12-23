@@ -14,6 +14,8 @@ export const heartShape = {
 } as const;
 /** x: contração dos átrios (0 a 1). O relógio do corpo (`z`) leva a dos ventrículos. */
 export const heartClock = new Vector4();
+/** Onde o alimento está (`w`: 1 quando há alimento) e o ponto logo atrás dele, em que a parede aperta. */
+export const passClock = { at: new Vector4(), behind: new Vector4() };
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -58,12 +60,14 @@ export function activity(raw: string, layer: string) {
   if (/umbilical_vein/.test(raw)) return 13;
   if (/outer_cortex_of_kidney/.test(raw)) return 14;
   if (/renal_pyramid/.test(raw)) return 15;
-  if (/calyx|renal_papilla|_ureter$/.test(raw)) return 16;
+  if (/_ureter$/.test(raw)) return 19;
+  if (/calyx|renal_papilla/.test(raw)) return 16;
   if (/kidney|calyx|renal_|_ureter$/.test(raw)) return 0;
   if (/ventricle|papillary|atrioventricular|leaflet/i.test(raw) && layer === "vascular") return 1;
   if (/atrium/i.test(raw)) return 2;
   if (/lobe of .*lung/i.test(raw)) return 3;
-  if (/liver|spleen|gallbladder|stomach|pancreas/i.test(raw)) return 4;
+  if (/stomach/i.test(raw)) return 18;
+  if (/liver|spleen|gallbladder|pancreas/i.test(raw)) return 4;
   if (/oesophagus|jejunum|duodenum|colon|ileum|rectum|ureter\.|ductus deferens/i.test(raw)) return 5;
   if (/aorta|pulmonary trunk|coronary artery/i.test(raw)) return 6;
   if (layer === "muscular") return 7;
@@ -76,15 +80,17 @@ export function activity(raw: string, layer: string) {
 
 export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: Vector4, accent: boolean) {
   const compile = base.onBeforeCompile;
-  base.customProgramCacheKey = () => "flora-living-6";
+  base.customProgramCacheKey = () => "flora-living-7";
   base.onBeforeCompile = (shader, renderer) => {
     compile.call(base, shader, renderer);
     shader.uniforms.bodyClock = { value: clock };
     shader.uniforms.heartClock = { value: heartClock };
+    shader.uniforms.passAt = { value: passClock.at };
+    shader.uniforms.passBehind = { value: passClock.behind };
     shader.uniforms.organKind = { value: kind };
     shader.uniforms.lessonFocus = { value: accent ? 1 : 0 };
     shader.vertexShader =
-      "uniform vec4 bodyClock; uniform vec4 heartClock; uniform float organKind; varying float pulsePosition;\n" +
+      "uniform vec4 bodyClock; uniform vec4 heartClock; uniform vec4 passAt; uniform vec4 passBehind; uniform float organKind; varying float pulsePosition;\n" +
       heartFieldGlsl +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
@@ -104,11 +110,18 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
  }else if(organKind==3.){
     float dome=1.-smoothstep(1.18,1.43,world.y);
     delta=vec3(world.x*.054,-.019*dome,(world.z+.035)*.078)*air;
- }else if(organKind==4.){
+ }else if(organKind==4.||organKind==18.){
     delta.y=-.007*air*smoothstep(.02,.085,abs(world.x));
+    if(organKind==18.){
+      // Ondas de mistura do estômago: vão do corpo para o piloro e apertam mais perto dele.
+      float q=dot(world.xy-vec2(.085,1.2),vec2(-.72,-.69))/.13;
+      float ring=abs(fract(q-t*7.)-.5)*2.;
+      delta-=(mat3(modelMatrix)*normal)*smoothstep(.72,1.,ring)*smoothstep(.1,.7,q)*.0034*amplitude;
+    }
  }else if(organKind==5.){
-    float ring=1.-smoothstep(.0,.034,abs(world.y-(1.48-.68*t)));
-    delta=-(mat3(modelMatrix)*normal)*ring*.0028*amplitude;
+    // Peristaltismo: a parede abre em volta do bolo e aperta logo atrás dele.
+    float here=length(world-passAt.xyz),past=length(world-passBehind.xyz);
+    delta=(mat3(modelMatrix)*normal)*(.0024*exp(-here*here/2.2e-4)-.004*exp(-past*past/2.e-4))*amplitude*passAt.w;
  }else if(organKind==7.){
     delta=(mat3(modelMatrix)*normal)*sin(3.14159265*t)*.0025*amplitude;
  }else if(organKind==8.){
@@ -126,10 +139,10 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
         `
  #include <emissivemap_fragment>
  float wave=pow(.5+.5*cos(6.283185*(pulsePosition*5.+bodyClock.x*3.)),7.);
- if(organKind>=14.&&organKind<17.){
+ if((organKind>=14.&&organKind<17.)||organKind==19.){
    float stage=min(3.,floor(bodyClock.x*4.));
    float lit=stage<2.?14.:(stage==2.?15.:16.);
-   if(organKind==lit)totalEmissiveRadiance+=vec3(.38,.2,.055)*bodyClock.y*(.4+.6*wave);
+   if(organKind==lit||(organKind==19.&&lit==16.))totalEmissiveRadiance+=vec3(.38,.2,.055)*bodyClock.y*(.4+.6*wave);
  }else if(organKind>=10.&&organKind<14.){
    float phase=bodyClock.x*4.-(organKind-10.);
    float activeStage=step(0.,phase)*(1.-step(1.,phase));

@@ -21,7 +21,7 @@ export const programs: BodyProgram[] = [
     key: "gut",
     title: "Digestório",
     layer: "organs",
-    phys: "Peristaltismo",
+    phys: "Do esôfago ao reto",
     emb: "Formação do intestino",
     chapter: "23-2-digestive-system-processes-and-regulation",
     origin: "https://pubmed.ncbi.nlm.nih.gov/14745932/",
@@ -64,7 +64,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Cólon",
-        pattern: "colon$",
+        pattern: "^\\w+ colon$",
         info: "Absorve água e eletrólitos e participa da formação das fezes.",
       },
       {
@@ -96,20 +96,20 @@ export const programs: BodyProgram[] = [
     ],
     cycle: [
       {
-        name: "Distensão",
-        info: "O bolo estira a parede. Receptores locais sinalizam a distensão ao sistema nervoso entérico.",
+        name: "Esôfago",
+        info: "O músculo aperta atrás do bolo e relaxa à frente dele. Essa onda, o peristaltismo, leva o alimento até o estômago.",
       },
       {
-        name: "Contração",
-        info: "O músculo circular atrás do bolo reduz o diâmetro do tubo e aumenta a pressão local.",
+        name: "Estômago",
+        info: "As ondas misturam o alimento com o suco gástrico e formam o quimo, que passa aos poucos pelo piloro.",
       },
       {
-        name: "Relaxamento",
-        info: "A região à frente relaxa e oferece menos resistência à passagem.",
+        name: "Intestino delgado",
+        info: "A segmentação mistura o quimo com a bile e o suco pancreático. Aqui acontece a maior parte da digestão química e da absorção.",
       },
       {
-        name: "Propulsão",
-        info: "A onda avança. Compare a constrição com o alargamento que acompanha o bolo. A segmentação mistura o conteúdo e tem outra função.",
+        name: "Intestino grosso",
+        info: "O cólon absorve a água que restou e o conteúdo vira fezes. Movimentos de massa levam as fezes até o reto.",
       },
     ],
     growth: [

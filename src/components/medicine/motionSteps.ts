@@ -1,5 +1,4 @@
-import { journeyHref } from "./lumenJourneys";
-import { lumenHref } from "./lumenRoutes";
+import { lumenHref, lumenRoutes, type RouteId } from "./lumenRoutes";
 
 /**
  * Onde olhar em cada etapa da fisiologia, pelo nome da estrutura na lista do sistema.
@@ -7,7 +6,7 @@ import { lumenHref } from "./lumenRoutes";
  * Etapa vazia acontece em algo que o corpo 3D não mostra (capilares, músculo e gordura): nada recebe destaque.
  */
 export const stepFocus: Record<string, [string[], string[], string[], string[]]> = {
-  gut: [["Esôfago"], ["Esôfago"], ["Esôfago", "Estômago"], ["Estômago", "Duodeno", "Jejuno", "Íleo", "Cólon"]],
+  gut: [["Língua", "Esôfago"], ["Estômago"], ["Duodeno", "Jejuno"], ["Cólon"]],
   heart: [
     ["Átrio direito", "Átrio esquerdo", "Ventrículo direito", "Ventrículo esquerdo"],
     ["Ventrículo direito", "Ventrículo esquerdo", "Folhetos valvares"],
@@ -46,30 +45,14 @@ export const realPace: Record<string, string> = {
   lung: "Em repouso, um adulto respira de 12 a 18 vezes por minuto. Aqui a respiração está em câmera lenta.",
 };
 
-/** O mesmo sistema visto pela luz dos órgãos, quando existe um trajeto. */
+/** O mesmo sistema visto por dentro, quando existe um caminho. */
 export function insideOf(key: string, female: boolean): { label: string; href: string } | null {
-  if (key === "gut") return { label: "Viagem do alimento", href: journeyHref("alimento") };
-  if (key === "lung") return { label: "Viagem do ar", href: journeyHref("ar") };
-  if (key === "heart") return { label: "Viagem do sangue", href: journeyHref("sangue") };
-  if (key === "kidney") return { label: "Viagem da água", href: journeyHref("agua", 0, female ? "uretra-feminina" : undefined) };
-  if (key === "liver") return { label: "Vias biliares", href: lumenHref("vias-biliares") };
-  return null;
+  const route = ({ gut: "digestao", lung: "via-aerea", heart: "sangue", kidney: female ? "urina-feminina" : "urina", liver: "vias-biliares" } as Record<string, RouteId>)[key];
+  return route ? { label: lumenRoutes[route].short, href: lumenHref(route) } : null;
 }
 
-/** Folga para o ponto de parada não escapar por arredondamento. */
+/** Folga para a etapa não errar por arredondamento. */
 const tiny = 1e-6;
 export const phaseOf = (t: number) => Math.min(3, Math.floor(t * 4 + tiny));
 /** Momento de cada etapa em que a cena mostra melhor o que o texto explica. */
 export const holdAt = (step: number) => (step + 0.65) / 4;
-const passed = (t: number) => Math.floor(t * 4 - 0.65 + tiny);
-/** Quanto falta até a próxima parada; depois da última etapa não há parada até a volta recomeçar. */
-export function untilHold(t: number) {
-  const next = passed(t) + 1;
-  return next > 3 ? Infinity : holdAt(next) - t;
-}
-/** Avança o relógio. Com paradas, ele segura no ponto da explicação de cada etapa. */
-export function advance(t: number, by: number, stops: boolean) {
-  if (stops && by > 0 && by >= untilHold(t)) return { t: holdAt(passed(t) + 1), held: true };
-  const next = t + by;
-  return { t: next >= 1 ? next % 1 : next, held: false };
-}

@@ -11,9 +11,8 @@ import { extensions, programs } from "./bodySystems";
 import { placenta } from "./placentalStudy";
 import { bodyGroups, livingEntries, type BodyView } from "./livingAnatomy";
 import { useMotionClock } from "./motionClock";
-import { PinLayer, Schematic, StepCaption, Timeline } from "./MotionScenes";
+import { InsideButton, PinLayer, Schematic, StepCaption, StepText, Timeline } from "./MotionScenes";
 import { holdAt, insideOf, realPace, stepFocus } from "./motionSteps";
-import { useStops } from "./useStops";
 import "./bodyMotion.css";
 
 type Engine = ReturnType<typeof createAtlas>;
@@ -65,8 +64,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
 
   // Linha do tempo do processo (0 a 1, quatro etapas).
   const [speed, pace] = useState(1);
-  const [stops, keepStops] = useStops();
-  const { clock, phase, running, run, seek, slide } = useMotionClock({ active, seconds: growth ? lap.growth : lap.function, speed, stops });
+  const { clock, phase, running, run, seek, slide } = useMotionClock({ active, seconds: growth ? lap.growth : lap.function, speed });
   const [level, adjust] = useState(75);
   const [answer, respond] = useState<boolean>();
   const [first] = useState(() => Math.random() < 0.5);
@@ -87,9 +85,9 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
   const [blood, setBlood] = useState(true);
   const [touched, label] = useState("");
   const [quiz, setQuiz] = useState<{ options: number[]; answer?: number; hits: number; total: number }>();
-  const [left, setLeft] = useState<"structures" | "settings" | null>(() => (narrow() ? null : "structures"));
+  const [left, setLeft] = useState<"structures" | "settings" | null>(null);
   const [right, setRight] = useState(() => !narrow());
-  const [told, setTold] = useState(true);
+  const [open, setOpen] = useState(true);
 
   // Os painéis laterais cobrem parte da cena: a câmera enquadra só o espaço entre eles.
   const leftBox = useRef<HTMLElement>(null);
@@ -111,8 +109,8 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       const l = side(leftBox.current), r = side(rightBox.current);
       // A legenda muda de altura com o texto; vale a maior do sistema, para o corpo não subir e descer a cada etapa.
       const c = captionBox.current?.getBoundingClientRect();
-      const of = [program.key, growth, told, Math.round(scene.width)].join("/");
-      if (tallest.current.of !== of) tallest.current = { of, px: told ? 200 : 0 };
+      const of = [program.key, growth, open, Math.round(scene.width)].join("/");
+      if (tallest.current.of !== of) tallest.current = { of, px: open ? 200 : 0 };
       if (c) tallest.current.px = Math.max(tallest.current.px, scene.bottom - c.top);
       api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, c ? tallest.current.px : 0);
     };
@@ -122,7 +120,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     window.addEventListener("resize", measure);
     return () => { watch.disconnect(); window.removeEventListener("resize", measure); };
     // `catalog` muda quando o motor já existe e os arquivos chegam: mede de novo antes de enquadrar.
-  }, [active, left, right, engine, engineId, catalog, program, growth, told]);
+  }, [active, left, right, engine, engineId, catalog, program, growth, open]);
 
   const entries = useMemo(() => livingEntries(program, female), [program, female]);
   const groups = useMemo(() => bodyGroups(program, entries, catalog), [program, entries, catalog]);
@@ -357,6 +355,15 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     </>
   );
 
+  // O texto da etapa aparece num lugar só: no painel de etapas ou, com ele fechado, na legenda.
+  const told = {
+    info: steps[phase].info,
+    watch: schematic ? [] : watch.map((index) => ({ index, name: entries[index].name })),
+    selected: following ? -1 : selected,
+    onLook: (i: number) => { look(i); if (!narrow()) openLeft("structures"); },
+  };
+  const inside = growth ? null : insideOf(program.key, female);
+
   const stepsPanel = (
     <aside className="ia-info mv-steps" aria-label="Etapas do processo" ref={rightBox}>
       <div className="ia-line">
@@ -364,6 +371,17 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
         <button aria-label="Fechar etapas" onClick={() => setRight(false)}><X /></button>
       </div>
       <h2>{growth ? program.emb : program.phys}</h2>
+      {inside && !narrow() && <InsideButton inside={inside} onInside={navigate} />}
+      <div className="mv-step-list">
+        {steps.map((step, i) => (
+          <div key={step.name} data-now={phase === i}>
+            <button className="mv-step" aria-pressed={phase === i} onClick={() => jump(i)}>
+              <span>0{i + 1}</span>{step.name}
+            </button>
+            {phase === i && !narrow() && !testing && <StepText {...told} />}
+          </div>
+        ))}
+      </div>
       {specimen ? (
         <button className="ia-enter" onClick={() => route("ovary", false, true)}>Voltar ao ciclo ovariano <ChevronRight /></button>
       ) : (
@@ -377,13 +395,6 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
           {related.map(([id, name]) => <button key={id} aria-pressed={program.key === id} onClick={() => route(id, growth)}>{name}</button>)}
         </div>
       )}
-      <div className="mv-step-list">
-        {steps.map((step, i) => (
-          <button key={step.name} className="mv-step" aria-pressed={phase === i} onClick={() => jump(i)}>
-            <span>0{i + 1}</span>{step.name}
-          </button>
-        ))}
-      </div>
       {!growth && realPace[program.key] && <p className="mv-real">{realPace[program.key]}</p>}
       {!growth && (
         <details className="ia-more" key={program.key} onToggle={(e) => { if (e.currentTarget.open) run(false); }}>
@@ -430,12 +441,8 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       {labels && (
         <PinLayer layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
       )}
-      {!testing && (
-        <StepCaption box={captionBox} order={phase + 1} name={steps[phase].name} info={steps[phase].info}
-          watch={schematic ? [] : watch.map((index) => ({ index, name: entries[index].name }))} selected={following ? -1 : selected}
-          onLook={(i) => { look(i); if (!narrow()) openLeft("structures"); }}
-          inside={growth ? null : insideOf(program.key, female)} onInside={navigate}
-          held={stops && !running} onGo={play} open={told} onOpen={setTold} />
+      {!testing && (!right || narrow()) && (
+        <StepCaption box={captionBox} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} />
       )}
       {left && (
         <aside className="ia-panel mv-panel" aria-label={left === "structures" ? "Estruturas" : "Ajustes"} ref={leftBox}>
@@ -458,10 +465,6 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
         <button aria-label="Etapa seguinte" disabled={phase === 3} onClick={() => jump(phase + 1)}><ChevronRight /></button>
       </div>
       <Timeline clock={clock} order={phase + 1} name={steps[phase].name} onSeek={(time) => { run(false); setFollow(true); seek(time); }} />
-      <label className="mv-stops" title="Desmarcado: as etapas passam direto. Marcado: para em cada uma até você continuar.">
-        <input type="checkbox" checked={stops} onChange={(e) => { keepStops(e.target.checked); if (!e.target.checked) play(); }} />
-        Parar nas explicações
-      </label>
       <select className="mv-speed" value={speed} aria-label="Velocidade" onChange={(e) => pace(+e.target.value)}>
         {[0.5, 1, 2].map((x) => <option key={x} value={x}>{String(x).replace(".", ",")}×</option>)}
       </select>

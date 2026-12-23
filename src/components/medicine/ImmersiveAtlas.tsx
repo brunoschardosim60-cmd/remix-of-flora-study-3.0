@@ -6,8 +6,7 @@ import { challenges, emptyStack, layers, matches, peel, regionPhrase, views, typ
 import { ZoomLadder } from "./ZoomLadder";
 import { inOrgan, isOrganKey, organForPart, organKeys, organLayer, zoomHref, zoomOrgans, type OrganKey } from "./zoomPath";
 import type { PathologyOrganId } from "@/lib/medicalPathology";
-import { lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
-import { journeyHref, journeyIds, journeys } from "./lumenJourneys";
+import { listedIds, lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
 import { atlasCoverageByLayer, medicalSources } from "@/lib/medicineData";
 import { motionTitle, useBodyMotion } from "./bodyMotion";
 import "./immersive-atlas.css";
@@ -290,9 +289,8 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
           {organKeys.map(key=><button className="ia-organ" key={key} aria-pressed={organView===key} onClick={()=>showOrgan(key)}>{zoomOrgans[key].name}<ChevronRight/></button>)}
           <button className="ia-organ" onClick={()=>setPathology(organView ? pathologyFor[organView] : "lungs")}>Patologia · sadio ao lado do doente<ChevronRight/></button>
           <details className="ia-more">
-            <summary>Por dentro · percorra a luz dos órgãos</summary>
-            {journeyIds.map(j=><button className="ia-organ ia-trip" key={j} onClick={()=>navigate(journeyHref(j))}>{journeys[j].title}<ChevronRight/></button>)}
-            {(["via-aerea","alveolos","coracao-direito","coracao-esquerdo","ventriculos","boca-faringe","esofago-estomago","vias-biliares","intestino-delgado","intestino-grosso","rim","ureter","uretra-masculina","uretra-feminina"] as const).map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
+            <summary>Por dentro · entre no corpo</summary>
+            {listedIds.map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
           </details>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}><Microscope/>Laboratório · tecido, célula e molécula<ChevronRight/></button>
         </>}

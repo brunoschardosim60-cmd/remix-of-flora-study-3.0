@@ -2,10 +2,9 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extensions, programs } from "./bodySystems";
 import { livingEntries } from "./livingAnatomy";
-import { journeyIds, journeys } from "./lumenJourneys";
-import { isRouteId } from "./lumenRoutes";
+import { lumenRoutes } from "./lumenRoutes";
 import { useMotionClock } from "./motionClock";
-import { advance, holdAt, insideOf, phaseOf, stepFocus } from "./motionSteps";
+import { holdAt, insideOf, phaseOf, stepFocus } from "./motionSteps";
 import { placenta } from "./placentalStudy";
 
 const all = [...programs, ...extensions, placenta];
@@ -26,41 +25,8 @@ describe("etapas do Em movimento", () => {
       for (const female of [false, true]) {
         const link = insideOf(key, female);
         if (!link) continue;
-        const params = new URLSearchParams(link.href.split("?")[1]);
-        const trip = params.get("viagem");
-        if (trip) expect(journeyIds).toContain(trip);
-        else expect(isRouteId(params.get("lumen"))).toBe(true);
-        const via = params.get("via");
-        if (via) expect(journeys[trip as "agua"].legs.some((l) => l.variants?.includes(via as never))).toBe(true);
+        expect(Object.keys(lumenRoutes)).toContain(new URLSearchParams(link.href.split("?")[1]).get("lumen"));
       }
-  });
-
-  it("segue direto sem paradas e volta ao começo", () => {
-    let t = 0.04;
-    const seen = new Set<number>();
-    for (let i = 0; i < 120; i++) {
-      const step = advance(t, 0.01, false);
-      expect(step.held).toBe(false);
-      t = step.t;
-      expect(t).toBeGreaterThanOrEqual(0);
-      expect(t).toBeLessThan(1);
-      seen.add(phaseOf(t));
-    }
-    expect([...seen].sort()).toEqual([0, 1, 2, 3]);
-  });
-
-  it("com paradas, segura uma vez em cada etapa, na ordem", () => {
-    let t = 0.04;
-    const held: number[] = [];
-    for (let i = 0; i < 800 && held.length < 5; i++) {
-      const step = advance(t, 0.007, true);
-      t = step.t;
-      if (step.held) {
-        held.push(phaseOf(t));
-        expect(t).toBeCloseTo(holdAt(phaseOf(t)), 10);
-      }
-    }
-    expect(held).toEqual([0, 1, 2, 3, 0]);
   });
 });
 
@@ -88,14 +54,11 @@ describe("relógio do Em movimento", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-  const start = (stops: boolean) =>
-    renderHook((p: { stops: boolean }) => useMotionClock({ active: true, seconds: 20, speed: 1, stops: p.stops }), { initialProps: { stops } });
-
   it("anda a cada quadro, sem saltos, e refaz a tela só na troca de etapa", () => {
     let renders = 0;
     const { result } = renderHook(() => {
       renders++;
-      return useMotionClock({ active: true, seconds: 20, speed: 1, stops: false });
+      return useMotionClock({ active: true, seconds: 20, speed: 1 });
     });
     const times: number[] = [];
     result.current.clock.listen((t) => times.push(t));
@@ -106,19 +69,17 @@ describe("relógio do Em movimento", () => {
     expect(renders).toBeLessThan(8);
   });
 
-  it("com paradas, espera a pessoa e segue para a próxima etapa", () => {
-    const { result } = start(true);
-    frames(10);
-    expect(result.current.running).toBe(false);
-    expect(result.current.clock.now()).toBeCloseTo(holdAt(0), 6);
-    act(() => result.current.run(true));
-    frames(10);
-    expect(result.current.running).toBe(false);
-    expect(result.current.clock.now()).toBeCloseTo(holdAt(1), 6);
+  it("passa por todas as etapas e recomeça sozinho, sem esperar toque", () => {
+    const { result } = renderHook(() => useMotionClock({ active: true, seconds: 20, speed: 1 }));
+    const seen: number[] = [];
+    result.current.clock.listen((t) => { if (seen[seen.length - 1] !== phaseOf(t)) seen.push(phaseOf(t)); });
+    frames(26);
+    expect(seen.slice(0, 5)).toEqual([0, 1, 2, 3, 0]);
+    expect(result.current.running).toBe(true);
   });
 
   it("desliza até a etapa pedida mesmo pausado", () => {
-    const { result } = start(false);
+    const { result } = renderHook(() => useMotionClock({ active: true, seconds: 20, speed: 1 }));
     act(() => result.current.run(false));
     frames(1);
     act(() => result.current.slide(holdAt(3)));
