@@ -600,6 +600,21 @@ export default function NotebookEditor() {
     setRedoStrokes([]);
   }, [currentPage]);
 
+  const undoStroke = () => {
+    const current = drawingStateRef.current;
+    const last = current.strokes[current.strokes.length - 1];
+    if (!last) return;
+    setRedoStrokes((prev) => [...prev, last]);
+    updateDrawingState({ ...current, strokes: current.strokes.slice(0, -1) });
+  };
+  const redoStroke = () => {
+    const restored = redoStrokes[redoStrokes.length - 1];
+    if (!restored) return;
+    setRedoStrokes((prev) => prev.slice(0, -1));
+    const current = drawingStateRef.current;
+    updateDrawingState({ ...current, strokes: [...current.strokes, restored] });
+  };
+
   const handleStickyNotesChange = useCallback((stickyNotes: StickyNoteData[]) => {
     updateDrawingState({ ...drawingStateRef.current, stickyNotes });
   }, [updateDrawingState]);
@@ -2384,19 +2399,8 @@ export default function NotebookEditor() {
         penWidth={penWidth}
         onWidthChange={setPenWidth}
         onClear={() => updateDrawingState({ ...drawingState, strokes: [], stickyNotes: [], mathSuggestions: [] })}
-        onUndo={() => {
-          const lastStroke = drawingState.strokes[drawingState.strokes.length - 1];
-          if (lastStroke) {
-            setRedoStrokes((prev) => [...prev, lastStroke]);
-            updateDrawingState({ ...drawingState, strokes: drawingState.strokes.slice(0, -1) });
-          }
-        }}
-        onRedo={() => {
-          const restored = redoStrokes[redoStrokes.length - 1];
-          if (!restored) return;
-          setRedoStrokes((prev) => prev.slice(0, -1));
-          updateDrawingState({ ...drawingState, strokes: [...drawingState.strokes, restored] });
-        }}
+        onUndo={undoStroke}
+        onRedo={redoStroke}
         canUndo={drawingState.strokes.length > 0}
         canRedo={redoStrokes.length > 0}
         onAddSticky={(color) => handleStickyNotesChange([
@@ -2468,6 +2472,9 @@ export default function NotebookEditor() {
                     onSelectionChange={setSelectionBounds}
                     penOnly={penPref === "on"}
                     onPenDetected={handlePenDetected}
+                    onUndo={undoStroke}
+                    onRedo={redoStroke}
+                    onPinchZoom={(factor) => setManualZoom((value) => value * factor)}
                   />
                 }
               />
@@ -2540,6 +2547,9 @@ export default function NotebookEditor() {
                     onSelectionChange={setSelectionBounds}
                     penOnly={penPref === "on"}
                     onPenDetected={handlePenDetected}
+                    onUndo={undoStroke}
+                    onRedo={redoStroke}
+                    onPinchZoom={(factor) => setManualZoom((value) => value * factor)}
                   />
                 }
               />
