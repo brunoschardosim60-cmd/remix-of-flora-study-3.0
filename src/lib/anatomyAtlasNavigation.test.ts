@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasCoordinateAtReticle, findAtlasSnapTarget, preserveAtlasSnapPan } from "./anatomyAtlasNavigation";
+import { atlasCoordinateAtReticle, findAtlasSnapTarget, fingerSpread, preserveAtlasSnapPan, zoomAroundPoint } from "./anatomyAtlasNavigation";
 
 const points = [
   { id: "heart", x: 50, y: 34 },
@@ -58,5 +58,19 @@ describe("findAtlasSnapTarget", () => {
     expect(preserved).toEqual({ x: 0, y: 0 });
     expect(preserved.x - imageSize.width * (points[1].x / 100)).toBeCloseTo(pan.x - imageSize.width * (points[0].x / 100));
     expect(preserved.y - imageSize.height * (points[1].y / 100)).toBeCloseTo(pan.y - imageSize.height * (points[0].y / 100));
+  });
+
+  it("amplia sem tirar do lugar o ponto sob o mouse ou os dedos", () => {
+    const pan = { x: 12, y: 40 }, anchor = { x: -90, y: -520 }, zoom = 1.25, next = 2.6;
+    const moved = zoomAroundPoint({ pan, zoom, next, anchor });
+    // O lugar do desenho que estava embaixo do ponto continua embaixo dele.
+    expect((anchor.x - moved.x) / next).toBeCloseTo((anchor.x - pan.x) / zoom);
+    expect((anchor.y - moved.y) / next).toBeCloseTo((anchor.y - pan.y) / zoom);
+    expect(zoomAroundPoint({ pan, zoom, next: zoom, anchor })).toEqual(pan);
+  });
+
+  it("mede a abertura e o meio de dois dedos", () => {
+    expect(fingerSpread([{ x: 10, y: 20 }, { x: 40, y: 60 }])).toEqual({ gap: 50, x: 25, y: 40 });
+    expect(fingerSpread([{ x: 5, y: 5 }, { x: 5, y: 5 }]).gap).toBe(1);
   });
 });

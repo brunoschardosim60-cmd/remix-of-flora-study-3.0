@@ -14,3 +14,13 @@ const repaired: Record<string, string> = {
 };
 
 export const repairAnatomyName = (raw: string) => repaired[raw] ?? raw;
+
+/** Peças do arquivo que o boneco separa ao abrir, com os nomes das partes na ordem do caminho (ver gutParts.ts). */
+export const gutNames: Record<string, string[]> = {
+  Jejunum: ["Jejunum", "Ileum"],
+  "Ascending colon": ["Caecum", "Ascending colon"],
+  "Descending colon": ["Descending colon", "Sigmoid colon"],
+  "Sigmoid colon": ["Rectum and anal canal"],
+};
+/** Os nomes com que uma peça do arquivo aparece no boneco. */
+export const pieceNames = (raw: string) => gutNames[raw] ?? [repairAnatomyName(raw)];

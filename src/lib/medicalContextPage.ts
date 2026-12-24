@@ -40,10 +40,10 @@ export function contextPages(incomingContext: MedicalNotebookContext) {
         ${contextStructure.latin ? `<p><em>${escapeNotebookText(contextStructure.latin)}</em></p>` : ""}
         <p><strong>Região:</strong> ${escapeNotebookText(contextStructure.region)} · <strong>Sistema:</strong> ${escapeNotebookText(contextStructure.system)}</p>
         <img src="${atlasImageForStructure(contextStructure)}" alt="Localização anatômica de ${escapeNotebookText(contextStructure.name)}" />
-        <h2>Visão geral</h2><p>${escapeNotebookText(contextStructure.summary)}</p>
-        <h2>Função</h2><p>${escapeNotebookText(contextStructure.function)}</p>
-        <h2>Relações anatômicas</h2><p>${escapeNotebookText(contextStructure.relations)}</p>
-        <h2>Estruturas próximas</h2><ul>${contextStructure.nearby.map((item) => `<li>${escapeNotebookText(item)}</li>`).join("")}</ul>
+        <h2>O que é</h2><p>${escapeNotebookText(contextStructure.summary)}</p>
+        <h2>Para que serve</h2><p>${escapeNotebookText(contextStructure.function)}</p>
+        ${contextStructure.relations ? `<h2>O que fica perto</h2><p>${escapeNotebookText(contextStructure.relations)}</p>` : ""}
+        ${contextStructure.nearby.length ? `<h2>Vizinhos</h2><ul>${contextStructure.nearby.map((item) => `<li>${escapeNotebookText(item)}</li>`).join("")}</ul>` : ""}
         ${contextSource ? `<blockquote><strong>Fonte para conferência:</strong> ${escapeNotebookText(contextSource.title)} — ${escapeNotebookText(contextSource.organization)}</blockquote>` : ""}
         <h2>Minhas anotações</h2><p><br><br><br></p>
       `

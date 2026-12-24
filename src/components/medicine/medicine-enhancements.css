@@ -1,18 +1,3 @@
-.med-atlas-controls a.wide {
-  display: flex;
-  width: auto;
-  height: 36px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid var(--med-line);
-  border-radius: 10px;
-  background: #e7f0ec;
-  color: #3d6f60;
-  font-size:13px;
-  font-weight: 700;
-}
-
 .med-atlas-level-context {
   display: grid;
   max-width: 650px;
@@ -430,6 +415,8 @@
   transform-origin: 50% 100%;
   transition: transform .38s cubic-bezier(.22, .8, .2, 1);
 }
+/* Um dedo rola a página; dois dedos aproximam o desenho. */
+.med-body-stage { touch-action: pan-y; }
 .med-body-stage.is-pannable { cursor: grab; touch-action: none; }
 .med-body-stage.is-panning { cursor: grabbing; }
 .med-body-stage.is-panning .med-body-viewport { transition: none; }
@@ -539,6 +526,7 @@
 }
 
 .med-layer-list { min-width: 0; flex: 0 0 auto; }
+.med-layer-rail .med-layer-list > button { padding: 8px 12px; }
 
 .med-layer-list > button > span:nth-child(2) {
   display: flex;
@@ -565,24 +553,23 @@
 }
 
 .med-layer-list > button > b strong { font-size:14px; }
-.med-layer-list > button > b small { margin-top: 3px; color: #71857e; font-size:11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
 
 .med-atlas-coverage-note {
-  display: flex;
-  gap: 7px;
-  margin: 10px 2px 0;
-  padding: 9px;
+  flex: 0 0 auto;
+  margin: 8px 2px 0;
+  padding: 8px 9px;
   border: 1px solid rgba(73, 122, 106, .14);
   border-radius: 11px;
   background: rgba(234, 243, 239, .72);
   color: #527068;
 }
 
-.med-atlas-coverage-note > svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 1px; color: #477d6c; }
-.med-atlas-coverage-note > div { min-width: 0; }
-.med-atlas-coverage-note strong { display: block; color: #315f52; font-size:13.5px; line-height: 1.4; }
-.med-atlas-coverage-note span { display: block; margin-top: 5px; font-size:12.5px; line-height: 1.5; }
-.med-atlas-coverage-note div > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.med-atlas-coverage-note summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; }
+.med-atlas-coverage-note summary::-webkit-details-marker { display: none; }
+.med-atlas-coverage-note summary > svg { width: 14px; height: 14px; flex: 0 0 auto; color: #477d6c; }
+.med-atlas-coverage-note strong { color: #315f52; font-size:12.5px; line-height: 1.4; }
+.med-atlas-coverage-note > span { display: block; margin-top: 6px; font-size:12.5px; line-height: 1.5; }
+.med-atlas-coverage-note > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
 .med-atlas-coverage-note a { display: inline-flex; align-items: center; gap: 3px; color: #356f5d; font-size:12.5px; font-weight: 850; }
 .med-atlas-coverage-note a svg { width: 9px; height: 9px; }
 
@@ -591,31 +578,33 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--med-line);
+  margin-top: 8px;
 }
 
-.med-atlas-index > label {
+.med-atlas-search {
   display: flex;
   height: 38px;
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  padding: 0 10px;
+  margin-bottom: 8px;
+  padding: 0 6px 0 10px;
   border: 1px solid var(--med-line);
   border-radius: 11px;
   background: #fff;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 
-.med-atlas-index > label:focus-within {
+.med-atlas-search:focus-within {
   border-color: #719789;
   box-shadow: 0 0 0 3px rgba(92, 139, 123, .12);
 }
 
-.med-atlas-index > label svg { width: 14px; color: #758a83; }
-.med-atlas-index > label input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--med-ink); font-size:14px; }
+.med-atlas-search > svg { width: 14px; color: #758a83; }
+.med-atlas-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--med-ink); font-size:14px; }
+
+.med-layer-rail .med-atlas-search button { display: grid; width: 28px; height: 28px; min-width: 0; flex: 0 0 auto; place-items: center; padding: 0; border-radius: 8px; color: #758a83; }
+.med-atlas-search button svg { width: 14px; }
 
 .med-atlas-index-meta {
   display: flex;
@@ -697,6 +686,10 @@
   pointer-events: none;
 }
 
+/* A parte que o desenho não mostra: anel tracejado no lugar dela. */
+.med-anatomy-pin.behind::before { border: 1.5px dashed #4c7768; background: rgba(255, 255, 255, .5); }
+.med-anatomy-pin.behind span { opacity: .4; }
+
 .med-anatomy-pin:hover,
 .med-anatomy-pin.active { z-index: 5; background: transparent; box-shadow: none; }
 .med-anatomy-pin:hover::before,
@@ -728,23 +721,39 @@
 .med-anatomy-pin:focus-visible::after,
 .med-anatomy-pin.active::after { transform: translate(-50%, 0); opacity: 1; }
 
-.med-atlas-density-note {
+.med-atlas-halves {
   position: absolute;
-  top: 14px;
+  top: 58px;
   left: 50%;
-  z-index: 4;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  width: min(420px, 92%);
   transform: translateX(-50%);
-  padding: 7px 11px;
-  border: 1px solid rgba(73, 116, 102, .15);
-  border-radius: 999px;
-  background: rgba(248, 251, 249, .9);
-  color: #416c60;
-  font-size:12.5px;
-  font-weight: 750;
-  white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(36, 66, 58, .1);
-  backdrop-filter: blur(12px);
+  pointer-events: none;
 }
+
+.med-atlas-halves span {
+  max-width: 104px;
+  color: var(--med-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.med-atlas-halves span:last-child { text-align: right; }
+
+.med-atlas-behind {
+  padding: 9px 11px;
+  border: 1px dashed rgba(76, 119, 104, .5);
+  border-radius: 10px;
+  background: rgba(227, 238, 233, .5);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dark .med-atlas-behind,
+.black .med-atlas-behind { border-color: rgba(173, 213, 198, .38); background: rgba(173, 213, 198, .07); }
 
 .med-atlas-image-note {
   position: absolute;
@@ -763,6 +772,10 @@
   white-space: nowrap;
   backdrop-filter: blur(10px);
 }
+
+/* De frente ou de costas: legível também em cima dos pés do desenho. */
+.med-orientation strong { padding: 3px 9px; border-radius: 999px; background: rgba(248, 251, 249, .82); }
+.med-atlas-actions { flex-wrap: wrap; }
 
 .med-structure-panel > p { font-size: 13px; line-height: 1.65; }
 .med-structure-panel dt { font-size:13px; }
@@ -1120,8 +1133,8 @@
 
 .med-system-hero-stats strong { color: var(--system); font-family: Georgia, serif; font-size: 22px; font-weight: 500; }
 .med-system-hero-stats span { overflow: hidden; margin-top: 2px; color: #71847e; font-size:11px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.med-system-hero-actions { display: flex; gap: 8px; margin-top: 18px; }
-.med-system-hero-actions button { display: flex; min-height: 42px; align-items: center; justify-content: center; gap: 7px; padding: 0 15px; border: 1px solid color-mix(in srgb, var(--system) 16%, transparent); border-radius: 11px; color: var(--system); font-size:12.5px; font-weight: 900; }
+.med-system-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.med-system-hero-actions button { display: flex; white-space: nowrap; min-height: 42px; align-items: center; justify-content: center; gap: 7px; padding: 0 15px; border: 1px solid color-mix(in srgb, var(--system) 16%, transparent); border-radius: 11px; color: var(--system); font-size:12.5px; font-weight: 900; }
 .med-system-hero-actions button:first-child { border-color: transparent; background: var(--system); color: #fff; box-shadow: 0 10px 26px color-mix(in srgb, var(--system) 25%, transparent); }
 .med-system-hero-actions svg { width: 14px; }
 
@@ -1201,8 +1214,9 @@
 .med-system-level-panel > small { position: relative; z-index: 1; display: block; margin-top: 18px; color: #84948e; font-size:11px; line-height: 1.5; }
 
 .med-system-core-grid { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr; gap: 9px; }
-.med-system-core-grid > div { display: flex; min-width: 0; flex-direction: column; padding: 17px; }
-.med-system-core-grid > div > span { display: grid; width: 34px; height: 34px; place-items: center; margin-bottom: 13px; border-radius: 11px; background: color-mix(in srgb, var(--system) 10%, #fff); color: var(--system); }
+.med-system-core-grid > div { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 14px 17px; }
+.med-system-core-grid p { display: flex; min-width: 0; flex-direction: column; }
+.med-system-core-grid > div > span { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 11px; background: color-mix(in srgb, var(--system) 10%, #fff); color: var(--system); }
 .med-system-core-grid svg { width: 16px; }
 .med-system-core-grid small { color: #84948e; font-size:11px; font-weight: 900; letter-spacing: .08em; }
 
@@ -1229,8 +1243,8 @@
 .med-system-reference-gallery figcaption p { margin-top: 8px; color: #667b74; font-size: 12.5px; line-height: 1.55; }
 .med-system-reference-gallery figcaption a { display: flex; width: fit-content; min-height: 44px; align-items: center; gap: 7px; margin-top: 12px; color: var(--system); font-size: 12px; font-weight: 850; }
 .med-system-reference-gallery figcaption a svg { width: 14px; }
-.med-system-core-grid strong { margin-top: 6px; color: #3d5851; font-size:12.5px; font-weight: 750; line-height: 1.55; }
-.med-system-core-grid a { display: flex; align-items: center; gap: 5px; margin-top: 10px; color: var(--system); font-size:11.5px; font-weight: 900; }
+.med-system-core-grid strong { margin-top: 2px; color: #3d5851; font-size:12.5px; font-weight: 750; line-height: 1.55; }
+.med-system-core-grid a { display: flex; flex: none; align-items: center; gap: 5px; margin-left: auto; color: var(--system); font-size:11.5px; font-weight: 900; }
 .med-system-core-grid a svg { width: 11px; }
 
 .med-system-structure-explorer { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 14px; }
@@ -1380,6 +1394,8 @@
 .dark .med-body-stage,
 .black .med-body-stage { background: radial-gradient(circle at 50% 42%, #24342e 0, #14201b 70%, #0d1512 100%); }
 
+.dark .med-orientation strong,
+.black .med-orientation strong { background: rgba(18, 29, 24, .82); }
 .dark .med-atlas-image-note,
 .black .med-atlas-image-note {
   border-color: rgba(207, 229, 220, .12);
@@ -1401,8 +1417,8 @@
 .dark .med-layer-rail button.active,
 .black .med-layer-rail button.active { background: #233c33; }
 
-.dark .med-atlas-index > label,
-.black .med-atlas-index > label { background: #101713; }
+.dark .med-atlas-search,
+.black .med-atlas-search { background: #101713; }
 
 .dark .med-atlas-level-context,
 .black .med-atlas-level-context { border-color: rgba(167, 202, 190, .16); background: rgba(30, 49, 42, .8); }
@@ -1569,7 +1585,6 @@
 
 @media (max-width: 820px) {
   .med-report-card { grid-template-columns: 1fr; }
-  .med-atlas-controls a.wide { flex: 1; justify-content: center; }
   .med-atlas-level-context { grid-template-columns: max-content 1fr; }
   .med-atlas-level-context small { grid-column: 1 / -1; }
   .med-focus-toggle { display: none; }
@@ -1577,9 +1592,9 @@
   .med-layer-rail { display: block; min-width: 0; height: auto; overflow: hidden; padding: 12px; }
   .med-layer-list { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
   .med-layer-list > button { min-width: 152px; }
-  .med-atlas-index { display: grid; grid-template-columns: minmax(180px, 1fr) auto; margin-top: 10px; padding-top: 10px; }
-  .med-atlas-index-meta { padding: 0 5px 0 12px; }
-  .med-atlas-structure-list { grid-column: 1 / -1; flex-direction: row; overflow-x: auto; padding-top: 8px; }
+  .med-atlas-index { margin-top: 6px; }
+  .med-atlas-index-meta { padding: 4px 3px 0; }
+  .med-atlas-structure-list { flex-direction: row; overflow-x: auto; padding-top: 8px; }
   .med-layer-rail .med-atlas-structure-list > button { width: 145px; min-width: 145px; }
   .med-body-viewport { width: 350px; height: 620px; }
   .med-practice-model { width: 186px; height: 330px; }
@@ -1611,6 +1626,12 @@
   .med-system-flow p { min-height: 0; }
 }
 
+@media (max-width: 620px) {
+  .med-atlas-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .med-atlas-actions button { height: auto; min-height: 44px; justify-content: center; padding: 6px 8px; }
+  .med-atlas-actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
 @media (max-width: 520px) {
   .med-body-viewport { width: 300px; height: 550px; }
   .med-atlas-image-note { bottom: 31px; }
@@ -1623,6 +1644,7 @@
   .med-anatomy-focus-canvas { height: 395px; min-height: 395px; }
   .med-anatomy-focus-visual > footer button { font-size:11.5px; }
   .med-anatomy-focus-info { padding: 22px 18px; }
+  .med-practice-card { grid-template-columns: minmax(0, 1fr); }
   .med-practice-zoom-controls { top: 10px; right: 8px; left: 8px; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 5px; }
   .med-practice-zoom-controls button.wide { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
   .med-practice-drag-help { display: none; }
@@ -1635,7 +1657,9 @@
   .med-system-hero-stats { gap: 4px; }
   .med-system-hero-stats > div { padding: 10px 7px; }
   .med-system-hero-stats span { font-size:11.5px; }
-  .med-system-hero-actions { align-items: stretch; flex-direction: column; }
+  .med-system-hero-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .med-system-hero-actions button { min-height: 44px; padding: 0 6px; }
+  .med-system-hero-actions button:first-child, .med-system-hero-actions button:last-child:nth-child(even) { grid-column: 1 / -1; }
   .med-system-hero-visual img { height: 230px; }
   .med-system-tabs button { min-width: 132px; }
   .med-system-learning-map, .med-system-level-panel { padding: 19px; }
@@ -1951,8 +1975,7 @@
     padding: 10px;
   }
 
-  .med-layer-list > button > span:nth-child(2) small,
-  .med-layer-list > button > b small { display: none; }
+  .med-layer-list > button > span:nth-child(2) small { display: none; }
 
   .med-layer-list > button > b {
     min-width: 40px;
@@ -2014,9 +2037,8 @@
   .med-atlas-topbar { justify-content: flex-start; }
   .med-atlas-topbar > div:first-child { width: 100%; flex: 0 0 auto; }
   .med-atlas-controls { width: 100%; justify-content: flex-start; }
-  .med-atlas-controls button.wide,
-  .med-atlas-controls a.wide { flex: 1 1 auto; min-width: 0; }
-  .med-atlas-profile-strip > p { flex: 1 1 100%; }
+  .med-atlas-profile-strip { flex-wrap: nowrap; }
+  .med-atlas-profile-strip > p { flex-wrap: wrap; gap: 0 6px; }
 
   .med-back,
   .med-menu-button,
@@ -2038,7 +2060,7 @@
   .med-header { gap: 8px; }
   .med-header > :where(h1, div:not([class])) { min-width: 0; }
 
-  .med-atlas-controls button.wide { width: auto; }
+  .med-atlas-controls button.wide { flex: 1 1 auto; width: auto; max-width: none; justify-content: center; }
 
   .med-anatomy-pin { width: 44px; height: 44px; }
 

@@ -12,8 +12,8 @@ const box = (raw: string, [x, y, z]: number[], [w, h, d]: number[]) => {
 // Lugares aproximados do corpo do atlas, em metros.
 const gut = [
   box("Tongue", [0, 1.52, 0.05], [0.034, 0.043, 0.056]), box("Oesophagus", [0.004, 1.335, -0.01], [0.027, 0.28, 0.05]), box("Stomach", [0.038, 1.166, 0.036], [0.134, 0.125, 0.105]),
-  box("Duodenum", [-0.017, 1.094, 0.03], [0.098, 0.098, 0.05]), box("Jejunum", [0.008, 0.985, 0.05], [0.183, 0.21, 0.062]), box("Ascending colon", [-0.088, 1.018, 0.015], [0.052, 0.19, 0.056]),
-  box("Transverse colon", [0.006, 1.1, 0.043], [0.186, 0.068, 0.075]), box("Descending colon", [0.048, 1.0, -0.01], [0.13, 0.26, 0.094]), box("Sigmoid colon", [0.004, 0.865, -0.047], [0.061, 0.12, 0.05]),
+  box("Duodenum", [-0.017, 1.094, 0.03], [0.098, 0.098, 0.05]), box("Jejunum", [0.014, 1.045, 0.05], [0.17, 0.09, 0.06]), box("Ileum", [0.004, 0.955, 0.045], [0.178, 0.15, 0.06]), box("Caecum", [-0.088, 0.947, 0.012], [0.052, 0.05, 0.05]), box("Ascending colon", [-0.088, 1.043, 0.015], [0.052, 0.14, 0.056]),
+  box("Transverse colon", [0.006, 1.1, 0.043], [0.186, 0.068, 0.075]), box("Descending colon", [0.09, 1.05, 0.01], [0.044, 0.165, 0.05]), box("Sigmoid colon", [0.035, 0.915, -0.01], [0.115, 0.09, 0.09]), box("Rectum and anal canal", [0.004, 0.865, -0.047], [0.061, 0.12, 0.05]),
 ];
 
 describe("o que passa pelo corpo em movimento", () => {
@@ -26,11 +26,13 @@ describe("o que passa pelo corpo em movimento", () => {
     expect(inside("Oesophagus", halfway(mealTimes.mouth, mealTimes.oesophagus))).toBe(true);
     expect(inside("Stomach", halfway(mealTimes.oesophagus, mealTimes.stomach))).toBe(true);
     expect(inside("Duodenum", halfway(mealTimes.stomach, mealTimes.duodenum))).toBe(true);
-    expect(inside("Jejunum", halfway(mealTimes.duodenum, mealTimes.small))).toBe(true);
+    expect(inside("Jejunum", mealTimes.duodenum + 0.03)).toBe(true);
+    expect(inside("Ileum", mealTimes.small - 0.03)).toBe(true);
     expect(inside("Ascending colon", halfway(mealTimes.small, mealTimes.ascending))).toBe(true);
     expect(inside("Transverse colon", halfway(mealTimes.ascending, mealTimes.transverse))).toBe(true);
     expect(inside("Descending colon", halfway(mealTimes.transverse, mealTimes.descending))).toBe(true);
-    expect(inside("Sigmoid colon", 0.985)).toBe(true);
+    expect(inside("Sigmoid colon", halfway(mealTimes.descending, mealTimes.sigmoid))).toBe(true);
+    expect(inside("Rectum and anal canal", halfway(mealTimes.sigmoid, mealTimes.end))).toBe(true);
     let before = at(0);
     for (let t = 0.001; t < 1; t += 0.001) {
       const now = at(t);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { repairAnatomyName } from "./anatomyNameRepair";
+import { pieceNames } from "./anatomyNameRepair";
 import { translateAnatomyName } from "./anatomyNames";
 import { layers } from "./atlasLayers";
 
@@ -64,8 +64,10 @@ describe("translateAnatomyName", () => {
       const data = readFileSync("public/medicine/models/" + file + ".glb");
       const { nodes } = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12))) as { nodes: { name: string; extras?: { anatomyName?: string } }[] };
       nodes.forEach((node, i) => {
-        const raw = repairAnatomyName(String(node.extras?.anatomyName || node.name)), title = translateAnatomyName(raw, "organs", i);
-        if (english.test(title) || /((?:direit|esquerd)(?:o|a|os|as)) \1/.test(title) || /Estrutura (visceral|anatômica) \d/.test(title)) wrong.push(raw + " => " + title);
+        for (const raw of pieceNames(String(node.extras?.anatomyName || node.name))) {
+          const title = translateAnatomyName(raw, "organs", i);
+          if (english.test(title) || /((?:direit|esquerd)(?:o|a|os|as)) \1/.test(title) || /Estrutura (visceral|anatômica) \d/.test(title)) wrong.push(raw + " => " + title);
+        }
       });
     }
     expect(wrong).toEqual([]);

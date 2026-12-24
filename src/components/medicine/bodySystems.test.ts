@@ -1,5 +1,6 @@
 import { placenta } from "./placentalStudy";
 import { livingEntries, bodyGroups } from "./livingAnatomy";
+import { pieceNames } from "./anatomyNameRepair";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { programs, extensions, programParts } from "./bodySystems";
@@ -10,13 +11,12 @@ function readParts(file: string): Part[] {
   const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
   return json.nodes
     .filter((n: { mesh?: number }) => n.mesh != null)
-    .map(({ extras, name }: { extras: Record<string, string>; name: string }) => {
-      const raw = extras?.anatomyName || extras?.structureId || name;
+    .flatMap(({ extras, name }: { extras: Record<string, string>; name: string }) => pieceNames(extras?.anatomyName || extras?.structureId || name).map((raw) => {
       const type = extras?.anatomyType;
       return {
         raw,
         title: raw,
-        id: file.startsWith("flora-hra") ? file.slice(6) + ":" + name : name,
+        id: file.startsWith("flora-hra") ? file.slice(6) + ":" + name : name + "/" + raw,
         layer:
           raw === "VH_F_skin"
             ? "surface"
@@ -28,7 +28,7 @@ function readParts(file: string): Part[] {
                   ? "organs"
                   : type,
       };
-    });
+    }));
 }
 describe("Corpo em ação", () => {
   const catalog = [...new Set(layers.map((layer) => "zanatomy-" + layer.file + "-hd-v2"))].flatMap(readParts);

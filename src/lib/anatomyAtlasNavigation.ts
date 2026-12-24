@@ -65,3 +65,20 @@ export function findAtlasSnapTarget<T extends AtlasSnapPoint>({
 
   return closest && closest.distance <= threshold ? closest.point : null;
 }
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Novo deslocamento para o ponto `anchor` ficar parado quando o zoom muda. `anchor` é medido a partir da origem da ampliação. */
+export function zoomAroundPoint({ pan, zoom, next, anchor }: { pan: Point; zoom: number; next: number; anchor: Point }): Point {
+  const ratio = next / zoom;
+  return { x: anchor.x - (anchor.x - pan.x) * ratio, y: anchor.y - (anchor.y - pan.y) * ratio };
+}
+
+/** Distância entre dois dedos e o ponto do meio. */
+export function fingerSpread(fingers: Iterable<Point>) {
+  const [a, b] = [...fingers];
+  return { gap: Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}

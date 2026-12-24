@@ -1,5 +1,6 @@
 import * as T from "three";
 import { passClock } from "./anatomyMotion";
+import { smallBowel } from "./gutPath";
 import { lump, mix, smooth } from "./lumenShapes";
 
 /**
@@ -40,7 +41,10 @@ function chain(legs: { until: number; points: T.Vector3[] }[]): Leg[] {
   let from = 0;
   return legs.map(({ until, points }, n) => {
     const next = legs[n + 1]?.points[0];
-    const leg = { from, to: until, points: new T.CatmullRomCurve3(next ? [...points, next] : points, false, "centripetal").getSpacedPoints(SAMPLES) };
+    const curve = new T.CatmullRomCurve3(next ? [...points, next] : points, false, "centripetal");
+    // As alças do delgado têm muito mais curvas que os outros trechos.
+    curve.arcLengthDivisions = Math.max(200, points.length * 8);
+    const leg = { from, to: until, points: curve.getSpacedPoints(Math.max(SAMPLES, points.length * 2)) };
     from = until;
     return leg;
   });
@@ -56,7 +60,7 @@ function placeOn(legs: Leg[], t: number, out: T.Vector3) {
 }
 
 /** Quando o alimento está em cada órgão. Cada etapa da tela dura 0,25: esôfago, estômago, delgado e grosso. */
-export const mealTimes = { mouth: 0.06, oesophagus: 0.25, stomach: 0.5, duodenum: 0.55, small: 0.75, ascending: 0.82, transverse: 0.885, descending: 0.95, end: 1 };
+export const mealTimes = { mouth: 0.06, oesophagus: 0.25, stomach: 0.5, duodenum: 0.53, small: 0.75, ascending: 0.81, transverse: 0.875, descending: 0.925, sigmoid: 0.965, end: 1 };
 /** Cor e tamanho (raio em metros) do conteúdo ao longo do caminho. */
 const looks: { t: number; color: string; size: number }[] = [
   { t: 0, color: "#e6bd6d", size: 0.0072 },
@@ -74,30 +78,24 @@ function meal(find: (re: RegExp) => T.Mesh | undefined): Leg[] | undefined {
     stomach = find(/^stomach$/i),
     duodenum = find(/^duodenum$/i),
     small = find(/^jejunum$/i),
+    caecum = find(/^caecum$/i),
     ascending = find(/^ascending colon$/i),
     transverse = find(/^transverse colon$/i),
     descending = find(/^descending colon$/i),
-    sigmoid = find(/^sigmoid colon$/i);
-  if (!tongue || !oesophagus || !stomach || !duodenum || !small || !ascending || !transverse || !descending || !sigmoid) return;
-  // As alças do delgado: vai e volta de um lado ao outro, descendo até a direita, onde começa o ceco.
-  const loops: Spot[] = [];
-  const rows = 6;
-  for (let k = 0; k < rows; k++) {
-    const y = mix(0.9, 0.14, k / (rows - 1)),
-      ends: [number, number] = k % 2 ? [0.16, 0.84] : [0.84, 0.16];
-    loops.push([ends[0], y, 0.6], [0.5, y - 0.02, 0.78], [ends[1], y - 0.05, 0.6]);
-  }
-  loops.push([0.12, 0.3, 0.4]);
+    sigmoid = find(/^sigmoid colon$/i),
+    rectum = find(/^rectum and anal canal$/i);
+  if (!tongue || !oesophagus || !stomach || !duodenum || !small || !caecum || !ascending || !transverse || !descending || !sigmoid || !rectum) return;
   return chain([
     { until: mealTimes.mouth, points: within(tongue, [[0.5, 0.95, 0.95], [0.5, 1, 0.45], [0.5, 0.7, -0.15], [0.5, 0, -0.35]]) },
     { until: mealTimes.oesophagus, points: middle(oesophagus, "y", -1, 18) },
     { until: mealTimes.stomach, points: within(stomach, [[0.34, 0.76, 0.22], [0.62, 0.72, 0.32], [0.76, 0.46, 0.5], [0.58, 0.2, 0.68], [0.3, 0.16, 0.74], [0.08, 0.26, 0.68]]) },
     { until: mealTimes.duodenum, points: within(duodenum, [[0.35, 0.92, 0.6], [0.12, 0.78, 0.5], [0.1, 0.42, 0.42], [0.32, 0.1, 0.4], [0.66, 0.12, 0.42], [0.92, 0.36, 0.5]]) },
-    { until: mealTimes.small, points: within(small, loops) },
-    { until: mealTimes.ascending, points: middle(ascending, "y", 1, 10) },
+    { until: mealTimes.small, points: smallBowel.map((spot) => new T.Vector3(...spot)) },
+    { until: mealTimes.ascending, points: [...within(caecum, [[0.5, 0.5, 0.5]]), ...middle(ascending, "y", 1, 10)] },
     { until: mealTimes.transverse, points: middle(transverse, "x", 1, 12) },
     { until: mealTimes.descending, points: middle(descending, "y", -1, 12) },
-    { until: mealTimes.end, points: middle(sigmoid, "y", -1, 10) },
+    { until: mealTimes.sigmoid, points: middle(sigmoid, "x", -1, 8) },
+    { until: mealTimes.end, points: middle(rectum, "y", -1, 10) },
   ]);
 }
 

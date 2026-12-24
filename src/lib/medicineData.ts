@@ -1,4 +1,5 @@
 import {examQuestions,examSources} from "./diagnosticCases"
+import atlasMarks from "./atlasMarks.json";
 import { medicineAtlasCatalog } from "./medicineAtlasCatalog";
 import { additionalMedicalClinicalCases } from "./additionalMedicalClinicalCases";
 import { histologySources } from "./histologyData";
@@ -11,6 +12,8 @@ export type AtlasView = "anterior" | "posterior";
 export interface AtlasPosition {
   x: number;
   y: number;
+  /** O desenho não mostra a parte: ela fica atrás ou dentro do que aparece. O ponto só marca o lugar. */
+  hidden?: boolean;
 }
 
 export interface MedicalSource {
@@ -54,9 +57,6 @@ export interface AnatomyStructure {
   nearby: string[];
   synonyms: string[];
   sourceId: string;
-  x: number;
-  y: number;
-  positions?: Partial<Record<AtlasView, AtlasPosition>>;
 }
 
 export interface MedicalSystem {
@@ -1805,143 +1805,137 @@ export const medicalSources: Record<string, MedicalSource> = {
 };
 
 export const bodyLayers: Array<{ id: BodyLayer; label: string; description: string; color: string }> = [
-  { id: "surface", label: "Superfície", description: "Referências externas e regiões", color: "#d9b89c" },
-  { id: "muscular", label: "Músculos", description: "Movimento e estabilidade", color: "#b86158" },
-  { id: "skeletal", label: "Esqueleto", description: "Suporte e proteção", color: "#d7cfb6" },
-  { id: "vascular", label: "Vasos", description: "Circulação arterial e venosa", color: "#5d83a8" },
-  { id: "nervous", label: "Nervos", description: "Integração e condução", color: "#d7a947" },
-  { id: "organs", label: "Órgãos", description: "Órgãos, glândulas e sentidos", color: "#8b6b83" },
+  { id: "surface", label: "Superfície", description: "O corpo visto por fora", color: "#d9b89c" },
+  { id: "muscular", label: "Músculos", description: "O que move o corpo", color: "#b86158" },
+  { id: "skeletal", label: "Esqueleto", description: "O que sustenta e protege", color: "#d7cfb6" },
+  { id: "vascular", label: "Vasos", description: "Artérias e veias", color: "#5d83a8" },
+  { id: "nervous", label: "Nervos", description: "Cérebro, medula e nervos", color: "#d7a947" },
+  { id: "organs", label: "Órgãos", description: "Órgãos e glândulas", color: "#8b6b83" },
 ];
 
 /** Referências de escala: a contagem do atlas é editorial, não um total do corpo. */
 export const atlasCoverageByLayer: Record<BodyLayer, AtlasCoverageReference> = {
   surface: {
-    humanReference: "Não existe um total universal de regiões superficiais.",
-    catalogNote: "O total varia conforme o nível de subdivisão adotado; aqui entram regiões externas e marcos palpáveis selecionados.",
+    humanReference: "Não existe um número único de regiões na superfície do corpo.",
+    catalogNote: "Depende de quanto se divide. Aqui estão as regiões e os pontos mais usados para se localizar.",
     sourceIds: ["openstaxSurfaceAnatomy", "humanReferenceAtlas"],
   },
   muscular: {
-    humanReference: "O corpo humano possui mais de 600 músculos.",
-    catalogNote: "O atlas reúne músculos e grupos principais; estruturas bilaterais compartilham uma entrada, portanto não é uma contagem muscular total.",
+    humanReference: "O corpo humano tem mais de 600 músculos.",
+    catalogNote: "Aqui estão os principais. Um músculo que existe dos dois lados conta uma vez só.",
     sourceIds: ["nihMuscleCount", "openstaxAxialMuscles", "openstaxAppendicularMuscles"],
   },
   skeletal: {
-    humanReference: "O esqueleto adulto típico possui 206 ossos.",
-    catalogNote: "O atlas reúne os lados direito e esquerdo em uma entrada e inclui ossos pequenos do crânio e da orelha; o total editorial não equivale ao número de ossos individuais.",
+    humanReference: "O esqueleto de um adulto costuma ter 206 ossos.",
+    catalogNote: "Aqui, um osso que existe dos dois lados conta uma vez só. Por isso o número é menor.",
     sourceIds: ["openstaxSkeletonCount", "openstaxSkull"],
   },
   vascular: {
-    humanReference: "Não existe um total anatômico único de vasos sanguíneos.",
-    catalogNote: "Artérias e veias se ramificam progressivamente até redes microscópicas; o atlas mostra troncos e ramos nomeados selecionados.",
+    humanReference: "Não existe um número único de vasos sanguíneos.",
+    catalogNote: "Eles se dividem até ficarem microscópicos. Aqui estão os troncos e os ramos principais.",
     sourceIds: ["openstaxCirculation", "humanReferenceAtlas"],
   },
   nervous: {
-    humanReference: "Há 12 pares de nervos cranianos e 31 pares de nervos espinais, além de seus ramos.",
-    catalogNote: "Esta camada também inclui encéfalo, medula e plexos; por isso, seus itens não representam uma contagem total de nervos.",
+    humanReference: "São 12 pares de nervos cranianos e 31 pares de nervos espinais, mais os ramos.",
+    catalogNote: "Esta camada também mostra o encéfalo, a medula e as redes de nervos (plexos).",
     sourceIds: ["openstaxNerveCount", "openstaxCranialNerves", "openstaxCns"],
   },
   organs: {
-    humanReference: "A anatomia é organizada em 11 sistemas, mas não há consenso sobre um total único de órgãos.",
-    catalogNote: "O catálogo combina órgãos inteiros, partes de órgãos, glândulas, sentidos e estruturas de conexão; o número exibido é editorial.",
+    humanReference: "O corpo costuma ser dividido em 11 sistemas, mas não há consenso sobre o número exato de órgãos.",
+    catalogNote: "Aqui estão órgãos inteiros, partes de órgãos, glândulas e sentidos.",
     sourceIds: ["ncbiBodyOrganization", "pubmedOrganDefinition", "ncbiSalivaryGlands"],
   },
 };
 
 export const medicineLevelProfiles: Record<MedicineLevel, MedicineLevelProfile> = {
   Iniciante: {
-    title: "Reconhecimento fundamental",
-    focus: "Nomes, localização e funções essenciais",
-    homeDescription: "Comece pelas estruturas mais reconhecíveis, construa vocabulário anatômico e conecte cada nome à sua função básica.",
-    atlasDescription: "Priorize nome, região e função. Relações mais complexas ficam ocultas para reduzir a sobrecarga inicial.",
-    practiceDescription: "Você recebe região, camada e uma dica com a primeira letra.",
-    questionDescription: "Questões introdutórias do nível Iniciante, sem misturar conteúdos avançados.",
-    clinicalInstruction: "Identifique os dados principais e descreva o mecanismo básico antes de avançar.",
-    cycle: ["Explorar estruturas essenciais", "Aprender nomes e regiões", "Identificar com dicas", "Resolver questões introdutórias", "Revisar erros"],
+    title: "Primeiros nomes",
+    focus: "Nome, lugar e para que serve",
+    homeDescription: "Comece pelas partes mais conhecidas e ligue cada nome ao que ela faz.",
+    atlasDescription: "Veja o nome, onde fica e para que serve.",
+    practiceDescription: "Você vê a região, a camada e a primeira letra do nome.",
+    questionDescription: "Só questões do nível Iniciante.",
+    clinicalInstruction: "Separe os dados principais e conte, com suas palavras, o que está acontecendo no corpo.",
+    cycle: ["Conhecer as partes principais", "Aprender nomes e lugares", "Identificar com dicas", "Responder questões simples", "Rever os erros"],
   },
   "Ciclo básico": {
-    title: "Integração estrutura–função",
-    focus: "Anatomia, histologia e fisiologia",
-    homeDescription: "Relacione estruturas, tecidos e mecanismos fisiológicos para formar uma base sólida antes da aplicação clínica.",
-    atlasDescription: "Além da localização, estude função e relações anatômicas diretas entre as estruturas.",
-    practiceDescription: "A região permanece visível, mas a dica de primeira letra é retirada.",
-    questionDescription: "A sessão usa somente questões de Ciclo básico.",
-    clinicalInstruction: "Explique a relação entre estrutura e função e registre quais dados ainda faltam.",
-    cycle: ["Revisar anatomia", "Estudar fisiologia", "Identificar sem dica", "Resolver questões do ciclo básico", "Criar revisão espaçada", "Sintetizar no caderno"],
+    title: "Como o corpo funciona",
+    focus: "Anatomia, tecidos e funcionamento",
+    homeDescription: "Ligue cada parte ao seu tecido e ao seu funcionamento. É a base para a clínica.",
+    atlasDescription: "Além do nome e do lugar, veja o nome em latim e o que fica perto.",
+    practiceDescription: "Você vê a região, mas não a primeira letra do nome.",
+    questionDescription: "Só questões do Ciclo básico.",
+    clinicalInstruction: "Explique como a parte afetada muda o funcionamento do corpo e anote o que falta saber.",
+    cycle: ["Rever a anatomia", "Estudar o funcionamento", "Identificar sem dica", "Responder questões do ciclo básico", "Marcar para rever depois", "Resumir no caderno"],
   },
   "Ciclo clínico": {
-    title: "Aplicação anatômica e fisiopatológica",
-    focus: "Relações clínicas e mecanismos",
-    homeDescription: "Use a base anatômica para interpretar mecanismos, correlações clínicas e alterações funcionais com segurança.",
-    atlasDescription: "Explore função, relações topográficas e estruturas próximas com foco em aplicação clínica.",
-    practiceDescription: "A identificação mostra apenas a região anatômica; o catálogo completo entra na sessão.",
-    questionDescription: "A sessão usa somente casos e questões de Ciclo clínico.",
-    clinicalInstruction: "Construa uma representação do problema e justifique mecanismos fisiopatológicos possíveis.",
-    cycle: ["Revisar anatomia aplicada", "Conectar fisiopatologia", "Identificar estruturas", "Resolver casos do ciclo clínico", "Revisar hipóteses", "Registrar lacunas"],
+    title: "Do corpo à doença",
+    focus: "Como as doenças acontecem",
+    homeDescription: "Use a anatomia para entender como uma doença aparece no corpo.",
+    atlasDescription: "Veja para que serve e quais são os vizinhos, pensando no que acontece numa doença.",
+    practiceDescription: "Você vê só a região. Entram todas as estruturas.",
+    questionDescription: "Só casos e questões do Ciclo clínico.",
+    clinicalInstruction: "Resuma o problema numa frase e explique que mecanismos podem causar isso.",
+    cycle: ["Rever a anatomia do caso", "Entender como a doença acontece", "Identificar estruturas", "Resolver casos do ciclo clínico", "Rever as hipóteses", "Anotar o que faltou"],
   },
   Internato: {
-    title: "Raciocínio orientado por problemas",
-    focus: "Síntese, prioridades e limites",
-    homeDescription: "Treine síntese de dados, priorização de hipóteses e comunicação do raciocínio sem transformar o módulo em orientação assistencial.",
-    atlasDescription: "A localização visual permanece, mas o painel prioriza relações e nomenclatura anatômica.",
-    practiceDescription: "A região deixa de ser exibida antes da resposta; use somente imagem e camada.",
-    questionDescription: "A sessão usa somente questões de Internato.",
-    clinicalInstruction: "Priorize hipóteses, explicite dados discriminatórios e reconheça os limites da simulação.",
-    cycle: ["Revisar pontos fracos", "Localizar estruturas críticas", "Resolver problemas", "Priorizar hipóteses", "Justificar decisões", "Auditar lacunas"],
+    title: "Raciocinar pelo problema",
+    focus: "Resumir, priorizar e saber o limite",
+    homeDescription: "Treine resumir o caso, ordenar as hipóteses e explicar seu raciocínio. É estudo, não orientação de atendimento.",
+    atlasDescription: "Reveja nomes e vizinhos que ajudam a localizar o problema.",
+    practiceDescription: "A região só aparece depois da resposta. Use a imagem e a camada.",
+    questionDescription: "Só questões do Internato.",
+    clinicalInstruction: "Ordene as hipóteses, mostre os dados que separam uma da outra e diga o que esta simulação não permite concluir.",
+    cycle: ["Rever os pontos fracos", "Localizar as partes críticas", "Resolver problemas", "Ordenar as hipóteses", "Justificar as decisões", "Anotar o que faltou"],
   },
   Residência: {
-    title: "Revisão avançada e precisão",
-    focus: "Nomenclatura, relações e discriminação",
-    homeDescription: "Faça revisão seletiva de alta precisão, identificando relações anatômicas, mecanismos e lacunas que exigem consulta à referência.",
-    atlasDescription: "O painel exibe nomenclatura e relações completas; use as fontes para aprofundamento regional.",
-    practiceDescription: "Sem dicas textuais antes da resposta e com prioridade para estruturas de nomenclatura específica.",
-    questionDescription: "A sessão usa somente questões de Residência.",
-    clinicalInstruction: "Produza uma síntese concisa, compare mecanismos concorrentes e declare incertezas relevantes.",
-    cycle: ["Mapear lacunas", "Revisar relações avançadas", "Identificar sem pistas", "Resolver questões de residência", "Comparar mecanismos", "Conferir fontes"],
+    title: "Revisão avançada",
+    focus: "Nomes exatos, vizinhos e diferenças",
+    homeDescription: "Faça uma revisão rápida e exata e marque o que precisa conferir na fonte.",
+    atlasDescription: "Veja a ficha completa e use as fontes para aprofundar.",
+    practiceDescription: "Sem nenhuma dica antes da resposta.",
+    questionDescription: "Só questões da Residência.",
+    clinicalInstruction: "Faça uma síntese curta, compare os mecanismos possíveis e diga onde ainda há dúvida.",
+    cycle: ["Achar as lacunas", "Rever os vizinhos", "Identificar sem dicas", "Resolver questões de residência", "Comparar mecanismos", "Conferir as fontes"],
   },
 };
 
 const featuredAnatomyStructures: AnatomyStructure[] = [
-  { id: "skin", name: "Pele", latin: "Cutis", layer: "surface", system: "Tegumentar", region: "Corpo inteiro", summary: "Órgão de revestimento que constitui a interface entre o organismo e o ambiente.", function: "Barreira física, termorregulação, sensibilidade e participação na síntese de vitamina D.", relations: "Recobre o tecido subcutâneo e continua-se com mucosas nas aberturas naturais.", nearby: ["Tecido subcutâneo", "Fáscia superficial"], synonyms: ["pele", "cutis", "tegumento"], sourceId: "openstaxSkin", x: 50, y: 37, positions: { anterior: { x: 50, y: 37 }, posterior: { x: 50, y: 37 } } },
-  { id: "deltoid", name: "Músculo deltoide", latin: "Musculus deltoideus", layer: "muscular", system: "Musculoesquelético", region: "Ombro", summary: "Músculo triangular que recobre a articulação glenoumeral.", function: "Participa da abdução do braço; suas porções também contribuem para flexão, extensão e rotação.", relations: "Situa-se superficialmente ao úmero proximal e à articulação do ombro.", nearby: ["Acrômio", "Úmero", "Manguito rotador"], synonyms: ["deltoide", "músculo deltoide"], sourceId: "openstaxMuscle", x: 34, y: 25, positions: { anterior: { x: 34, y: 25 }, posterior: { x: 66, y: 25 } } },
-  { id: "femur", name: "Fêmur", latin: "Femur", layer: "skeletal", system: "Musculoesquelético", region: "Coxa", summary: "Osso longo da coxa, articulado proximalmente com o acetábulo e distalmente com tíbia e patela.", function: "Transmite cargas e oferece alavancas para músculos do quadril e do joelho.", relations: "A cabeça ocupa o acetábulo; os côndilos participam da articulação do joelho.", nearby: ["Acetábulo", "Patela", "Tíbia"], synonyms: ["fêmur", "osso da coxa"], sourceId: "openstaxSkeleton", x: 43, y: 67, positions: { anterior: { x: 43, y: 67 }, posterior: { x: 57, y: 67 } } },
-  { id: "aorta", name: "Aorta", latin: "Aorta", layer: "vascular", system: "Cardiovascular", region: "Tórax e abdome", summary: "Maior artéria da circulação sistêmica, originada no ventrículo esquerdo.", function: "Distribui sangue da circulação sistêmica por meio de seus ramos.", relations: "O arco relaciona-se com os grandes vasos; a aorta descendente segue no mediastino posterior e atravessa o diafragma.", nearby: ["Ventrículo esquerdo", "Tronco pulmonar", "Veia cava superior"], synonyms: ["aorta", "artéria aorta"], sourceId: "openstaxCirculation", x: 53, y: 35, positions: { anterior: { x: 53, y: 35 }, posterior: { x: 47, y: 35 } } },
-  { id: "sciatic", name: "Nervo isquiático", latin: "Nervus ischiadicus", layer: "nervous", system: "Nervoso", region: "Pelve e membro inferior", summary: "Grande nervo do plexo sacral que percorre a região glútea e a face posterior da coxa.", function: "Reúne fibras destinadas a funções motoras e sensitivas de grande parte do membro inferior.", relations: "Forma-se a partir do plexo sacral e contém componentes tibial e fibular comum.", nearby: ["Plexo sacral", "Nervo tibial", "Nervo fibular comum"], synonyms: ["nervo isquiático", "ciático", "nervo ciático"], sourceId: "openstaxPns", x: 58, y: 66, positions: { posterior: { x: 58, y: 66 } } },
-  { id: "brain", name: "Encéfalo", latin: "Encephalon", layer: "organs", system: "Nervoso", region: "Cavidade craniana", summary: "Conjunto de estruturas do sistema nervoso central contidas no crânio.", function: "Integra informação sensorial, planejamento motor, cognição, memória e regulação autonômica.", relations: "Continua-se inferiormente com a medula espinal e é envolvido pelas meninges.", nearby: ["Meninges", "Medula espinal", "Nervos cranianos"], synonyms: ["encéfalo", "encephalon"], sourceId: "openstaxCns", x: 50, y: 6, positions: { anterior: { x: 50, y: 6 }, posterior: { x: 50, y: 10 } } },
-  { id: "heart", name: "Coração", latin: "Cor", layer: "organs", system: "Cardiovascular", region: "Mediastino", summary: "Órgão muscular oco com quatro câmaras que impulsiona sangue pelas circulações pulmonar e sistêmica.", function: "Gera fluxo sanguíneo por contrações coordenadas de átrios e ventrículos.", relations: "Situa-se no pericárdio, posterior ao esterno, entre os pulmões e sobre o diafragma.", nearby: ["Pulmões", "Aorta", "Tronco pulmonar", "Diafragma"], synonyms: ["coração", "cor"], sourceId: "openstaxHeart", x: 52, y: 27, positions: { anterior: { x: 52, y: 27 }, posterior: { x: 48, y: 27 } } },
-  { id: "lungs", name: "Pulmões", latin: "Pulmones", layer: "organs", system: "Respiratório", region: "Cavidades pleurais", summary: "Órgãos pares da respiração localizados no tórax.", function: "Realizam trocas gasosas entre o ar alveolar e o sangue capilar.", relations: "Ladeiam o mediastino, são revestidos por pleura visceral e apoiam-se no diafragma.", nearby: ["Pleura", "Brônquios principais", "Diafragma", "Coração"], synonyms: ["pulmões", "pulmão"], sourceId: "openstaxRespiratory", x: 57, y: 22, positions: { anterior: { x: 57, y: 22 }, posterior: { x: 43, y: 23 } } },
-  { id: "liver", name: "Fígado", latin: "Hepar", layer: "organs", system: "Digestório", region: "Quadrante superior direito do abdome", summary: "Grande órgão glandular predominantemente situado sob o hemidiafragma direito.", function: "Participa do metabolismo, síntese de proteínas plasmáticas, produção de bile e processamento de substâncias absorvidas.", relations: "Relaciona-se superiormente com o diafragma e inferiormente com vísceras abdominais.", nearby: ["Vesícula biliar", "Veia porta", "Diafragma"], synonyms: ["fígado", "hepar"], sourceId: "openstaxDigestive", x: 43, y: 34, positions: { anterior: { x: 43, y: 34 }, posterior: { x: 57, y: 34 } } },
-  { id: "kidneys", name: "Rins", latin: "Renes", layer: "organs", system: "Urinário", region: "Retroperitônio", summary: "Órgãos pares situados na parede posterior do abdome.", function: "Filtram o plasma, regulam água e eletrólitos e participam do equilíbrio ácido-base e de funções endócrinas.", relations: "São retroperitoneais; o rim direito costuma situar-se ligeiramente mais inferior que o esquerdo.", nearby: ["Glândulas suprarrenais", "Ureteres", "Aorta abdominal"], synonyms: ["rins", "rim", "renes"], sourceId: "openstaxKidney", x: 56, y: 37, positions: { anterior: { x: 56, y: 37 }, posterior: { x: 44, y: 37 } } },
+  { id: "skin", name: "Pele", latin: "Cutis", layer: "surface", system: "Tegumentar", region: "Corpo inteiro", summary: "O maior órgão do corpo: cobre tudo por fora.", function: "Protege contra germes e perda de água, regula o calor, sente o toque e ajuda a fazer a vitamina D.", relations: "Por baixo dela fica a hipoderme, a camada de gordura. Nas aberturas, como a boca e o nariz, ela continua como mucosa.", nearby: ["Tecido subcutâneo", "Fáscia superficial"], synonyms: ["pele", "cutis", "tegumento"], sourceId: "openstaxSkin" },
+  { id: "deltoid", name: "Músculo deltoide", latin: "Musculus deltoideus", layer: "muscular", system: "Musculoesquelético", region: "Ombro", summary: "Músculo em triângulo que dá a forma arredondada do ombro.", function: "Abre o braço para o lado (abdução). As partes da frente e de trás também o levam para a frente e para trás.", relations: "Cobre a articulação do ombro e o alto do úmero.", nearby: ["Acrômio", "Úmero", "Manguito rotador"], synonyms: ["deltoide", "músculo deltoide"], sourceId: "openstaxMuscle" },
+  { id: "femur", name: "Fêmur", latin: "Femur", layer: "skeletal", system: "Musculoesquelético", region: "Coxa", summary: "O osso da coxa, o mais longo e forte do corpo.", function: "Leva o peso do quadril ao joelho e serve de alavanca para os músculos.", relations: "A cabeça redonda encaixa no quadril (acetábulo). Embaixo, forma o joelho com a tíbia e a patela.", nearby: ["Acetábulo", "Patela", "Tíbia"], synonyms: ["fêmur", "osso da coxa"], sourceId: "openstaxSkeleton" },
+  { id: "aorta", name: "Aorta", latin: "Aorta", layer: "vascular", system: "Cardiovascular", region: "Tórax e abdome", summary: "A maior artéria do corpo. Sai do ventrículo esquerdo do coração.", function: "Leva o sangue com oxigênio para o corpo todo, pelos seus ramos.", relations: "Sobe do coração, faz um arco e desce na frente da coluna, atravessando o diafragma.", nearby: ["Ventrículo esquerdo", "Tronco pulmonar", "Veia cava superior"], synonyms: ["aorta", "artéria aorta"], sourceId: "openstaxCirculation" },
+  { id: "sciatic", name: "Nervo isquiático", latin: "Nervus ischiadicus", layer: "nervous", system: "Nervoso", region: "Pelve e membro inferior", summary: "O nervo mais grosso do corpo. Passa pela nádega e desce atrás da coxa.", function: "Move os músculos de trás da coxa e os da perna e do pé. Também dá sensibilidade a boa parte da perna.", relations: "Sai do plexo sacral, no fundo da pelve. Perto do joelho, divide-se em tibial e fibular comum.", nearby: ["Plexo sacral", "Nervo tibial", "Nervo fibular comum"], synonyms: ["nervo isquiático", "ciático", "nervo ciático"], sourceId: "openstaxPns" },
+  { id: "brain", name: "Encéfalo", latin: "Encephalon", layer: "organs", system: "Nervoso", region: "Cavidade craniana", summary: "O cérebro, o cerebelo e o tronco encefálico, dentro do crânio.", function: "Recebe o que sentimos, pensa, guarda memórias e comanda o corpo.", relations: "Continua para baixo como medula espinal e é coberto por três camadas, as meninges.", nearby: ["Meninges", "Medula espinal", "Nervos cranianos"], synonyms: ["encéfalo", "encephalon"], sourceId: "openstaxCns" },
+  { id: "heart", name: "Coração", latin: "Cor", layer: "organs", system: "Cardiovascular", region: "Mediastino", summary: "Órgão de músculo, oco, com quatro câmaras. Tem o tamanho de um punho fechado.", function: "Bombeia o sangue para os pulmões e para o corpo todo.", relations: "Fica dentro de uma bolsa (pericárdio), atrás do esterno, entre os pulmões e em cima do diafragma.", nearby: ["Pulmões", "Aorta", "Tronco pulmonar", "Diafragma"], synonyms: ["coração", "cor"], sourceId: "openstaxHeart" },
+  { id: "lungs", name: "Pulmões", latin: "Pulmones", layer: "organs", system: "Respiratório", region: "Cavidades pleurais", summary: "Os dois órgãos da respiração, dentro do peito.", function: "Passam oxigênio do ar para o sangue e tiram dele o gás carbônico.", relations: "Ficam dos dois lados do coração, apoiados no diafragma e cobertos pela pleura.", nearby: ["Pleura", "Brônquios principais", "Diafragma", "Coração"], synonyms: ["pulmões", "pulmão"], sourceId: "openstaxRespiratory" },
+  { id: "liver", name: "Fígado", latin: "Hepar", layer: "organs", system: "Digestório", region: "Quadrante superior direito do abdome", summary: "Órgão grande no alto da barriga, à direita, embaixo do diafragma.", function: "Produz a bile, guarda energia, fabrica proteínas do sangue e trata o que foi absorvido da comida.", relations: "Em cima, encosta no diafragma. Embaixo, tem a vesícula biliar e outros órgãos da barriga.", nearby: ["Vesícula biliar", "Veia porta", "Diafragma"], synonyms: ["fígado", "hepar"], sourceId: "openstaxDigestive" },
+  { id: "kidneys", name: "Rins", latin: "Renes", layer: "organs", system: "Urinário", region: "Retroperitônio", summary: "Dois órgãos no fundo da barriga, um de cada lado da coluna.", function: "Filtram o sangue, formam a urina e controlam a água e os sais do corpo.", relations: "Ficam junto da parede das costas, atrás do peritônio. O direito costuma ficar um pouco mais baixo que o esquerdo.", nearby: ["Glândulas suprarrenais", "Ureteres", "Aorta abdominal"], synonyms: ["rins", "rim", "renes"], sourceId: "openstaxKidney" },
 ];
 
-export const anatomyStructures: AnatomyStructure[] = [
-  ...featuredAnatomyStructures,
-  ...medicineAtlasCatalog.map((structure) => {
-    const firstPosition = structure.positions.anterior ?? structure.positions.posterior ?? { x: 50, y: 50 };
-    return { ...structure, x: firstPosition.x, y: firstPosition.y };
-  }),
-];
-
-export function anatomyPositionFor(structure: AnatomyStructure, view: AtlasView): AtlasPosition | null {
-  if (structure.positions) return structure.positions[view] ?? null;
-  return {
-    x: view === "posterior" ? 100 - structure.x : structure.x,
-    y: view === "posterior" && structure.id === "brain" ? 10 : structure.y,
-  };
-}
-
-export function preferredAnatomyView(structure: AnatomyStructure): AtlasView {
-  if (structure.positions?.anterior) return "anterior";
-  if (structure.positions?.posterior) return "posterior";
-  return structure.id === "sciatic" ? "posterior" : "anterior";
-}
+export const anatomyStructures: AnatomyStructure[] = [...featuredAnatomyStructures, ...medicineAtlasCatalog];
 
 const femaleOnlyAtlasStructureIds = new Set(["mammary-glands", "ovaries", "uterine-tubes", "uterus", "cervix", "vagina", "vulva", "clitoris"]);
 const maleOnlyAtlasStructureIds = new Set(["testes", "epididymis", "ductus-deferens", "seminal-vesicles", "bulbourethral-glands", "prostate", "scrotum", "penis"]);
 
+/** Ponto de cada estrutura sobre o desenho, em %: `a` de frente, `p` de costas; um terceiro número avisa que ela não aparece. Feito por scripts/pranchas. */
+type Mark = { a?: number[]; p?: number[]; best?: string };
+const { corpo: bodyMarks, mulher: womanMarks } = atlasMarks as Record<"corpo" | "mulher", Record<string, Mark | undefined>>;
+const markFor = (structure: AnatomyStructure, profile: AtlasBodyProfile) => (profile === "female" ? womanMarks[structure.id] : undefined) ?? bodyMarks[structure.id];
+
+export function anatomyPositionFor(structure: AnatomyStructure, view: AtlasView, profile = atlasBodyProfileForStructure(structure)): AtlasPosition | null {
+  const spot = markFor(structure, profile)?.[view === "anterior" ? "a" : "p"];
+  return spot ? { x: spot[0], y: spot[1], ...(spot.length > 2 && { hidden: true }) } : null;
+}
+
+/** A vista em que a estrutura aparece melhor: os rins, por exemplo, de costas. */
+export function preferredAnatomyView(structure: AnatomyStructure, profile = atlasBodyProfileForStructure(structure)): AtlasView {
+  const mark = markFor(structure, profile);
+  return mark?.a && mark.best !== "p" ? "anterior" : "posterior";
+}
+
 export function atlasImageFor(layer: BodyLayer, view: AtlasView, profile: AtlasBodyProfile = "male") {
-  if (layer === "organs" && profile === "female") return `/medicine/atlas/organs-female-${view}-v3.png`;
-  const version = layer === "surface" ? "v3" : "v2";
-  return `/medicine/atlas/${layer}-${view}-${version}.png`;
+  return `/medicine/atlas/${layer}${layer === "organs" && profile === "female" ? "-female" : ""}-${view}-v4.webp`;
 }
 
 export function atlasBodyProfileForStructure(structure: AnatomyStructure): AtlasBodyProfile {
@@ -1958,17 +1952,17 @@ export function structureMatchesAtlasBodyProfile(structure: AnatomyStructure, pr
 }
 
 export const medicalSystems: MedicalSystem[] = [
-  { id: "cardiovascular", name: "Cardiovascular", description: "Bomba cardíaca, vasos e transporte sistêmico.", color: "#b35f68", icon: "heart", image: "/medicine/systems/cardiovascular-v1.png", structures: ["Coração", "Aorta", "Artérias", "Veias", "Capilares"], topics: ["Ciclo cardíaco", "Hemodinâmica", "Circulações pulmonar e sistêmica"], atlasStructureIds: ["heart", "right-atrium", "left-atrium", "right-ventricle", "left-ventricle", "tricuspid-valve", "mitral-valve", "aortic-valve", "pulmonary-trunk", "pulmonary-veins", "left-coronary-artery", "aorta", "aortic-arch", "superior-vena-cava", "femoral-artery"], questionSystems: ["Cardiovascular"], sourceId: "openstaxHeart", referenceImages: [{ image: "/medicine/references/servier/cardiovascular-valves.png", alt: "Vista superior das quatro válvulas cardíacas", title: "Válvulas cardíacas", caption: "Prancha complementar para comparar as válvulas atrioventriculares e semilunares.", sourceId: "servierMedicalArt" }] },
-  { id: "respiratory", name: "Respiratório", description: "Ventilação, difusão e transporte de gases.", color: "#7398a8", icon: "lungs", image: "/medicine/systems/respiratory-v1.png", structures: ["Pulmões", "Traqueia", "Brônquios", "Alvéolos", "Diafragma"], topics: ["Mecânica ventilatória", "Trocas gasosas", "Controle da respiração"], atlasStructureIds: ["lungs", "nasal-cavity", "pharynx", "larynx", "epiglottis", "trachea", "main-bronchi", "bronchioles", "alveoli", "pleura", "diaphragm"], questionSystems: ["Respiratório"], sourceId: "openstaxRespiratory", referenceImages: [{ image: "/medicine/references/servier/respiratory-pulmonary-circulation.png", alt: "Circulação pulmonar entre coração e pulmões", title: "Circulação pulmonar", caption: "Relação visual entre coração, vasos pulmonares e parênquima pulmonar.", sourceId: "servierMedicalArt" }] },
-  { id: "nervous", name: "Nervoso", description: "Integração sensorial, motora e autonômica.", color: "#b48a46", icon: "brain", image: "/medicine/systems/nervous-v1.png", structures: ["Encéfalo", "Medula espinal", "Nervos periféricos"], topics: ["Potencial de ação", "Sinapses", "Vias motoras e sensitivas"], atlasStructureIds: ["brain", "cerebrum", "cerebellum", "brainstem", "spinal-cord", "olfactory-nerve", "optic-nerve", "trigeminal-nerve", "facial-nerve", "vestibulocochlear-nerve", "vagus-nerve", "hypoglossal-nerve", "pudendal-nerve", "sciatic"], questionSystems: ["Nervoso"], sourceId: "openstaxCns", referenceImages: [{ image: "/medicine/references/servier/nervous-system.png", alt: "Sistema nervoso humano em vistas anterior e posterior", title: "Rede nervosa periférica", caption: "Vista corporal para relacionar encéfalo, medula e nervos periféricos.", sourceId: "servierMedicalArt" }] },
-  { id: "digestive", name: "Digestório", description: "Digestão, absorção e metabolismo de nutrientes.", color: "#8d7861", icon: "activity", image: "/medicine/systems/digestive-v1.png", structures: ["Esôfago", "Estômago", "Intestinos", "Fígado", "Pâncreas"], topics: ["Motilidade", "Secreções", "Absorção"], atlasStructureIds: ["oral-cavity", "parotid-gland", "submandibular-gland", "sublingual-gland", "esophagus", "stomach", "liver", "gallbladder", "common-bile-duct", "pancreas", "duodenum", "jejunum", "ileum", "ascending-colon", "rectum", "anal-canal"], questionSystems: ["Digestório"], sourceId: "openstaxDigestive", referenceImages: [{ image: "/medicine/references/servier/digestive-apparatus.png", alt: "Aparelho digestório completo e estruturas separadas", title: "Aparelho digestório", caption: "Visão conjunta e explodida para acompanhar o trajeto e os órgãos acessórios.", sourceId: "servierMedicalArt" }] },
-  { id: "musculoskeletal", name: "Musculoesquelético", description: "Sustentação, movimento e proteção.", color: "#9d685f", icon: "bone", image: "/medicine/systems/musculoskeletal-v1.png", structures: ["Ossos", "Articulações", "Músculos", "Tendões"], topics: ["Tecido ósseo", "Contração muscular", "Biomecânica"], atlasStructureIds: ["deltoid", "femur", "sphenoid-bone", "hyoid-bone", "clavicle", "scapula", "sternum", "rib-1", "humerus", "patella", "tibia", "pectoralis-major", "subscapularis", "transversus-abdominis", "piriformis", "rectus-femoris"], questionSystems: ["Musculoesquelético"], sourceId: "openstaxSkeleton", referenceImages: [{ image: "/medicine/references/servier/musculoskeletal-joints.png", alt: "Esqueleto com destaque para diferentes articulações", title: "Articulações no esqueleto", caption: "Mapa corporal que conecta ossos, articulações e regiões de movimento.", sourceId: "servierMedicalArt" }, { image: "/medicine/references/servier/muscle-microstructure.png", alt: "Organização do músculo em fascículos, fibras e miofibrilas", title: "Do músculo à miofibrila", caption: "Ampliação em níveis para relacionar anatomia macroscópica e microestrutura muscular.", sourceId: "servierMedicalArt" }] },
-  { id: "endocrine", name: "Endócrino", description: "Sinalização hormonal e homeostase.", color: "#8d7397", icon: "sparkles", image: "/medicine/systems/endocrine-v1.png", structures: ["Hipófise", "Tireoide", "Suprarrenais", "Pâncreas endócrino"], topics: ["Eixos hormonais", "Retroalimentação hormonal", "Metabolismo"], atlasStructureIds: ["hypothalamus", "pituitary-gland", "pineal-gland", "thyroid-gland", "parathyroid-glands", "adrenal-glands", "pancreas"], questionSystems: ["Endócrino"], sourceId: "openstaxEndocrine", referenceImages: [{ image: "/medicine/references/servier/endocrine-pituitary.png", alt: "Hipófise e sua vascularização", title: "Hipófise e vascularização", caption: "Comparação entre a forma glandular e a rede vascular hipofisária.", sourceId: "servierMedicalArt" }] },
-  { id: "urinary", name: "Urinário", description: "Filtração, equilíbrio interno e excreção.", color: "#6085a0", icon: "droplets", image: "/medicine/systems/urinary-v1.png", structures: ["Rins", "Ureteres", "Bexiga", "Uretra"], topics: ["Filtração glomerular", "Transporte tubular", "Equilíbrio ácido-base"], atlasStructureIds: ["kidneys", "ureters", "urinary-bladder", "urethra"], questionSystems: ["Urinário"], sourceId: "openstaxKidney", referenceImages: [{ image: "/medicine/references/servier/urinary-nephron.png", alt: "Néfrons no rim e detalhe vascular de um néfron", title: "Organização do néfron", caption: "Do córtex e da medula ao corpúsculo renal e à alça do néfron.", sourceId: "servierMedicalArt" }] },
-  { id: "immune", name: "Linfático e imune", description: "Defesa, vigilância e retorno de fluidos.", color: "#668a75", icon: "shield", image: "/medicine/systems/immune-v1.png", structures: ["Linfonodos", "Baço", "Timo", "Vasos linfáticos"], topics: ["Imunidade inata", "Imunidade adaptativa", "Drenagem linfática"], atlasStructureIds: ["thymus", "spleen", "palatine-tonsils", "cervical-lymph-nodes", "axillary-lymph-nodes", "inguinal-lymph-nodes"], questionSystems: ["Imune", "Linfático"], sourceId: "openstaxImmune", referenceImages: [{ image: "/medicine/references/servier/immune-lymphatic.png", alt: "Linfonodos em vista externa e em corte", title: "Linfonodos e drenagem", caption: "Detalhe da chegada e saída dos vasos linfáticos e da organização interna do linfonodo.", sourceId: "servierMedicalArt" }] },
-  { id: "integumentary", name: "Tegumentar", description: "Barreira corporal, anexos cutâneos e termorregulação.", color: "#c08c75", icon: "shield", image: "/medicine/systems/integumentary-v1.png", structures: ["Epiderme", "Derme", "Hipoderme", "Pelos", "Unhas", "Glândulas cutâneas"], topics: ["Barreira epidérmica", "Anexos cutâneos", "Termorregulação e sensibilidade"], atlasStructureIds: ["skin", "epidermis", "dermis", "hypodermis", "hair-follicle", "sebaceous-gland", "sweat-gland", "nails"], questionSystems: ["Tegumentar"], sourceId: "openstaxSkinLayers", referenceImages: [{ image: "/medicine/references/servier/integumentary-skin.png", alt: "Bloco tridimensional das camadas da pele e anexos", title: "Camadas e anexos da pele", caption: "Prancha em corte para localizar pelos, glândulas, vasos e receptores nas camadas cutâneas.", sourceId: "servierMedicalArt" }] },
-  { id: "special-senses", name: "Sentidos especiais", description: "Visão, audição, equilíbrio, olfato e gustação.", color: "#8b79a6", icon: "eye", image: "/medicine/systems/special-senses-v1.png", structures: ["Olho", "Retina", "Orelha interna", "Epitélio olfatório", "Botões gustativos"], topics: ["Transdução sensorial", "Vias visuais e auditivas", "Equilíbrio, olfato e gustação"], atlasStructureIds: ["eyes", "cornea", "iris", "sclera", "retina", "lens-eye", "lacrimal-gland", "optic-nerve", "tympanic-membrane", "cochlea", "semicircular-canals", "olfactory-epithelium", "tongue", "taste-buds"], questionSystems: ["Sentidos especiais"], sourceId: "openstaxSenses", referenceImages: [{ image: "/medicine/references/servier/special-senses-eye.png", alt: "Olho em corte nas vistas posterior e lateral", title: "Estrutura do globo ocular", caption: "Duas vistas complementares para conferir retina, nervo óptico, cristalino e túnicas do olho.", sourceId: "servierMedicalArt" }] },
-  { id: "reproductive", name: "Reprodutor", description: "Gônadas, gametas, ductos e regulação reprodutiva.", color: "#a56f86", icon: "activity", image: "/medicine/atlas/organs-anterior-v2.png", structures: ["Ovários", "Tubas uterinas", "Útero", "Testículos", "Epidídimo", "Próstata"], topics: ["Gametogênese", "Ciclos e regulação hormonal", "Trajetos reprodutivos"], atlasStructureIds: ["mammary-glands", "ovaries", "uterine-tubes", "uterus", "cervix", "vagina", "clitoris", "testes", "epididymis", "ductus-deferens", "seminal-vesicles", "bulbourethral-glands", "prostate", "scrotum"], questionSystems: ["Reprodutor"], sourceId: "openstaxReproductive", referenceImages: [{ image: "/medicine/references/servier/reproductive-apparatus.png", alt: "Aparelhos reprodutores feminino e masculino em vista frontal", title: "Aparelhos reprodutores", caption: "Comparação lado a lado de gônadas, ductos e órgãos reprodutivos internos.", sourceId: "servierMedicalArt" }] },
+  { id: "cardiovascular", name: "Cardiovascular", description: "O coração bombeia e os vasos levam o sangue ao corpo todo.", color: "#b35f68", icon: "heart", image: "/medicine/systems/cardiovascular-v1.png", structures: ["Coração", "Aorta", "Artérias", "Veias", "Capilares"], topics: ["Uma batida do coração (ciclo cardíaco)", "Pressão e fluxo do sangue", "Caminho pelos pulmões e pelo corpo"], atlasStructureIds: ["heart", "right-atrium", "left-atrium", "right-ventricle", "left-ventricle", "tricuspid-valve", "mitral-valve", "aortic-valve", "pulmonary-trunk", "pulmonary-veins", "left-coronary-artery", "aorta", "aortic-arch", "superior-vena-cava", "femoral-artery"], questionSystems: ["Cardiovascular"], sourceId: "openstaxHeart", referenceImages: [{ image: "/medicine/references/servier/cardiovascular-valves.png", alt: "As quatro valvas do coração vistas de cima", title: "Valvas do coração", caption: "As quatro valvas vistas de cima, para comparar a forma de cada uma.", sourceId: "servierMedicalArt" }] },
+  { id: "respiratory", name: "Respiratório", description: "Traz o oxigênio do ar para o sangue e tira o gás carbônico.", color: "#7398a8", icon: "lungs", image: "/medicine/systems/respiratory-v1.png", structures: ["Pulmões", "Traqueia", "Brônquios", "Alvéolos", "Diafragma"], topics: ["Como o ar entra e sai", "Troca de gases", "Controle da respiração"], atlasStructureIds: ["lungs", "nasal-cavity", "pharynx", "larynx", "epiglottis", "trachea", "main-bronchi", "bronchioles", "alveoli", "pleura", "diaphragm"], questionSystems: ["Respiratório"], sourceId: "openstaxRespiratory", referenceImages: [{ image: "/medicine/references/servier/respiratory-pulmonary-circulation.png", alt: "Circulação pulmonar entre coração e pulmões", title: "Circulação pulmonar", caption: "O caminho do sangue entre o coração e os pulmões.", sourceId: "servierMedicalArt" }] },
+  { id: "nervous", name: "Nervoso", description: "Recebe o que sentimos, pensa e comanda o corpo.", color: "#b48a46", icon: "brain", image: "/medicine/systems/nervous-v1.png", structures: ["Encéfalo", "Medula espinal", "Nervos periféricos"], topics: ["O sinal do nervo (potencial de ação)", "A passagem entre neurônios (sinapse)", "Caminhos do movimento e da sensação"], atlasStructureIds: ["brain", "cerebrum", "cerebellum", "brainstem", "spinal-cord", "olfactory-nerve", "optic-nerve", "trigeminal-nerve", "facial-nerve", "vestibulocochlear-nerve", "vagus-nerve", "hypoglossal-nerve", "pudendal-nerve", "sciatic"], questionSystems: ["Nervoso"], sourceId: "openstaxCns", referenceImages: [{ image: "/medicine/references/servier/nervous-system.png", alt: "Sistema nervoso humano em vistas anterior e posterior", title: "Os nervos no corpo", caption: "Como o encéfalo, a medula e os nervos se ligam no corpo todo.", sourceId: "servierMedicalArt" }] },
+  { id: "digestive", name: "Digestório", description: "Quebra a comida em partes bem pequenas e leva os nutrientes ao sangue.", color: "#8d7861", icon: "activity", image: "/medicine/systems/digestive-v1.png", structures: ["Esôfago", "Estômago", "Intestinos", "Fígado", "Pâncreas"], topics: ["Como a comida anda (motilidade)", "Os sucos da digestão", "Absorção"], atlasStructureIds: ["oral-cavity", "parotid-gland", "submandibular-gland", "sublingual-gland", "esophagus", "stomach", "liver", "gallbladder", "common-bile-duct", "pancreas", "duodenum", "jejunum", "ileum", "ascending-colon", "rectum", "anal-canal"], questionSystems: ["Digestório"], sourceId: "openstaxDigestive", referenceImages: [{ image: "/medicine/references/servier/digestive-apparatus.png", alt: "Aparelho digestório completo e estruturas separadas", title: "Aparelho digestório", caption: "Os órgãos juntos e separados, para acompanhar o caminho da comida.", sourceId: "servierMedicalArt" }] },
+  { id: "musculoskeletal", name: "Musculoesquelético", description: "Sustenta, move e protege o corpo.", color: "#9d685f", icon: "bone", image: "/medicine/systems/musculoskeletal-v1.png", structures: ["Ossos", "Articulações", "Músculos", "Tendões"], topics: ["O tecido do osso", "Como o músculo encurta", "As alavancas do corpo"], atlasStructureIds: ["deltoid", "femur", "sphenoid-bone", "hyoid-bone", "clavicle", "scapula", "sternum", "rib-1", "humerus", "patella", "tibia", "pectoralis-major", "subscapularis", "transversus-abdominis", "piriformis", "rectus-femoris"], questionSystems: ["Musculoesquelético"], sourceId: "openstaxSkeleton", referenceImages: [{ image: "/medicine/references/servier/musculoskeletal-joints.png", alt: "Esqueleto com destaque para diferentes articulações", title: "Articulações no esqueleto", caption: "Onde os ossos se encontram e o corpo dobra.", sourceId: "servierMedicalArt" }, { image: "/medicine/references/servier/muscle-microstructure.png", alt: "Organização do músculo em fascículos, fibras e miofibrilas", title: "Do músculo à miofibrila", caption: "Do músculo inteiro aos fios bem finos que o fazem encurtar.", sourceId: "servierMedicalArt" }] },
+  { id: "endocrine", name: "Endócrino", description: "Manda recados pelo sangue, com os hormônios.", color: "#8d7397", icon: "sparkles", image: "/medicine/systems/endocrine-v1.png", structures: ["Hipófise", "Tireoide", "Suprarrenais", "Pâncreas endócrino"], topics: ["Quem comanda quem (eixos hormonais)", "O freio dos hormônios (retroalimentação)", "Metabolismo"], atlasStructureIds: ["hypothalamus", "pituitary-gland", "pineal-gland", "thyroid-gland", "parathyroid-glands", "adrenal-glands", "pancreas"], questionSystems: ["Endócrino"], sourceId: "openstaxEndocrine", referenceImages: [{ image: "/medicine/references/servier/endocrine-pituitary.png", alt: "Hipófise e sua vascularização", title: "Hipófise e seus vasos", caption: "A forma da glândula e os vasos que chegam a ela.", sourceId: "servierMedicalArt" }] },
+  { id: "urinary", name: "Urinário", description: "Filtra o sangue e forma a urina.", color: "#6085a0", icon: "droplets", image: "/medicine/systems/urinary-v1.png", structures: ["Rins", "Ureteres", "Bexiga", "Uretra"], topics: ["Filtração", "O que volta e o que sai (túbulos)", "Equilíbrio ácido-base"], atlasStructureIds: ["kidneys", "ureters", "urinary-bladder", "urethra"], questionSystems: ["Urinário"], sourceId: "openstaxKidney", referenceImages: [{ image: "/medicine/references/servier/urinary-nephron.png", alt: "Néfrons no rim e detalhe vascular de um néfron", title: "O néfron no rim", caption: "Onde ficam os néfrons no rim e os vasos em volta de um deles.", sourceId: "servierMedicalArt" }] },
+  { id: "immune", name: "Linfático e imune", description: "Defende o corpo e devolve ao sangue o líquido que sobra nos tecidos.", color: "#668a75", icon: "shield", image: "/medicine/systems/immune-v1.png", structures: ["Linfonodos", "Baço", "Timo", "Vasos linfáticos"], topics: ["Defesa rápida (inata)", "Defesa com memória (adaptativa)", "Caminho da linfa"], atlasStructureIds: ["thymus", "spleen", "palatine-tonsils", "cervical-lymph-nodes", "axillary-lymph-nodes", "inguinal-lymph-nodes"], questionSystems: ["Imune", "Linfático"], sourceId: "openstaxImmune", referenceImages: [{ image: "/medicine/references/servier/immune-lymphatic.png", alt: "Linfonodos em vista externa e em corte", title: "O linfonodo por dentro", caption: "Por onde a linfa entra e sai e como o linfonodo é por dentro.", sourceId: "servierMedicalArt" }] },
+  { id: "integumentary", name: "Tegumentar", description: "A pele, os pelos e as unhas protegem o corpo e regulam o calor.", color: "#c08c75", icon: "shield", image: "/medicine/systems/integumentary-v1.png", structures: ["Epiderme", "Derme", "Hipoderme", "Pelos", "Unhas", "Glândulas cutâneas"], topics: ["A pele como barreira", "Pelos, unhas e glândulas", "Calor e tato"], atlasStructureIds: ["skin", "epidermis", "dermis", "hypodermis", "hair-follicle", "sebaceous-gland", "sweat-gland", "nails"], questionSystems: ["Tegumentar"], sourceId: "openstaxSkinLayers", referenceImages: [{ image: "/medicine/references/servier/integumentary-skin.png", alt: "Bloco tridimensional das camadas da pele e anexos", title: "A pele em corte", caption: "Onde ficam os pelos, as glândulas e os vasos em cada camada.", sourceId: "servierMedicalArt" }] },
+  { id: "special-senses", name: "Sentidos especiais", description: "Visão, audição, equilíbrio, olfato e gosto.", color: "#8b79a6", icon: "eye", image: "/medicine/systems/special-senses-v1.png", structures: ["Olho", "Retina", "Orelha interna", "Epitélio olfatório", "Botões gustativos"], topics: ["Do estímulo ao sinal (transdução)", "Caminhos da visão e da audição", "Equilíbrio, olfato e gosto"], atlasStructureIds: ["eyes", "cornea", "iris", "sclera", "retina", "lens-eye", "lacrimal-gland", "optic-nerve", "tympanic-membrane", "cochlea", "semicircular-canals", "olfactory-epithelium", "tongue", "taste-buds"], questionSystems: ["Sentidos especiais"], sourceId: "openstaxSenses", referenceImages: [{ image: "/medicine/references/servier/special-senses-eye.png", alt: "Olho em corte nas vistas posterior e lateral", title: "O olho por dentro", caption: "O olho em corte: retina, nervo óptico, cristalino e camadas.", sourceId: "servierMedicalArt" }] },
+  { id: "reproductive", name: "Reprodutor", description: "Forma os óvulos e os espermatozoides e abriga a gravidez.", color: "#a56f86", icon: "activity", image: "/medicine/atlas/organs-female-anterior-v4.webp", structures: ["Ovários", "Tubas uterinas", "Útero", "Testículos", "Epidídimo", "Próstata"], topics: ["Como se formam os óvulos e os espermatozoides", "Ciclos e hormônios", "O caminho até a fecundação"], atlasStructureIds: ["mammary-glands", "ovaries", "uterine-tubes", "uterus", "cervix", "vagina", "clitoris", "testes", "epididymis", "ductus-deferens", "seminal-vesicles", "bulbourethral-glands", "prostate", "scrotum"], questionSystems: ["Reprodutor"], sourceId: "openstaxReproductive", referenceImages: [{ image: "/medicine/references/servier/reproductive-apparatus.png", alt: "Aparelhos reprodutores feminino e masculino em vista frontal", title: "Aparelhos reprodutores", caption: "Os órgãos da mulher e do homem, lado a lado.", sourceId: "servierMedicalArt" }] },
 ];
 
 export const embryologyTimeline: DevelopmentStage[] = [

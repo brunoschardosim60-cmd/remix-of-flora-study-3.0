@@ -43,7 +43,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
     eyebrow: "ATLAS GUIADO · 5 PÁGINAS",
     description: "Explore superfície, músculos, esqueleto, vasos, nervos e órgãos com relações espaciais e revisão ativa.",
     accent: "#3f806f",
-    coverImage: "/medicine/atlas/organs-anterior-v2.png",
+    coverImage: "/medicine/atlas/organs-anterior-v4.webp",
     pages: [
       {
         title: "Mapa do corpo por camadas",
@@ -51,7 +51,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         html: `
           <h1>Anatomia por camadas</h1>
           <p><strong>Objetivo:</strong> compreender como as estruturas se organizam da superfície para os planos profundos e como se relacionam no espaço.</p>
-          <img src="/medicine/atlas/organs-anterior-v2.png" alt="Vista anatômica anterior dos principais órgãos" />
+          <img src="/medicine/atlas/organs-anterior-v4.webp" alt="Vista anatômica anterior dos principais órgãos" />
           <h2>Da superfície ao plano profundo</h2>
           <p><strong>Pele e tecido subcutâneo → fáscias → músculos → vasos e nervos → ossos e cavidades → órgãos.</strong></p>
           <p>Essa sequência é um roteiro de orientação, não uma regra rígida: a profundidade relativa muda conforme a região do corpo.</p>
@@ -72,7 +72,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Relacionar sustentação, articulações e movimento",
         html: `
           <h1>Esqueleto + músculos</h1>
-          <img src="/medicine/atlas/skeletal-anterior-v2.png" alt="Vista anterior do esqueleto humano" />
+          <img src="/medicine/atlas/skeletal-anterior-v4.webp" alt="Vista anterior do esqueleto humano" />
           <h2>Organização funcional</h2>
           <p><strong>Sistema nervoso → ativação muscular → tensão no tendão → movimento da articulação → deslocamento do osso.</strong></p>
           <p>Os ossos fornecem sustentação e alavancas; articulações permitem ou limitam movimento; músculos geram força; tendões transmitem essa força ao osso.</p>
@@ -94,7 +94,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Seguir trajetos e relações neurovasculares",
         html: `
           <h1>Trajetos: vasos e nervos</h1>
-          <img src="/medicine/atlas/vascular-anterior-v2.png" alt="Vista anterior dos principais vasos do corpo" />
+          <img src="/medicine/atlas/vascular-anterior-v4.webp" alt="Vista anterior dos principais vasos do corpo" />
           <h2>Como acompanhar um trajeto</h2>
           <ol>
             <li>Localize a origem da estrutura.</li>
@@ -119,7 +119,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Estudar forma, função e relações",
         html: `
           <h1>Órgão em detalhe</h1>
-          <img src="/medicine/atlas/organs-anterior-v2.png" alt="Principais órgãos em vista anterior" />
+          <img src="/medicine/atlas/organs-anterior-v4.webp" alt="Principais órgãos em vista anterior" />
           <h2>Ficha anatômica</h2>
           <ul>
             <li><strong>Órgão:</strong> _________________________________________</li>
@@ -143,7 +143,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         html: `
           <h1>Revisão ativa do atlas</h1>
           <h2>Rotule sem consultar</h2>
-          <img src="/medicine/atlas/surface-anterior-v2.png" alt="Vista anterior da superfície corporal para rotulagem" />
+          <img src="/medicine/atlas/surface-anterior-v4.webp" alt="Vista anterior da superfície corporal para rotulagem" />
           <p>Use a caneta e as setas do Caderno para marcar regiões, planos e estruturas. Depois compare com o Atlas.</p>
           <h2>Perguntas de recuperação</h2>
           <ol>
@@ -185,7 +185,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Relacionar anatomia e direção do fluxo",
         html: `
           <h1>Coração em detalhe</h1>
-          <img src="/medicine/atlas/organs-anterior-v2.png" alt="Vista anterior dos órgãos com coração em posição anatômica" />
+          <img src="/medicine/atlas/organs-anterior-v4.webp" alt="Vista anterior dos órgãos com coração em posição anatômica" />
           <h2>Quatro câmaras</h2>
           <ul>
             <li><strong>Átrio direito:</strong> recebe o retorno venoso sistêmico.</li>
@@ -370,7 +370,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Construir uma cadeia causal",
         html: `
           <h1>Fisiopatologia visual</h1>
-          <img src="/medicine/atlas/organs-anterior-v2.png" alt="Órgãos do corpo para anotação da anatomia aplicada" />
+          <img src="/medicine/atlas/organs-anterior-v4.webp" alt="Órgãos do corpo para anotação da anatomia aplicada" />
           <h2>Cadeia causal</h2>
           <p><strong>Fator inicial → alteração celular ou tecidual → mudança no órgão → alteração fisiológica → manifestação observável.</strong></p>
           <p>Substitua cada etapa pelos elementos da condição e use setas de cores diferentes para mecanismos confirmados e hipóteses ainda em revisão.</p>
@@ -551,7 +551,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Explicar os achados",
         html: `
           <h1>Anatomia e mecanismo do caso</h1>
-          <img src="/medicine/atlas/organs-anterior-v2.png" alt="Mapa corporal para localizar estruturas relacionadas ao caso fictício" />
+          <img src="/medicine/atlas/organs-anterior-v4.webp" alt="Mapa corporal para localizar estruturas relacionadas ao caso fictício" />
           <h2>Localize antes de concluir</h2>
           <p>Região → estrutura → função normal → alteração proposta → achado do caso.</p>
           <ul>
@@ -593,7 +593,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
     eyebrow: "ENTREVISTA CLÍNICA · 4 PÁGINAS",
     description: "Treine escuta, organização da história e síntese usando somente personagens e cenários fictícios.",
     accent: "#587f72",
-    coverImage: "/medicine/atlas/surface-anterior-v2.png",
+    coverImage: "/medicine/atlas/surface-anterior-v4.webp",
     pages: [
       {
         title: "Preparação da entrevista",
@@ -638,7 +638,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         purpose: "Conectar relato e localização",
         html: `
           <h1>Revisão anatômica dirigida</h1>
-          <img src="/medicine/atlas/surface-anterior-v2.png" alt="Superfície corporal anterior para marcações em uma anamnese simulada" />
+          <img src="/medicine/atlas/surface-anterior-v4.webp" alt="Superfície corporal anterior para marcações em uma anamnese simulada" />
           <p>Use círculos e setas para representar no corpo a localização descrita pelo personagem fictício. Diferencie localização, irradiação e estruturas anatômicas possíveis.</p>
           <h2>Revisão por sistemas orientada</h2>
           <ul>

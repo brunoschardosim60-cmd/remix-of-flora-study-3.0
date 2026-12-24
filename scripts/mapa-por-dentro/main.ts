@@ -2,6 +2,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { repairAnatomyName } from "../../src/components/medicine/anatomyNameRepair";
+import { cutGut } from "../../src/components/medicine/gutParts";
 import { caminhos } from "./caminhos";
 import { plates, type Look } from "./chapas";
 
@@ -18,6 +19,7 @@ await Promise.all(
   files.map(async (file) => {
     const { scene } = await loader.loadAsync(`/medicine/models/${file}.glb`);
     if (file.startsWith("flora-hra")) scene.position.set(0.009, 0.846, 0.06);
+    if (file === "zanatomy-organs-hd-v2") cutGut(scene);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;

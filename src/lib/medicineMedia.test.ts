@@ -26,11 +26,11 @@ describe("medicineMedia", () => {
     vi.stubGlobal("Image", SuccessfulImage);
 
     await Promise.all([
-      preloadMedicalImage("/medicine/atlas/organs-anterior-v2.png", "high"),
-      preloadMedicalImage("/medicine/atlas/organs-anterior-v2.png", "high"),
+      preloadMedicalImage("/medicine/atlas/organs-anterior-v4.webp", "high"),
+      preloadMedicalImage("/medicine/atlas/organs-anterior-v4.webp", "high"),
     ]);
 
-    expect(SuccessfulImage.requests).toEqual(["/medicine/atlas/organs-anterior-v2.png"]);
-    expect(isMedicalImageReady("/medicine/atlas/organs-anterior-v2.png")).toBe(true);
+    expect(SuccessfulImage.requests).toEqual(["/medicine/atlas/organs-anterior-v4.webp"]);
+    expect(isMedicalImageReady("/medicine/atlas/organs-anterior-v4.webp")).toBe(true);
   });
 });

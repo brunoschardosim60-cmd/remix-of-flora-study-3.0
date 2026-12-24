@@ -7,7 +7,7 @@ import {
 import type { createAtlas } from "./atlasRenderer";
 import type { Part } from "./atlasLayers";
 import type { Pin } from "./labLabels";
-import { extensions, programs } from "./bodySystems";
+import { everyday, extensions, programs } from "./bodySystems";
 import { placenta } from "./placentalStudy";
 import { bodyGroups, livingEntries, type BodyView } from "./livingAnatomy";
 import { useMotionClock } from "./motionClock";
@@ -254,7 +254,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       <select aria-label="Sistema do corpo" value={family}
         onChange={(e) => route(profile && e.target.value === "repro" ? "ovary" : e.target.value, growth)}>
         <option value="gestacao">Gestação · 1 a 40</option>
-        {[...programs, placenta].map((p) => <option key={p.key} value={p.key}>{p.title}</option>)}
+        {[...programs, placenta].map((p) => <option key={p.key} value={p.key}>{p.title}{everyday[p.key] && " · " + everyday[p.key]}</option>)}
       </select>
       <select aria-label="Perfil corporal" value={female ? "mulher" : "homem"} disabled={growth || specimen}
         onChange={(e) => {
@@ -277,12 +277,12 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
 
   const structures = growth ? (
     <>
-      <p>O processo aparece dentro de uma referência uterina adulta translúcida. É uma ampliação didática, sem escala gestacional.</p>
+      <p>A cena aparece dentro de um útero transparente. Está bem ampliada: no começo, tudo isso mede milímetros.</p>
       <p>Use Corpo para se orientar na pelve e Ampliar para investigar cada etapa. Toque numa parte do esquema para identificar e pausar.</p>
     </>
   ) : testing ? (
     <div className="mv-practice">
-      <strong>Qual é a estrutura isolada?</strong>
+      <strong>Que peça é esta?</strong>
       <small>Acertos · {testing.hits} de {testing.total}</small>
       {testing.options.map((i) => (
         <button key={i} className="ia-organ" aria-pressed={testing.answer !== undefined && i === selected} disabled={testing.answer !== undefined}
@@ -292,7 +292,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       ))}
       {testing.answer !== undefined && (
         <>
-          <p role="status">{testing.answer === selected ? "Correto!" : "É " + item.name + "."} {item.info}</p>
+          <p role="status">{testing.answer === selected ? "Certo!" : "É " + item.name + "."} {item.info}</p>
           <button className="ia-enter" onClick={challenge}>Próxima estrutura <ChevronRight /></button>
         </>
       )}
@@ -303,7 +303,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       <div className="mv-current">
         <h3>{item?.name ?? steps[phase].name}</h3>
         <p>{item?.info ?? "O que acontece nesta etapa não aparece como peça no corpo 3D. Veja o Esquema ou escolha uma estrutura."}</p>
-        {item?.lab && <button className="ia-enter" onClick={() => openLab(item.lab!)}><Box /> Estudo detalhado <ArrowUpRight /></button>}
+        {item?.lab && <button className="ia-enter" onClick={() => openLab(item.lab!)}><Box /> Estudar de perto <ArrowUpRight /></button>}
         {!loading && entries.length > 1 && <button className="ia-enter" onClick={challenge}>Praticar: qual é a estrutura? <ChevronRight /></button>}
       </div>
       {entries.map((e, i) => (
@@ -319,23 +319,23 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     <>
       {cardio && (
         <>
-          <label className="mv-check"><input type="checkbox" checked={blood} onChange={(e) => setBlood(e.target.checked)} /> Fluxo sanguíneo</label>
+          <label className="mv-check"><input type="checkbox" checked={blood} onChange={(e) => setBlood(e.target.checked)} /> Mostrar o sangue</label>
           {blood && (
             <p className="mv-legend">
               <span className="mv-red">● Mais oxigenado</span> · <span className="mv-blue">● Menos oxigenado</span><br />
-              Trajetos aproximados sobre os vasos. O coração bombeia. As veias conduzem o retorno.
+              O caminho é aproximado. As artérias levam o sangue, e as veias trazem de volta.
             </p>
           )}
           <button className="ia-enter" onClick={() => openLab("blood")}>Ampliar células do sangue <ArrowUpRight /></button>
         </>
       )}
       {!testing && !specimen && (
-        <label className="mv-range">Opacidade do corpo · {skin}%
+        <label className="mv-range">Corpo em volta · {skin}%
           <input aria-label="Opacidade corporal" type="range" min={0} max={85} value={skin} onChange={(e) => setSkin(+e.target.value)} />
         </label>
       )}
       {!growth && (
-        <label className="mv-range">Corte frontal · {slice}%
+        <label className="mv-range">Cortar pela frente · {slice}%
           <input aria-label="Corte frontal" type="range" min={0} max={95} value={slice} onChange={(e) => setSlice(+e.target.value)} />
         </label>
       )}
@@ -344,12 +344,12 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       )}
       <p>
         {specimen
-          ? "Peça a termo isolada. O destaque marca uma etapa por vez. As trocas microscópicas não são visíveis."
+          ? "Só a placenta, no fim da gravidez. O brilho marca uma etapa por vez. As trocas são pequenas demais para aparecer."
           : growth
-            ? "A cena mostra marcos do órgão em formação, sem simular o embrião inteiro."
+            ? "Mostra só o órgão se formando, não o embrião inteiro."
             : program.key === "kidney"
-              ? "Em Região, o brilho indica o córtex, depois as pirâmides e as vias coletoras. São referências macroscópicas. Use Corpo para ver a bexiga."
-              : "O destaque percorre o sistema como pista visual. O movimento e o encaixe entre atlas são aproximados."}
+              ? "O brilho mostra o córtex, depois as pirâmides e os canais da urina. Toque em Corpo para ver a bexiga."
+              : "O brilho mostra onde olhar em cada etapa. Os movimentos são aproximados."}
       </p>
       <a className="mv-source" href="/medicine/models/FLORA-HRA.md" target="_blank" rel="noreferrer">Créditos do Human Reference Atlas <ExternalLink /></a>
     </>
@@ -367,7 +367,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
   const stepsPanel = (
     <aside className="ia-info mv-steps" aria-label="Etapas do processo" ref={rightBox}>
       <div className="ia-line">
-        <small>{specimen ? "Peça isolada · circulação fetal" : growth ? "Desenvolvimento · posição ilustrativa" : "Fisiologia · tempo didático"}</small>
+        <small>{specimen ? "Peça isolada · sangue do bebê" : growth ? "Como se forma · posição ilustrativa" : "Como funciona · tempo ilustrativo"}</small>
         <button aria-label="Fechar etapas" onClick={() => setRight(false)}><X /></button>
       </div>
       <h2>{growth ? program.emb : program.phys}</h2>
@@ -383,11 +383,11 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
         ))}
       </div>
       {specimen ? (
-        <button className="ia-enter" onClick={() => route("ovary", false, true)}>Voltar ao ciclo ovariano <ChevronRight /></button>
+        <button className="ia-enter" onClick={() => route("ovary", false, true)}>Voltar ao ciclo do ovário <ChevronRight /></button>
       ) : (
         <div className="mv-seg" role="group" aria-label="O que estudar">
-          <button aria-pressed={!growth} onClick={() => route(program.key, false)}><Activity />Fisiologia</button>
-          <button aria-pressed={growth} onClick={() => route(program.key, true)}><Dna />Desenvolvimento</button>
+          <button aria-pressed={!growth} onClick={() => route(program.key, false)}><Activity />Como funciona</button>
+          <button aria-pressed={growth} onClick={() => route(program.key, true)}><Dna />Como se forma</button>
         </div>
       )}
       {related && (
@@ -398,14 +398,14 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       {!growth && realPace[program.key] && <p className="mv-real">{realPace[program.key]}</p>}
       {!growth && (
         <details className="ia-more" key={program.key} onToggle={(e) => { if (e.currentTarget.open) run(false); }}>
-          <summary>Teste seu raciocínio</summary>
+          <summary>Teste rápido</summary>
           <p>{program.question}</p>
           {[first, !first].map((valid) => (
             <button key={String(valid)} className="ia-organ mv-answer" aria-pressed={valid === answer} onClick={() => respond(valid)}>
               {valid ? program.right : program.wrong}
             </button>
           ))}
-          {answer !== undefined && <p role="status">{answer ? "Correto. " : "Reveja a sequência. "}{program.why}</p>}
+          {answer !== undefined && <p role="status">{answer ? "Certo! " : "Ainda não. "}{program.why}</p>}
         </details>
       )}
       <div className="ia-actions">
@@ -415,14 +415,14 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       </div>
       <p className="mv-note">
         {growth
-          ? "Marcos simplificados, sem escala temporal. Algumas fases se sobrepõem."
+          ? "Etapas simplificadas. No embrião, algumas acontecem ao mesmo tempo."
           : specimen
-            ? "As etapas destacam partes do mesmo circuito. O fluxo ocorre ao mesmo tempo."
-            : "O controle percentual altera a ilustração. Não representa uma medida clínica."}
+            ? "As etapas são partes do mesmo caminho. No corpo, tudo acontece ao mesmo tempo."
+            : "O controle em % muda só o desenho. Não é uma medida real."}
       </p>
       <a className="mv-source" target="_blank" rel="noreferrer"
         href={specimen || growth ? program.origin : "https://openstax.org/books/anatomy-and-physiology-2e/pages/" + program.chapter}>
-        Referência de estudo <ExternalLink />
+        Ver a fonte <ExternalLink />
       </a>
     </aside>
   );
@@ -481,7 +481,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
   const hint = loading
     ? "Preparando as estruturas…"
     : (testing && testing.answer === undefined ? "Qual é a estrutura?" : growth ? touched || "Toque no esquema para identificar" : item?.name ?? steps[phase].name) + " · arraste para girar";
-  const credit = specimen ? "Placenta a termo · HRA" : female ? "Corpo feminino · HRA e Z-Anatomy" : "Corpo masculino · Z-Anatomy";
+  const credit = specimen ? "Placenta · HRA" : female ? "Corpo feminino · HRA e Z-Anatomy" : "Corpo masculino · Z-Anatomy";
 
   return {
     active, program, schematic, header, nav, overlays, bottom, hint, credit,

@@ -47,6 +47,18 @@ Recorte de cinco peças do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts
 
 Doze imagens feitas pela página `scripts/mapa-por-dentro` com as peças de `zanatomy-*-hd-v2.glb` (Z-Anatomy, CC BY-SA 4.0) e de `flora-hra-*.glb` (Human Reference Atlas, CC BY 4.0). Adaptação: cores, transparência e enquadramento próprios. As imagens são distribuídas sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+## Pranchas do atlas em desenho (`public/medicine/atlas/*-v4.webp`)
+
+Quatorze desenhos (sete camadas, de frente e de costas) feitos pela página `scripts/pranchas` com as peças de `zanatomy-*-hd-v2.glb`, `zanatomy-organs-extra-v1.glb` e dos linfonodos e tonsilas de `vayu-human-internal-systems-v1.glb` (Z-Anatomy / BodyParts3D, CC BY-SA 4.0); na prancha da mulher, também de `flora-hra-*.glb` (Human Reference Atlas, CC BY 4.0). Adaptação: cores, transparência, músculos de fora de um lado e de dentro do outro, tendões pintados e enquadramento próprios. As imagens são distribuídas sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). O lugar de cada ponto (`src/lib/atlasMarks.json`) é medido em cima das mesmas peças.
+
+## Miniaturas da página inicial (`public/medicine/previews/3d-*.webp`)
+
+Oito fotos das próprias cenas 3D do Flora, com as mesmas peças e licenças: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Partes do intestino (`src/components/medicine/gutParts.ts`)
+
+No arquivo do Z-Anatomy, o ceco vem junto do cólon ascendente, o íleo junto do jejuno, e a peça chamada "Sigmoid colon" é o reto com o canal anal. O Flora corta essas malhas na hora de abrir e dá a cada parte o próprio nome, sem mudar a forma. É uma adaptação do Z-Anatomy, sob a mesma licença.
+
 ## Exportações oficiais Z-Anatomy HD v2 (geração anterior preservada)
 
 Arquivos: `zanatomy-surface-hd-v2.glb`, `zanatomy-musculoskeletal-hd-v2.glb`, `zanatomy-cardiovascular-hd-v2.glb`, `zanatomy-nervous-hd-v2.glb` e `zanatomy-organs-hd-v2.glb`. A superfície continua ativa; os quatro pacotes sistêmicos permanecem como geração anterior rastreável.

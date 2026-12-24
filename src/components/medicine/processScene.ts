@@ -138,7 +138,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               true,
             );
             for (let j = -2; j <= 2; j++)
-              line([j * 0.42, 0.24 - 0.63 * b, 0], [j * 0.42, 0.24 + 0.73 * b, 0.23], 0.084, blue, "Sinusoides");
+              line([j * 0.42, 0.24 - 0.63 * b, 0], [j * 0.42, 0.24 + 0.73 * b, 0.23], 0.084, blue, "Sinusoides · vasos do fígado");
             if (c > 0) {
               line([0.84, -1.36, 0], [0.84, 1.39, 0], 0.125, blue, "Veia cava inferior");
               const shunt: Point[] = [
@@ -150,16 +150,16 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
                 shunt,
                 0.057 + 0.047 * (1 - d),
                 d > 0.6 ? ivory : mint,
-                d > 0.6 ? "Remanescentes fibrosos" : "Via umbilical e ducto venoso",
+                d > 0.6 ? "Ligamentos · antigos vasos" : "Veia umbilical e ducto venoso",
               );
-              if (d < 0.65) trail(shunt, t * 4, "Fluxo placentário", gold);
+              if (d < 0.65) trail(shunt, t * 4, "Sangue da placenta", gold);
             }
           } else {
             ball([-0.36, 0.69, -0.24], 1.59, pink, "Fígado", 0.83, 0.78, true);
             const trunk: Point = [0.09, 0.27, 0.19];
             for (let i = -3; i <= 2; i++) {
               const source: Point = [i * 0.46, 0.96 + 0.17 * sin(i), 0.3];
-              line(source, trunk, 0.049, mint, "Ductos intra-hepáticos");
+              line(source, trunk, 0.049, mint, "Ductos dentro do fígado");
               if (phase === 0) trail([source, trunk], 4 * t, "Bile", gold, 3);
             }
             const gb: Point = [-0.91, -0.58, 0.14],
@@ -167,7 +167,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               bowel: Point = [0.18, -1.12, 0.19];
             ball(gb, 0.31 + 0.1 * wave, mint, "Vesícula biliar", 0.48 + 0.24 * wave, 0.35, true);
             chain([gb, [-0.61, -0.21, 0.22], duct], 0.074, mint, "Ducto cístico");
-            chain([trunk, duct, bowel], 0.092, mint, "Via biliar");
+            chain([trunk, duct, bowel], 0.092, mint, "Caminho da bile");
             chain(
               [
                 [1.65, 0.26, 0],
@@ -197,7 +197,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               [gap * s, 0.25, 0],
               [gap * s, -1.31, 0],
             ];
-            chain(tract, 0.113, red, growth ? "Ducto paramesonéfrico" : "Tuba e via uterina");
+            chain(tract, 0.113, red, growth ? "Ducto paramesonéfrico" : "Tuba e útero");
             if (!growth) {
               for (let i = -2; i <= 2; i++)
                 line([1.85 * s, 0.44, 0.03], [1.81 * s + 0.1 * i, 0.19, 0.12 * i], 0.047, red, "Fímbrias");
@@ -208,7 +208,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
             const amount = growth ? c : 1;
             ball([0, 0.04, 0], 0.73 * amount, red, "Útero", 0.93 * amount, 0.51 * amount, true);
             if (growth && d < 1)
-              line([0, 0.69, 0], [0, -0.72 * (1 - d) + 0.69 * d, 0], 0.074, ivory, "Septo em remodelação");
+              line([0, 0.69, 0], [0, -0.72 * (1 - d) + 0.69 * d, 0], 0.074, ivory, "Parede que some");
             if (!growth) {
               ball(
                 [-1.61, 0.1, 0.26],
@@ -254,7 +254,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               ball([0.67 * s, 0.79, 0], 0.84, s === 1 ? red : blue, "Átrios", 0.72, 0.86, true);
               ball([0.67 * s, -0.64, 0], 0.87, s === 1 ? red : blue, "Ventrículos", 0.97, 0.87, true);
             }
-            line([0, -1.45, 0], [0, -1.45 + c * 2.1, 0], 0.1, ivory, "Septo em formação");
+            line([0, -1.45, 0], [0, -1.45 + c * 2.1, 0], 0.1, ivory, "Parede em formação · septo");
             line([0, 1.48, 0], [0, 1.48 - c * (0.44 + 0.5 * d), 0], 0.1, ivory, "Septo interatrial");
             if (d < 0.85)
               trail(
@@ -264,7 +264,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
                   [0.96, 0.84, 0.28],
                 ],
                 t * 4,
-                "Fluxo fetal",
+                "Sangue do feto",
                 mint,
               );
           }
@@ -276,7 +276,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
           const lung = key === "lung",
             renal = key === "kidney";
           const tint = lung ? blue : renal ? gold : mint;
-          const label = lung ? "Via respiratória" : renal ? "Broto ureteral" : "Vaso linfático";
+          const label = lung ? "Traqueia e brônquios em formação" : renal ? "Broto ureteral" : "Vaso linfático";
           const sign = lung ? 1 : -1;
           if (renal) ball([0, 0.65, 0], 1.9, pink, "Mesênquima", 1.28, 1.25, true);
           if (!lung && !renal) line([-1.6, -1.3, 0], [1.6, -1.3, 0], 0.24, blue, "Veia");
@@ -299,7 +299,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
                       ],
                       0.09 * c + 0.115 * d,
                       renal ? red : lung ? pink : mint,
-                      renal ? "Unidades em formação" : lung ? "Espaços distais" : "Rede periférica",
+                      renal ? "Néfrons em formação" : lung ? "Futuros alvéolos" : "Novos vasos linfáticos",
                     );
                   }
               }
@@ -320,7 +320,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
             ]);
           }
           chain(p, 0.149, red, "Intestino médio");
-          if (b > 0) line([0, 0, -1], [0, 0, 0.74], 0.055, gold, "Eixo arterial");
+          if (b > 0) line([0, 0, -1], [0, 0, 0.74], 0.055, gold, "Artéria mesentérica superior");
           break;
         }
         case "nerve": {
@@ -330,7 +330,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               radius = 3.55 / (0.16 + b * 2 + c * 4.1);
             const x = radius * sin(ang),
               z = radius * (1 - cos(ang)) - 0.55 * (b + c) * 0.5;
-            line([x, -1.32, z], [x, 1.22, z], 0.075, mint, "Neuroectoderma");
+            line([x, -1.32, z], [x, 1.22, z], 0.075, mint, "Placa neural");
           }
           if (d > 0)
             for (let i = 0; i < 3; i++)
@@ -338,14 +338,14 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
                 [0, 1.14 - i * 0.6, 0],
                 0.57 + d * (0.29 - 0.085 * i),
                 [red, gold, violet][i],
-                ["Prosencéfalo", "Mesencéfalo", "Rombencéfalo"][i],
+                ["Prosencéfalo · futuro cérebro", "Mesencéfalo · parte do meio", "Rombencéfalo · futuros cerebelo, ponte e bulbo"][i],
                 0.49,
                 0.74,
               );
           break;
         }
         case "vision": {
-          line([-1.89, 0, 0], [-0.9, 0, 0], 0.23, gold, "Pedículo óptico");
+          line([-1.89, 0, 0], [-0.9, 0, 0], 0.23, gold, "Futuro nervo óptico");
           ball([-0.66, 0, 0], 0.64 + 0.42 * a, blue, "Vesícula óptica", 0.67 + 0.57 * a, 1.05, true);
           for (let i = 0; i < 25; i++) {
             const r = (tau * i) / 25;
@@ -357,8 +357,8 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               "Cálice óptico",
             );
           }
-          ball([1.4 - 0.82 * c, 0, 0], 0.09 + 0.28 * b, ivory, "Primórdio do cristalino", 0.68, 0.68);
-          if (d > 0) ball([-0.55, 0, 0], 1.08, mint, "Retina em diferenciação", 1.25, 1.16, true);
+          ball([1.4 - 0.82 * c, 0, 0], 0.09 + 0.28 * b, ivory, "Futuro cristalino", 0.68, 0.68);
+          if (d > 0) ball([-0.55, 0, 0], 1.08, mint, "Retina em formação", 1.25, 1.16, true);
           break;
         }
         case "endo": {
@@ -372,7 +372,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
             0.43,
             0.47,
           );
-          if (c > 0) line([-1.52 * c, 0, 0.43], [0, 0, 0.43], 0.06, ivory, "Ducto");
+          if (c > 0) line([-1.52 * c, 0, 0.43], [0, 0, 0.43], 0.06, ivory, "Ducto do pâncreas");
           if (d > 0)
             for (let i = 0; i < 9; i++)
               ball([-0.79 + 0.65 * sin(i * 2), 0.3 * cos(i * 3), 0.45], 0.11 * d, mint, "Ilhotas");
@@ -382,10 +382,10 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
         case "skin":
         case "bone": {
           if (key === "bone") {
-            line([0, -1.28, 0], [0, 1.28, 0], 0.47, blue, "Molde cartilaginoso");
+            line([0, -1.28, 0], [0, 1.28, 0], 0.47, blue, "Molde de cartilagem");
             for (const s of sides) ball([0, s * 1.26, 0], 0.77, blue, "Epífise", 0.44, 0.66);
             if (b > 0) line([0, -0.98 * b, 0], [0, 0.98 * b, 0], 0.49, ivory, "Centro primário");
-            if (c > 0) line([1.27, 0, 0], [0.26, 0, 0], 0.08, pink, "Vaso");
+            if (c > 0) line([1.27, 0, 0], [0.26, 0, 0], 0.08, pink, "Vaso de sangue");
             if (d > 0)
               for (const s of sides) ball([0, 1.32 * s, 0.2], 0.76 * d, ivory, "Centro secundário", 0.39, 0.68);
             break;
@@ -458,7 +458,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
                 red,
                 "Ducto paramesonéfrico",
               );
-            ball([1.36 * s, 0.51 - b * 0.22, 0.3], 0.27, gold, "Gônada", 0.39, 0.31);
+            ball([1.36 * s, 0.51 - b * 0.22, 0.3], 0.27, gold, "Gônada · futuro testículo ou ovário", 0.39, 0.31);
           }
           if (phase === 3) ball([0, -0.18, 0], 0.61, pink, "Útero em formação", 0.79, 0.42);
           break;
@@ -485,7 +485,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               p,
               0.14,
               lymph ? mint : pink,
-              lymph ? "Vaso coletor" : sperm ? "Ducto" : "Musculatura circular",
+              lymph ? "Vaso linfático" : sperm ? "Ducto deferente" : "Músculo em anel",
               r,
               r,
               true,
@@ -505,7 +505,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
           }
           if (sperm) {
             ball([-1.71, -0.32, 0], 0.42, gold, "Testículo", 0.67, 0.4);
-            ball([1.5, 0.13, 0], 0.34, red, "Glândula acessória", 0.55, 0.35);
+            ball([1.5, 0.13, 0], 0.34, red, "Glândula do sêmen", 0.55, 0.35);
           }
           for (let j = 0; j < (sperm || lymph ? 2 + Math.floor(k * 12) : 1); j++)
             ball(
@@ -525,7 +525,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
             ball(av, 0.53, col, "Átrio", 0.53, 0.56, true);
             ball(vent, 0.48 + 0.21 * fill * k, col, "Ventrículo", 0.72 + 0.16 * fill * k, 0.65, true);
             const out: Point[] = [vent, [s * 0.17, 0.31, 0.24], [s * 0.23, 1.36, 0.19], [s * 0.94, 1.64, 0.1]];
-            chain(out, 0.118, col, "Via de saída");
+            chain(out, 0.118, col, "Saída do ventrículo");
             for (const q of sides)
               line(
                 [s * 0.7 + 0.29 * q, 0.14, 0.35],
@@ -585,8 +585,8 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
             [1.41, 0.58, 0.12],
             [1.43, -1.49, 0.24],
           ];
-          chain(neph.slice(1), 0.111, gold, "Túbulo e coletor");
-          trail(neph, t, "Filtrado", mint, 3 + Math.floor(k * 14));
+          chain(neph.slice(1), 0.111, gold, "Túbulo e ducto coletor");
+          trail(neph, t, "Líquido filtrado", mint, 3 + Math.floor(k * 14));
           if (phase === 1)
             trail(
               [
@@ -615,7 +615,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
           break;
         }
         case "vision": {
-          ball([0.38, 0, 0], 1.6, blue, "Globo ocular", 1.54, 1.54, true);
+          ball([0.38, 0, 0], 1.6, blue, "Olho", 1.54, 1.54, true);
           ball([-1.14, 0, 0], 0.28, mint, "Córnea", 0.88, 0.88, true);
           ball([-0.61, 0, 0], 0.13 + 0.29 * k, ivory, "Cristalino", 0.65, 0.65, true);
           for (let i = -5; i <= 5; i++)
@@ -627,7 +627,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               [-0.61, i * 0.23, 0.2],
               [1.9, i * (0.1 - 0.18 * k), 0.2],
             ];
-            chain(path, 0.012, gold, "Raios luminosos");
+            chain(path, 0.012, gold, "Raios de luz");
             trail(path, t, "Luz", gold, 2);
           }
           break;
@@ -657,7 +657,7 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
               "Insulina",
               mint,
             );
-          ball([1.65, -0.94, 0], 0.53, blue, "Célula alvo", 0.68, 0.51, true);
+          ball([1.65, -0.94, 0], 0.53, blue, "Célula que recebe a insulina", 0.68, 0.51, true);
           break;
         }
         case "muscle": {

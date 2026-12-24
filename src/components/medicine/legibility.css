@@ -1,0 +1,99 @@
+/*
+ * Cores de leitura da medicina, no modo claro e no escuro. Entra por último: os outros arquivos usam cores fixas,
+ * escolhidas só para o claro. Texto de apoio, título, destaque e fundo de cartão saem destas variáveis.
+ */
+.med-app {
+  --med-muted: #566963;
+  --read-quiet: #566963;
+  --read-strong: #1f3f36;
+  --read-accent: #36685a;
+}
+
+.dark .med-app,
+.black .med-app {
+  --med-muted: #a5b8b1;
+  --read-quiet: #a9bdb5;
+  --read-strong: #dceae5;
+  --read-accent: #94c4b3;
+  --read-soft: #22302a;
+  --read-edge: rgba(187, 216, 205, .16);
+}
+
+.black .med-app { --read-soft: #151d19; }
+
+/* Cada sistema do corpo tem a sua cor: aqui ela ganha uma versão para texto e uma para botão. */
+.med-app :is(.med-system-studio, .med-system-list button) {
+  --system-ink: color-mix(in srgb, var(--system) 58%, #10201a);
+  --system-fill: color-mix(in srgb, var(--system) 74%, #10201a);
+}
+
+:is(.dark, .black) .med-app :is(.med-system-studio, .med-system-list button) { --system-ink: color-mix(in srgb, var(--system) 62%, #fff); }
+
+/* Texto de apoio */
+.med-app :is(
+  .med-page-heading > p, .med-sidebar-label, .med-header-context > span, .med-safety-mini span,
+  .med-structure-panel > p, .med-structure-panel dt, .med-structure-panel dd, .med-structure-panel > em,
+  .med-atlas-coverage-note span, .med-atlas-index-meta, .med-atlas-structure-list small, .med-layer-list small, .med-layer-list b strong,
+  .med-atlas-profile-strip p span, .med-atlas-level-context small, .med-orientation span, .med-orientation strong,
+  .med-system-hero-copy > p, .med-system-hero-stats span, .med-system-level-panel > p, .med-system-level-panel > small, .med-system-level-panel > div span,
+  .med-system-core-grid small, .med-system-section-title p, .med-system-route p, .med-system-reference-gallery p, .med-system-tabs button,
+  .med-system-structure-copy p, .med-system-structure-copy dt, .med-system-structure-copy dd, .med-system-structure-copy > em, .med-system-structure-list small,
+  .med-system-anatomy-preview span, .med-system-flow p, .med-system-physiology-footer span, .med-system-list small,
+  .med-cycle small, .med-governance > div, .med-source-grid small, .med-source-grid span, .med-content-audit small, .med-safety-hero p, .med-safety-hero span,
+  .med-review-empty p, .med-practice-clue > span, .med-question-meta span,
+  .med-instrument-hero-stats span, .med-instrument-hero-stats small, .med-instrument-filters button:not(.active), .med-instrument-filters label span, .med-instrument-grid-list p,
+  .med-instrument-detail-copy p, .med-instrument-detail-copy section span, .med-instrument-detail-copy footer small, .med-instrument-reference p, .med-explanation p, .med-system-question footer > span
+) { color: var(--read-quiet); }
+
+/* Destaque */
+.med-app :is(
+  .med-eyebrow, .med-latin-tag, .med-atlas-coverage-note strong, .med-atlas-coverage-note a, .med-atlas-index-meta strong,
+  .med-source-grid a, .med-instrument-hero-stats strong, .med-instrument-reference a, .med-instrument-grid-list small, .med-practice-clue > b, .med-explanation a
+) { color: var(--read-accent); }
+
+/* Título dentro de cartão */
+.med-app :is(
+  .med-atlas-profile-strip strong, .med-atlas-structure-list button > span, .med-atlas-controls button, .med-atlas-controls strong,
+  .med-system-list-heading strong, .med-system-structure-list strong, .med-system-physiology-footer strong, .med-cycle strong,
+  .med-content-audit strong, .med-safety-hero h2, .med-review-empty h2, .med-options button b,
+  .med-instrument-detail-copy h3, .med-instrument-detail-copy strong, .med-explanation strong
+) { color: var(--read-strong); }
+
+/* Cor do sistema */
+.med-app :is(
+  .med-system-list button > span, .med-system-hero-stats strong, .med-system-level-panel > strong, .med-system-level-panel b, .med-system-core-grid a,
+  .med-system-reference-gallery header > span, .med-system-reference-gallery a, .med-system-tabs button.active, .med-system-route button > span, .med-system-route small,
+  .med-system-flow small, .med-system-mechanism-links a, .med-system-hero-actions button, .med-system-structure-list button > span,
+  .med-system-structure-actions button, .med-system-question .secondary
+) { color: var(--system-ink); }
+
+.med-app :is(.med-system-hero-actions button:first-child, .med-system-structure-actions .primary, .med-system-flow article > span, .med-system-mechanism-links button, .med-system-physiology-footer button, .med-system-question .primary) {
+  background: var(--system-fill);
+  color: #fff;
+}
+
+.med-app .med-instrument-hero .med-eyebrow { color: #a9d4c5; }
+.med-app .med-cycle > div > span { background: #46705f; }
+.med-app .med-nav-hub > b { background: #ad5044; color: #fff; }
+.med-app .med-instrument-detail-copy footer > a { background: #3d6b5d; color: #fff; }
+
+/* No escuro, os cartões que tinham fundo claro */
+:is(.dark, .black) .med-app :is(
+  .med-atlas-coverage-note, .med-atlas-controls button, .med-atlas-actions button, .med-structure-actions a, .med-structure-actions button:not(.detail), .med-layer-list button > b,
+  .med-system-hero-stats > div, .med-system-level-panel > div, .med-system-list button > span, .med-system-list button.active, .med-system-tabs button.active, .med-system-route button > span,
+  .med-system-structure-list button.active, .med-system-structure-list button:hover, .med-system-structure-list button > span, .med-system-structure-actions button:not(.primary), .med-system-physiology-footer,
+  .med-cycle > div, .med-safety-hero, .med-content-audit article, .med-practice-clue, .med-options button b, .med-question-meta span, .med-review-empty,
+  .med-instrument-filters button span, .med-instrument-detail-copy aside > div, .med-latin-tag, .med-explanation
+) { border-color: var(--read-edge); background: var(--read-soft); }
+
+:is(.dark, .black) .med-app :is(.med-atlas-actions button, .med-structure-actions a, .med-structure-actions button:not(.detail), .med-system-structure-actions button:not(.primary)) { color: #cfe3db; }
+:is(.dark, .black) .med-app .med-options button.correct { border-color: #5f9f7c; background: #1f3a2c; color: #c9ecd7; }
+:is(.dark, .black) .med-app .med-options button.wrong { border-color: #b5665c; background: #42241f; color: #f5cdc6; }
+:is(.dark, .black) .med-app .med-practice-visual { background: radial-gradient(circle at 50% 42%, #2b4037 0, #17231e 62%, #0f1713 100%); }
+
+/* A foto do instrumento tem fundo branco nos dois modos */
+.med-app .med-instrument-detail-visual > span { color: #566963; }
+
+/* Identificação: nome do desenho sobre o fundo, nos dois modos */
+.med-app .med-practice-visual > small { color: var(--read-quiet); }
+.med-app .med-practice-drag-help { background: rgba(28, 58, 49, .86); color: #fff; }

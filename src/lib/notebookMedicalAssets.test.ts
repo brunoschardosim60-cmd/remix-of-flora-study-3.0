@@ -22,7 +22,7 @@ describe("notebookMedicalAssets", () => {
   it("identifica recortes transparentes e prepara imagens médicas dos templates", () => {
     expect(notebookMedicalAssets.filter((asset) => asset.category !== "Desenvolvimento").every((asset) => asset.transparent)).toBe(true);
     expect(notebookMedicalAssets.filter((asset) => asset.category === "Desenvolvimento").every((asset) => !asset.transparent)).toBe(true);
-    const decorated = prepareMedicalNotebookHtml('<p>Antes</p><img src="/medicine/atlas/organs-anterior-v2.png" alt="Órgãos"><p>Depois</p>');
+    const decorated = prepareMedicalNotebookHtml('<p>Antes</p><img src="/medicine/atlas/organs-anterior-v4.webp" alt="Órgãos"><p>Depois</p>');
     expect(decorated).toContain('data-transparent="true"');
     expect(decorated).toContain('data-wrap="true"');
     expect(decorated).toContain('width="430"');

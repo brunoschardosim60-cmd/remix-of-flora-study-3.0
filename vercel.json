@@ -1,4 +1,8 @@
 {
+  "redirects": [
+    { "source": "/medicine/atlas/:plate(surface|muscular|skeletal|vascular|nervous|organs)-:view(anterior|posterior)-v2.png", "destination": "/medicine/atlas/:plate-:view-v4.webp", "permanent": true },
+    { "source": "/medicine/atlas/:plate(surface|organs-female)-:view(anterior|posterior)-v3.png", "destination": "/medicine/atlas/:plate-:view-v4.webp", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/((?!landing\\.html|sw\\.js|manifest\\.json|robots\\.txt|favicon\\.svg|placeholder\\.svg|assets/.*|.*\\.(?:js|css|png|jpg|jpeg|gif|svg|ico|webp|woff2?|ttf|map)).*)", "destination": "/index.html" }
   ]

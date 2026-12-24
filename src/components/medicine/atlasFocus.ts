@@ -46,8 +46,10 @@ const everyday: [RegExp, string][] = [
   [/\bvirilha\b/, "inguinal"],
   [/\bsovaco\b|\baxilas?\b/, "axilar"],
   [/\btendao de aquiles\b/, "tendao do calcaneo"],
-  [/\bintestino grosso\b/, "colo"],
-  [/\bintestino delgado\b/, "jejuno"],
+  // A barra separa nomes que também servem.
+  [/\bintestino grosso\b/, "caecum|colon|rectum"],
+  [/\bintestino delgado\b/, "duodenum|jejunum|ileum"],
+  [/\bintestinos?\b/, "duodenum|jejunum|ileum|caecum|colon|rectum"],
   [/\besofago\b/, "esofago"],
   [/\btimpano\b/, "membrana timpanica"],
   [/\bvasos? do coracao\b|\bcoronarias?\b/, "coronaria"],
@@ -69,7 +71,7 @@ export function finder(query: string) {
   const words = text.split(/[\s,.;-]+/).filter((w) => w && !/^(d[aeo]s?|e|o|a|os|as|do|no|na)$/.test(w)).map(spelled);
   return (part: { title: string; raw: string }) => {
     const name = " " + plain(part.title + " " + part.raw).replace(/[().,]/g, " ");
-    return words.every((word) => name.includes(" " + word) || (word.length > 3 && name.includes(word)));
+    return words.every((word) => word.split("|").some((one) => name.includes(" " + one) || (one.length > 3 && name.includes(one))));
   };
 }
 

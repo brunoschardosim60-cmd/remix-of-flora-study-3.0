@@ -22,7 +22,7 @@ const atlasAsset = (
   id: `${id}-${orientation.toLocaleLowerCase("pt-BR")}`,
   label: `${label} · vista ${orientation.toLocaleLowerCase("pt-BR")}`,
   description,
-  src: `/medicine/atlas/${layer}-${orientation.toLocaleLowerCase("pt-BR")}-v2.png`,
+  src: `/medicine/atlas/${layer}-${orientation.toLocaleLowerCase("pt-BR")}-v4.webp`,
   category: "Camadas",
   orientation,
   transparent: true,

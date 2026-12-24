@@ -6,7 +6,7 @@ import { lumenHref, lumenRoutes, type RouteId } from "./lumenRoutes";
  * Etapa vazia acontece em algo que o corpo 3D não mostra (capilares, músculo e gordura): nada recebe destaque.
  */
 export const stepFocus: Record<string, [string[], string[], string[], string[]]> = {
-  gut: [["Língua", "Esôfago"], ["Estômago"], ["Duodeno", "Jejuno"], ["Cólon"]],
+  gut: [["Língua", "Esôfago"], ["Estômago"], ["Duodeno", "Jejuno", "Íleo"], ["Ceco", "Cólon", "Reto"]],
   heart: [
     ["Átrio direito", "Átrio esquerdo", "Ventrículo direito", "Ventrículo esquerdo"],
     ["Ventrículo direito", "Ventrículo esquerdo", "Folhetos valvares"],

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { anatomyStructures, type AnatomyStructure } from "@/lib/medicineData";
+import { describe, expect, it, vi } from "vitest";
+import { anatomyPositionFor, anatomyStructures, type AnatomyStructure } from "@/lib/medicineData";
 import { atlasCanvasStructures, atlasPinLimitForZoom, BodyAtlas } from "./BodyAtlas";
 
 function AtlasHarness() {
@@ -49,13 +49,15 @@ function LevelAtlasHarness() {
   </>;
 }
 
-function dispatchPointer(target: Element, type: string, values: { pointerId: number; button?: number; clientX?: number; clientY?: number }) {
+function dispatchPointer(target: Element, type: string, values: { pointerId: number; button?: number; clientX?: number; clientY?: number; pointerType?: string; isPrimary?: boolean }) {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperties(event, {
     pointerId: { value: values.pointerId },
     button: { value: values.button ?? 0 },
     clientX: { value: values.clientX ?? 0 },
     clientY: { value: values.clientY ?? 0 },
+    pointerType: { value: values.pointerType ?? "mouse" },
+    isPrimary: { value: values.isPrimary ?? true },
   });
   fireEvent(target, event);
 }
@@ -68,16 +70,20 @@ describe("BodyAtlas selection flow", () => {
       skeletal: ["rib-1", "humerus", "femur", "tibia"],
       vascular: ["aorta", "superior-vena-cava", "femoral-artery"],
       nervous: ["cerebrum", "vagus-nerve", "median-nerve"],
-      organs: ["heart", "lungs", "liver", "kidneys"],
+      organs: ["heart", "lungs", "liver", "stomach"],
     } as const;
 
     for (const [layer, expectedIds] of Object.entries(expectedByLayer)) {
-      const visible = anatomyStructures.filter((structure) => structure.layer === layer && structure.positions?.anterior);
+      const visible = anatomyStructures.filter((structure) => structure.layer === layer && anatomyPositionFor(structure, "anterior"));
       const prioritized = atlasCanvasStructures(visible, 18, false).map((structure) => structure.id);
       for (const id of expectedIds) expect(prioritized, `${layer}: ${id}`).toContain(id);
     }
 
-    const anteriorSkeleton = anatomyStructures.filter((structure) => structure.layer === "skeletal" && structure.positions?.anterior);
+    // Os rins ficam no fundo da barriga: só aparecem de costas.
+    const fromBehind = anatomyStructures.filter((structure) => structure.layer === "organs" && anatomyPositionFor(structure, "posterior"));
+    expect(atlasCanvasStructures(fromBehind, 18, false).map((structure) => structure.id)).toContain("kidneys");
+
+    const anteriorSkeleton = anatomyStructures.filter((structure) => structure.layer === "skeletal" && anatomyPositionFor(structure, "anterior"));
     expect(atlasCanvasStructures(anteriorSkeleton, 18, false).map((structure) => structure.id)).not.toContain("stapes");
   });
 
@@ -154,14 +160,14 @@ describe("BodyAtlas selection flow", () => {
     const beginnerMarkers = screen.getAllByRole("button", { name: /^Selecionar / }).length;
 
     expect(within(vesselsButton).getByLabelText(`${beginnerMarkers} estruturas visíveis na imagem`)).toBeInTheDocument();
-    expect(screen.getByText(`${beginnerMarkers} na imagem · 59 nesta vista`)).toBeInTheDocument();
+    expect(screen.getByText(`${beginnerMarkers} pontos na imagem, 66 de frente`)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Nível Residência" }));
     const residencyMarkers = screen.getAllByRole("button", { name: /^Selecionar / }).length;
 
     expect(residencyMarkers).toBeGreaterThan(beginnerMarkers);
     expect(within(vesselsButton).getByLabelText(`${residencyMarkers} estruturas visíveis na imagem`)).toBeInTheDocument();
-    expect(screen.getByText(`${residencyMarkers} na imagem · 59 nesta vista`)).toBeInTheDocument();
+    expect(screen.getByText(`${residencyMarkers} pontos na imagem, 66 de frente`)).toBeInTheDocument();
   });
 
   it("pans the zoomed atlas while keeping the body inside its limits", () => {
@@ -181,6 +187,42 @@ describe("BodyAtlas selection flow", () => {
     dispatchPointer(stage, "pointerdown", { pointerId: 8, button: 0, clientX: 100, clientY: 100 });
     dispatchPointer(stage, "pointermove", { pointerId: 8, clientX: -1_000, clientY: -1_000 });
     expect(viewport.style.transform).toContain("translate3d(-60px, 0px, 0) scale(1.3)");
+  });
+
+  it("aproxima com dois dedos e não escolhe o ponto que ficou embaixo deles", () => {
+    render(<AtlasHarness />);
+    const stage = screen.getByLabelText(/dois dedos no celular/i);
+    const marker = screen.getByRole("button", { name: "Selecionar Fígado" });
+    const touch = (target: Element, type: string, pointerId: number, clientX: number) =>
+      dispatchPointer(target, type, { pointerId, clientX, clientY: 300, pointerType: "touch", isPrimary: pointerId === 1 });
+
+    touch(marker, "pointerdown", 1, 100);
+    touch(stage, "pointerdown", 2, 200);
+    touch(stage, "pointermove", 2, 300);
+    expect(screen.getByText("200%")).toBeInTheDocument();
+    touch(stage, "pointermove", 2, 900);
+    expect(screen.getByText("300%")).toBeInTheDocument();
+    touch(stage, "pointerup", 2, 900);
+    touch(stage, "pointerup", 1, 100);
+    fireEvent.click(marker);
+    expect(screen.getByRole("heading", { level: 3, name: "Coração" })).toBeInTheDocument();
+
+    // O toque seguinte, parado, volta a escolher.
+    touch(marker, "pointerdown", 1, 100);
+    touch(marker, "pointerup", 1, 100);
+    fireEvent.click(marker);
+    expect(screen.getByRole("heading", { level: 3, name: "Fígado" })).toBeInTheDocument();
+  });
+
+  it("acha na busca o que está em outra camada, também com palavra do dia a dia", () => {
+    const onLayerChange = vi.fn(), onSelect = vi.fn();
+    render(<BodyAtlas level="Iniciante" activeLayer="organs" onLayerChange={onLayerChange} selected={anatomyStructures.find((structure) => structure.id === "heart")!} onSelect={onSelect} />);
+
+    fireEvent.change(screen.getByLabelText("Buscar uma parte do corpo"), { target: { value: "batata da perna" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Região sural/ }));
+
+    expect(onLayerChange).toHaveBeenCalledWith("surface");
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: "sural-region" }));
   });
 
   it("opens the detail dialog only from the explicit button", () => {
@@ -209,13 +251,13 @@ describe("BodyAtlas selection flow", () => {
     expect(screen.getAllByRole("button", { name: /^(Homem|Mulher)$/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Homem", "Mulher"]);
     expect(screen.queryByRole("button", { name: /^Útero/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Próstata/ })).toBeInTheDocument();
-    expect(screen.getByAltText(/corpo humano masculino/)).toHaveAttribute("src", "/medicine/atlas/organs-anterior-v2.png");
+    expect(screen.getByAltText(/corpo humano masculino/)).toHaveAttribute("src", "/medicine/atlas/organs-anterior-v4.webp");
 
     fireEvent.click(screen.getByRole("button", { name: "Mulher" }));
 
     expect(screen.getByRole("button", { name: /^Útero/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Próstata/ })).not.toBeInTheDocument();
-    expect(screen.getByAltText(/corpo humano feminino/)).toHaveAttribute("src", "/medicine/atlas/organs-female-anterior-v3.png");
+    expect(screen.getByAltText(/corpo humano feminino/)).toHaveAttribute("src", "/medicine/atlas/organs-female-anterior-v4.webp");
   });
 
   it("shows reproductive profile controls only where they change the artwork", () => {
@@ -223,17 +265,34 @@ describe("BodyAtlas selection flow", () => {
 
     expect(screen.queryByRole("button", { name: "Homem" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mulher" })).not.toBeInTheDocument();
-    expect(screen.getByText("18 na imagem · 41 nesta vista")).toBeInTheDocument();
-    expect(screen.getByAltText(/referência adulta/)).toHaveAttribute("src", "/medicine/atlas/surface-anterior-v3.png");
+    expect(screen.getByText("18 pontos na imagem, 40 de frente")).toBeInTheDocument();
+    expect(screen.getByAltText(/referência adulta/)).toHaveAttribute("src", "/medicine/atlas/surface-anterior-v4.webp");
+  });
+
+  it("avisa quando o desenho não mostra a parte e marca o lugar com um ponto diferente", () => {
+    render(<AtlasHarness />);
+    const note = "Este desenho não mostra esta parte. O ponto marca o lugar dela.";
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Ventrículo esquerdo/ }));
+    expect(screen.getByText(note)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir em detalhe" }));
+    expect(within(screen.getByRole("dialog")).getByText(note)).toBeInTheDocument();
+  });
+
+  it("mostra primeiro as partes que aparecem no desenho", () => {
+    const front = anatomyStructures.filter((structure) => structure.layer === "organs" && anatomyPositionFor(structure, "anterior"));
+    const hidden = (structure: AnatomyStructure) => !!anatomyPositionFor(structure, "anterior")?.hidden;
+    expect(atlasCanvasStructures(front, 40, false, hidden).filter(hidden)).toEqual([]);
   });
 
   it("presents a loading state without replacing the high-resolution image", () => {
     render(<AtlasHarness />);
     const image = screen.getByAltText(/corpo humano masculino/);
 
-    expect(screen.getByText("Carregando ilustração em alta definição")).toBeInTheDocument();
+    expect(screen.getByText("Carregando o desenho")).toBeInTheDocument();
     fireEvent.load(image);
-    expect(screen.queryByText("Carregando ilustração em alta definição")).not.toBeInTheDocument();
-    expect(image).toHaveAttribute("src", "/medicine/atlas/organs-anterior-v2.png");
+    expect(screen.queryByText("Carregando o desenho")).not.toBeInTheDocument();
+    expect(image).toHaveAttribute("src", "/medicine/atlas/organs-anterior-v4.webp");
   });
 });

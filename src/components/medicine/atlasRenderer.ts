@@ -10,6 +10,7 @@ import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
 import {heartWall,lookColors,paleTrunk} from "./organLook";
 import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
+import { cutGut } from "./gutParts";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
@@ -611,6 +612,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const hra=file.startsWith("hra-");
       const { scene:root } = await loader.loadAsync(hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
       if(hra)root.position.set(.009,.846,.060);
+      // Ceco, íleo, sigmoide e reto: separados e com o nome certo.
+      if(file==="organs")cutGut(root);
       // Vasos do coração que o modelo não traz.
       if(file==="cardiovascular")for(const {raw,geometry} of heartVessels()){
         const mesh=new Mesh(geometry,new MeshStandardMaterial());

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { inflateSync } from "node:zlib";
 import {
   anatomyPositionFor,
   anatomyStructures,
@@ -16,63 +15,34 @@ import {
   medicalQuestions,
   medicalSources,
   medicalSystems,
+  preferredAnatomyView,
+  structureMatchesAtlasBodyProfile,
+  type AnatomyStructure,
+  type AtlasBodyProfile,
+  type AtlasView,
   type MedicineLevel,
 } from "./medicineData";
+import { atlasTextIds } from "./medicineAtlasTexts";
 
-function paethPredictor(left: number, above: number, upperLeft: number) {
-  const prediction = left + above - upperLeft;
-  const leftDistance = Math.abs(prediction - left);
-  const aboveDistance = Math.abs(prediction - above);
-  const upperLeftDistance = Math.abs(prediction - upperLeft);
-  if (leftDistance <= aboveDistance && leftDistance <= upperLeftDistance) return left;
-  return aboveDistance <= upperLeftDistance ? above : upperLeft;
+/** Largura e altura de um WebP com transparência, lidas do cabeçalho. */
+function webpSize(file: string) {
+  const bytes = readFileSync(file);
+  expect(bytes.toString("ascii", 8, 16), file).toBe("WEBPVP8X");
+  return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
 }
 
-function readRgbaPngAlpha(asset: string) {
-  const png = readFileSync(resolve(process.cwd(), "public", asset.replace(/^\//, "")));
-  const width = png.readUInt32BE(16);
-  const height = png.readUInt32BE(20);
-  expect(png[24], `${asset} bit depth`).toBe(8);
-  expect(png[25], `${asset} color type`).toBe(6);
+/** Desenho de cada prancha em 100 × 178 quadradinhos, feito junto com ela por scripts/pranchas. */
+const outlines = JSON.parse(readFileSync(resolve(process.cwd(), "scripts/pranchas/silhuetas.json"), "utf8")) as Record<string, string>;
+const drawnAt = (outline: string, column: number, row: number) => column >= 0 && column < 100 && row >= 0 && row < 178
+  && (parseInt(outline[row * 25 + (column >> 2)], 16) & (8 >> (column & 3))) > 0;
 
-  const compressed: Buffer[] = [];
-  for (let offset = 8; offset < png.length;) {
-    const length = png.readUInt32BE(offset);
-    const type = png.toString("ascii", offset + 4, offset + 8);
-    if (type === "IDAT") compressed.push(png.subarray(offset + 8, offset + 8 + length));
-    offset += length + 12;
-  }
-
-  const inflated = inflateSync(Buffer.concat(compressed));
-  const stride = width * 4;
-  const alpha = new Uint8Array(width * height);
-  let inputOffset = 0;
-  let previous = Buffer.alloc(stride);
-
-  for (let y = 0; y < height; y += 1) {
-    const filter = inflated[inputOffset];
-    inputOffset += 1;
-    const row = Buffer.from(inflated.subarray(inputOffset, inputOffset + stride));
-    inputOffset += stride;
-
-    for (let index = 0; index < stride; index += 1) {
-      const left = index >= 4 ? row[index - 4] : 0;
-      const above = previous[index] ?? 0;
-      const upperLeft = index >= 4 ? previous[index - 4] : 0;
-      const predictor = filter === 0 ? 0
-        : filter === 1 ? left
-          : filter === 2 ? above
-            : filter === 3 ? Math.floor((left + above) / 2)
-              : paethPredictor(left, above, upperLeft);
-      row[index] = (row[index] + predictor) & 0xff;
-    }
-
-    for (let x = 0; x < width; x += 1) alpha[(y * width) + x] = row[(x * 4) + 3];
-    previous = row;
-  }
-
-  return { width, height, alpha };
-}
+const structure = (id: string) => anatomyStructures.find((item) => item.id === id)!;
+const views = ["anterior", "posterior"] as const, bodies = ["male", "female"] as const;
+/** O desenho mostra a estrutura nesta vista? */
+const shownIn = (item: AnatomyStructure, view: AtlasView, body?: AtlasBodyProfile) => {
+  const spot = anatomyPositionFor(item, view, body);
+  return !!spot && !spot.hidden;
+};
 
 describe("medicine content integrity", () => {
   const publicAssetExists = (asset: string) => existsSync(resolve(process.cwd(), "public", asset.replace(/^\//, "")));
@@ -88,12 +58,12 @@ describe("medicine content integrity", () => {
       };
     });
     expect(audit).toEqual([
-      { camada: "surface", catalogadas: 54, anterior: 41, posterior: 32 },
-      { camada: "muscular", catalogadas: 80, anterior: 47, posterior: 36 },
-      { camada: "skeletal", catalogadas: 123, anterior: 43, posterior: 108 },
-      { camada: "vascular", catalogadas: 68, anterior: 59, posterior: 68 },
-      { camada: "nervous", catalogadas: 52, anterior: 29, posterior: 52 },
-      { camada: "organs", catalogadas: 88, anterior: 83, posterior: 88 },
+      { camada: "surface", catalogadas: 54, anterior: 40, posterior: 24 },
+      { camada: "muscular", catalogadas: 80, anterior: 50, posterior: 46 },
+      { camada: "skeletal", catalogadas: 123, anterior: 108, posterior: 86 },
+      { camada: "vascular", catalogadas: 68, anterior: 66, posterior: 61 },
+      { camada: "nervous", catalogadas: 52, anterior: 49, posterior: 44 },
+      { camada: "organs", catalogadas: 88, anterior: 78, posterior: 43 },
     ]);
     const normalizedNames = new Map<string, string[]>();
     for (const structure of anatomyStructures) {
@@ -137,6 +107,28 @@ describe("medicine content integrity", () => {
     }
     expect(medicalSources.openstaxPns.url).toContain("anatomy-and-physiology-2e");
     expect(medicalSources.openstaxSenses.url).toContain("anatomy-and-physiology-2e");
+  });
+
+  it("explica cada estrutura do atlas em frases próprias e curtas", () => {
+    const known = new Set(anatomyStructures.map((structure) => structure.id));
+    expect(atlasTextIds.filter((id) => !known.has(id))).toEqual([]);
+    for (const structure of anatomyStructures) {
+      for (const text of [structure.summary, structure.function]) {
+        expect(text.length, structure.id).toBeGreaterThan(5);
+        expect(text.length, structure.id).toBeLessThan(230);
+        expect(text, structure.id).toMatch(/^[A-ZÀ-Ý0-9][^]*[.!]$/);
+        expect(text, structure.id).not.toMatch(/undefined|identificável na região|sistema correspondente| {2}/);
+      }
+      expect(structure.region, structure.id).toMatch(/^[A-ZÀ-Ý]/);
+    }
+    // Uma explicação repetida só serve para peças da mesma série (vértebras, costelas, falanges).
+    const seen = new Map<string, string>();
+    const repeated: string[] = [];
+    for (const { id, summary } of anatomyStructures) {
+      if (seen.has(summary)) repeated.push(`${seen.get(summary)} = ${id}`);
+      seen.set(summary, id);
+    }
+    expect(repeated).toEqual([]);
   });
 
   it("não confunde botões gustativos com papilas gustativas", () => {
@@ -293,49 +285,62 @@ describe("medicine content integrity", () => {
     }
   });
 
-  it("keeps the anterior forearm markers attached to the current skeletal artwork", () => {
-    const radius = anatomyStructures.find((structure) => structure.id === "radius")!;
-    const ulna = anatomyStructures.find((structure) => structure.id === "ulna")!;
-
-    expect(anatomyPositionFor(radius, "anterior")).toEqual({ x: 19, y: 44 });
-    expect(anatomyPositionFor(ulna, "anterior")).toEqual({ x: 22, y: 44 });
-  });
-
-  it("mantém todos os marcadores sobre a silhueta das ilustrações atuais", () => {
-    const masks = new Map<string, ReturnType<typeof readRgbaPngAlpha>>();
-    const detached: string[] = [];
-
-    for (const structure of anatomyStructures) {
-      for (const view of ["anterior", "posterior"] as const) {
-        const position = anatomyPositionFor(structure, view);
-        if (!position) continue;
-        const asset = atlasImageForStructure(structure, view);
-        const mask = masks.get(asset) ?? readRgbaPngAlpha(asset);
-        masks.set(asset, mask);
-        const centerX = Math.round((position.x / 100) * (mask.width - 1));
-        const centerY = Math.round((position.y / 100) * (mask.height - 1));
-        const radiusX = Math.max(3, Math.round(mask.width * 0.012));
-        const radiusY = Math.max(3, Math.round(mask.height * 0.012));
-        let touchesArtwork = false;
-
-        for (let y = Math.max(0, centerY - radiusY); y <= Math.min(mask.height - 1, centerY + radiusY) && !touchesArtwork; y += 2) {
-          for (let x = Math.max(0, centerX - radiusX); x <= Math.min(mask.width - 1, centerX + radiusX); x += 2) {
-            if (mask.alpha[(y * mask.width) + x] >= 48) {
-              touchesArtwork = true;
-              break;
-            }
-          }
-        }
-
-        if (!touchesArtwork) detached.push(`${structure.id}:${view}@${position.x},${position.y}`);
+  it("põe cada ponto no lado certo do corpo", () => {
+    // De frente, o lado direito da pessoa fica à esquerda da tela; de costas, à direita.
+    const rightSide = ["liver", "gallbladder", "cecum", "vermiform-appendix", "ascending-colon", "superior-vena-cava", "inferior-vena-cava", "brachiocephalic-trunk"];
+    const leftSide = ["stomach", "spleen", "descending-colon", "sigmoid-colon", "abdominal-aorta", "aortic-arch", "thoracic-aorta"];
+    for (const [ids, side] of [[rightSide, -1], [leftSide, 1]] as const) for (const id of ids) {
+      expect(structure(id), id).toBeDefined();
+      for (const body of bodies) for (const view of views) {
+        const spot = anatomyPositionFor(structure(id), view, body);
+        if (spot) expect(Math.sign(spot.x - 50) * (view === "anterior" ? 1 : -1), `${id} ${view} ${body}`).toBe(side);
       }
     }
+    // No antebraço com a palma para a frente, o rádio fica do lado do polegar, por fora da ulna.
+    expect(anatomyPositionFor(structure("radius"), "anterior")!.x).toBeLessThan(anatomyPositionFor(structure("ulna"), "anterior")!.x);
+    expect(anatomyPositionFor(structure("fibula"), "anterior")!.x).toBeLessThan(anatomyPositionFor(structure("tibia"), "anterior")!.x);
+    // De cima para baixo.
+    for (const line of [["brain", "thyroid-gland", "heart", "liver", "urinary-bladder"], ["femur", "patella", "tibia", "talus"], ["vertebra-c1", "vertebra-c7", "vertebra-t12", "vertebra-l5", "sacrum", "coccyx"], ["trachea", "lungs", "diaphragm", "kidneys", "rectum"]]) {
+      const heights = line.map((id) => (anatomyPositionFor(structure(id), "anterior") ?? anatomyPositionFor(structure(id), "posterior"))!.y);
+      expect(heights, line.join(" > ")).toEqual([...heights].sort((a, b) => a - b));
+    }
+  });
 
+  it("mantém todos os pontos em cima do desenho", () => {
+    const detached: string[] = [];
+    for (const item of anatomyStructures) for (const body of bodies) for (const view of views) {
+      const spot = structureMatchesAtlasBodyProfile(item, body) && anatomyPositionFor(item, view, body);
+      if (!spot) continue;
+      const outline = outlines[`${item.layer}${item.layer === "organs" && body === "female" ? "-female" : ""}-${view[0]}`];
+      const column = Math.floor(spot.x), row = Math.floor(spot.y * 1.78);
+      if (![-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => drawnAt(outline, column + dx, row + dy)))) detached.push(`${item.id} ${view} ${body}`);
+    }
     expect(detached).toEqual([]);
   });
 
-  it("catalogs the adult posterior skeleton without counting group summaries twice", () => {
-    const posteriorBoneIds = [
+  it("só avisa que o desenho não mostra o que é pequeno, fundo ou de dentro", () => {
+    const hidden = (body: AtlasBodyProfile) => anatomyStructures.filter((item) => structureMatchesAtlasBodyProfile(item, body) && !views.some((view) => shownIn(item, view, body))).map((item) => item.id).sort();
+    const everyone = [
+      // camadas e anexos da pele, axila e sola do pé
+      "axillary-region", "dermis", "hair-follicle", "hypodermis", "plantar-region", "sebaceous-gland", "sweat-gland",
+      "mylohyoid",
+      // ossos de dentro do nariz, da órbita e do ouvido
+      "incus", "inferior-nasal-concha", "lacrimal-bone", "malleus", "stapes", "vomer",
+      "abducens-nerve", "cervical-plexus", "greater-occipital-nerve", "inferior-gluteal-nerve", "lumbar-plexus", "oculomotor-nerve", "phrenic-nerve", "sacral-plexus", "trochlear-nerve", "vestibulocochlear-nerve",
+      // de dentro do olho, do ouvido, do nariz, da garganta, do pulmão, do coração e do encéfalo
+      "alveoli", "aortic-valve", "bronchioles", "cochlea", "epiglottis", "hypothalamus", "left-ventricle", "lens-eye", "mitral-valve", "nasal-cavity", "olfactory-epithelium", "parathyroid-glands", "pericardium",
+      "pineal-gland", "pituitary-gland", "pleura", "pulmonary-valve", "retina", "semicircular-canals", "sublingual-gland", "tricuspid-valve", "tympanic-membrane",
+    ];
+    expect(hidden("male")).toEqual([...everyone, "bulbourethral-glands", "scrotum", "urethra"].sort());
+    expect(hidden("female")).toEqual([...everyone].sort());
+    // Quem começa nunca encontra uma estrutura principal escondida.
+    for (const id of ["heart", "lungs", "liver", "stomach", "kidneys", "spleen", "pancreas", "urinary-bladder", "uterus", "ovaries", "testes", "prostate", "thyroid-gland", "brain", "femur", "aorta", "sciatic"]) {
+      expect(shownIn(structure(id), preferredAnatomyView(structure(id))), id).toBe(true);
+    }
+  });
+
+  it("cataloga cada osso do adulto sem contar os grupos duas vezes", () => {
+    const boneIds = [
       ...Array.from({ length: 7 }, (_, index) => `vertebra-c${index + 1}`),
       ...Array.from({ length: 12 }, (_, index) => `vertebra-t${index + 1}`),
       ...Array.from({ length: 5 }, (_, index) => `vertebra-l${index + 1}`),
@@ -359,16 +364,10 @@ describe("medicine content integrity", () => {
       "coccyx",
     ];
 
-    for (const id of posteriorBoneIds) {
-      const structure = anatomyStructures.find((item) => item.id === id);
-      expect(structure, id).toBeDefined();
-      expect(structure?.layer, id).toBe("skeletal");
-      expect(anatomyPositionFor(structure!, "posterior"), `${id} posterior marker`).not.toBeNull();
-    }
-
-    for (let number = 1; number <= 12; number += 1) {
-      const rib = anatomyStructures.find((item) => item.id === `rib-${number}`);
-      expect(anatomyPositionFor(rib!, "anterior"), `rib-${number} anterior marker`).not.toBeNull();
+    for (const id of boneIds) {
+      expect(structure(id), id).toBeDefined();
+      expect(structure(id).layer, id).toBe("skeletal");
+      expect(views.some((view) => shownIn(structure(id), view)), id).toBe(true);
     }
 
     for (const digit of [1, 2, 3, 4, 5]) {
@@ -413,15 +412,7 @@ describe("medicine content integrity", () => {
     for (const id of cranialNerveIds) expect(anatomyStructures.some((item) => item.id === id), id).toBe(true);
   });
 
-  it("keeps deep anatomical layers fully explorable from the posterior view", () => {
-    for (const layer of ["vascular", "nervous", "organs"] as const) {
-      const structures = anatomyStructures.filter((item) => item.layer === layer);
-      expect(structures.length, layer).toBeGreaterThanOrEqual(30);
-      for (const structure of structures) {
-        expect(anatomyPositionFor(structure, "posterior"), `${layer}/${structure.id}`).not.toBeNull();
-      }
-    }
-
+  it("mantém as partes que entraram depois na lista", () => {
     const newlyDetailed = [
       "epidermis", "dermis", "hypodermis", "cochlea", "semicircular-canals",
       "ovaries", "uterine-tubes", "uterus", "testes", "epididymis", "prostate",
@@ -459,14 +450,30 @@ describe("medicine content integrity", () => {
   });
 
   it("uses the current atlas artwork consistently in every integrated module", () => {
-    const skin = anatomyStructures.find((item) => item.id === "skin")!;
-    const uterus = anatomyStructures.find((item) => item.id === "uterus")!;
-    const heart = anatomyStructures.find((item) => item.id === "heart")!;
+    expect(atlasImageForStructure(structure("skin"), "anterior")).toBe("/medicine/atlas/surface-anterior-v4.webp");
+    expect(atlasImageForStructure(structure("skin"), "posterior")).toBe("/medicine/atlas/surface-posterior-v4.webp");
+    expect(atlasImageForStructure(structure("uterus"), "anterior")).toBe("/medicine/atlas/organs-female-anterior-v4.webp");
+    expect(atlasImageForStructure(structure("heart"), "anterior")).toBe("/medicine/atlas/organs-anterior-v4.webp");
+  });
 
-    expect(atlasImageForStructure(skin, "anterior")).toBe("/medicine/atlas/surface-anterior-v3.png");
-    expect(atlasImageForStructure(skin, "posterior")).toBe("/medicine/atlas/surface-posterior-v3.png");
-    expect(atlasImageForStructure(uterus, "anterior")).toBe("/medicine/atlas/organs-female-anterior-v3.png");
-    expect(atlasImageForStructure(heart, "anterior")).toBe("/medicine/atlas/organs-anterior-v2.png");
+  it("leva o endereço das pranchas antigas para as novas, para as páginas já salvas no Caderno", () => {
+    const { redirects } = JSON.parse(readFileSync(resolve(process.cwd(), "vercel.json"), "utf8")) as { redirects: { source: string; destination: string }[] };
+    const follow = (url: string) => {
+      for (const { source, destination } of redirects) {
+        const names: string[] = [];
+        const rule = source.replace(".", "[.]").replace(/:(\w+)\(([^)]*)\)/g, (_, name: string, list: string) => { names.push(name); return `(${list})`; });
+        const hit = url.match(new RegExp(`^${rule}$`));
+        if (hit) return destination.replace(/:(\w+)/g, (_, name: string) => hit[names.indexOf(name) + 1]);
+      }
+      return null;
+    };
+    const old = [...bodyLayers.map((layer) => [layer.id, 2]), ["surface", 3], ["organs-female", 3]] as [string, number][];
+    for (const [plate, version] of old) for (const view of views) {
+      const target = follow(`/medicine/atlas/${plate}-${view}-v${version}.png`);
+      expect(target, `${plate} ${view}`).toBe(`/medicine/atlas/${plate}-${view}-v4.webp`);
+      expect(publicAssetExists(target!), target!).toBe(true);
+    }
+    expect(follow("/medicine/atlas/organs-anterior-v4.webp")).toBeNull();
   });
 
   it("mantém todas as imagens médicas íntegras e em alta resolução", () => {
@@ -489,10 +496,7 @@ describe("medicine content integrity", () => {
       atlasImageFor("organs", "posterior", "female"),
     ]);
     for (const asset of activeAtlasImages) {
-      const file = resolve(process.cwd(), "public", asset.replace(/^\//, ""));
-      const bytes = readFileSync(file);
-      expect(bytes.readUInt32BE(16), `${asset} width`).toBeGreaterThanOrEqual(940);
-      expect(bytes.readUInt32BE(20), `${asset} height`).toBeGreaterThanOrEqual(1536);
+      expect(webpSize(resolve(process.cwd(), "public", asset.replace(/^\//, ""))), asset).toEqual({ width: 1600, height: 2843 });
     }
   });
 });

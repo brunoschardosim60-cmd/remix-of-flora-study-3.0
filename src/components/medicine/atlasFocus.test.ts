@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { anatomyStructures } from "@/lib/medicineData";
-import { repairAnatomyName } from "./anatomyNameRepair";
+import { pieceNames } from "./anatomyNameRepair";
 import { atlasEntries, finder, placeFor } from "./atlasFocus";
 import { absent } from "./atlasPlaces";
 import { resolveRoute } from "./lumenRoutes";
@@ -15,7 +15,7 @@ const models = ["surface", "musculoskeletal", "organs", "cardiovascular", "nervo
 function rawNames(file: string): string[] {
   const data = readFileSync(`public/medicine/models/${file}.glb`);
   const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
-  return json.nodes.filter((n: { mesh?: number }) => n.mesh != null).map((n: { name: string; extras?: Record<string, string> }) => repairAnatomyName(n.extras?.anatomyName || n.extras?.structureId || n.name));
+  return json.nodes.filter((n: { mesh?: number }) => n.mesh != null).flatMap((n: { name: string; extras?: Record<string, string> }) => pieceNames(n.extras?.anatomyName || n.extras?.structureId || n.name));
 }
 
 describe("peças do boneco 3D", () => {
@@ -59,6 +59,8 @@ describe("peças do boneco 3D", () => {
     expect(first("femur")).toContain("Fêmur direito");
     expect(first("C5").join()).toMatch(/vértebra cervical/);
     expect(first("nervo ciatico").join()).toMatch(/isquiático/);
+    expect(first("intestino delgado").sort()).toEqual(["Duodeno", "Jejuno", "Íleo"]);
+    expect(first("intestino grosso")).toEqual(expect.arrayContaining(["Ceco", "Cólon ascendente", "Cólon sigmoide", "Reto e canal anal"]));
     expect(first("xyz")).toEqual([]);
   });
 });

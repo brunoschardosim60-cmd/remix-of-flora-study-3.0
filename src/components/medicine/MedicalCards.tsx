@@ -29,7 +29,7 @@ type Flash = {
 };
 const baseDecks: Record<string, Flash[]> = {
   Anatomia: anatomyStructures
-    .filter((a) => a.layer === "organs")
+    .filter((a) => a.layer === "organs" && !anatomyPositionFor(a, preferredAnatomyView(a))?.hidden)
     .map((a) => ({
       id: "atlas-" + a.id,
       image: atlasImageForStructure(a),
@@ -37,7 +37,7 @@ const baseDecks: Record<string, Flash[]> = {
       answer: a.name,
       explain: a.function,
       link: medicalSources[a.sourceId]?.url,
-      spot: anatomyPositionFor(a, preferredAnatomyView(a)) ?? a,
+      spot: anatomyPositionFor(a, preferredAnatomyView(a)) ?? undefined,
     })),
   Patologia: medicalPathologies.flatMap((p) =>
     p.hotspots.map((h) => ({

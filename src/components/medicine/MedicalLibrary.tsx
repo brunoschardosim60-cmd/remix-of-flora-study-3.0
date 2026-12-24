@@ -106,12 +106,12 @@ const records: Entry[] = [
       fields: {
         Região: a.region,
         Sistema: a.system,
-        Descrição: a.summary,
-        Função: a.function,
-        Relações: a.relations,
+        "O que é": a.summary,
+        "Para que serve": a.function,
+        ...(a.relations ? { "O que fica perto": a.relations } : {}),
       },
       aliases: [a.latin ?? "", ...a.synonyms].filter(Boolean),
-      details: ["Função · " + a.function, "Relações · " + a.relations],
+      details: ["Para que serve · " + a.function, ...(a.relations ? ["O que fica perto · " + a.relations] : [])],
     })),
   ...medicalInstruments
     .filter((i) => medicalSources[i.sourceId])

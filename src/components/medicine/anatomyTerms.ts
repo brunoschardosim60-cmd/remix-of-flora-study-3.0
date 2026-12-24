@@ -558,6 +558,9 @@ Zygomatic bone = Osso zigomático (maçã do rosto)
 `;
 
 const organs = `
+Ileum = Íleo
+Caecum = Ceco
+Rectum and anal canal = Reto e canal anal
 Bile duct = Ducto colédoco (ducto biliar)
 Inferior parathyroid gland = Glândula paratireoide inferior | a
 Superior parathyroid gland = Glândula paratireoide superior | a

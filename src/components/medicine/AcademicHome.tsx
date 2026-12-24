@@ -9,6 +9,7 @@ import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, complete
 import { parseLocalDate, toLocalDateStr } from "@/lib/dateUtils";
 import type { medicineCompetencyProgress } from "@/lib/medicineLearning";
 import { AcademicDialogs, type Editor } from "./AcademicDialogs";
+import { bodyTours, tourImage } from "./bodyTours";
 import "./academic.css";
 
 const pretty = (date: string, pattern: string) => format(parseLocalDate(date), pattern, { locale: ptBR });
@@ -19,9 +20,11 @@ const shortcuts = [
 ] as const;
 type Destination = typeof shortcuts[number][0] | "review" | "plan";
 
-export function AcademicHome({ userId, level, hours, competencies, pending, go, resume, tutor, ready }: {
+export function AcademicHome({ userId, level, hours, competencies, pending, go, open3D, resume, tutor, ready }: {
   userId: string; level: string; hours: number; pending: number;
   competencies: ReturnType<typeof medicineCompetencyProgress>; go: (page: Destination) => void;
+  /** Abre o atlas 3D já numa cena. */
+  open3D: (href: string) => void;
   resume?: { label: string; open: () => void }; tutor: (prompt: string) => void; ready: boolean;
 }) {
   const store = medicineStorage(userId);
@@ -66,7 +69,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     : study ? { title: study.title, description: course(study) + " · " + study.time + " · " + duration(study.minutes), label:"Estudar com a Flora", open:() => setEditor({kind:"tutor",topic:course(study) + " · " + study.title}) }
     : exam ? { title: "Prepare-se para " + course(exam), description: exam.title + " · " + pretty(exam.date,"dd/MM"), label:"Revisar com a Flora", open:() => setEditor({kind:"tutor",topic:course(exam) + " · " + exam.title}) }
     : resume ? {title:resume.label,description:"Continue de onde parou em " + level.toLowerCase() + ".",label:"Retomar estudo", open:resume.open}
-    : {title:"Explore o atlas",description:"Localize uma estrutura e teste se consegue identificá-la sem as legendas.",label:"Abrir atlas 3D",open:() => go("atlas3d")};
+    : undefined;
 
   function commit(next: Agenda) {
     const current = agendaSchema.safeParse(store.loadMedicineState<unknown>("agenda", emptyAgenda));
@@ -95,13 +98,21 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     <nav className="ms-quick" aria-label="Acesso rápido">
       {shortcuts.map(([id,name,Icon])=><button key={id} onClick={()=>go(id)}><Icon/>{name}{id==="cards"&&dueCount>0&&<b>({dueCount})</b>}<ArrowRight/></button>)}
     </nav>
+    <section className="ac-tours" aria-labelledby="ac-tours-title">
+      <div className="ac-row"><div><h2 id="ac-tours-title">O corpo em 3D</h2><p>Toque numa imagem para entrar.</p></div>
+        <button className="ac-primary" onClick={() => go("atlas3d")}>Abrir o corpo inteiro<ArrowRight/></button></div>
+      <div className="ac-tour-grid">
+        {bodyTours.map(t => <button key={t.id} className="ac-tour" onClick={() => open3D(t.href)}>
+          <img src={tourImage(t.id)} alt="" width={640} height={400} decoding="async"/><strong>{t.title}</strong><small>{t.info}</small></button>)}
+      </div>
+    </section>
     <div className="ac-columns">
       <div className="ac-stack">
-        <section className="ac-next">
+        {action && <section className="ac-next">
           <div><span className="ac-caption">Próximo passo</span><h2>{action.title}</h2><p>{action.description}</p>
           <button className="ac-primary" onClick={action.open}>{action.label}<ArrowRight/></button></div>
-        </section>
-        {resume && action.open !== resume.open && <button className="ac-resume" onClick={resume.open}>Continuar em {resume.label}<ArrowRight/></button>}
+        </section>}
+        {resume && action?.open !== resume.open && <button className="ac-resume" onClick={resume.open}>Continuar em {resume.label}<ArrowRight/></button>}
         <section className="ac-sheet">
           <div className="ac-row"><h2>Agenda</h2><div className="ac-controls">
             <button aria-label="Semana anterior" onClick={() => setSelected(toLocalDateStr(addDays(parseLocalDate(selected),-7)))}><ChevronLeft/></button>
