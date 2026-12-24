@@ -7,13 +7,15 @@ import type { LayerId } from "./atlasLayers";
 import { routeFor } from "./deepRoutes";
 import type { DeepRoute, DeepStep } from "./deepSteps";
 import { deepWords } from "./deepWords";
+import { hraLayer, hraRaws } from "./hraRaws.check";
 
 /** Os testes do zoom ficam em três arquivos (deepScenes.a, b e c), para rodarem ao mesmo tempo. */
 vi.stubGlobal("fetch", async (url: string) => new Response(readFileSync("public" + url)));
 
-/** Todas as rotas usadas pelas peças do boneco, sem repetir, e cada cena diferente delas. */
+/** Todas as rotas usadas pelas peças dos dois corpos, sem repetir, e cada cena diferente delas. */
 const routes = new Map<string, { part: string; route: DeepRoute }>(), scenes = new Map<string, { part: string; step: DeepStep }>(), lost: string[] = [];
-for (const [layer, names] of Object.entries(index) as [LayerId, string[]][]) for (const raw of names) {
+const pieces = [...(Object.entries(index) as [LayerId, string[]][]).flatMap(([layer, names]) => names.map((raw) => ({ raw, layer }))), ...hraRaws.map((raw) => ({ raw, layer: hraLayer(raw) }))];
+for (const { raw, layer } of pieces) {
   const route = routeFor({ raw, layer });
   if (!route) { lost.push(layer + ": " + raw); continue; }
   const key = route.kind + route.steps.map((s) => s.title + s.text + s.look).join("|");

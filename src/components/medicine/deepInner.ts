@@ -16,11 +16,11 @@ const dust = (kit: Kit, color: string, count = 900, r = 0.07) => dots(kit, "Cito
 const pouch = (path: P2[], half: number): P2[] => { const a = offset(path, (_, i) => -half * Math.min(1, Math.sin((i / (path.length - 1)) * Math.PI) * 5 + 0.15)), b = offset(path, (_, i) => half * Math.min(1, Math.sin((i / (path.length - 1)) * Math.PI) * 5 + 0.15)); return [...a, ...b.reverse()]; };
 const ringOf = (line: P2[], x = 0.03): P3[] => [...line, line[0]].map(([y, z]) => [x, y, z]);
 
-export type Works = "enzima" | "hormonio" | "neuronio" | "muco";
+export type Works = "enzima" | "hormonio" | "neuronio" | "muco" | "leite";
 /** Fábrica de proteínas: retículo com ribossomos, Golgi e os pacotes prontos. */
 export function reticulo(kind: Works = "enzima") {
   const kit = start(801 + kind.length), rnd = kit.rnd, sacs: Part[] = [], lumen: Part[] = [], walls: Part[] = [], ribs: Item[] = [], golgi: Part[] = [], golgiIn: Part[] = [], grains: Item[] = [], rims: Part[] = [];
-  flesh(kit, { enzima: "#dba0a2", hormonio: "#e3ab95", neuronio: "#e8b784", muco: "#d9a7a4" }[kind]);
+  flesh(kit, { enzima: "#dba0a2", hormonio: "#e3ab95", neuronio: "#e8b784", muco: "#d9a7a4", leite: "#dda3ab" }[kind]);
   dust(kit, "#f2cfc2");
   // Bolsas chatas do retículo, uma sobre a outra, cobertas de ribossomos.
   for (let n = -5; n <= 2; n++) {
@@ -43,7 +43,7 @@ export function reticulo(kind: Works = "enzima") {
   kit.joined("Complexo de Golgi", golgi, kit.matter("#e2a746", { both: true, soft: 0.6 }));
   kit.stream("Vesícula", new T.SphereGeometry(0.42, 14, 10), kit.matter("#f6dc9c", { soft: 0.7, gloss: 0.4 }), [[0.2, -7, 4.6], [0.3, -9.6, 6.4], [0.3, -11.6, 9], [0.2, -10.4, 12.4], [0.2, -7, 14.6]], 11, 0.05, { spread: 0.9 });
   // Pacotes prontos, esperando a hora de sair.
-  const spec = { enzima: { r: 2.6, c: "#cf5b62", n: 11, name: "Grão de enzima" }, hormonio: { r: 1.25, c: "#d9794f", n: 26, name: "Grão de hormônio" }, neuronio: { r: 0.5, c: "#e8c65e", n: 24, name: "Vesícula" }, muco: { r: 1.9, c: "#cfdcf2", n: 14, name: "Grão de secreção" } }[kind];
+  const spec = { enzima: { r: 2.6, c: "#cf5b62", n: 11, name: "Grão de enzima" }, hormonio: { r: 1.25, c: "#d9794f", n: 26, name: "Grão de hormônio" }, neuronio: { r: 0.5, c: "#e8c65e", n: 24, name: "Vesícula" }, muco: { r: 1.9, c: "#cfdcf2", n: 14, name: "Grão de secreção" }, leite: { r: 1.3, c: "#f7ead0", n: 26, name: "Grão de secreção" } }[kind];
   packed(honeycomb(17, 7, spec.r * 2.2, 0.5, rnd).map(([y, z]) => [y, z + 20] as P2).filter((p) => p[1] > 12 + spec.r && (Math.abs(p[0] + 1) > 10 || p[1] > 15.5)), spec.r, { n: 18, gap: 0.2, soft: 8 }).forEach((o) => { const r = Math.min(...o.r) * 0.96; grains.push({ p: [-r * 0.35, ...o.at], s: r, c: vary("#ffffff", 0.12, rnd) }); });
   for (let i = 0; i < 6; i++) grains.push({ p: [-spec.r * 0.4, (i % 2 ? 1 : -1) * (19 + rnd() * 6), kit.between(-12, 10)], s: spec.r * (0.8 + rnd() * 0.2) });
   dots(kit, spec.name, grains, spec.c, { grain: 1.4, gloss: 0.45 }, [24, 18]);
@@ -182,12 +182,24 @@ export function filtro() {
 }
 
 /** Entre o ar e o sangue: a parede mais fina do corpo. */
-export function barreira() {
-  const kit = start(853, "#101319"), rnd = kit.rnd, wave = (y: number, k = 1) => 0.5 * k * Math.sin(y * 0.17) + 0.14 * k * Math.sin(y * 0.6 + 1), zero = wave(0, 1);
+/** O caminho do gás: no pulmão, do ar ao sangue; na placenta, do sangue da mãe ao do bebê. */
+export function barreira(kind: "pulmao" | "placenta" = "pulmao") {
+  const baby = kind === "placenta", kit = start(baby ? 857 : 853, baby ? "#1f0a0f" : "#101319"), rnd = kit.rnd, wave = (y: number, k = 1) => 0.5 * k * Math.sin(y * 0.17) + 0.14 * k * Math.sin(y * 0.6 + 1), zero = wave(0, 1);
   // De cima para baixo: ar, filme de surfactante, célula do alvéolo, membrana basal, parede do capilar, plasma e hemácia.
-  const at = { film: 5.1, cell: 4.5, base: 3.3, wall: 2.2, plasma: 0.9 }, line = (z: number, k = 1) => (y: number) => z + wave(y, k) - zero * k, block = (name: string, hi: (y: number) => number, lo: (y: number) => number, color: string, look = {}) => kit.add(name, slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, 0, u), y, mix(lo(y), hi(y), q)]; }, 1, 110, 1), kit.matter(color, { grain: 1, tone: 0.1, bump: 0.14, soft: 0.55, ...look }));
-  block("Surfactante", line(at.film), line(at.cell), "#bfe6f2", { alpha: 0.55, soft: 1, gloss: 0.9, rough: 0.1 });
-  block("Pneumócito tipo I", line(at.cell), line(at.base), "#f0b3a4");
+  const at = baby ? { film: 15.4, cell: 9.8, base: 4.3, wall: 3.3, plasma: 0.9 } : { film: 5.1, cell: 4.5, base: 3.3, wall: 2.2, plasma: 0.9 }, line = (z: number, k = 1) => (y: number) => z + wave(y, k) - zero * k, block = (name: string, hi: (y: number) => number, lo: (y: number) => number, color: string, look = {}) => kit.add(name, slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, 0, u), y, mix(lo(y), hi(y), q)]; }, 1, 110, 1), kit.matter(color, { grain: 1, tone: 0.1, bump: 0.14, soft: 0.55, ...look }));
+  if (baby) {
+    // Do lado da mãe: dobrinhas em pé, banhadas pelo plasma, e uma hemácia dela passando.
+    const rods: Item[] = [];
+    for (const [y, x] of honeycomb(22, 5, 1.5, 0.35, rnd)) { const q = x - 5.1; if (q < 0.02) rods.push({ p: [q > -0.9 ? 0 : q, y, line(at.cell)(y) - 0.2], s: [1, 1, (at.film - at.cell) * (0.78 + rnd() * 0.3)], c: vary("#ffffff", 0.1, rnd) }); }
+    kit.many("Microvilosidade", tube([[0, 0, 0], [0.05, 0.05, 0.35], [0, 0.1, 0.7], [0.03, 0.05, 0.97]], 0.46, 12, { cap: 0.07 }), kit.matter("#dc9db2", { soft: 0.65, grain: 1.2, tone: 0.08 }), rods);
+    block("Sangue da mãe", () => 44, line(at.cell), "#f0cf98", { alpha: 0.24, soft: 1, gloss: 0.4 });
+    kit.add("Hemácia", slab((u, v, q) => { const y = mix(-W, W, v), low = 21.5 + 0.012 * (y - 4) ** 2; return [mix(X0, -0.4, u), y, mix(low, 46, q)]; }, 1, 60, 1), kit.matter("#b3202c", { grain: 1.4, tone: 0.1, bump: 0.2 }));
+    block("Sinciciotrofoblasto", line(at.cell), line(at.base), "#cf83a0");
+    mito(kit, [0.05, -7.5, line(7.2)(-7.5)], [1.4, 3.1, 1.25], 0.1, 4); mito(kit, [0.05, 9.6, line(6.8)(9.6)], [1.4, 2.7, 1.2], -0.12, 4);
+  } else {
+    block("Surfactante", line(at.film), line(at.cell), "#bfe6f2", { alpha: 0.55, soft: 1, gloss: 0.9, rough: 0.1 });
+    block("Pneumócito tipo I", line(at.cell), line(at.base), "#f0b3a4");
+  }
   block("Membrana basal", line(at.base), line(at.wall), "#d9bd7c", { grain: 1.6, tone: 0.2 });
   block("Endotélio", line(at.wall), line(at.plasma), "#ee8e80");
   block("Plasma", line(at.plasma), line(-0.02, 1), "#f3dc9a", { alpha: 0.5, soft: 1 });
@@ -195,15 +207,17 @@ export function barreira() {
   const edges: Part[] = []; for (const z of [at.cell, at.base, at.wall, at.plasma, -0.02]) edges.push(...skinLine(Array.from({ length: 160 }, (_, i): P3 => { const y = mix(-W, W, i / 159); return [0.04, y, line(z)(y)]; }), 0.045));
   kit.joined("Membrana da célula", edges, kit.matter("#6a2338", { soft: 0.4 }));
   // Camada de surfactante: moléculas em pé, uma ao lado da outra.
-  dots(kit, "Surfactante", Array.from({ length: 460 }, (_, i) => { const y = -23 + i * 0.1; return { p: [0.0, y, line(at.film)(y) + 0.03] as P3, s: 0.045 }; }), "#f3a45b", {}, [7, 5]);
+  if (!baby) dots(kit, "Surfactante", Array.from({ length: 460 }, (_, i) => { const y = -23 + i * 0.1; return { p: [0.0, y, line(at.film)(y) + 0.03] as P3, s: 0.045 }; }), "#f3a45b", {}, [7, 5]);
   const caves: Part[] = []; for (let i = 0; i < 30; i++) { const y = kit.between(-22, 22), up = i % 2 > 0, z = up ? line(at.plasma)(y) + 0.32 : line(at.base)(y) + 0.32; caves.push({ g: tube(ringOf(round([y, z], 0.24, 16)), 0.045, 5) }); }
   kit.joined("Vesícula", caves, kit.matter("#8a2f3a", { soft: 0.5 }));
   dots(kit, "Hemoglobina", Array.from({ length: 5200 }, () => { const y = kit.between(-20, 20); return { p: [0.01, y, mix(-0.12, -13, rnd() ** 1.25) + wave(y) - zero] as P3, s: 0.032, c: vary("#ffffff", 0.2, rnd) }; }), "#ef5a52", { gloss: 0.4 }, [6, 4]);
-  const gas = (name: string, color: string, down: boolean, count: number) => { const list = Array.from({ length: count }, (_, i) => ({ y: kit.between(-15, 15), x: kit.between(-0.2, 1.4), f: (i * 0.618) % 1, w: rnd() * 6 })), pair = join([{ g: new T.SphereGeometry(0.075, 9, 7).translate(0.05, 0, 0) }, { g: new T.SphereGeometry(0.075, 9, 7).translate(-0.05, 0, 0) }]), m = kit.many(name, pair, kit.matter(color, { glow: 0.45, soft: 0.8 }), list.map(() => ({ p: [0, 0, 0] as P3 }))), mat = new T.Matrix4(); kit.ticks.push((t) => { list.forEach((q, i) => { const f = (t * 0.055 + q.f) % 1, z = mix(13, -6, down ? f : 1 - f); m.setMatrixAt(i, mat.makeTranslation(mix(0.12, q.x, smooth((z - 5) / 5)), q.y + 0.25 * Math.sin(t * 1.3 + q.w), z)); }); m.instanceMatrix.needsUpdate = true; }); return m; };
+  const gas = (name: string, color: string, down: boolean, count: number) => { const list = Array.from({ length: count }, (_, i) => ({ y: kit.between(-15, 15), x: kit.between(-0.2, 1.4), f: (i * 0.618) % 1, w: rnd() * 6 })), pair = join([{ g: new T.SphereGeometry(0.075, 9, 7).translate(0.05, 0, 0) }, { g: new T.SphereGeometry(0.075, 9, 7).translate(-0.05, 0, 0) }]), m = kit.many(name, pair, kit.matter(color, { glow: 0.45, soft: 0.8 }), list.map(() => ({ p: [0, 0, 0] as P3 }))), mat = new T.Matrix4(); kit.ticks.push((t) => { list.forEach((q, i) => { const f = (t * 0.055 + q.f) % 1, z = mix(baby ? 24 : 13, -6, down ? f : 1 - f); m.setMatrixAt(i, mat.makeTranslation(mix(0.12, q.x, smooth((z - 5) / 5)), q.y + 0.25 * Math.sin(t * 1.3 + q.w), z)); }); m.instanceMatrix.needsUpdate = true; }); return m; };
   const o2 = gas("Oxigênio (O₂)", "#ff7f70", true, 90), co2 = gas("Gás carbônico (CO₂)", "#a9c4dc", false, 60);
   // A chegada é na primeira fileira de hemoglobina da hemácia.
   for (const o of kit.root.children) o.position.z += 0.14;
-  kit.mark("Surfactante", 0.05, 0.7, line(4.85)(0.7) + 0.14); kit.mark("Pneumócito tipo I", 0.05, -0.8, line(3.9)(-0.8) + 0.14); kit.mark("Membrana basal", 0.05, 0.5, line(2.75)(0.5) + 0.14); kit.mark("Endotélio", 0.05, -0.6, line(1.55)(-0.6) + 0.14); kit.mark("Plasma", 0.02, 0.9, line(0.45)(0.9) + 0.14); kit.mark("Hemoglobina", 0.05, 0, 0); kit.mark("Hemácia", 0.05, -1.4, -3.4);
+  const mid = (a: number, b: number) => (a + b) / 2;
+  if (baby) { kit.mark("Microvilosidade", 0.5, 3.1, 13.2); kit.mark("Sangue da mãe", 0.05, -4.2, 18.4); kit.mark("Sinciciotrofoblasto", 0.05, -1.8, line(7.4)(-1.8)); } else { kit.mark("Surfactante", 0.05, 0.7, line(4.85)(0.7) + 0.14); kit.mark("Pneumócito tipo I", 0.05, -0.8, line(3.9)(-0.8) + 0.14); }
+  kit.mark("Membrana basal", 0.05, baby ? 2.6 : 0.5, line(mid(at.base, at.wall))(baby ? 2.6 : 0.5) + 0.14); kit.mark("Endotélio", 0.05, -0.6, line(mid(at.wall, at.plasma))(-0.6) + 0.14); kit.mark("Plasma", 0.02, 0.9, line(0.45)(0.9) + 0.14); kit.mark("Hemoglobina", 0.05, 0, 0); kit.mark("Hemácia", 0.05, -1.4, -3.4);
   kit.follow("Oxigênio (O₂)", o2, 0.2, 1.6, 8); kit.follow("Gás carbônico (CO₂)", co2, 0.2, -2.4, 9);
   return kit;
 }

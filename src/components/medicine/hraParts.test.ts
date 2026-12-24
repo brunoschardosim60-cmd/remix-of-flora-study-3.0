@@ -1,16 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { repairAnatomyName } from "./anatomyNameRepair";
 import { kindOf } from "./deepKinds";
 import { routeFor } from "./deepRoutes";
 import { hraPart } from "./hraParts";
-
-const files = ["female", "pelvic", "renal", "spine", "extras", "placenta"];
-const raws = files.flatMap((file) => {
-  const b = readFileSync(`public/medicine/models/flora-hra-${file}.glb`);
-  const nodes: { mesh?: number; name: string; extras?: { anatomyName?: string; structureId?: string } }[] = JSON.parse(b.toString("utf8", 20, 20 + b.readUInt32LE(12))).nodes;
-  return nodes.filter((o) => o.mesh !== undefined).map((o) => repairAnatomyName(String(o.extras?.anatomyName || o.extras?.structureId || o.name)));
-});
+import { hraLayer, hraRaws as raws } from "./hraRaws.check";
 
 describe("Peças do corpo feminino", () => {
   it("têm nome em português, sem sobras do inglês", () => {
@@ -28,12 +20,20 @@ describe("Peças do corpo feminino", () => {
     expect(hraPart("VH_F_eigth_thoracic_spinal_cord_segment")?.name).toBe("Medula espinal, segmento T8");
     expect(hraPart("VH_F_C5_segment_of_cervical_spinal_cord")?.name).toBe("Medula espinal, segmento C5");
   });
-  it("entram no tecido certo, ou não entram", () => {
+  it("têm todas um caminho até o átomo, pelo tecido certo", () => {
+    const first = (raw: string) => routeFor({ raw, layer: "organs" })?.steps[0].title;
     for (const raw of raws) {
-      const layer = raw === "VH_F_skin" ? "surface" : "organs", kind = kindOf(raw, layer);
-      expect(kind, raw).toBe(hraPart(raw)?.kind);
-      if (kind) expect(routeFor({ raw, layer })?.steps.length, raw).toBeGreaterThan(4);
+      const layer = hraLayer(raw);
+      expect(kindOf(raw, layer), raw).toBe(hraPart(raw)?.kind);
+      expect(routeFor({ raw, layer })?.steps.length, raw).toBeGreaterThan(4);
     }
+    expect(first("VH_F_left_ovary")).toBe("Ovário em corte");
+    expect(first("VH_F_basal_plate")).toBe("Placenta, lado da mãe");
+    expect(first("VH_F_chorionic_plate")).toBe("Placenta, lado do bebê");
+    expect(first("VH_F_ileocecal_valve")).toBe("Válvula ileocecal");
+    expect(first("VH_F_sphincter_of_heptopancreatic_ampulla")).toBe("Anel de músculo");
+    expect(first("VH_F_suspensory_ligaments_L")).toBe("Ligamento suspensor da mama");
+    expect(first("VH_F_main_lactiferous_ducts_L")).toBe("Ducto de leite");
     expect(kindOf("VH_F_renal_pyramid_R_a", "organs")).toBe("rim");
     expect(kindOf("VH_F_skin", "surface")).toBe("pele");
     expect(routeFor({ raw: "VH_F_renal_pelvis_L", layer: "organs" })?.steps[0].title).toBe("Parede do funil do rim");

@@ -474,9 +474,9 @@ export class Kit {
     return mesh;
   }
   /** Muitas peças iguais: as de perto da chegada com capricho, as de longe com forma simples. */
-  crowd(name: string, shape: (fine: boolean) => T.BufferGeometry, m: T.Material, items: Item[], reach = 5) {
+  crowd(name: string, shape: (fine: boolean) => T.BufferGeometry, m: T.Material, items: Item[], reach = 5, parent?: T.Object3D) {
     const close = (i: Item) => Math.hypot(i.p[0], i.p[1], i.p[2]) < reach;
-    for (const fine of [true, false]) { const list = items.filter((i) => close(i) === fine); if (list.length) this.many(name, shape(fine), m, list); }
+    for (const fine of [true, false]) { const list = items.filter((i) => close(i) === fine); if (list.length) this.many(name, shape(fine), m, list, parent); }
   }
   joined(name: string, parts: { g: T.BufferGeometry; c?: Paint }[], m: T.Material, parent?: T.Object3D) {
     return this.add(name, join(parts), m, parent);

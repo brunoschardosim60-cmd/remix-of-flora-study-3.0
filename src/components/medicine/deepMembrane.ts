@@ -4,7 +4,7 @@ import { Kit, curve, honeycomb, mix, packed, slab, surface, tube, vary, type Ite
 import { band, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 
 /** Folhas, olho, dente, pelo, unha e fibras do cérebro em corte. A superfície fica em +Z. Unidade: 1 mm. */
-export type Sheet = "fascia" | "dura" | "valva" | "esclera" | "cornea" | "pleura" | "sinovia" | "iris" | "cristalino" | "zonula" | "retina" | "vitreo" | "humor" | "dente" | "unha" | "branca" | "ganglio" | "ependima" | "plexo" | "liso" | "timpano";
+export type Sheet = "fascia" | "dura" | "valva" | "esclera" | "cornea" | "pleura" | "sinovia" | "iris" | "cristalino" | "zonula" | "retina" | "vitreo" | "humor" | "dente" | "unha" | "branca" | "ganglio" | "ependima" | "plexo" | "liso" | "timpano" | "amnio";
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.32, soft: 0.5, gloss: 0.45 };
 /** Fibras deitadas (ao longo do corte) ou cortadas de topo. */
@@ -29,7 +29,15 @@ export function lamina(kind: Sheet = "fascia") {
   const seeds = (name: string, lo: number, hi: number, count: number, reach = 1.2, size = 0.012) => dots(name, Array.from({ length: count }, () => { const y = kit.between(-reach, reach); return { p: [0.003, y, kit.between(lo, hi) + bow(y, 0)] as P3, x: [0, 1, 0.1 * (rnd() - 0.5)] as P3, s: [size, size * 0.3, size * 0.3] as P3 }; }), "#6a4aa6");
   const name = (n: string, y: number, z: number, x = 0.02) => kit.mark(n, x, y, z + bow(y, 0));
 
-  if (kind === "timpano") {
+  if (kind === "amnio") {
+    // Folha fina: uma camada de células virada para o líquido, sobre um tecido firme e sem vasos.
+    const bend = (y: number, x: number) => bow(y, x, 2.6), at = pile(0.008, [["Célula do âmnio", 0.014, "#eab9a8", { ...wet, pebble: [0.012, 0.6, 0.22] }], ["Membrana basal", 0.004, "#f3e3b8", wet], ["Tecido conjuntivo", 0.13, "#f0e4d8", { ...wet, soft: 0.8, gloss: 0.6, lines: ["y", 0.014, 0.26] }]], 2.6);
+    layer("Líquido amniótico", (x, y) => 0.009 + bend(y, x), () => 1.2, "#efe7bf", { alpha: 0.13, soft: 1, rough: 0.06, gloss: 0.9, grain: 0.4, tone: 0.04, bump: 0.03 });
+    dots("Núcleo da célula", Array.from({ length: 210 }, (_, i) => { const y = (i - 105) * 0.0115; return { p: [0.002, y, 0.001 + bend(y, 0)] as P3, s: [0.003, 0.0034, 0.003] as P3 }; }), "#6a4aa6");
+    dots("Fibroblasto", Array.from({ length: 60 }, () => { const y = kit.between(-1.3, 1.3); return { p: [0.002, y, kit.between(at[2][0] + 0.01, at[2][1] - 0.01) + bend(y, 0)] as P3, x: [0, 1, 0.1] as P3, s: [0.009, 0.0026, 0.0026] as P3 }; }), "#a5698a");
+    ([["Célula do âmnio", 0.09, 0], ["Membrana basal", -0.05, 1], ["Tecido conjuntivo", 0.03, 2]] as [string, number, number][]).forEach(([n, y, i]) => kit.mark(n, 0.004, y, (at[i][0] + at[i][1]) / 2 + bend(y, 0)));
+    kit.mark("Líquido amniótico", 0.004, -0.1, 0.09 + bend(-0.1, 0));
+  } else if (kind === "timpano") {
     // Uma película de um décimo de milímetro, com ar dos dois lados.
     const at = pile(0.052, [["Pele do tímpano", 0.034, "#ecd3c0", { ...wet, pebble: [0.012, 0.5, 0.2] }], ["Fibras em raio", 0.022, "#e9e0d0", along], ["Fibras em círculo", 0.022, "#d9cdb9", across], ["Mucosa do ouvido médio", 0.012, "#eeb1a0", wet]], 2.6), wave = (y: number, x: number) => bow(y, x, 2.6), z = (i: number) => (at[i][0] + at[i][1]) / 2;
     dots("Núcleo da célula", Array.from({ length: 150 }, () => { const y = kit.between(-1.5, 1.5); return { p: [0.002, y, kit.between(at[0][0] + 0.004, at[0][1] - 0.006) + wave(y, 0)] as P3, s: [0.004, 0.005, 0.003] as P3 }; }), "#6a4aa6");

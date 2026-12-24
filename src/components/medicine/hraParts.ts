@@ -2,42 +2,42 @@ import type { Kind } from "./deepKinds";
 
 /** Peças do Human Reference Atlas e as nossas (corpo feminino, rim aberto, coluna, linfonodo, placenta).
  *  Os arquivos trazem o nome em inglês: aqui ficam o nome em português e o tecido de cada uma.
- *  {o} e {a} viram o lado (esquerdo, direita). Peça sem tecido não tem caminho até o átomo. */
+ *  {o} e {a} viram o lado (esquerdo, direita). O terceiro item é o tecido por onde o zoom entra. */
 const prefix = /^(VH_[FM]|Flora|Yao)_/;
-const parts: [test: RegExp, name: string, kind?: Kind][] = [
+const parts: [test: RegExp, name: string, kind: Kind][] = [
   [/^skin/, "Pele", "pele"],
   // Tubas, ovários e útero
-  [/^uterine tube infundibulum/, "Infundíbulo da tuba uterina {a}"],
-  [/^fibria of uterine tube/, "Fímbrias da tuba uterina {a}"],
-  [/^isthmus of fallopian tube/, "Istmo da tuba uterina {a}"],
-  [/^ampulla of uterine tube/, "Ampola da tuba uterina {a}"],
-  [/^abdominal ostium/, "Abertura da tuba uterina, perto do ovário"],
-  [/^ovary/, "Ovário {o}"],
-  [/^body of uterus/, "Corpo do útero"],
-  [/^fundus of uterus/, "Fundo do útero"],
-  [/^cornua/, "Cornos do útero, onde entram as tubas"],
-  [/^lower uterine segment/, "Parte de baixo do útero"],
-  [/^posterior wall of uterus/, "Parede de trás do útero"],
-  [/^anterior wall of uterus/, "Parede da frente do útero"],
-  [/^cervix/, "Colo do útero"],
-  [/^internal cervical os/, "Orifício interno do colo do útero"],
-  [/^external cervical os/, "Orifício externo do colo do útero"],
-  [/^cervicovaginal junction/, "Passagem do colo do útero para a vagina"],
-  [/^vagina/, "Vagina"],
-  [/^clitoral body/, "Corpo do clitóris"],
-  [/^crus/, "Ramo {o} do clitóris"],
-  [/^vestibular bulb/, "Bulbo do vestíbulo {o}"],
+  [/^uterine tube infundibulum/, "Infundíbulo da tuba uterina {a}", "tuba"],
+  [/^fibria of uterine tube/, "Fímbrias da tuba uterina {a}", "tuba"],
+  [/^isthmus of fallopian tube/, "Istmo da tuba uterina {a}", "tuba"],
+  [/^ampulla of uterine tube/, "Ampola da tuba uterina {a}", "tuba"],
+  [/^abdominal ostium/, "Abertura da tuba uterina, perto do ovário", "tuba"],
+  [/^ovary/, "Ovário {o}", "ovario"],
+  [/^body of uterus/, "Corpo do útero", "utero"],
+  [/^fundus of uterus/, "Fundo do útero", "utero"],
+  [/^cornua/, "Cornos do útero, onde entram as tubas", "utero"],
+  [/^lower uterine segment/, "Parte de baixo do útero", "utero"],
+  [/^posterior wall of uterus/, "Parede de trás do útero", "utero"],
+  [/^anterior wall of uterus/, "Parede da frente do útero", "utero"],
+  [/^cervix/, "Colo do útero", "coloUtero"],
+  [/^internal cervical os/, "Orifício interno do colo do útero", "coloUtero"],
+  [/^external cervical os/, "Orifício externo do colo do útero", "coloUtero"],
+  [/^cervicovaginal junction/, "Passagem do colo do útero para a vagina", "coloUtero"],
+  [/^vagina/, "Vagina", "vagina"],
+  [/^clitoral body/, "Corpo do clitóris", "eretil"],
+  [/^crus/, "Ramo {o} do clitóris", "eretil"],
+  [/^vestibular bulb/, "Bulbo do vestíbulo {o}", "eretil"],
   [/^labium minus/, "Lábio menor {o}", "pele"],
   [/^labium majus/, "Lábio maior {o}", "pele"],
   // Mama
-  [/^fat/, "Gordura da mama {a}"],
+  [/^fat/, "Gordura da mama {a}", "gorduraMama"],
   [/^areolar tubercles/, "Tubérculos da aréola {a}", "pele"],
   [/^nipple/, "Mamilo {o}", "pele"],
   [/^areola/, "Aréola {a}", "pele"],
-  [/^mammary lobes/, "Lobos da mama {a}"],
-  [/^main lactiferous ducts/, "Ductos de leite da mama {a}"],
-  [/^main lactiferous sinuses/, "Seios lactíferos da mama {a}"],
-  [/^suspensory ligaments/, "Ligamentos suspensores da mama {a}"],
+  [/^mammary lobes/, "Lobos da mama {a}", "mama"],
+  [/^main lactiferous ducts/, "Ductos de leite da mama {a}", "ducto"],
+  [/^main lactiferous sinuses/, "Seios lactíferos da mama {a}", "ducto"],
+  [/^suspensory ligaments/, "Ligamentos suspensores da mama {a}", "folha"],
   // Pelve
   [/^sacrum/, "Sacro", "osso"],
   [/^coccyx/, "Cóccix", "osso"],
@@ -66,10 +66,10 @@ const parts: [test: RegExp, name: string, kind?: Kind][] = [
   [/^renal pelvis/, "Pelve do rim {o}", "ureter"],
   [/^ureter/, "Ureter {o}", "ureter"],
   // Coluna e medula espinal
-  [/^nucleus pulposus/, "Miolo do disco da coluna, o núcleo pulposo"],
-  [/^intervertebral disk of .*(axis|cervical)/, "Disco da coluna, no pescoço"],
-  [/^intervertebral disk of .*thoracic/, "Disco da coluna, no tórax"],
-  [/^intervertebral disk of .*lumbar/, "Disco da coluna, na região lombar"],
+  [/^nucleus pulposus/, "Miolo do disco da coluna, o núcleo pulposo", "disco"],
+  [/^intervertebral disk of .*(axis|cervical)/, "Disco da coluna, no pescoço", "disco"],
+  [/^intervertebral disk of .*thoracic/, "Disco da coluna, no tórax", "disco"],
+  [/^intervertebral disk of .*lumbar/, "Disco da coluna, na região lombar", "disco"],
   [/segment of cervical spinal cord|spinal cord segment/, "Medula espinal, segmento {n}", "medula"],
   // Intestino
   [/^hepatic flexure of colon/, "Curva direita do cólon", "grosso"],
@@ -79,7 +79,7 @@ const parts: [test: RegExp, name: string, kind?: Kind][] = [
   [/^descending colon/, "Cólon descendente", "grosso"],
   [/^sigmoid colon/, "Cólon sigmoide", "grosso"],
   [/^vermiform appendix/, "Apêndice", "grosso"],
-  [/^ileocecal valve/, "Válvula ileocecal"],
+  [/^ileocecal valve/, "Válvula ileocecal", "grosso"],
   [/^caecum/, "Ceco", "grosso"],
   [/^rectum/, "Reto", "grosso"],
   [/^duodenum superior/, "Duodeno, parte superior", "delgado"],
@@ -87,7 +87,7 @@ const parts: [test: RegExp, name: string, kind?: Kind][] = [
   [/^duodenum horizontal/, "Duodeno, parte horizontal", "delgado"],
   [/^duodenum ascending/, "Duodeno, parte ascendente", "delgado"],
   [/^duodenal ampulla/, "Ampola do duodeno", "delgado"],
-  [/^sphincter of/, "Esfíncter da ampola, por onde saem a bile e o suco do pâncreas"],
+  [/^sphincter of/, "Esfíncter da ampola, por onde saem a bile e o suco do pâncreas", "liso"],
   [/^jejenum/, "Jejuno", "delgado"],
   [/^ileum terminal/, "Final do íleo", "delgado"],
   [/^ileum/, "Íleo", "delgado"],
@@ -98,22 +98,22 @@ const parts: [test: RegExp, name: string, kind?: Kind][] = [
   [/^cricoid cartilage/, "Cartilagem cricóidea", "hialina"],
   [/^thyroid cartilage/, "Cartilagem tireóidea", "hialina"],
   // Defesa
-  [/^afferent lymphatic vessel/, "Vaso que leva a linfa ao linfonodo"],
-  [/^efferent lymph node/, "Vaso por onde a linfa sai do linfonodo"],
-  [/^capsule of lymph node/, "Cápsula do linfonodo"],
-  [/^follicles/, "Folículos do linfonodo"],
-  [/^paracortex/, "Paracórtex do linfonodo"],
-  [/^medulla of lymph node/, "Medula do linfonodo"],
-  [/^vasculature/, "Vasos de sangue do linfonodo"],
-  [/^palatine tonsil/, "Tonsila palatina {a}"],
+  [/^afferent lymphatic vessel/, "Vaso que leva a linfa ao linfonodo", "linfatico"],
+  [/^efferent lymph node/, "Vaso por onde a linfa sai do linfonodo", "linfatico"],
+  [/^capsule of lymph node/, "Cápsula do linfonodo", "linfonodo"],
+  [/^follicles/, "Folículos do linfonodo", "linfonodo"],
+  [/^paracortex/, "Paracórtex do linfonodo", "linfonodo"],
+  [/^medulla of lymph node/, "Medula do linfonodo", "linfonodo"],
+  [/^vasculature/, "Vasos de sangue do linfonodo", "arteria"],
+  [/^palatine tonsil/, "Tonsila palatina {a}", "tonsila"],
   // Placenta
-  [/^basal plate/, "Placa basal, o lado da mãe"],
-  [/^chorionic plate/, "Placa coriônica, o lado do bebê"],
-  [/^placenta vessels/, "Vasos da placenta"],
-  [/^amnion/, "Âmnio"],
-  [/^umbilical cord/, "Cordão umbilical"],
-  [/^umbilical artery/, "Artéria umbilical"],
-  [/^umbilical vein/, "Veia umbilical"],
+  [/^basal plate/, "Placa basal, o lado da mãe", "placenta"],
+  [/^chorionic plate/, "Placa coriônica, o lado do bebê", "placenta"],
+  [/^placenta vessels/, "Vasos da placenta", "placenta"],
+  [/^amnion/, "Âmnio", "amnio"],
+  [/^umbilical cord/, "Cordão umbilical", "cordao"],
+  [/^umbilical artery/, "Artéria umbilical", "arteriaUmbilical"],
+  [/^umbilical vein/, "Veia umbilical", "veiaUmbilical"],
 ];
 const order = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eig(?:h)?th", "ninth", "tenth", "eleventh", "twelfth"];
 /** "third thoracic spinal cord segment" → T3; "C5 segment of cervical spinal cord" → C5. */
@@ -129,7 +129,7 @@ export const isHra = (raw: string) => prefix.test(raw);
 export function hraPlain(raw: string) {
   return raw.replace(prefix, "").replace(/_/g, " ").replace(/ [a-k]$/, "").replace(/ [LR]$/, "").replace(/^(left|right) /, "").trim();
 }
-export function hraPart(raw: string): { name: string; kind?: Kind } | undefined {
+export function hraPart(raw: string): { name: string; kind: Kind } | undefined {
   if (!isHra(raw)) return undefined;
   const plain = hraPlain(raw), found = parts.find(([test]) => test.test(plain));
   if (!found) return undefined;

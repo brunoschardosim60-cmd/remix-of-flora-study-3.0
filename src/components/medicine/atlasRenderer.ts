@@ -274,7 +274,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let base: { center: Vector3; height: number } | undefined;
   function home() {
     if (base) return base;
-    const alone = live ? undefined : isolated ? [current] : group, box = new Box3();
+    const alone = live ? (live.key === "placenta" ? subset : undefined) : isolated ? [current] : group, box = new Box3();
     for (const id of alone ?? []) { const m = records.get(id)?.mesh; if (m?.visible) box.expandByObject(m); }
     if (!box.isEmpty()) {
       const size = box.getSize(new Vector3());
@@ -440,6 +440,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       streams?.invalidate()
     }
     live=next;
+    orbit.maxDistance=next.key==="placenta"?1.6:8;
     subset=new Set(next.ids);
     focusIds=new Set(next.targets);
     updatePins()
@@ -724,7 +725,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   /** `any`: para o zoom, vale o que estiver à vista. Primeiro as peças cheias; sem nenhuma ali, o vulto dos vizinhos e, por fim, a pele. */
   function firstHit(any = false) {
     const seen = [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id));
-    const full = seen.filter(p=>p.mesh.material!==outline && p.mesh.material!==contextMat);
+    // Na placenta, a placa do lado do bebê fica transparente para mostrar os vasos, mas é nela que o dedo encosta.
+    const full = seen.filter(p=>p.mesh.material!==outline && (p.mesh.material!==contextMat || /chorionic_plate/.test(p.raw)));
     const tries = !live ? [seen.filter(p=>p.mesh.material!==outline)]
       : any ? [full, seen.filter(p=>p.mesh.material===contextMat), seen.filter(p=>p.mesh.material===outline)]
       : [seen.filter(p=>subset?.has(p.id) && (p.mesh.material!==outline || live?.key==="skin"))];
@@ -951,6 +953,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(!live)return;
       const wasFemale=live.female;
       live=undefined;subset=undefined;focusIds=new Set();
+      orbit.maxDistance=8;
       renderer.clippingPlanes=[];implant.visible=false;follicle.visible=false;
       if(streams)streams.markers.visible=false;
       passage?.build("",false,[]);passage?.tick(0,0,false,1);slicePlane=undefined;

@@ -4,8 +4,8 @@ import { Kit, curve, honeycomb, mix, packed, surface, tube, vary, type Item, typ
 import { band, layers, offset, round, sheet, vessels, type Depth } from "./deepSlice";
 
 /** Órgãos maciços em corte: cápsula por fora (+Z) e o miolo de cada um. Unidade: 1 mm. */
-export type Solid = "figado" | "pancreas" | "salivar" | "lacrimal" | "tireoide" | "paratireoide" | "suprarrenal" | "hipofise" | "neuroHipofise" | "pineal" | "baco" | "timo" | "testiculo" | "epididimo" | "prostata" | "seminal" | "rim" | "pulmao" | "eretil" | "omento";
-const looks: Record<Solid, { cap: number; shell: string; skin: string; flesh: string; look: Look; back?: string }> = {
+export type Solid = "figado" | "pancreas" | "salivar" | "lacrimal" | "tireoide" | "paratireoide" | "suprarrenal" | "hipofise" | "neuroHipofise" | "pineal" | "baco" | "timo" | "testiculo" | "epididimo" | "prostata" | "seminal" | "rim" | "pulmao" | "eretil" | "omento" | "gordura";
+const looks: Record<Solid, Flesh> = {
   figado: { cap: 0.09, shell: "Cápsula", skin: "#a4503f", flesh: "#a3523f", look: { grain: 5, tone: 0.14, bump: 0.2, pebble: [0.03, 0.5, 0.25] } },
   pancreas: { cap: 0.06, shell: "Tecido conjuntivo", skin: "#ecc692", flesh: "#e6b98b", look: { grain: 5, tone: 0.1, pebble: [0.05, 0.9, 0.35] } },
   salivar: { cap: 0.12, shell: "Cápsula", skin: "#ecc3a0", flesh: "#dba6a4", look: { grain: 5, tone: 0.1, pebble: [0.05, 0.9, 0.35] } },
@@ -25,20 +25,22 @@ const looks: Record<Solid, { cap: number; shell: string; skin: string; flesh: st
   rim: { cap: 0.13, shell: "Cápsula do rim", skin: "#a8503f", flesh: "#c37463", look: { grain: 6, tone: 0.12, pebble: [0.05, 0.9, 0.35] } },
   pulmao: { cap: 0.05, shell: "Pleura", skin: "#eaa79c", flesh: "#d9938b", look: { grain: 5, tone: 0.12 }, back: "#140c0e" },
   eretil: { cap: 0.9, shell: "Túnica albugínea", skin: "#ede0d2", flesh: "#c5786c", look: { grain: 5, tone: 0.12, bump: 0.25, lines: ["x", 0.06, 0.3] } },
-  omento: { cap: 0.02, shell: "Peritônio", skin: "#f1cd72", flesh: "#efc45f", look: { grain: 3, tone: 0.1, pebble: [0.11, 0.9, 0.35], soft: 0.5, gloss: 0.25 } },
+  omento: { cap: 0.02, shell: "Peritônio", skin: "#f1cd72", flesh: "#efc45f", look: { grain: 3, tone: 0.1, pebble: [0.11, 0.9, 0.35], soft: 0.5, gloss: 0.25 }, coat: { pebble: [0.11, 0.6, 0.25] } },
+  gordura: { cap: 0.03, shell: "Tecido conjuntivo", skin: "#f3d694", flesh: "#efc45f", look: { grain: 3, tone: 0.1, pebble: [0.11, 0.9, 0.35], soft: 0.5, gloss: 0.25 }, coat: { pebble: [0.11, 0.6, 0.25] } },
 };
 
-type Part = { g: T.BufferGeometry; c?: T.Color | string };
-export function miolo(kind: Solid = "figado") {
-  const spec = looks[kind], kit = new Kit(401 + kind.length * 7), rnd = kit.rnd, W = 9, low = -9, lid = new T.Group();
+export type Part = { g: T.BufferGeometry; c?: T.Color | string };
+/** Capa e miolo de um órgão maciço: `down` é quanto a chegada fica abaixo da superfície. */
+export type Flesh = { cap: number; shell: string; skin: string; flesh: string; look: Look; back?: string; down?: number; coat?: Look };
+/** Bancada dos órgãos maciços: monta a capa e entrega os ajudantes que desenham na face cortada. */
+export function bench(spec: Flesh, seed: number, roof?: Depth) {
+  const kit = new Kit(seed), rnd = kit.rnd, W = 9, low = -9, lid = new T.Group(), down = spec.down ?? 0.85, cap = spec.cap;
   kit.unit = 1e-3;
   kit.haze = 13;
   kit.back = spec.back ?? "#170d0f";
   kit.root.add(lid);
-  // Quanto a chegada fica abaixo da superfície.
-  const down = { figado: 1.5, suprarrenal: 0.75, rim: 1.15, testiculo: 1.5, eretil: 1.9, pulmao: 0.95, baco: 1.2, timo: 0.62, tireoide: 0.7, omento: 0.6 }[kind as string] ?? 0.85, cap = spec.cap;
-  const skin: Depth = (x, y) => down + 0.1 * Math.sin(y * 0.7 + 0.6) + 0.05 * Math.sin(x * 0.9 + y) - (0.1 * Math.sin(0.6)), layer = layers(kit, lid, W, -13, 13, 110), wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.3, soft: 0.5, gloss: 0.5 };
-  layer(spec.shell, (x, y) => skin(x, y) - cap, skin, spec.skin, kind === "omento" ? { ...wet, pebble: [0.11, 0.6, 0.25] } : { ...wet, lines: ["y", 0.06, 0.14] });
+  const skin: Depth = roof ?? ((x, y) => down + 0.1 * Math.sin(y * 0.7 + 0.6) + 0.05 * Math.sin(x * 0.9 + y) - (0.1 * Math.sin(0.6))), layer = layers(kit, lid, W, -13, 13, 110), wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.3, soft: 0.5, gloss: 0.5 };
+  layer(spec.shell, (x, y) => skin(x, y) - cap, skin, spec.skin, { ...wet, ...(spec.coat ?? { lines: ["y", 0.06, 0.14] }) });
   const body = (name: string, color = spec.flesh, look = spec.look, only?: "tampa" | "bloco") => layer(name, () => low, (x, y) => skin(x, y) - cap, color, { rough: 0.5, soft: 0.45, ...look }, only);
   const top = (y: number) => skin(0, y) - cap, inside = (p: P2, gap = 0) => p[1] < top(p[0]) - gap, FY = 6.4, FZ = -6.6;
   const field = (step: number, jitter = 0.35, gap = 0, reachY = FY, reachZ = FZ) => honeycomb(reachY, (down - reachZ) / 2 + step, step, jitter, rnd).map(([y, z]) => [y, z + (down + reachZ) / 2] as P2).filter((p) => inside(p, gap));
@@ -52,6 +54,14 @@ export function miolo(kind: Solid = "figado") {
   const low2 = (p: P2): P2 => [p[0], Math.min(p[1], top(p[0]) + 0.004)];
   /** Tecido de sustentação que entra pela cápsula e divide o órgão. */
   const septa = (cells: ReturnType<typeof packed>, name: string, color: string, width: number, x = 0.004) => flat(name, cells.map((o) => { const a = o.r.map((r, k): P2 => { const q = (k / o.r.length) * Math.PI * 2; return low2([o.at[0] + Math.cos(q) * r, o.at[1] + Math.sin(q) * r]); }); a.push(a[0]); return { g: band(a, a.map((p) => { const l = Math.hypot(p[0] - o.at[0], p[1] - o.at[1]) || 1; return low2([p[0] + ((p[0] - o.at[0]) / l) * width, p[1] + ((p[1] - o.at[1]) / l) * width]); }), x) }; }), color, { lines: ["y", 0.05, 0.2] });
+  /** Fecha a cena: o nome da capa e a tampa que se abre. */
+  const done = (y = -0.3) => { kit.mark(spec.shell, 0.01, y, skin(0, y) - cap * 0.5); retreat(kit, lid); return kit; };
+  return { kit, rnd, W, low, lid, down, cap, skin, layer, wet, body, top, inside, field, home, flat, ring, dots, near, low2, septa, done, FY, FZ };
+}
+
+export function miolo(kind: Solid = "figado") {
+  const spec = looks[kind], down = { figado: 1.5, suprarrenal: 0.75, rim: 1.15, testiculo: 1.5, eretil: 1.9, pulmao: 0.95, baco: 1.2, timo: 0.62, tireoide: 0.7, omento: 0.6, gordura: 0.6 }[kind as string] ?? 0.85;
+  const { kit, rnd, W, low, lid, cap, skin, layer, body, top, inside, field, home, flat, ring, dots, near, septa, done, FZ } = bench({ ...spec, down }, 401 + kind.length * 7);
 
   if (kind === "figado") {
     body("Fígado");
@@ -302,10 +312,12 @@ export function miolo(kind: Solid = "figado") {
     const lanes: Part[] = [];
     for (let i = 0; i < 40; i++) { const y = kit.between(-4, 4), z = kit.between(-3.4, down - 0.4), a = rnd() * 6; lanes.push({ g: tube(curve([[0.03, y, z], [0.045, y + 0.2 * Math.cos(a), z + 0.2 * Math.sin(a)], [0.03, y + 0.42 * Math.cos(a + 0.4), z + 0.42 * Math.sin(a + 0.4)]], 12), 0.007, 5) }); }
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.4, soft: 0.5 }));
+    if (kind === "gordura") {
+      // Paredes finas de colágeno separam a gordura em gomos.
+      septa(packed(field(1.75, 0.5, 0.06).filter((p) => !near(p, 0.35)), 1.4, { n: 24, gap: 0.03, soft: 2 }), "Tecido conjuntivo", "#fbf0dc", 0.055, 0.046);
+    }
     vessels(kit, [{ at: [-1.1, -0.4], r: 0.16 }, { at: [-1.5, -0.55], r: 0.2, vein: true }, { at: [2.4, -1.2], r: 0.12 }], 0.05);
     kit.mark("Célula de gordura", 0.04, 0.0, -0.05); kit.mark("Artéria", 0.06, -1.1, -0.4); kit.mark("Veia", 0.06, -1.5, -0.55);
   }
-  kit.mark(spec.shell, 0.01, -0.3, skin(0, -0.3) - cap * 0.5);
-  retreat(kit, lid);
-  return kit;
+  return done();
 }

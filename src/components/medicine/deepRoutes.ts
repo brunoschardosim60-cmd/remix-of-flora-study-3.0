@@ -3,7 +3,7 @@ import { kindOf, plainName, type Kind } from "./deepKinds";
 import type { Kit } from "./deepKit";
 import { organRecipes } from "./deepOrganRoutes";
 import {
-  atom, blood, boneMarks, brain, brainMarks, bright, contract, dark, dead, fibre, gelMarks, heart, mol, muscle, muscleMarks, nerve, nerveMarks, open, side, signal, skin, skinMarks, step, talk, tubes, vesselMarks,
+  atom, blood, boneMarks, brain, brainMarks, bright, contract, dark, dead, disc, fibre, gelMarks, heart, mol, muscle, muscleMarks, nerve, nerveMarks, open, side, signal, skin, skinMarks, startFor, step, talk, tubes, vesselMarks,
   type DeepRoute, type DeepStep, type Recipe,
 } from "./deepSteps";
 
@@ -56,6 +56,19 @@ export const recipes: Record<Kind, Recipe> = {
   }),
   hialina: () => cartilage("Cartilagem hialina", "hialina", "Lisa e firme. Cobre as pontas dos ossos, liga as costelas ao esterno e dá forma ao nariz."),
   elastica: () => cartilage("Cartilagem elástica", "elastica", "Tem fibras elásticas: dobra e volta à forma, como na orelha."),
+  disco: ({ name }) => {
+    const core = /pulposus/i.test(name), base = cartilage("Disco da coluna", core ? "hialina" : "fibrosa", "");
+    return {
+      ...base, track: open, marks: [startFor(10.5e-3, 0.3, base.marks[1]), ...base.marks.slice(1)],
+      steps: [
+        core ? step("Miolo do disco", "Um gel com muita água, preso no meio do disco. Junto com o anel, ele amortece os trancos.", "Na hérnia de disco, este gel escapa pelo anel e pode apertar um nervo.", "kenhubDiscs", async () => (await disc()).disco("miolo"), 0.3)
+          : step("Disco em corte", "Fica entre duas vértebras. Por fora, um anel de folhas de colágeno; no meio, um gel.", "As fibras de uma folha correm para um lado, e as da folha vizinha, para o outro.", "kenhubDiscs", async () => (await disc()).disco("anel"), 0.3),
+        { ...base.steps[1], title: "Célula do disco", text: "É parecida com a da cartilagem: fabrica o colágeno e o gel em volta dela.", look: "No adulto o disco não tem vasos próprios. O alimento vem do sangue que passa por fora dele.", source: "kenhubDiscs" },
+        { ...base.steps[2], title: "Gel do disco" },
+        ...base.steps.slice(3),
+      ],
+    };
+  },
   arteria: vessel("Artéria", "Três camadas. A do meio, de músculo, é grossa: aguenta a pressão e muda a largura do vaso.", "O sangue vem em pulsos. A parede estica um pouco a cada batimento e volta.", bright, async (r) => (await blood()).vaso("arteria", r)),
   aorta: vessel("Artéria grande", "Perto do coração a parede é cheia de folhas elásticas. Ela estica quando o coração bate e volta, empurrando o sangue.", "O sangue vem em pulsos, com oxigênio e vermelho-vivo.", bright, async (r) => (await blood()).vaso("aorta", r)),
   arteriaPulmonar: vessel("Artéria pulmonar", "É artéria porque sai do coração. Mas leva sangue com pouco oxigênio, a caminho do pulmão.", "O sangue é vermelho escuro. No pulmão ele pega oxigênio e clareia.", dark, async (r) => (await blood()).vaso("arteria", r, { poor: true })),

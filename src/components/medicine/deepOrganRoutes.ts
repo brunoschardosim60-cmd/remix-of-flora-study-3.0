@@ -1,12 +1,13 @@
 import type { Kind } from "./deepKinds";
 import {
-  atom, atoms, brain, bright, brush, cells, dead, dna, edge, factory, giant, hyaluronan, inner, inward, looseSugar, measured, membrane, mol, muscle, nerve, open, organs, plainWater, ropes, scene, sealed, sheets, startFor, side, signal, skin,
-  smoothMuscle, solid, special, step, sugar, sweep, wall, water,
+  atom, atoms, brain, bright, brush, cells, dead, dna, edge, factory, giant, hyaluronan, inner, inward, looseSugar, measured, membrane, mol, muscle, nerve, nodes, open, organs, plainWater, ropes, scene, sealed, sheets, startFor, side, signal, skin,
+  blood, bond, dark, smoothMuscle, solid, special, step, sugar, sweep, tubes, vesselMarks, wall, water, womb,
   type DeepStep, type Recipe,
 } from "./deepSteps";
 import type { Look } from "./deepStage";
 import type { Sheet } from "./deepMembrane";
-import type { Gland } from "./deepOrgans";
+import type { Node } from "./deepNodes";
+import type { Defense, Gland } from "./deepOrgans";
 import type { Solid } from "./deepSolid";
 import type { Wall } from "./deepWall";
 
@@ -15,11 +16,11 @@ type Words = [title: string, text: string, look: string, source: string];
 type Say = Words | ((name: string) => Words);
 const words = (say: Say, name: string) => (typeof say === "function" ? say(name) : say);
 /** Altura de tela, em milímetros, em que cabe a parede inteira de cada órgão oco. */
-const tall = { estomago: 5.4, delgado: 4.8, grosso: 3.5, vesicula: 2.4, esofago: 4.6, bexiga: 4.9, ureter: 2.7, uretra: 2.8, traqueia: 3.2, bronquio: 3, ducto: 1.6, deferente: 3 } satisfies Partial<Record<Wall, number>>;
+const tall = { estomago: 5.4, delgado: 4.8, grosso: 3.5, vesicula: 2.4, esofago: 4.6, bexiga: 4.9, ureter: 2.7, uretra: 2.8, traqueia: 3.2, bronquio: 3, ducto: 1.6, ductoFirme: 1.6, deferente: 3, tuba: 2.9, utero: 13, coloUtero: 9.6, coloFora: 8.6, vagina: 3.7 } satisfies Partial<Record<Wall, number>>;
 /** Tubos e bolsas: vistos de fora, abrem e mostram as camadas até o lado de dentro. */
-const tube = (tissue: string, kind: keyof typeof tall, say: Say, rest: DeepStep[]): Recipe => ({ name }) => {
-  const [title, text, look, source] = words(say, name), at = 0.3;
-  return measured(tissue, startFor(tall[kind] * 1e-3, at, rest[0].size! * 1.2), inward, [step(title, text, look, source, async () => (await wall()).parede(kind), at), ...rest], { inside: true });
+const tube = (tissue: string, kind: keyof typeof tall, say: Say, rest: DeepStep[], at = 0.3): Recipe => ({ name }) => {
+  const [title, text, look, source] = words(say, name);
+  return measured(tissue, startFor(tall[kind] * 1e-3, at, rest[0].size! * 1.2), at < 0.28 ? early(inward, at) : inward, [step(title, text, look, source, async () => (await wall()).parede(kind), at), ...rest], { inside: true });
 };
 /** Forros que já aparecem do lado de dentro (boca, nariz). */
 const lining = (tissue: string, kind: Wall, say: Say, rest: DeepStep[]): Recipe => ({ name }) => {
@@ -57,9 +58,19 @@ const lipids: DeepStep[] = [
 ];
 const quilt = (title: string, text: string, look: string, source = "siuGlands", kind: Gland = "pancreas") => scene(105e-6, title, text, look, source, async () => (await organs()).acino(kind));
 const cords = (kind: "suprarrenal" | "hipofise" | "paratireoide" | "pineal", title: string, text: string, look: string, source: string) => scene(105e-6, title, text, look, source, async () => (await organs()).cordoes(kind));
+const defenders = (text: string, look: string, source: string, kind: Defense) => scene(105e-6, "Células de defesa", text, look, source, async () => (await organs()).linfoide(kind));
+/** O sangue do bebê: a hemoglobina dele é um pouco diferente da do adulto. */
+const infant = (steps: DeepStep[]) => steps.map((s, i) => (i === 2 ? { ...s, title: "Hemoglobina do bebê", text: "Ela segura o oxigênio com mais força do que a do adulto. É assim que o bebê puxa o oxigênio do sangue da mãe.", look: "O desenho é da hemoglobina do adulto. Na do bebê, duas das quatro cadeias são de outro tipo, a gama.", source: "ucsbFetalHemoglobin" } : s));
+/** Peça grande, vista quase inteira na primeira parada: o corte abre mais cedo. */
+const early = (track: Look, at = 0.2): Look => [track[0], [at, track[1][1], track[1][2]], ...track.slice(2)];
 const nailed: DeepStep[] = [step("Células mortas", "O fio e a unha são feitos de células mortas, achatadas e cheias de queratina.", "Elas ficam empilhadas e bem coladas umas nas outras.", "openstaxSkinAccessories", async () => (await skin()).corneocito()), ...dead.slice(1)];
 const sized = (steps: DeepStep[], sizes: number[]) => steps.map((s, i) => ({ ...s, size: s.size ?? sizes[i] }));
 
+const clitoris = (name: string): Words => /vestibular/i.test(name)
+  ? ["Bulbo do vestíbulo", "Tecido esponjoso entre o ramo do clitóris e a parede da vagina. Na excitação, enche de sangue.", "As câmaras têm paredes de colágeno e músculo liso.", "clevelandClitoris"]
+  : /crus/i.test(name)
+    ? ["Ramo do clitóris", "O corpo do clitóris se divide em dois ramos, que ficam por dentro, um de cada lado.", "É uma esponja de câmaras, que se enchem de sangue na excitação.", "clevelandClitoris"]
+    : ["Corpo do clitóris", "Uma esponja de câmaras, que se enchem de sangue na excitação. A maior parte do clitóris fica por dentro.", "Embaixo, o corpo se divide em dois ramos.", "clevelandClitoris"];
 const mucosa: Words = ["Mucosa do estômago", "É a camada que toca a comida. Os furinhos são as entradas das glândulas que fazem o suco gástrico.", "Um muco grosso cobre a superfície e protege o estômago do próprio ácido.", "openstaxStomach"];
 
 export const organRecipes = {
@@ -70,7 +81,7 @@ export const organRecipes = {
     scene(95e-6, "Células que absorvem", "Os enterócitos cobrem a vilosidade. Na ponta, cada um tem uma escova de dobrinhas, as microvilosidades.", "Do outro lado passa o capilar, que leva embora o açúcar e as proteínas já digeridas.", "openstaxIntestines", async () => (await cells()).epitelio("absortiva")),
     brush(), ...sugar,
   ]),
-  grosso: tube("Intestino grosso", "grosso", (name) => /appendix/i.test(name) ? ["Parede do apêndice", "Um tubinho sem saída, preso no começo do intestino grosso. A parede tem as mesmas quatro camadas.", "Ele tem muitas células de defesa, e talvez sirva de reserva para as bactérias boas do intestino.", "openstaxIntestines"] : ["Parede do intestino grosso", "Aqui não há vilosidades. A superfície é lisa e cheia de furos: são as criptas, glândulas em forma de tubo.", "O músculo comprido, o de fora, se junta em três faixas, as tênias. São elas que formam os gomos do cólon.", "siuColon"], [
+  grosso: tube("Intestino grosso", "grosso", (name) => /ileocecal/i.test(name) ? ["Válvula ileocecal", "É a portinha entre o intestino delgado e o grosso. Controla a passagem da comida de um para o outro.", "Do lado do grosso não há vilosidades: a superfície é lisa e cheia de furos, as criptas.", "openstaxIntestines"] : /appendix/i.test(name) ? ["Parede do apêndice", "Um tubinho sem saída, preso no começo do intestino grosso. A parede tem as mesmas quatro camadas.", "Ele tem muitas células de defesa, e talvez sirva de reserva para as bactérias boas do intestino.", "openstaxIntestines"] : ["Parede do intestino grosso", "Aqui não há vilosidades. A superfície é lisa e cheia de furos: são as criptas, glândulas em forma de tubo.", "O músculo comprido, o de fora, se junta em três faixas, as tênias. São elas que formam os gomos do cólon.", "siuColon"], [
     scene(95e-6, "Células do cólon", "Elas tiram água e sais do que sobrou da comida, e as fezes vão ficando firmes.", "As células claras e cheias são as caliciformes. Fazem o muco que ajuda as fezes a deslizar.", "openstaxIntestines", async () => (await cells()).epitelio("colo")),
     brush("As células que absorvem no cólon também têm dobrinhas na membrana, as microvilosidades.", "ntpColon"), ...water,
   ]),
@@ -80,9 +91,12 @@ export const organRecipes = {
   ]),
   esofago: tube("Esôfago", "esofago", ["Parede do esôfago", "Um tubo de músculo que empurra a comida até o estômago, em ondas.", "Por dentro, o forro tem muitas camadas de células, e pequenas glândulas soltam muco para a comida deslizar.", "openstaxEsophagus"], [layered, sealed, ...membrane]),
   boca: lining("Mucosa da boca e da garganta", "boca", (name) => /tongue/i.test(name) ? ["Superfície da língua", "Um forro com muitas camadas de células. Por dentro, a língua é músculo, que mexe a comida e ajuda a falar.", "Pequenas glândulas, logo depois do forro, ajudam a manter tudo molhado.", "openstaxEsophagus"] : ["Mucosa da boca e da garganta", "Um forro úmido, com muitas camadas de células sobre um tecido cheio de vasos e nervos.", "Pequenas glândulas, logo depois do forro, ajudam a manter tudo molhado.", "siuMouth"], [layered, sealed, ...membrane]),
-  ducto: tube("Ducto", "ducto", (name) => {
+  // Músculo liso, só no ducto da bile e no ejaculatório. Nos outros, a parede é de tecido firme.
+  ducto: (o) => tube("Ducto", /bile|ejaculatory/i.test(o.name) ? "ducto" : "ductoFirme", (name) => {
     const look = "Por dentro, um forro de células. Por fora, tecido que dá firmeza ao cano.";
     if (/lacrimal/i.test(name)) return ["Caminho da lágrima", "Canais finos que levam a lágrima do canto do olho para dentro do nariz. É por isso que o nariz escorre no choro.", look, "openstaxSenses"];
+    if (/lactiferous sinus/i.test(name)) return ["Parte larga do ducto de leite", "Logo antes do mamilo, o ducto se alarga. Essa parte se chama seio lactífero.", look, "seerBreast"];
+    if (/lactiferous/i.test(name)) return ["Ducto de leite", "Cada lobo da mama tem o seu. Ele leva o leite até o mamilo.", look, "seerBreast"];
     if (/ejaculatory/i.test(name)) return ["Ducto ejaculatório", "Um canal curto. Junta os espermatozoides com o líquido da vesícula seminal e leva tudo para a próstata.", look, "openstaxTestis"];
     if (/bile/i.test(name)) return ["Ducto da bile", "Leva a bile, feita no fígado, até o intestino. Ela ajuda a digerir a gordura.", look, "openstaxLiver"];
     if (/pancreatic/i.test(name)) return ["Ducto do pâncreas", "Leva o suco do pâncreas, cheio de enzimas, até o intestino.", look, "openstaxLiver"];
@@ -90,7 +104,7 @@ export const organRecipes = {
   }, [
     scene(85e-6, "Células do ducto", "Um forro de células em fila, coladas umas nas outras. O líquido corre por dentro do canal e não escapa.", "Os vasos passam do outro lado do forro e alimentam as células.", "openstaxEpithelium", async () => (await cells()).epitelio("ducto")),
     sealed, ...membrane,
-  ]),
+  ])(o),
   omento: lump("Omento e mesentério", "omento", ["Omento e mesentério", "Dobras do peritônio, a folha que forra a barriga. Seguram os órgãos e levam os vasos até eles.", "As bolinhas amarelas são células de gordura, agrupadas em volta dos vasos.", "openstaxDigestiveWall"], [
     scene(145e-6, "Célula de gordura", "Quase toda a célula é uma gota só. O núcleo fica espremido na beirada.", "Ela guarda energia para depois e ajuda a manter o calor do corpo.", "siuConnective", async () => (await organs()).adipocito()),
     ...lipids,
@@ -199,6 +213,29 @@ export const organRecipes = {
     scene(105e-6, "Linfócitos em treino", "Os linfócitos T nascem na medula óssea e vêm para cá terminar de amadurecer.", "As células maiores, com braços, são de apoio.", "openstaxImmune", async () => (await organs()).linfoide("timo")),
     ...dna(),
   ]),
+  linfonodo: ({ name }) => {
+    const [part, words] = /capsule/i.test(name) ? ["capsula", ["Cápsula do linfonodo", "Uma capa firme em volta do linfonodo. Vários vasos furam essa capa e trazem a linfa.", "Logo abaixo da capa há um espaço claro: é por ele que a linfa se espalha.", "columbiaNodes"]]
+      : /paracortex/i.test(name) ? ["paracortex", ["Paracórtex do linfonodo", "A faixa do meio, onde ficam os linfócitos T.", "Muitos linfócitos chegam pelo sangue. Eles entram por vênulas de parede alta.", "columbiaNodes"]]
+      : /medulla/i.test(name) ? ["medula", ["Medula do linfonodo", "O miolo: cordões de células de defesa, com a linfa correndo entre eles.", "Nos cordões há muitos plasmócitos, as células que soltam os anticorpos.", "columbiaNodes"]]
+      : ["foliculo", ["Folículos do linfonodo", "Bolas de linfócitos B, em fila perto da capa. No meio mais claro eles se multiplicam.", "A linfa passa em volta. Ela traz os germes, e as células de defesa os reconhecem aqui.", "leedsNodes"]];
+    return measured("Linfonodo", 12e-3, open, [step(...(words as Words), async () => (await nodes()).linfonodo(part as Node), 0.3), defenders("Quase tudo são linfócitos. Entre eles, os macrófagos engolem os germes que vieram na linfa.", "Os plasmócitos são linfócitos B que viraram fábricas de anticorpos.", "openstaxImmune", "linfonodo"), ...dna()]);
+  },
+  tonsila: () => measured("Tonsila", 13e-3, open, [
+    step("Tonsila em corte", "O forro da garganta afunda em fendas, as criptas. Em volta delas há bolas de linfócitos.", "As tonsilas protegem do que entra pela boca e pelo nariz.", "columbiaTonsils", async () => (await nodes()).tonsila(), 0.28),
+    defenders("Linfócitos e macrófagos protegem do que entra pela boca e pelo nariz.", "Os macrófagos são os maiores. Eles engolem os germes.", "seerTonsils", "tonsila"),
+    ...dna(),
+  ]),
+  linfatico: ({ radius, name }) => {
+    const r = Math.min(3e-3, Math.max(0.3e-3, radius)), out = /efferent/i.test(name) && !/afferent/i.test(name);
+    return {
+      tissue: "Vaso da linfa", grain: true, marks: vesselMarks(r), track: tubes,
+      steps: [
+        step("Vaso da linfa por dentro", out ? "Por aqui sai a linfa que já passou pelo linfonodo. No fim do caminho ela volta para o sangue." : "Traz a linfa: o líquido que sobrou nos tecidos e não voltou para o sangue.", "As valvas só abrem para um lado. Assim a linfa anda para a frente e não volta.", "clevelandLymph", async () => (await blood()).vaso("veia", r, { lymph: true }), 0.34),
+        step("Linfa", "Um líquido claro e aguado. Leva proteínas, gorduras, restos de células, germes e linfócitos.", "As bolas são linfócitos, as células de defesa. O da frente está aberto e mostra o núcleo.", "clevelandLymph", async () => (await nodes()).linfa()),
+        ...dna(),
+      ],
+    };
+  },
 
   // ---- Sistema genital masculino
   testiculo: lump("Testículo", "testiculo", ["Testículo em corte", "Tubinhos enrolados, onde nascem os espermatozoides, em blocos separados por paredes finas.", "Entre os tubinhos ficam as células de Leydig, que fazem a testosterona.", "openstaxTestis"], [
@@ -215,10 +252,98 @@ export const organRecipes = {
     scene(95e-6, "Células que fazem o líquido", "Elas fazem um líquido claro e leitoso, que entra no sêmen.", "O líquido sai pela ponta das células e fica guardado no canal.", "openstaxTestis", async () => (await cells()).epitelio("secretora")),
     ...factory("muco"),
   ]),
-  eretil: lump("Tecido erétil", "eretil", (name) => /spongiosum|glans/i.test(name) ? ["Tecido em volta da uretra", "Uma esponja de câmaras que se enchem de sangue, com paredes de colágeno e músculo liso.", "Na ereção, é ela que protege a uretra e não deixa o canal ser esmagado.", "siuPenis"] : ["Tecido que enche de sangue", "Uma esponja de câmaras, com paredes de colágeno e músculo liso. Na ereção, elas se enchem de sangue.", "A capa de fora é firme e segura a pressão. É isso que deixa o conjunto duro.", "siuPenis"], smoothMuscle),
+  eretil: lump("Tecido erétil", "eretil", (name) => /clitor|crus|vestibular/i.test(name) ? clitoris(name) : /spongiosum|glans/i.test(name) ? ["Tecido em volta da uretra", "Uma esponja de câmaras que se enchem de sangue, com paredes de colágeno e músculo liso.", "Na ereção, é ela que protege a uretra e não deixa o canal ser esmagado.", "siuPenis"] : ["Tecido que enche de sangue", "Uma esponja de câmaras, com paredes de colágeno e músculo liso. Na ereção, elas se enchem de sangue.", "A capa de fora é firme e segura a pressão. É isso que deixa o conjunto duro.", "siuPenis"], smoothMuscle),
+
+  tuba: tube("Tuba uterina", "tuba", (name) => {
+    const folds = "O forro é muito dobrado, cheio de pregas que correm ao longo do tubo.";
+    if (/infundibulum/i.test(name)) return ["Funil da tuba", "É a ponta larga, em forma de funil, perto do ovário. Recebe o óvulo e o leva para dentro.", folds, "teachmeTubes"];
+    if (/fibria/i.test(name)) return ["Franjas da tuba", "São dedinhos na ponta da tuba, cobertos de cílios. Eles pegam o óvulo que sai do ovário.", "A tuba não é grudada no ovário: quem faz a ponte são as franjas.", "teachmeTubes"];
+    if (/isthmus/i.test(name)) return ["Parte estreita da tuba", "É o istmo, o pedaço que se liga ao útero.", "Aqui o músculo é mais grosso do que no resto da tuba.", "siuOviduct"];
+    if (/ampulla/i.test(name)) return ["Parte larga da tuba", "É a ampola. É aqui que, em geral, o espermatozoide encontra o óvulo.", folds, "teachmeTubes"];
+    return ["Boca da tuba", "É a abertura virada para o ovário. É por ela que o óvulo entra na tuba.", folds, "teachmeTubes"];
+  }, [
+    scene(95e-6, "Células da tuba", "Umas têm cílios e empurram o óvulo para o útero. As outras, sem cílios, soltam um líquido que o alimenta.", "O músculo da parede ajuda, mas os cílios são a força principal da viagem.", "siuOviduct", async () => (await cells()).epitelio("tuba")),
+    ...sweep,
+  ]),
+  utero: tube("Útero", "utero", (name) => {
+    const wall = "O forro tem duas camadas: a de cima cresce e descama na menstruação; a do fundo fica e refaz a outra.";
+    if (/fundus/i.test(name)) return ["Fundo do útero", "Apesar do nome, é a parte de cima do útero. A parede é quase toda de músculo, o miométrio.", wall, "teachmeUterus"];
+    if (/cornua/i.test(name)) return ["Cantos do útero", "São os dois cantos de cima, onde entram as tubas. A parede é quase toda de músculo.", wall, "teachmeUterus"];
+    if (/body/i.test(name)) return ["Parede do corpo do útero", "É quase toda de músculo, o miométrio. É no corpo que, em geral, o embrião se fixa.", wall, "teachmeUterus"];
+    return ["Parede do útero", "É quase toda de músculo, o miométrio. Ele cresce na gravidez e empurra o bebê no parto.", wall, "teachmeUterus"];
+  }, [
+    scene(95e-6, "Células do endométrio", "Uma fileira de células altas cobre o útero por dentro e desce para formar as glândulas.", "Depois da ovulação, a progesterona faz as glândulas soltarem o líquido delas.", "teachmeUterus", async () => (await cells()).epitelio("endometrio")),
+    ...factory("muco"),
+  ], 0.2),
+  coloUtero: (o) => /external cervical os|cervicovaginal/i.test(o.name)
+    ? tube("Colo do útero", "coloFora", /external/i.test(o.name)
+      ? ["Boca do colo do útero", "É a abertura do canal do colo para a vagina. Aqui o forro muda de tipo.", "Dentro do canal há uma camada só, que faz muco. Do lado de fora são muitas camadas, que protegem.", "teachmeCervix"]
+      : ["Passagem para a vagina", "Aqui o colo do útero termina e a vagina começa. O forro tem muitas camadas de células.", "Logo abaixo do forro há tecido firme, com fibras e um pouco de músculo.", "teachmeCervix"], [layered, sealed, ...membrane], 0.22)(o)
+    : tube("Colo do útero", "coloUtero", /internal/i.test(o.name)
+      ? ["Entrada do canal do colo", "É a passagem entre o corpo do útero e o canal do colo.", "O forro afunda em reentrâncias, cheias de células que fazem muco.", "teachmeCervix"]
+      : ["Parede do colo do útero", "É a parte de baixo do útero, que se abre na vagina. O miolo é firme: muitas fibras e um pouco de músculo.", "O forro do canal afunda em reentrâncias, que parecem glândulas e fazem muco.", "siuCervix"], [
+      scene(95e-6, "Células que fazem muco", "Altas e cheias de muco, com o núcleo no fundo. O muco fecha o canal do colo.", "Perto da ovulação ele fica mais fino e deixa o espermatozoide passar.", "teachmeCervix", async () => (await cells()).epitelio("endocervice")),
+      ...factory("muco"),
+    ], 0.22)(o),
+  vagina: tube("Vagina", "vagina", ["Parede da vagina", "Um canal de músculo que estica. O forro tem muitas camadas de células e faz pregas, que se abrem.", "Não há glândulas aqui: o muco que umedece vem do colo do útero.", "teachmeVagina"], [
+    scene(115e-6, "Revestimento em camadas", "Muitas camadas de células, uma sobre a outra. As da superfície se gastam e soltam, e as do fundo repõem.", "Os grãozinhos dentro das células são glicogênio, um estoque de açúcar.", "siuCervix", async () => (await cells()).camadas("escamoso")),
+    scene(2.8e-6, "Grãos de glicogênio", "É açúcar guardado. As células da superfície ficam cheias dele.", "Cada grão é uma bola de glicoses, presas umas nas outras.", "siuCervix", async () => (await inner()).glicogenio()),
+    scene(34e-9, "Glicogênio", "Uma bola de glicoses presas em ramos. Cabem até 10 mil em cada uma.", "É pelas pontas dos ramos, do lado de fora, que as glicoses se soltam.", "pdbGlycogen", async () => (await giant()).arvore()),
+    ...looseSugar,
+  ]),
+
+  ovario: () => measured("Ovário", startFor(17e-3, 0.2, 276e-6), early(open), [
+    step("Ovário em corte", "Aqui ficam os óvulos. Cada um está dentro de uma bolsinha de células, o folículo, que cresce e se enche de líquido.", "O amarelo é o corpo lúteo: o que sobra do folículo que já soltou o óvulo. Ele faz progesterona.", "seerOvaries", async () => (await womb()).ovario(), 0.2),
+    scene(230e-6, "Folículo", "No meio está o óvulo. Em volta dele, as células da granulosa, que fazem estrogênio.", "A faixa clara colada no óvulo é a zona pelúcida, uma capa que ele mesmo fabrica.", "leedsFollicle", async () => (await womb()).foliculoOvario()),
+    ...dna("Dentro do núcleo do óvulo", "Aqui fica o DNA, enrolado em proteínas. O óvulo pronto leva só metade: 23 cromossomos.", "nhgriMeiosis"),
+  ]),
+  mama: () => measured("Lobo da mama", 12e-3, open, [
+    step("Lobo da mama em corte", "Fora da amamentação há poucos cachos de células. Quase tudo é tecido firme e gordura.", "Na gravidez e na amamentação os cachos crescem e se multiplicam.", "siuMammary", async () => (await womb()).mama(), 0.3),
+    quilt("Cacho que faz leite", "Na amamentação, as células ficam em roda e soltam o leite no meio, com gotas de gordura.", "Por fora, há células que apertam o cacho e empurram o leite para o ducto.", "siuMammary", "mama"),
+    ...factory("leite"),
+  ]),
+  gorduraMama: lump("Gordura da mama", "gordura", ["Gordura da mama", "É a gordura que dá o tamanho e a forma da mama.", "Cada bolinha amarela é uma célula. As paredes claras separam a gordura em gomos.", "seerBreast"], [
+    scene(145e-6, "Célula de gordura", "Quase toda a célula é uma gota só. O núcleo fica espremido na beirada.", "Ela guarda energia para depois e ajuda a manter o calor do corpo.", "siuConnective", async () => (await organs()).adipocito()),
+    ...lipids,
+  ]),
+  placenta: ({ name }) => {
+    const part = /basal/i.test(name) ? "mae" : /vessels/i.test(name) ? "vasos" : "bebe", [title, text, look, source] = ({
+      bebe: ["Placenta, lado do bebê", "Desta placa saem árvores de raminhos, as vilosidades. Elas ficam mergulhadas no sangue da mãe.", "Os dois sangues passam bem perto um do outro, mas não se misturam.", "clevelandPlacenta"],
+      mae: ["Placenta, lado da mãe", "É a parte presa no útero. As artérias da mãe se abrem aqui e enchem de sangue o espaço entre as vilosidades.", "O sangue dela corre solto, sem vaso, em volta dos raminhos.", "digitalPlacenta"],
+      vasos: ["Vasos da placenta", "Correm por cima da placenta e entram nas vilosidades. São do bebê e se juntam no cordão.", "O sangue da mãe fica do lado de fora dos raminhos. Os dois não se misturam.", "clevelandPlacenta"],
+    } satisfies Record<string, Words>)[part];
+    return measured("Placenta", startFor(24e-3, 0.2, 142e-6), early(open), [
+      step(title, text, look, source, async () => (await bond()).placenta(part), 0.2),
+      scene(118e-6, "Vilosidade", "Dentro dela correm os capilares do bebê. Do lado de fora, solto, passa o sangue da mãe.", "A capa rosa é uma célula só, enorme e com muitos núcleos. É ela que encosta no sangue da mãe.", "siuPlacenta", async () => (await bond()).vilosidade()),
+      scene(3.4e-6, "Entre a mãe e o bebê", "O oxigênio atravessa a capa da vilosidade e a parede do capilar. O gás carbônico faz o caminho contrário.", "As dobrinhas em pé aumentam a área que toca o sangue da mãe.", "columbiaPlacenta", async () => (await inner()).barreira("placenta")),
+      ...sized(infant(bright).slice(2), [46e-9, 2.3e-9]),
+    ]);
+  },
+  cordao: () => measured("Cordão umbilical", startFor(18e-3, 0.2, 132e-6), early(tubes), [
+    step("Cordão umbilical em corte", "São três vasos enrolados. A veia traz da placenta o sangue com oxigênio, e as duas artérias levam de volta o sangue já usado.", "A geleia em volta segura e protege os vasos.", "clevelandCord", async () => (await bond()).cordao(), 0.2),
+    scene(110e-6, "Dentro da geleia", "É a geleia de Wharton: um gel com poucas células, de braços compridos, e fibras de colágeno.", "Ela não deixa os vasos serem apertados ou dobrados quando o bebê se mexe.", "mdpiCord", async () => (await bond()).geleiaCordao()),
+    scene(2.6e-6, "O que segura a água", "Entre as fibras há fios de ácido hialurônico. Eles prendem muita água e formam o gel.", "Os fios amarelos são o ácido hialurônico.", "mdpiCord", async () => (await inner()).geleia("vitreo")),
+    ...hyaluronan,
+  ], { grain: true }),
+  amnio: () => leaf("Âmnio", "amnio", ["Âmnio em corte", "Uma folha fina, forte e quase transparente. É a camada de dentro da bolsa que guarda o líquido e o bebê.", "O líquido amortece os trancos e deixa o bebê se mexer.", "clevelandAmnion"], [
+    scene(70e-6, "Células do âmnio", "Uma camada só de células, virada para o líquido.", "Embaixo há tecido firme, sem nenhum vaso de sangue.", "columbiaPlacenta", async () => (await cells()).epitelio("amnio")),
+    sealed, ...membrane,
+  ], { first: 9e-3, at: 0.46 }),
+  arteriaUmbilical: ({ radius }) => {
+    const r = Math.min(2.5e-3, Math.max(0.8e-3, radius));
+    return { tissue: "Artéria umbilical", grain: true, marks: vesselMarks(r), track: tubes, steps: [
+      step("Artéria do cordão por dentro", "Leva para a placenta o sangue que o bebê já usou, com pouco oxigênio.", "São duas, enroladas junto com a veia.", "clevelandCord", async () => (await blood()).vaso("arteria", r, { poor: true }), 0.34), ...infant(dark),
+    ] };
+  },
+  veiaUmbilical: ({ radius }) => {
+    const r = Math.min(3.5e-3, Math.max(1e-3, radius));
+    return { tissue: "Veia umbilical", grain: true, marks: vesselMarks(r), track: tubes, steps: [
+      step("Veia do cordão por dentro", "Traz da placenta, para o bebê, o sangue cheio de oxigênio e nutrientes.", "É uma só. Repare que aqui quem traz o oxigênio é a veia.", "clevelandCord", async () => (await blood()).vaso("veia", r, { poor: false, valve: false }), 0.34), ...infant(bright),
+    ] };
+  },
 
   // ---- Músculo, tendão e membranas
-  liso: () => leaf("Músculo liso", "liso", ["Faixa de músculo do cólon", "Uma das três tênias: fitas de músculo liso que correm ao longo do intestino grosso.", "Elas ficam sempre um pouco apertadas, e é isso que forma os gomos do cólon.", "openstaxIntestines"], smoothMuscle),
+  liso: ({ name }) => leaf("Músculo liso", "liso", /sphincter/i.test(name) ? ["Anel de músculo", "É uma válvula de músculo liso. Controla a porta por onde a bile e o suco do pâncreas entram no intestino.", "Quando os nervos mandam, o anel relaxa e a porta abre.", "teachmeBile"] : ["Faixa de músculo do cólon", "Uma das três tênias: fitas de músculo liso que correm ao longo do intestino grosso.", "Elas ficam sempre um pouco apertadas, e é isso que forma os gomos do cólon.", "openstaxIntestines"], smoothMuscle),
   tendao: ({ name }) => measured("Tendão ou ligamento", 12e-3, side, [
     /(extensor|flexor|fibular) retinaculum/i.test(name)
       ? step("Faixa que segura os tendões", "Uma faixa grossa de colágeno. Ela mantém os tendões no lugar quando a mão ou o pé se mexe.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxAppendicularMuscles", async () => (await muscle()).fasciculo("tendao"))
@@ -234,6 +359,9 @@ export const organRecipes = {
     ], { first: 9e-3, at: 0.46 });
     if (/falx|tentorium|dura/i.test(name)) return leaf("Dura-máter", "dura", ["Dura-máter em corte", "A capa mais de fora do cérebro e da medula. É grossa e forte: o nome quer dizer mãe dura.", "É quase toda de colágeno, e os vasos passam por dentro dela.", "openstaxCnsCirculation"], [
       fibroblast("Célula da dura-máter", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "As fibras mudam de direção de uma folha para a outra: assim ela aguenta puxões de vários lados.", "openstaxConnective"), ...ropes(),
+    ]);
+    if (/suspensory ligaments/i.test(name)) return leaf("Ligamento da mama", "fascia", ["Ligamento suspensor da mama", "Faixas de colágeno que vão da pele até o músculo do peito. São elas que sustentam a mama.", "Quase tudo são fibras, e as células são poucas.", "seerBreast"], [
+      fibroblast("Célula entre as fibras", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "As fibras cruzadas aguentam puxões de vários lados.", "openstaxConnective"), ...ropes(),
     ]);
     if (/tarsus/i.test(name)) return leaf("Tarso da pálpebra", "fascia", ["Tarso da pálpebra", "Uma placa firme de colágeno que reforça a pálpebra. As glândulas dela soltam uma gordura, e assim a lágrima demora mais a secar.", "Quase tudo são fibras, e as células são poucas.", "siuEye"], [
       fibroblast("Célula entre as fibras", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "As fibras cruzadas aguentam puxões de vários lados.", "openstaxConnective"), ...ropes(),

@@ -53,23 +53,28 @@ export function hepatocitos() {
   return kit;
 }
 
-export type Gland = "pancreas" | "parotida" | "salivar" | "sublingual" | "lacrimal";
+export type Gland = "pancreas" | "parotida" | "salivar" | "sublingual" | "lacrimal" | "mama";
 /** Ácino: células em roda, com os grãos prontos virados para o furo do meio. */
 export function acino(kind: Gland = "pancreas") {
-  const kit = start(443 + kind.length), rnd = kit.rnd, serous: Part[] = [], mucous: Part[] = [], cores: Item[] = [], grains: Item[] = [], beads: Item[] = [], rough: Part[] = [], backs: Item[] = [], R = 2.3, spit = kind === "salivar" || kind === "parotida" || kind === "sublingual", tone = { pancreas: "#d79aa0", parotida: "#cf8f9c", salivar: "#cf8f9c", sublingual: "#cf8f9c", lacrimal: "#d79c98" }[kind];
+  const kit = start(443 + kind.length), rnd = kit.rnd, serous: Part[] = [], mucous: Part[] = [], cores: Item[] = [], grains: Item[] = [], beads: Item[] = [], rough: Part[] = [], backs: Item[] = [], R = 2.3, spit = kind === "salivar" || kind === "parotida" || kind === "sublingual", tone = { pancreas: "#d79aa0", parotida: "#cf8f9c", salivar: "#cf8f9c", sublingual: "#cf8f9c", lacrimal: "#d79c98", mama: "#d98f9f" }[kind], milk = kind === "mama", squeeze: Item[] = [], pools: Item[] = [];
   // O ácino da chegada tem o centro acima; a origem cai no citoplasma da base de uma célula.
   const seats = honeycomb(13, 12, R * 2.08, 0.16, rnd), h = seats.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)).slice() as P2, ducts: P2[] = [];
   for (const p of seats) { p[0] -= h[0]; p[1] += 1.62 - h[1]; }
   seats.forEach(([cy, cz], n) => {
-    const home = Math.hypot(cy, cz - 1.62) < 0.01, slimy = !home && (kind === "sublingual" ? n % 4 !== 1 : kind === "salivar" && n % 3 === 0), N = 8 + (n % 3), a0 = home ? -Math.PI / 2 - Math.PI / N : rnd() * 6, hole = kind === "lacrimal" ? 0.55 : 0.3, x = home ? 0 : kit.between(-0.5, 0.05);
+    const home = Math.hypot(cy, cz - 1.62) < 0.01, slimy = !home && (kind === "sublingual" ? n % 4 !== 1 : kind === "salivar" && n % 3 === 0), N = 8 + (n % 3), a0 = home ? -Math.PI / 2 - Math.PI / N : rnd() * 6, hole = milk ? 0.85 : kind === "lacrimal" ? 0.55 : 0.3, x = home ? 0 : kit.between(-0.5, 0.05);
     ducts.push([cy, cz]);
+    if (milk) {
+      pools.push({ p: [x - 0.08, cy, cz], s: [0.16, hole * 1.02, hole * 1.02] });
+      // Células que abraçam o cacho por fora e apertam para o leite sair.
+      for (let i = 0; i < 4; i++) { const a = a0 + (i / 4) * Math.PI * 2 + 0.5; squeeze.push({ p: [x + 0.02, cy + Math.cos(a) * (R + 0.04), cz + Math.sin(a) * (R + 0.04)], x: [0, -Math.sin(a), Math.cos(a)], s: [1.15, 0.1, 0.13] }); cores.push({ p: [x + 0.12, cy + Math.cos(a) * (R + 0.05), cz + Math.sin(a) * (R + 0.05)], x: [0, -Math.sin(a), Math.cos(a)], s: [0.3, 0.08, 0.09] }); }
+    }
     for (let i = 0; i < N; i++) {
       const a = a0 + (i / N) * Math.PI * 2, b = a0 + ((i + 1) / N) * Math.PI * 2, mid = (a + b) / 2, g = slab((u, v, q) => { const t = mix(a + 0.012, b - 0.012, v), out = R * (0.95 + 0.05 * (1 - (2 * v - 1) ** 2) + 0.03 * Math.sin(i * 2 + n)), r = mix(hole * (1 + 0.1 * Math.sin(v * Math.PI)), out, q), depth = -1.5 * Math.sqrt(Math.max(0, 1 - (r / (R * 1.06)) ** 2)) - 0.12; return [x + mix(depth, 0, u), cy + Math.cos(t) * r, cz + Math.sin(t) * r]; }, 2, 5, 7), at = (r: number, off = 0): P3 => [x + 0.025, cy + Math.cos(mid + off) * r, cz + Math.sin(mid + off) * r];
       (slimy ? mucous : serous).push({ g, c: vary("#ffffff", 0.14, rnd) });
       cores.push({ p: slimy ? at(R * 0.9) : at(R * 0.7, home && i === 0 ? 0.26 : 0), x: [0, Math.cos(mid + 1.57), Math.sin(mid + 1.57)], s: slimy ? [0.42, 0.1, 0.1] : 0.31, c: vary("#ffffff", 0.18, rnd) });
       if (slimy) for (let k = 0; k < 26; k++) beads.push({ p: at(R * (0.24 + 0.56 * Math.sqrt(rnd())), (rnd() - 0.5) * 0.6), s: 0.13 + rnd() * 0.05 });
       else {
-        for (let k = 0; k < 22; k++) grains.push({ p: at(hole + 0.14 + rnd() * R * 0.3, (rnd() - 0.5) * 0.62), s: 0.07 + rnd() * 0.03, c: vary("#ffffff", 0.16, rnd) });
+        for (let k = 0; k < (milk ? 9 : 22); k++) grains.push({ p: at(hole + 0.14 + rnd() * R * 0.3, (rnd() - 0.5) * 0.62), s: milk ? 0.08 + 0.11 * rnd() : 0.07 + rnd() * 0.03, c: vary("#ffffff", 0.16, rnd) });
         if (Math.hypot(cy, cz - 1.62) < 6) for (let k = 0; k < 6; k++) { const r = R * (0.62 + k * 0.058); rough.push({ g: tube(Array.from({ length: 9 }, (_, j): P3 => { const t = mix(a + 0.07, b - 0.07, j / 8) + 0.02 * Math.sin(k * 3 + j); return [x + 0.012, cy + Math.cos(t) * (r + 0.02 * Math.sin(j * 1.4 + k)), cz + Math.sin(t) * (r + 0.02 * Math.sin(j * 1.4 + k))]; }), 0.012, 4, { cap: 0 }) }); }
       }
     }
@@ -78,16 +83,21 @@ export function acino(kind: Gland = "pancreas") {
   kit.joined("Célula do ácino", serous, kit.matter(tone, wet));
   if (mucous.length) { kit.joined("Célula de muco", mucous, kit.matter("#c9d2ea", wet)); dots(kit, "Muco", beads, "#dcecf8"); kit.mark("Célula de muco", 0.05, seats[0][0], seats[0][1] + 1.2); }
   nuclei(kit, cores);
-  dots(kit, "Grão de enzima", grains, kind === "pancreas" ? "#e8645e" : spit ? "#a95fae" : "#7fb4d8");
+  if (milk) {
+    kit.many("Leite", new T.SphereGeometry(1, 20, 14), kit.matter("#fdf6e6", { soft: 0.9, gloss: 0.7, rough: 0.2 }), pools);
+    kit.many("Célula que aperta o cacho", new T.SphereGeometry(1, 12, 8), kit.matter("#b5485a", { soft: 0.6, grain: 4 }), squeeze);
+    dots(kit, "Gota de gordura do leite", [...grains, ...pools.flatMap((q) => Array.from({ length: 9 }, (): Item => { const a = rnd() * 6.283, r = 0.62 * Math.sqrt(rnd()); return { p: [q.p[0] + 0.16, q.p[1] + Math.cos(a) * r, q.p[2] + Math.sin(a) * r], s: 0.07 + rnd() * 0.09 }; }))], "#f8dd8c");
+  } else dots(kit, "Grão de enzima", grains, kind === "pancreas" ? "#e8645e" : spit ? "#a95fae" : "#7fb4d8");
   kit.joined("Retículo rugoso", rough, kit.matter("#7a5fb0", { soft: 0.6 }));
   kit.many("Célula do ácino", new T.SphereGeometry(1, 16, 12), kit.matter(tone, { pebble: [1.3, 0.8, 0.35], soft: 0.5, grain: 2 }), backs);
   // Entre os ácinos: tecido frouxo, capilares e o começo do ducto.
   kit.add("Tecido conjuntivo", slab((u, v, q) => [mix(-5, -1.2, u), mix(-15, 15, v), mix(-14, 14, q)]), kit.matter("#eec2b0", { grain: 1.4, tone: 0.14, bump: 0.3, soft: 0.5 }));
   wool(kit, "Colágeno", 160, () => [kit.between(-12, 12), kit.between(-11, 11)], { long: 1.1, thin: 0.07, color: "#f6d3c6", x: -1.05 });
   vesselLane(kit, [[-0.75, -16, -2.4], [-0.7, -7, -3.0], [-0.65, -2.2, -2.75], [-0.6, 2.6, -2.9], [-0.7, 8, -2.3], [-0.9, 16, -3.4]], 0.44, { count: 40 });
-  kit.mark("Célula do ácino", 0.02, 0.5, 0.5); kit.mark("Retículo rugoso", 0.03, 0.02, 0.1); kit.mark("Luz do ácino", 0, 0, 1.62);
+  kit.mark("Célula do ácino", 0.02, 0.5, 0.5); kit.mark("Retículo rugoso", 0.03, 0.02, 0.1); kit.mark(milk ? "Leite" : "Luz do ácino", 0.1, 0, 1.62);
   const g = grains.reduce((a, b) => (Math.hypot(b.p[1] + 0.25, b.p[2] - 0.75) < Math.hypot(a.p[1] + 0.25, a.p[2] - 0.75) ? b : a)), c = cores.reduce((a, b) => (Math.hypot(b.p[1] - 1.3, b.p[2] - 0.6) < Math.hypot(a.p[1] - 1.3, a.p[2] - 0.6) ? b : a));
-  kit.mark("Grão de enzima", 0.08, g.p[1], g.p[2]); kit.mark("Núcleo da célula", 0.3, c.p[1], c.p[2]); kit.mark("Capilar", -0.2, 2.6, -2.9);
+  if (milk) { const q = squeeze.reduce((a, b) => (Math.hypot(b.p[1] - 2, b.p[2]) < Math.hypot(a.p[1] - 2, a.p[2]) ? b : a)); kit.mark("Célula que aperta o cacho", 0.12, q.p[1], q.p[2]); }
+  kit.mark(milk ? "Gota de gordura do leite" : "Grão de enzima", 0.08, g.p[1], g.p[2]); kit.mark("Núcleo da célula", 0.3, c.p[1], c.p[2]); kit.mark("Capilar", -0.2, 2.6, -2.9);
   return kit;
 }
 
@@ -188,16 +198,19 @@ export function terminais() {
   return kit;
 }
 
-/** Baço, timo e linfonodo: mar de linfócitos. */
-export function linfoide(kind: "baco" | "timo" = "baco") {
-  const kit = start(487 + kind.length), rnd = kit.rnd, spleen = kind === "baco", cells: Part[] = [], cores: Item[] = [], big: Part[] = [], bigCore: Item[] = [], net: Part[] = [], balls: Item[] = [];
-  const seeds = honeycomb(13, 10, 0.92, 0.32, rnd), h = seeds.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)), giants: P2[] = spleen ? [[3.1, 1.7], [-4.6, -2.2], [-2.4, 4.6], [6.4, -4]] : [[2.7, 2.1], [-3.6, 1.2], [0.6, -3.5], [-6.6, -3.4], [6.2, -0.6], [-1.5, 5.4]];
+export type Defense = "baco" | "timo" | "linfonodo" | "tonsila";
+/** Baço, timo, linfonodo e tonsila: mar de linfócitos. */
+export function linfoide(kind: Defense = "baco") {
+  const kit = start(487 + kind.length), rnd = kit.rnd, spleen = kind === "baco", thymus = kind === "timo", node = kind === "linfonodo", wide = spleen ? 1.1 : node ? 1.25 : kind === "tonsila" ? 0.62 : 0, factory: Part[] = [], factoryCore: Item[] = [], cells: Part[] = [], cores: Item[] = [], big: Part[] = [], bigCore: Item[] = [], net: Part[] = [], balls: Item[] = [];
+  const seeds = honeycomb(13, 10, 0.92, 0.32, rnd), h = seeds.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)), giants: P2[] = !thymus ? [[3.1, 1.7], [-4.6, -2.2], [-2.4, 4.6], [6.4, -4]] : [[2.7, 2.1], [-3.6, 1.2], [0.6, -3.5], [-6.6, -3.4], [6.2, -0.6], [-1.5, 5.4]];
   h[0] = 0; h[1] = 0;
   const lane = (y: number) => -6.3 + 0.5 * Math.sin(y * 0.4);
   packed([...giants, ...seeds.filter(([y, z]) => giants.every((g) => Math.hypot(g[0] - y, g[1] - z) > 1.5))], 0.62, { n: 18, gap: 0.03, soft: 5 }).forEach((o, i) => {
     const [y, z] = o.at;
-    if (spleen && Math.abs(z - lane(y)) < 1.1) return;
+    if (wide && Math.abs(z - lane(y)) < wide) return;
     if (i < giants.length) return;
+    // Plasmócitos: maiores, com o núcleo fora do meio, perto de onde a linfa passa.
+    if (node && Math.abs(z - lane(y)) < 2.6 && i % 3 === 0) { factory.push({ g: strand(o, -0.85, 0.06, { dome: 0.4 }), c: vary("#ffffff", 0.12, rnd) }); factoryCore.push({ p: [0.12, y + 0.17, z + 0.12], s: [0.2, 0.25, 0.25], c: vary("#ffffff", 0.2, rnd) }); return; }
     const home = Math.hypot(y, z) < 0.2, cut = home ? 0 : kit.between(-0.3, 0.25), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
     cells.push({ g: strand(o, -0.8, cut, { dome: home ? 0.02 : 0.55 }), c: vary("#ffffff", 0.14, rnd) });
     if (home) cores.push({ p: [-0.27, y, z], s: mean * 0.86 }); else cores.push({ p: [cut + 0.02, y, z], s: [mean * 0.7, mean * 0.82, mean * 0.82], c: vary("#ffffff", 0.24, rnd) });
@@ -205,21 +218,29 @@ export function linfoide(kind: "baco" | "timo" = "baco") {
   // Entre eles, células grandes com braços: macrófagos no baço, células de apoio no timo.
   giants.forEach(([y, z], i) => {
     big.push({ g: blob([0.75, 1.2, 1.05], 0.2, i + 2, 26, 18).translate(-0.35, y, z) });
-    for (let k = 0; k < 6; k++) { const a = k * 1.05 + i, l = 1.5 + rnd() * (spleen ? 0.5 : 1.8); big.push({ g: tube(curve([[-0.2, y, z], [0.12, y + Math.cos(a) * l * 0.6, z + Math.sin(a) * l * 0.6], [0.05, y + Math.cos(a + 0.2) * l, z + Math.sin(a + 0.2) * l]], 12), (q) => 0.26 * (1 - 0.8 * q), 7) }); }
+    for (let k = 0; k < 6; k++) { const a = k * 1.05 + i, l = 1.5 + rnd() * (thymus ? 1.8 : 0.5); big.push({ g: tube(curve([[-0.2, y, z], [0.12, y + Math.cos(a) * l * 0.6, z + Math.sin(a) * l * 0.6], [0.05, y + Math.cos(a + 0.2) * l, z + Math.sin(a + 0.2) * l]], 12), (q) => 0.26 * (1 - 0.8 * q), 7) }); }
     bigCore.push({ p: [0.24, y - 0.15, z + 0.1], s: [0.24, 0.46, 0.38] });
-    if (spleen) for (let k = 0; k < 7; k++) balls.push({ p: [0.33, y + (rnd() - 0.3) * 1.2, z + (rnd() - 0.6) * 1.0], s: 0.1 + rnd() * 0.08 });
+    if (!thymus) for (let k = 0; k < 7; k++) balls.push({ p: [0.33, y + (rnd() - 0.3) * 1.2, z + (rnd() - 0.6) * 1.0], s: 0.1 + rnd() * 0.08 });
   });
   for (let i = 0; i < 46; i++) { const y = kit.between(-11, 11), z = kit.between(-9, 9), a = rnd() * 6.28; net.push({ g: tube(curve([[0.1, y, z], [0.32, y + Math.cos(a) * 1.4, z + Math.sin(a) * 1.4], [0.1, y + Math.cos(a + 0.5) * 2.8, z + Math.sin(a + 0.5) * 2.8]], 12), 0.035, 5) }); }
   kit.joined("Linfócito", cells, kit.matter("#cbbbe6", { ...wet, alpha: 1 }));
   nuclei(kit, cores, "#5e3f9e");
-  kit.joined(spleen ? "Macrófago" : "Célula de apoio do timo", big, kit.matter(spleen ? "#e2ad8c" : "#e8a9b4", { soft: 0.65, grain: 2.4, bump: 0.2 }));
+  if (factory.length) { kit.joined("Plasmócito", factory, kit.matter("#9fb0e0", wet)); nuclei(kit, factoryCore, "#40368c"); const c = factoryCore.reduce((a, b) => (Math.hypot(b.p[1] + 1.4, b.p[2] + 4.3) < Math.hypot(a.p[1] + 1.4, a.p[2] + 4.3) ? b : a)); kit.mark("Plasmócito", 0.25, c.p[1] - 0.3, c.p[2] - 0.2); }
+  kit.joined(thymus ? "Célula de apoio do timo" : "Macrófago", big, kit.matter(thymus ? "#e8a9b4" : "#e2ad8c", { soft: 0.65, grain: 2.4, bump: 0.2 }));
   nuclei(kit, bigCore, "#8a5fb8");
-  if (balls.length) dots(kit, "Resto de hemácia", balls, "#b5443a");
-  if (spleen) { kit.joined("Fibra reticular", net, kit.matter("#f3e2c2", { soft: 0.6 })); kit.mark("Fibra reticular", 0.3, -1.7, 1.4); }
+  if (balls.length) dots(kit, spleen ? "Resto de hemácia" : "Germe engolido", balls, spleen ? "#b5443a" : "#6f9d4c");
+  if (!thymus) { kit.joined("Fibra reticular", net, kit.matter("#f3e2c2", { soft: 0.6 })); kit.mark("Fibra reticular", 0.3, -1.7, 1.4); }
   kit.add("Linfócito", slab((u, v, q) => [mix(-4, -0.7, u), mix(-14, 14, v), mix(-11, 11, q)]), kit.matter("#6d52ab", { pebble: [0.95, 1, 0.45], grain: 2, soft: 0.5 }));
   if (spleen) { vesselLane(kit, Array.from({ length: 9 }, (_, k): P3 => { const y = -16 + k * 4; return [-0.3, y, lane(y)]; }), 0.85, { count: 70, speed: 0.02, name: "Sinusoide do baço", dark: true }); kit.mark("Sinusoide do baço", 0.5, 1.2, lane(1.2)); }
-  kit.mark("Linfócito", 0.05, 0.36, 0.22); kit.mark("Núcleo da célula", 0.02, 0, 0.05); kit.mark(spleen ? "Macrófago" : "Célula de apoio do timo", 0.4, giants[0][0], giants[0][1] - 0.4);
-  if (balls.length) kit.mark("Resto de hemácia", 0.45, balls[2].p[1], balls[2].p[2]);
+  const way = (x: number) => Array.from({ length: 9 }, (_, k): P3 => { const y = -16 + k * 4; return [x, y, lane(y)]; });
+  if (node) {
+    // Seio da linfa: um canal claro, com linfócitos de passagem.
+    kit.add("Seio da linfa", slab((u, v, q) => { const y = mix(-15, 15, v); return [mix(-5, -0.35, u), y, lane(y) + mix(-wide + 0.1, wide - 0.1, q)]; }, 1, 60, 1), kit.matter("#e6d493", { alpha: 0.5, soft: 1, gloss: 0.8, rough: 0.15, grain: 1, tone: 0.05 })).renderOrder = 2;
+    kit.stream("Linfócito", blob([0.36, 0.36, 0.36], 0.06, 5, 14, 10), kit.matter("#b7a3df", { soft: 0.7, gloss: 0.3, grain: 4, bump: 0.2 }), way(0), 18, 0.016, { spread: 0.5 });
+    kit.mark("Seio da linfa", 0.3, 1.2, lane(1.2) + 0.3);
+  } else if (wide && !spleen) { vesselLane(kit, way(-0.2), 0.46, { count: 40 }); kit.mark("Capilar", 0.3, 1.2, lane(1.2)); }
+  kit.mark("Linfócito", 0.05, 0.36, 0.22); kit.mark("Núcleo da célula", 0.02, 0, 0.05); kit.mark(thymus ? "Célula de apoio do timo" : "Macrófago", 0.4, giants[0][0], giants[0][1] - 0.4);
+  if (balls.length) kit.mark(spleen ? "Resto de hemácia" : "Germe engolido", 0.45, balls[2].p[1], balls[2].p[2]);
   return kit;
 }
 

@@ -11,13 +11,13 @@ export const pulse = (t: number) => Math.max(0, Math.sin(t * beat)) ** 2;
 const travel = (kind: Vessel, t: number) => (kind === "veia" ? t * 0.5 : t - (0.85 * Math.cos(t * beat)) / beat);
 
 /** Tecido: a parede aberta e o sangue correndo. Uma unidade é o raio de fora do vaso. */
-export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind === "veia", valve = kind === "veia", sinus = false } = {}) {
+export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind === "veia", valve = kind === "veia", sinus = false, lymph = false } = {}) {
   const kit = new Kit(17), rnd = kit.rnd, vein = kind === "veia";
   kit.unit = radius;
   kit.haze = 9;
-  kit.back = poor ? "#120d18" : "#1a0c0e";
+  kit.back = lymph ? "#191509" : poor ? "#120d18" : "#1a0c0e";
   // Raios de cada camada, de fora para dentro.
-  const [r1, r2, r3, r4] = vein ? [1, 0.9, 0.845, 0.83] : kind === "aorta" ? [1, 0.965, 0.865, 0.85] : [1, 0.87, 0.67, 0.645];
+  const [r1, r2, r3, r4] = lymph ? [1, 0.94, 0.9, 0.885] : vein ? [1, 0.9, 0.845, 0.83] : kind === "aorta" ? [1, 0.965, 0.865, 0.85] : [1, 0.87, 0.67, 0.645];
   // A veia é frouxa: a luz é grande e irregular. A artéria mantém a forma redonda.
   const warp = (a: number) => (vein ? 1 + 0.1 * Math.cos(2 * a + 0.6) + 0.05 * Math.cos(3 * a + 1.9) + 0.025 * Math.sin(5 * a) : 1);
   const body = new T.Group(), lid = new T.Group();
@@ -33,6 +33,8 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     : [["Túnica externa", "#d98577", { lines: ["x", 0.016, 0.16], grain: 3, tone: 0.1, bump: 0.2, soft: 0.6, gloss: 0.25, rough: 0.4 }], ["Túnica média", "#bf4d46", { lines: ["o", 0.02, 0.42], grain: 5, soft: 0.45 }], ["Endotélio", "#eda59a", { grain: 14, soft: 0.7, gloss: 0.5, rough: 0.3 }]];
   // Seio venoso: um canal dentro da dura-máter, sem músculo na parede.
   if (sinus) [0, 1].forEach((k) => { looks[k] = ["Dura-máter", k ? "#d9c8b4" : "#e6dac8", { lines: ["x", 0.02, 0.2], grain: 4, tone: 0.08, bump: 0.25, soft: 0.5, gloss: 0.3, rough: 0.36 }]; });
+  // Vaso da linfa: as mesmas camadas da veia, mais finas e claras.
+  if (lymph) { looks[0][1] = "#dcc6a2"; looks[1][1] = "#cd9f80"; looks[2][0] = "Endotélio do vaso da linfa"; looks[2][1] = "#ecd9b2"; }
   const mats = looks.map(([, c, l]) => kit.matter(c, l)), lids = looks.map(([, c, l]) => kit.matter(c, { ...l, both: true }));
   const rows: [number, number, number, number][] = [[r1, r2, -2.9, 0.006], [r2, r3 + 0.004, -1.95, 0.006], [r3, r4, -1.25, 0]];
   // À esquerda as camadas aparecem uma a uma; à direita fica só a metade de trás, aberta para o sangue.
@@ -77,9 +79,11 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     kit.joined("Vasos da parede", feed(a, 0.017, -2.9, 10), kit.matter(color, m), lid);
   }
   // Sangue: de longe é um fio vermelho; de perto, células do tamanho real.
-  const cell = 3.75e-6 / radius, tint = poor ? "#8e1f2f" : "#c8232c";
-  const bulkMat = kit.matter(tint, { pebble: [Math.max(cell * 2.3, 0.012), 0.9, 0.55], grain: 3, tone: 0.2, soft: 0.4, rough: 0.62 });
-  const back = kit.add("Sangue", surface(4, 40, (u, v) => { const a = mix(Math.PI * 0.5, Math.PI * 1.5, v), r = r4 * 0.97; return [mix(-1.0, 13, u), Math.sin(a) * r * warp(a), Math.cos(a) * r * warp(a) * (v > 0.02 && v < 0.98 ? 0.72 : 1)]; }), bulkMat, body);
+  const cell = 3.75e-6 / radius, tint = poor ? "#8e1f2f" : "#c8232c", drop = lymph ? "Linfócito" : "Hemácia";
+  /** Na linfa há poucas células, soltas num líquido claro. */
+  const few = (list: Item[]) => (lymph ? list.filter((_, i) => (i >> 1) % 9 === 0) : list);
+  const bulkMat = lymph ? kit.matter("#e2d08a", { grain: 2, tone: 0.05, bump: 0.05, soft: 0.85, gloss: 0.3, rough: 0.45 }) : kit.matter(tint, { pebble: [Math.max(cell * 2.3, 0.012), 0.9, 0.55], grain: 3, tone: 0.2, soft: 0.4, rough: 0.62 });
+  const back = kit.add(lymph ? "Linfa" : "Sangue", surface(4, 40, (u, v) => { const a = mix(Math.PI * 0.5, Math.PI * 1.5, v), r = r4 * 0.97; return [mix(-1.0, 13, u), Math.sin(a) * r * warp(a), Math.cos(a) * r * warp(a) * (v > 0.02 && v < 0.98 ? 0.72 : 1)]; }), bulkMat, body);
   back.scale.y = 0.99;
   const flowMats = [bulkMat];
   // Grãozinhos visíveis de longe mostram o movimento.
@@ -92,8 +96,8 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     const it: Item = { p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], c: vary("#ffffff", 0.3, rnd) };
     seeds.push(it, { ...it, p: [p[0] - L, p[1], p[2]] });
   }
-  const disc = () => redCell(1, 9, 4);
-  const coarseCells = kit.many("Hemácia", disc().scale(coarse, coarse, coarse), kit.matter(poor ? "#a3283a" : "#dd3036", { soft: 0.5, gloss: 0.35, grain: 0.1, tone: 0 }), seeds, specks);
+  const disc = () => (lymph ? new T.SphereGeometry(1, 9, 7) : redCell(1, 9, 4));
+  const coarseCells = kit.many(drop, disc().scale(coarse, coarse, coarse), kit.matter(lymph ? "#9a80cc" : poor ? "#a3283a" : "#dd3036", { soft: 0.5, gloss: 0.35, grain: 0.1, tone: 0 }), few(seeds), specks);
   // Perto do centro as células têm o tamanho certo.
   const box = 420e-6 / radius, fine = new T.Group(), dots: Item[] = [];
   kit.root.add(fine);
@@ -103,8 +107,9 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     const it: Item = { p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], c: vary("#ffffff", 0.3, rnd) };
     dots.push(it, { ...it, p: [p[0] - box, p[1], p[2]] });
   }
-  kit.many("Hemácia", disc().scale(cell, cell, cell), kit.matter(poor ? "#a3283a" : "#d42c33", { soft: 0.5, gloss: 0.35, grain: 0.1, tone: 0 }), dots, fine);
+  kit.many(drop, disc().scale(cell, cell, cell), kit.matter(lymph ? "#9a80cc" : poor ? "#a3283a" : "#d42c33", { soft: 0.5, gloss: 0.35, grain: 0.1, tone: 0 }), few(dots), fine);
   let leaf: ((open: number) => void) | undefined, hinge: P3 | undefined;
+  const flap = lymph ? "Valva do vaso da linfa" : "Valva da veia";
   if (valve) {
     // Valva: duas abas, presas na parede como bolsos, que só deixam o sangue ir para o coração.
     const nu = 14, nv = 22, mats2 = kit.matter("#eab7a8", { both: true, soft: 0.8, grain: 8, gloss: 0.4, tone: 0.08 });
@@ -115,7 +120,7 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
         return [2.35 - 1.35 * s * (1 - u) + 0.1 * u * s, side * (mix(s * r, free, u ** 1.25) + belly * r), z];
       };
       if (side < 0) hinge = at(0.12, 0.62, 0.5);
-      const g = surface(nu, nv, (u, v) => at(u, v, 1)), mesh = kit.add("Valva da veia", g, mats2, body);
+      const g = surface(nu, nv, (u, v) => at(u, v, 1)), mesh = kit.add(flap, g, mats2, body);
       return (open: number) => {
         const p = mesh.geometry.attributes.position as T.BufferAttribute;
         for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) p.setXYZ(i * (nv + 1) + j, ...at(i / nu, j / nv, open));
@@ -145,9 +150,9 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     lip("Túnica média", -0.25, (r2 + r3) / 2);
   }
   if (!vein) kit.pin("Membrana elástica interna", body, -1.42, 0.2, r3 * 0.985);
-  kit.pin("Endotélio", body, vein ? -1.38 : -1.12, -0.2, r4 + (r3 - r4) * 0.9);
-  kit.mark("Hemácia", 0.05, -0.12, 0.1);
-  if (hinge) kit.pin("Valva da veia", body, ...hinge);
+  kit.pin(looks[2][0], body, vein ? -1.38 : -1.12, -0.2, r4 + (r3 - r4) * 0.9);
+  kit.mark(lymph ? "Linfa" : "Hemácia", 0.05, -0.12, 0.1);
+  if (hinge) kit.pin(flap, body, ...hinge);
   if (radius > 6e-4) kit.mark("Vasos da parede", -4.4, 0.62, 0.85);
   return kit;
 }

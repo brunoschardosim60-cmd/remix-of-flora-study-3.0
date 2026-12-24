@@ -82,8 +82,8 @@ export function heightAt(marks: number[], p: number) {
 }
 /** Quais escalas aparecem em `p` e quanto a de dentro já cobriu a de fora. */
 export const seam = 0.16;
-export function shown(p: number, count: number): { outer: number; inner?: number; blend: number } {
-  if (p < 0.3) return { outer: 0, inner: p > 0 ? 1 : undefined, blend: smooth(p / 0.3) };
+export function shown(p: number, count: number, first = 0.3): { outer: number; inner?: number; blend: number } {
+  if (p < first) return { outer: 0, inner: p > 0 ? 1 : undefined, blend: smooth(p / first) };
   const n = Math.round(p);
   if (n >= 1 && n < count && Math.abs(p - n) < seam) return { outer: n, inner: n + 1, blend: smooth((p - n + seam) / (2 * seam)) };
   return { outer: Math.min(count, Math.floor(p) + 1), blend: 0 };

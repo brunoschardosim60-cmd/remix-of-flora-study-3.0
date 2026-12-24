@@ -11,7 +11,7 @@ export type Recipe = (o: { radius: number; name: string }) => Omit<DeepRoute, "k
 export const muscle = () => import("./deepMuscle"), blood = () => import("./deepBlood"), fibre = () => import("./deepFibre"), skin = () => import("./deepSkin");
 export const nerve = () => import("./deepNerve"), brain = () => import("./deepBrain"), heart = () => import("./deepHeart"), mol = () => import("./deepMolecules"), atoms = () => import("./deepAtoms");
 export const wall = () => import("./deepWall"), solid = () => import("./deepSolid"), sheets = () => import("./deepMembrane"), cells = () => import("./deepCells"), organs = () => import("./deepOrgans"), special = () => import("./deepSpecial");
-export const edge = () => import("./deepInside"), inner = () => import("./deepInner"), giant = () => import("./deepGiant");
+export const edge = () => import("./deepInside"), inner = () => import("./deepInner"), giant = () => import("./deepGiant"), nodes = () => import("./deepNodes"), disc = () => import("./deepDisc"), womb = () => import("./deepWomb"), bond = () => import("./deepPlacenta");
 
 export const step = (title: string, text: string, look: string, source: string, build: DeepStep["build"], at?: number): DeepStep => ({ title, text, look, source, build, at });
 const tale: Record<string, [name: string, text: string, source: string]> = {
@@ -116,6 +116,7 @@ const works = {
   enzima: ["Fábrica de enzimas", "As folhas dobradas são o retículo rugoso. Nelas, os ribossomos montam as enzimas.", "openstaxOrganelles"],
   hormonio: ["Fábrica de hormônio", "As folhas dobradas são o retículo rugoso. Nelas, os ribossomos montam o hormônio, que aqui é uma proteína.", "openstaxOrganelles"],
   muco: ["Fábrica da célula", "As folhas dobradas são o retículo rugoso. Nelas, os ribossomos montam as proteínas do líquido.", "openstaxOrganelles"],
+  leite: ["Fábrica das proteínas do leite", "As folhas dobradas são o retículo rugoso. Nelas, os ribossomos montam as proteínas do leite.", "openstaxOrganelles"],
   neuronio: ["Fábrica do neurônio", "Grumos de retículo rugoso, cheios de ribossomos. Manter fios tão compridos dá muito trabalho à célula.", "siuNeuron"],
 } as const;
 /** Da fábrica de proteínas ao átomo. */

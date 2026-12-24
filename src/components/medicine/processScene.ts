@@ -101,9 +101,9 @@ export function processScene(canvas: HTMLCanvasElement, onSelect: (name: string)
   }
   function trail(path: Point[], t: number, n: string, c: string, count = 8) {
     for (let i = 0; i < count; i++) {
-      let u = ((t + 1 - i * 0.022) % 1) * (path.length - 1),
+      const u = ((t + 1 - i * 0.022) % 1) * (path.length - 1),
         j = Math.floor(u);
-      let a = path[j],
+      const a = path[j],
         b = path[j + 1];
       if (!b) continue;
       ball(

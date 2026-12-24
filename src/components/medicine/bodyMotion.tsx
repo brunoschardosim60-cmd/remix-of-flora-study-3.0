@@ -504,8 +504,8 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     </div>
   );
 
-  // No esquema, no embrião, na placenta e na prática não há corpo onde entrar.
-  const zoomable = active && !schematic && !specimen && !growth && !testing;
+  // No esquema, no embrião e na prática não há corpo onde entrar.
+  const zoomable = active && !schematic && !growth && !testing;
   const hint = loading
     ? "Preparando as estruturas…"
     : (testing && testing.answer === undefined ? "Qual é a estrutura?" : growth ? touched || "Toque no esquema para identificar" : item?.name ?? steps[phase].name) + " · arraste para girar, role para aproximar";

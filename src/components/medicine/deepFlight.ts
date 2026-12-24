@@ -307,7 +307,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (n === 0) return { scene: space!.scene, camera: space!.camera, focus: 0 };
     const s = slot(n)!, { kit } = s.stage!, route = hold!.route, k = at - (n - 1), body = space!.camera;
     s.used = performance.now();
-    const stop = route.steps[0].at ?? 0.5, cut = n === 1 ? smooth((at - 0.1) / clamp(stop - 0.1, 0.16, 0.24)) : smooth((k + seam) / 0.41);
+    const stop = route.steps[0].at ?? 0.5, from = Math.min(0.1, stop - 0.18), cut = n === 1 ? smooth((at - from) / clamp(stop - from, 0.16, 0.24)) : smooth((k + seam) / 0.41);
     for (const lid of kit.lids) lid(cut);
     for (const tick of kit.ticks) tick(clock, clamp(k, 0, 1));
     const [yaw, pitch] = lookAt(route.track, at);
@@ -369,7 +369,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       main = blend > 0.5 ? b : a;
       mainView = blend > 0.5 ? inner : outer;
     } else {
-      const s = shown(p, last);
+      // O corpo tem de sumir por inteiro antes da primeira parada.
+      const s = shown(p, last, Math.min(0.3, (hold!.route.steps[0].at ?? 0.5) - 0.01));
       outer = viewOf(s.outer, p);
       if (s.inner && ready(s.inner)) { inner = viewOf(s.inner, p); blend = s.blend; }
       main = inner && blend > 0.5 ? s.inner! : s.outer;
