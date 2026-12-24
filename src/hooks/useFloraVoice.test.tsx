@@ -82,4 +82,15 @@ describe("useFloraVoice", () => {
     expect(cancelDevice).toHaveBeenCalled();
     expect(result.current.playing).toBe(false);
   });
+
+  it("libera URLs de áudio antigas quando o cache enche", async () => {
+    let next = 0;
+    const revoke = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => `blob:voice-${++next}`) });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revoke });
+    invokeMock.mockResolvedValue({ data: new Blob(["audio"]), error: null });
+    const { result } = renderHook(() => useFloraVoice());
+    for (let i = 0; i < 22; i++) await act(async () => { await result.current.speak(`Texto novo ${i}`); });
+    expect(revoke).toHaveBeenCalled();
+  });
 });

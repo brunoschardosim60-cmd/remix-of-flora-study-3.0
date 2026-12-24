@@ -7,6 +7,15 @@ export function usePictureInPicture() {
   const winRef = useRef<Window | null>(null);
   const [active, setActive] = useState(false);
   const updateRef = useRef({ time: "00:00:00", topic: "", running: false });
+  const readyHandlerRef = useRef<((e: MessageEvent) => void) | null>(null);
+  const closeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearPopupWatch = useCallback(() => {
+    if (readyHandlerRef.current) window.removeEventListener("message", readyHandlerRef.current);
+    readyHandlerRef.current = null;
+    if (closeIntervalRef.current) clearInterval(closeIntervalRef.current);
+    closeIntervalRef.current = null;
+  }, []);
 
   // Send state to the popup
   const pushState = useCallback(() => {
@@ -52,24 +61,28 @@ export function usePictureInPicture() {
       const readyHandler = (e: MessageEvent) => {
         if (e.data?.type === "pip-ready") {
           window.removeEventListener("message", readyHandler);
+          readyHandlerRef.current = null;
           pushState();
         }
       };
+      readyHandlerRef.current = readyHandler;
       window.addEventListener("message", readyHandler);
 
       // Detect close
       const checkClosed = setInterval(() => {
         if (w.closed) {
-          clearInterval(checkClosed);
+          clearPopupWatch();
           winRef.current = null;
           setActive(false);
         }
       }, 500);
+      closeIntervalRef.current = checkClosed;
     },
-    [pushState],
+    [pushState, clearPopupWatch],
   );
 
   const close = useCallback(() => {
+    clearPopupWatch();
     const w = winRef.current;
     if (w && !w.closed) {
       w.postMessage({ type: "pip-close" }, "*");
@@ -77,7 +90,7 @@ export function usePictureInPicture() {
     }
     winRef.current = null;
     setActive(false);
-  }, []);
+  }, [clearPopupWatch]);
 
   const update = useCallback(
     (time: string, topic: string, isRunning: boolean) => {
@@ -107,10 +120,11 @@ export function usePictureInPicture() {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      clearPopupWatch();
       const w = winRef.current;
       if (w && !w.closed) w.close();
     };
-  }, []);
+  }, [clearPopupWatch]);
 
   return { open, close, update, active, isSupported: true, onAction };
 }

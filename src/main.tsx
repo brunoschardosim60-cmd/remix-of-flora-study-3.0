@@ -2,10 +2,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import "./styles/focus.css";
-import { initializeAppStorageVersion, repairCorruptedAppStorage } from "./lib/storage";
+import { initializeAppStorageVersion } from "./lib/storage";
 
 initializeAppStorageVersion();
-repairCorruptedAppStorage();
 
 // Recarrega automaticamente quando um chunk dinâmico antigo falha (deploy novo
 // invalida hashes; HTML antigo tenta importar arquivo que não existe mais).

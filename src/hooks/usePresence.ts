@@ -20,6 +20,8 @@ export function usePresence() {
   
   const lastActiveAt = useRef<number>(Date.now());
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const isIdleRef = useRef(isIdle);
+  isIdleRef.current = isIdle;
 
   // Load last active time from storage on mount
   useEffect(() => {
@@ -43,7 +45,7 @@ export function usePresence() {
     const diffMins = Math.floor(diffMs / 60000);
 
     // If user was idle and came back, dispatch an event
-    if (isIdle || diffMins >= IDLE_TIMEOUT_MINUTES) {
+    if (isIdleRef.current || diffMins >= IDLE_TIMEOUT_MINUTES) {
       setMinutesAway(diffMins);
       // We keep isIdle true for a moment so components can react to "came back" state
       // But we update the timestamp
@@ -62,7 +64,7 @@ export function usePresence() {
       setIsIdle(true);
     }, IDLE_TIMEOUT_MINUTES * 60 * 1000);
 
-  }, [isIdle]);
+  }, []);
 
   // Setup event listeners
   useEffect(() => {
@@ -77,8 +79,8 @@ export function usePresence() {
 
     events.forEach((e) => window.addEventListener(e, throttledActivity, { passive: true }));
     
-    // Initial setup
-    handleActivity();
+    // Começa a contagem sem tratar a montagem como atividade do aluno.
+    timerRef.current = setTimeout(() => setIsIdle(true), Math.max(0, IDLE_TIMEOUT_MINUTES * 60 * 1000 - (Date.now() - lastActiveAt.current)));
 
     // Check time of day periodically
     const interval = setInterval(() => {
