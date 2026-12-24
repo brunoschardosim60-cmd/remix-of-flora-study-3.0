@@ -6,7 +6,7 @@ import { lumenHref, lumenRoutes, type RouteId } from "./lumenRoutes";
  * Etapa vazia acontece em algo que o corpo 3D não mostra (capilares, músculo e gordura): nada recebe destaque.
  */
 export const stepFocus: Record<string, [string[], string[], string[], string[]]> = {
-  gut: [["Língua", "Esôfago"], ["Estômago"], ["Duodeno", "Jejuno", "Íleo"], ["Ceco", "Cólon", "Reto"]],
+  gut: [["Língua", "Faringe", "Esôfago"], ["Estômago"], ["Duodeno", "Jejuno", "Íleo"], ["Ceco", "Cólon", "Reto"]],
   heart: [
     ["Átrio direito", "Átrio esquerdo", "Ventrículo direito", "Ventrículo esquerdo"],
     ["Ventrículo direito", "Ventrículo esquerdo", "Folhetos valvares"],
@@ -15,12 +15,12 @@ export const stepFocus: Record<string, [string[], string[], string[], string[]]>
   ],
   lung: [
     ["Pulmão direito", "Pulmão esquerdo"],
-    ["Cavidade nasal", "Laringe", "Traqueia", "Brônquios"],
+    ["Cavidade nasal", "Faringe", "Laringe", "Traqueia", "Brônquios"],
     ["Pulmão direito", "Pulmão esquerdo"],
     ["Pulmão direito", "Pulmão esquerdo"],
   ],
   kidney: [["Córtex renal"], ["Córtex renal"], ["Pirâmides renais"], ["Papilas renais", "Cálices menores", "Cálices maiores", "Pelves renais"]],
-  nerve: [["Córtex motor"], ["Córtex motor"], ["Medula espinal", "Nervo mediano", "Nervo ciático"], ["Nervo mediano", "Nervo ciático"]],
+  nerve: [["Córtex motor"], ["Córtex motor"], ["Medula espinal", "Plexo braquial", "Nervo mediano", "Nervo ciático"], ["Nervo mediano", "Nervo ciático"]],
   vision: [["Córnea"], ["Íris"], ["Cristalino"], ["Retina", "Nervo óptico"]],
   endo: [[], ["Pâncreas"], ["Pâncreas"], []],
   lymph: [[], [], ["Linfonodos poplíteos"], []],

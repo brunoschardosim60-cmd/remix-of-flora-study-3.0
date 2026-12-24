@@ -111,21 +111,24 @@ const more: Record<string, Entry[]> = {
   ],
   nerve: [
     [
-      "Medula cervical",
+      "Medula espinal cervical",
       "cervical_spinal_cord",
-      "É a parte da medula que fica no pescoço. Dela saem nervos para os braços.",
+      "É a parte da medula espinal que fica no pescoço. Dela saem nervos para os braços.",
     ],
-    ["Medula torácica", "thoracic_spinal_cord", "É a parte da medula que fica no peito. Dela saem nervos para o tronco."],
+    ["Medula espinal torácica", "thoracic_spinal_cord", "É a parte da medula espinal que fica no peito. Dela saem nervos para o tronco."],
     [
-      "Medula lombar",
+      "Medula espinal lombar",
       "lumbar_spinal_cord",
-      "Dela saem nervos para as pernas. Fica mais alta que as vértebras de mesmo nome, porque a medula é mais curta que a coluna.",
+      "Dela saem nervos para as pernas. Fica mais alta que as vértebras de mesmo nome, porque a medula espinal é mais curta que a coluna.",
     ],
     [
-      "Medula sacral",
+      "Medula espinal sacral",
       "sacral_spinal_cord",
-      "É a ponta de baixo da medula. O modelo mostra só alguns segmentos.",
+      "É a ponta de baixo da medula espinal. O modelo mostra só alguns segmentos.",
     ],
+    ["Cauda equina", "^cauda equina", "É o feixe de raízes que continua descendo depois do fim da medula espinal. Vai para as pernas, a bexiga e o intestino."],
+    ["Plexo braquial", "brachial plexus", "É uma rede de nervos que sai da medula espinal no pescoço e passa pela axila. Dela nascem os nervos do braço, como o mediano."],
+    ["Nervo tibial", "^tibial nerve", "Continua o ciático atrás do joelho. Comanda a batata da perna e a sola do pé."],
   ],
   bone: [
     [
@@ -140,12 +143,12 @@ const more: Record<string, Entry[]> = {
     ],
     [
       "Discos lombares",
-      "^VH_F_intervertebral_disk_of_.*lumbar",
+      "^VH_F_intervertebral_disk_of_(?!sixth).*lumbar",
       "São as almofadas entre as vértebras lombares, as que carregam mais peso.",
     ],
     [
       "Núcleos pulposos",
-      "nucleus_pulposus",
+      "nucleus_pulposus_of_intervertebral_disk_of_(?!sixth_lumbar)",
       "É o miolo do disco, parecido com um gel. Ele amortece o peso.",
     ],
   ],
@@ -199,6 +202,7 @@ const more: Record<string, Entry[]> = {
     ["Veias braquiais", "^brachial veins", "São as veias fundas do braço. Levam o sangue até a axila."],
     ["Veias radiais", "^radial veins", "São as veias fundas do antebraço, do lado do polegar."],
     ["Veias ulnares", "^ulnar veins", "São as veias fundas do antebraço, do lado do dedo mínimo."],
+    ["Veias da mão", "^dorsal venous network of hand", "É a rede de veias que aparece nas costas da mão. Dela nascem as veias cefálica e basílica."],
     ["Veias ilíacas comuns", "^common iliac vein", "Trazem o sangue das pernas e da pelve. As duas se juntam e formam a veia cava inferior."],
     ["Veias ilíacas externas", "^external iliac vein", "São a continuação das veias femorais, depois da virilha."],
     ["Veias femorais", "^femoral vein", "São as veias fundas da coxa."],
@@ -218,12 +222,16 @@ const more: Record<string, Entry[]> = {
       "^(anterior|posterior) tibial veins",
       "São as veias fundas da perna. Os músculos, ao apertar, ajudam o sangue a subir.",
     ],
+    ["Arcos venosos do pé", "^dorsal venous arch of foot", "Juntam o sangue que volta dos dedos do pé. Deles nascem as veias safenas."],
     ["Carótidas comuns", "common carotid artery", "Levam sangue à cabeça e ao pescoço. É nelas que se sente o pulso do pescoço."],
+    ["Carótidas internas", "^internal carotid artery", "Sobem pelo pescoço e entram no crânio. Levam sangue ao cérebro e aos olhos."],
+    ["Carótidas externas", "^external carotid artery", "Levam sangue ao rosto, à boca e ao couro cabeludo."],
     ["Artérias subclávias", "subclavian artery", "Passam embaixo da clavícula e levam sangue aos braços."],
     ["Artérias axilares", "^axillary artery", "São a continuação das subclávias, na axila."],
     ["Artérias braquiais", "^brachial artery", "São as artérias do braço. No cotovelo, cada uma se divide em radial e ulnar."],
     ["Artérias radiais", "^radial artery", "Descem pelo antebraço do lado do polegar. É nelas que se sente o pulso do punho."],
     ["Artérias ulnares", "^ulnar artery", "Descem pelo antebraço do lado do dedo mínimo."],
+    ["Artérias da mão", "^(deep|superficial) palmar arch|^(common|proper) palmar digital arteries", "Na palma, a radial e a ulnar se juntam em dois arcos. Deles saem as artérias dos dedos."],
     [
       "Artérias ilíacas",
       "^(external|common) iliac artery",
@@ -232,6 +240,7 @@ const more: Record<string, Entry[]> = {
     ["Artérias femorais", "^femoral artery", "São as artérias da coxa, a continuação das ilíacas externas."],
     ["Artérias poplíteas", "^popliteal artery", "São a continuação das femorais, atrás do joelho."],
     ["Artérias tibiais", "^(anterior|posterior) tibial artery", "Levam sangue à perna e ao pé."],
+    ["Artérias do pé", "^dorsalis pedis artery|^(lateral|medial) plantar artery|^plantar arch|^plantar metatarsal arteries|^(common|proper) plantar digital arteries", "Continuam as artérias da perna. Levam sangue à sola e aos dedos do pé."],
     ["Coronárias", "coronary artery|circumflex artery of heart|interventricular artery", "São as artérias do próprio coração. Levam sangue ao músculo dele."],
     [
       "Folhetos valvares",
@@ -348,8 +357,19 @@ export function bodyGroups(p: BodyProgram, entries: BodyProgram["parts"], parts:
     );
   });
 }
-export const contextOrgan =
+const organsAround =
   /^(?:stomach|oesophagus|trachea|jejunum|ileum|caecum|rectum and anal canal|duodenum|liver|gallbladder|pancreas|spleen|urinary bladder|thyroid gland|tongue|right atrium|left atrium|right ventricle|left ventricle|pulmonary trunk|aortic arch|ascending aorta|thoracic aorta|abdominal aorta|superior vena cava)$|^kidney[.]|^ureter[.]|lobe of (?:left|right) lung|^\w+ colon$|^inferior vena cava/i;
+/** Vizinhos que só aparecem num sistema, em vulto, para as peças dele não boiarem: o cérebro em volta do córtex motor, o branco do olho, os ossos atrás dos músculos. */
+const neighbours: Record<string, RegExp> = {
+  nerve: /gyr(?:us|i)\b|lobule|cuneus|vermis|^pons|^midbrain|^(?:lingula|tonsil) of cerebellum|^corpus callosum/i,
+  vision: /^sclera|^vitreous body|^optic tract/i,
+  muscle:
+    /^(?:clavicle|scapula|humerus|ulna|radius|hip bone|sacrum|coccyx|femur|patella|tibia|fibula|calcaneus|talus|atlas|axis|vertebra [ctl]\d+)\b|^\w+ rib(?:[.]|$)|^costal cartilage|sternum$|metacarpal bone|metatarsal bone|phalanx of/i,
+};
+let system = "";
+/** O sistema que está na tela, para saber quais vizinhos mostrar. */
+export const setNeighbours = (key: string) => { system = key; };
+export const contextOrgan = { test: (raw: string) => organsAround.test(raw) || !!neighbours[system]?.test(raw) };
 /** O tubo digestório inteiro vem do Z-Anatomy. As peças do HRA ficam por cima dele: só aparecem ampliadas ou isoladas. */
 export const doubledGut = /^VH_F_.*(?:colon|caecum|rectum|ileum|appendix|ileocecal|duoden)/i;
 export const femaleContext =
