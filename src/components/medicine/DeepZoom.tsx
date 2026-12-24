@@ -24,7 +24,7 @@ export const examples: { label: string; layer: LayerId; raw: string }[] = [
   { label: "Nervo mediano", layer: "nervous", raw: "Median nerve.r" },
   { label: "Cérebro", layer: "nervous", raw: "Precentral gyrus.r" },
 ];
-const nothing: DeepReport = { level: 0, waiting: false, failed: false, playing: false, empty: false, end: false, start: true, close: 0 };
+const nothing: DeepReport = { level: 0, waiting: false, failed: false, playing: false, empty: false, end: false, start: true, close: 0, trail: [] };
 
 /**
  * O zoom até o átomo, ligado o tempo todo no boneco. `quiet`: a tela do atlas está na frente e daqui só aparece o nome da peça
@@ -55,10 +55,10 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
   onExit: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null), rail = useRef<HTMLDivElement>(null);
-  const ruler = useRef<HTMLDivElement>(null), rulerText = useRef<HTMLSpanElement>(null), rulerNote = useRef<HTMLElement>(null);
+  const path = useRef<HTMLElement>(null), sign = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null), rulerText = useRef<HTMLSpanElement>(null), rulerNote = useRef<HTMLElement>(null);
   const flight = useRef<DeepFlight>();
   const [now, setNow] = useState<DeepReport>(nothing);
-  const [name, setName] = useState<string>();
+  const [{ name, door }, setName] = useState<{ name?: string; door?: boolean }>({});
   const [names, setNames] = useState(true);
   const [finding, setFinding] = useState<string>();
   const halts = haltsOf(now.route?.steps), track = useRef({ first: plainFirst, halts }), calls = useRef({ onExit, onClose, onZoom, quiet }), said = useRef("");
@@ -68,7 +68,7 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
   useEffect(() => {
     const made = deepFlight(atlas, canvas, host.current!, {
       change: setNow,
-      name: setName,
+      name: (name, door) => setName({ name, door }),
       zoom: (height) => calls.current.onZoom(height),
       // Trilho e régua mudam a cada quadro: direto na página, sem refazer a tela.
       frame(p, height) {
@@ -94,22 +94,27 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
     if (quiet) return;
     let fresh = true;
     const fit = () => {
-      const w = canvas.clientWidth, h = canvas.clientHeight, c = card.current, box = canvas.getBoundingClientRect(), r = c?.getBoundingClientRect(), small = w < 760;
+      const w = canvas.clientWidth, h = canvas.clientHeight, box = canvas.getBoundingClientRect(), small = w < 760;
+      const over = [card, path, sign].map((o) => o.current?.getBoundingClientRect()).filter((r) => r?.width) as DOMRect[];
       // Ao entrar, a imagem desliza até o lugar novo, em vez de pular.
       atlas.inset(0, small ? 0 : 340, small ? 150 : 0, 0, fresh ? 420 : 0);
       fresh = false;
-      flight.current?.room({ left: 8, top: 8, right: w - 8, bottom: h - 8 }, r ? [{ x: r.left - box.left - 6, y: r.top - box.top - 6, w: r.width + 12, h: r.height + 12 }] : []);
+      flight.current?.room({ left: 8, top: 8, right: w - 8, bottom: h - 8 }, over.map((r) => ({ x: r.left - box.left - 6, y: r.top - box.top - 6, w: r.width + 12, h: r.height + 12 })));
     };
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(canvas);
-    if (card.current) watch.observe(card.current);
+    for (const o of [card, path, sign]) if (o.current) watch.observe(o.current);
     return () => { watch.disconnect(); atlas.inset(0, 0, 0, 0, 420); };
   }, [atlas, canvas, quiet]);
 
   useEffect(() => { flight.current?.names(names); }, [names]);
   useEffect(() => { onLevel(now.level, now.part); }, [now.level, now.part]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { calls.current.onClose(now.close); }, [now.close]);
+
+  // O caminho cresce para a direita: o fim dele, onde se está, fica sempre à vista.
+  const trail = now.trail.join(" › ");
+  useEffect(() => { path.current?.scrollTo({ left: 9e3 }); }, [trail]);
 
   // Vai até a peça pedida assim que o arquivo dela chega e a camada aparece.
   const known = useRef(parts);
@@ -141,7 +146,7 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
       else if (small) return;
       else if (["ArrowUp", "PageDown"].includes(e.key)) flight.current?.next(1);
       else if (["ArrowDown", "PageUp"].includes(e.key)) flight.current?.next(-1);
-      else if (e.key === "Escape") calls.current.onExit();
+      else if (e.key === "Escape") { if (open.current) flight.current?.choose(); else calls.current.onExit(); }
       else return;
       e.preventDefault();
     };
@@ -157,7 +162,8 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
     if (!sliding.current) { sliding.current = true; e.currentTarget.setPointerCapture(e.pointerId); }
     flight.current?.seek(railTo((e.clientX - box.left) / box.width, nearAt(first), floorAt(first), at));
   }
-  const { level, part, route, step } = now, word = name ? deepWords[name] : undefined;
+  const { level, part, route, step, ahead } = now, word = name ? deepWords[name] : undefined, open = useRef(false), busy = now.waiting || now.failed || !!finding || now.empty;
+  open.current = !!word;
   const source = medicalSources[(word ? word[1] : step?.source ?? "") as keyof typeof medicalSources];
   return <>
     <div className="dz-view" ref={host} data-level={level} data-quiet={quiet || undefined}>
@@ -167,6 +173,7 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
           <div className="dz-line"><small>O que é</small><button aria-label="Fechar explicação" onClick={() => flight.current?.choose()}><X /></button></div>
           <h2>{name}</h2>
           <p>{word[0]}</p>
+          {door && <button className="dz-go" onClick={() => flight.current?.into()}>Entrar aqui <ChevronRight /></button>}
         </> : level > 0 && step ? <>
           <small>{levels[level]} · {part?.title.split(" · ")[0]}</small>
           <h2>{step.title}</h2>
@@ -189,10 +196,14 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
           <div className="dz-picks">{layers.map((l) =>
             <button key={l.id} aria-pressed={!!stack[l.id]} onClick={() => toggle(l.id)}><i style={{ background: l.tint }} />{l.label}</button>)}</div></>}
       </section>
+      <nav className="dz-trail" ref={path} hidden={level < 1} aria-label="Caminho até aqui">
+        {now.trail.map((t, i) => <button key={i} aria-current={i === level ? "location" : undefined} onClick={() => flight.current?.go(i)}><span>{t}</span></button>)}
+      </nav>
       <div className="dz-ruler" aria-hidden="true"><i ref={ruler} /><span ref={rulerText} /><small ref={rulerNote} /></div>
-      {(now.waiting || now.failed || finding || now.empty) && <div className="dz-status" role="status">
+      <div className="dz-ahead" ref={sign} hidden={!ahead || busy} aria-live="polite"><small>{ahead?.going ? "Entrando em" : "A seguir"}</small><b>{ahead?.name}</b></div>
+      {busy && <div className="dz-status" role="status">
         {now.failed ? <>Esta escala não abriu.<button onClick={() => flight.current?.retry()}>Tentar de novo</button></>
-          : now.waiting ? <><Loader2 />Montando a próxima escala</>
+          : now.waiting ? <><Loader2 />{ahead ? `Preparando: ${ahead.name}` : "Montando a próxima escala"}</>
           : finding ? <><Loader2 />Indo até: {finding}</>
           : <>Aponte para uma parte do corpo para entrar nela</>}
       </div>}
