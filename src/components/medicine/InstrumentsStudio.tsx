@@ -124,7 +124,7 @@ export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurger
 
     <section className="med-instrument-hero">
       <div><span className="med-eyebrow">DO BOLSO AO CENTRO CIRÚRGICO</span><h2>{medicalInstruments.length} instrumentos.<br/><em>Uma função por vez.</em></h2><p>O formato ajuda a reconhecer; a função ajuda a escolher. O uso real exige treinamento, indicação e protocolo.</p><div><button className={mode === "catalog" ? "active" : ""} onClick={() => setMode("catalog")}><Search /> Explorar catálogo</button><button className={mode === "table" ? "active" : ""} onClick={() => setMode("table")}><Scissors /> Montar a mesa cirúrgica</button><button className={mode === "quiz" ? "active" : ""} onClick={() => setMode("quiz")}><Sparkles /> Tentar adivinhar</button></div></div>
-      <div className="med-instrument-hero-stats"><article><strong>{medicalInstruments.length}</strong><span>instrumentos descritos</span></article><article><strong>{learnedAtLevel}</strong><span>adequados ao seu nível</span></article><article><strong>{reviewIds.length}</strong><span>para revisar no quiz</span></article><ShieldCheck/><small>Só para estudo. Não ensina a fazer procedimentos sozinho.</small></div>
+      <div className="med-instrument-hero-stats"><article><strong>{learnedAtLevel}</strong><span>adequados ao seu nível</span></article><article><strong>{reviewIds.length}</strong><span>para revisar no quiz</span></article><div className="med-instrument-safety"><ShieldCheck/><small>Só para estudo. Não ensina a fazer procedimentos sozinho.</small></div></div>
     </section>
 
     <section className="med-instrument-reference">

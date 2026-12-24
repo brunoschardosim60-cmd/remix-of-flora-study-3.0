@@ -1,6 +1,6 @@
 import {useSearchParams} from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, Layers, Pencil, Plus, Sparkles, Stethoscope } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, Layers, ListChecks, NotebookPen, Pencil, Plus, Search, Sparkles, Stethoscope } from "lucide-react";
 import { addDays, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
@@ -16,16 +16,21 @@ const pretty = (date: string, pattern: string) => format(parseLocalDate(date), p
 const duration = (minutes: number) => Math.round(minutes) < 60 ? Math.round(minutes) + " min" :
   Math.floor(Math.round(minutes) / 60) + "h" + (Math.round(minutes) % 60 ? " " + Math.round(minutes) % 60 + " min" : "");
 const shortcuts = [
-  ["atlas3d","Explorar 3D",Layers],["cards","Revisão visual",BookOpen],["exam","Simulado",ClipboardCheck],["osce","Estação OSCE",Stethoscope],
+  ["notebook", "Caderno", "Escrever à mão e anotar", NotebookPen],
+  ["cards", "Cartões", "Memorização com revisão", BookOpen],
+  ["questions", "Questões", "Múltipla escolha com fonte", ListChecks],
+  ["library", "Biblioteca", "Exames, fichas e referências", Search],
+  ["exam", "Simulado", "Prova com tempo marcado", ClipboardCheck],
+  ["osce", "Prova prática (OSCE)", "Caso clínico em etapas", Stethoscope],
 ] as const;
-type Destination = typeof shortcuts[number][0] | "review" | "plan";
+type Destination = typeof shortcuts[number][0] | "atlas3d" | "review" | "plan";
 
-export function AcademicHome({ userId, level, hours, competencies, pending, go, open3D, resume, tutor, ready }: {
+export function AcademicHome({ userId, level, hours, competencies, pending, go, open3D, resume, tutor, syncFailed = false }: {
   userId: string; level: string; hours: number; pending: number;
   competencies: ReturnType<typeof medicineCompetencyProgress>; go: (page: Destination) => void;
   /** Abre o atlas 3D já numa cena. */
   open3D: (href: string) => void;
-  resume?: { label: string; open: () => void }; tutor: (prompt: string) => void; ready: boolean;
+  resume?: { label: string; open: () => void }; tutor: (prompt: string) => void; syncFailed?: boolean;
 }) {
   const store = medicineStorage(userId);
   const [initial] = useState(() => agendaSchema.safeParse(store.loadMedicineState<unknown>("agenda", emptyAgenda)));
@@ -86,21 +91,57 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   }
   const update = (item: Entry) => commit({...agenda, entries: agenda.entries.map(e => e.id === item.id ? item : e)});
   const add = () => setEditor(courses.length ? { kind:"entry" } : { kind:"course" });
+  const firstSteps = !courses.length && !entries.length;
+  const visibleShortcuts = firstSteps
+    ? shortcuts.filter(([id]) => id !== "cards" && id !== "questions")
+    : shortcuts;
   return <div className="academic">
     <header className="ac-heading">
       <div><span className="ac-caption">{pretty(today,"EEEE, d 'de' MMMM")}</span><h1>Central acadêmica</h1></div>
-      <div><select aria-label="Semestre atual" value={agenda.semester} onChange={e => commit({...agenda,semester:Number(e.target.value)})}>
+      <div className="ac-heading-actions"><select aria-label="Semestre atual" value={agenda.semester} onChange={e => commit({...agenda,semester:Number(e.target.value)})}>
         {Array.from({length:12},(_,i) => <option key={i} value={i+1}>{i+1}º semestre</option>)}
-      </select><button className="ac-primary" onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button></div>
+      </select><button className={firstSteps ? "ac-secondary" : "ac-primary"} onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button></div>
     </header>
     {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
-    {!ready && <p role="status">Seu progresso ainda está carregando. Por enquanto, as sugestões usam o que ficou guardado neste aparelho.</p>}
-    <nav className="ms-quick" aria-label="Acesso rápido">
-      {shortcuts.map(([id,name,Icon])=><button key={id} onClick={()=>go(id)}><Icon/>{name}{id==="cards"&&dueCount>0&&<b>({dueCount})</b>}<ArrowRight/></button>)}
+    {syncFailed && <p className="ac-sync-alert" role="status">Não foi possível sincronizar seu progresso com a nuvem agora. Suas alterações continuam salvas neste aparelho.</p>}
+    {firstSteps && (
+      <section className="ac-start" aria-labelledby="ac-start-title">
+        <div>
+          <span className="ac-caption">Comece por aqui</span>
+          <h2 id="ac-start-title">Escolha seu primeiro passo</h2>
+          <p>Toque em um dos caminhos abaixo para conhecer o Flora no seu ritmo.</p>
+        </div>
+        <div className="ac-start-grid">
+          <button className="ac-start-primary" onClick={() => go("atlas3d")}>
+            <Layers />
+            <span><strong>Ver o corpo em 3D</strong><small>Gire o modelo, troque camadas e toque nas estruturas.</small></span>
+            <ArrowRight />
+          </button>
+          <button onClick={() => go("questions")}>
+            <ListChecks />
+            <span><strong>Responder questões</strong><small>Múltipla escolha de {level}, com explicação e fonte.</small></span>
+            <ArrowRight />
+          </button>
+          <button onClick={() => go("cards")}>
+            <BookOpen />
+            <span><strong>Revisar cartões</strong><small>Revele a resposta e avalie o que lembrou.</small></span>
+            <ArrowRight />
+          </button>
+        </div>
+      </section>
+    )}
+    <nav className="ms-quick" data-compact={firstSteps || undefined} aria-label="Acesso rápido">
+      {visibleShortcuts.map(([id, name, desc, Icon]) => (
+        <button key={id} onClick={() => go(id)}>
+          <Icon />
+          <span><strong>{name}{id === "cards" && dueCount > 0 && <b> ({dueCount})</b>}</strong><small>{desc}</small></span>
+          <ArrowRight />
+        </button>
+      ))}
     </nav>
     <section className="ac-tours" aria-labelledby="ac-tours-title">
       <div className="ac-row"><div><h2 id="ac-tours-title">O corpo em 3D</h2><p>Toque numa imagem para entrar.</p></div>
-        <button className="ac-primary" onClick={() => go("atlas3d")}>Abrir o corpo inteiro<ArrowRight/></button></div>
+        <button className={firstSteps ? "ac-secondary" : "ac-primary"} onClick={() => go("atlas3d")}>Abrir o corpo inteiro<ArrowRight/></button></div>
       <div className="ac-tour-grid">
         {bodyTours.map(t => <button key={t.id} className="ac-tour" onClick={() => open3D(t.href)}>
           <img src={tourImage(t.id)} alt="" width={640} height={400} decoding="async"/><strong>{t.title}</strong><small>{t.info}</small></button>)}
