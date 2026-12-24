@@ -38,8 +38,8 @@ const leaf = (tissue: string, kind: Sheet, [title, text, look, source]: Words, r
 const airway = (text: string, look: string, source: string) => scene(110e-6, "Células com cílios", text, look, source, async () => (await cells()).epitelio("ciliada"));
 const broom = "Os cílios batem juntos e empurram o muco, com a poeira presa nele, em direção à garganta.";
 const stretchy = (text = "O forro é de células que esticam. Com o canal vazio elas são gordinhas; quando ele enche, elas achatam.") =>
-  scene(115e-6, "Células que esticam", text, "As de cima têm forma de guarda-chuva e cobrem as outras.", "openstaxEpithelium", async () => (await cells()).camadas("urotelio"));
-const layered = scene(115e-6, "Revestimento em camadas", "Muitas camadas de células, uma sobre a outra. As de cima se gastam e soltam, e as de baixo repõem.", "Aqui até as células de cima têm núcleo. Na pele, as de cima já estão mortas e secas.", "openstaxEpithelium", async () => (await cells()).camadas("escamoso"));
+  scene(115e-6, "Células que esticam", text, "As da superfície têm forma de guarda-chuva e cobrem as outras.", "openstaxEpithelium", async () => (await cells()).camadas("urotelio"));
+const layered = scene(115e-6, "Revestimento em camadas", "Muitas camadas de células, uma sobre a outra. As da superfície se gastam e soltam, e as do fundo repõem.", "Aqui até as células da superfície têm núcleo. Na pele, elas já estão mortas e secas.", "openstaxEpithelium", async () => (await cells()).camadas("escamoso"));
 const giantVilli = scene(105e-6, "Células com franja", "As franjas parecem cílios, mas não batem. São microvilosidades muito compridas, os estereocílios.", "As células absorvem líquido do canal e soltam substâncias que cuidam do espermatozoide.", "siuEpididymis", async () => (await cells()).epitelio("estereo"));
 const fibroblast = (title: string, text: string, look: string, source: string, kind: "tendao" | "folha" = "folha") => scene(95e-6, title, text, look, source, async () => (await organs()).tenocito(kind));
 const pinch = scene(105e-6, "Glândula do estômago", "Um tubo fundo, forrado de células. As parietais fazem o ácido, e as principais, o pepsinogênio.", "O ácido transforma o pepsinogênio em pepsina, que começa a digerir as proteínas.", "openstaxStomach", async () => (await organs()).gastrica());
@@ -67,7 +67,7 @@ export const organRecipes = {
   estomago: tube("Estômago", "estomago", ["Parede do estômago", "São três camadas de músculo, uma a mais que no resto do tubo digestivo. Elas amassam e misturam a comida.", "Do lado de dentro, os furinhos são as entradas das glândulas que fazem o suco gástrico.", "openstaxStomach"], [pinch, ...acid]),
   mucosaEstomago: lining("Mucosa do estômago", "estomago", mucosa, [pinch, ...acid]),
   delgado: tube("Intestino delgado", "delgado", ["Parede do intestino delgado", "Quatro camadas, como em quase todo o tubo digestivo: mucosa, submucosa, músculo e a capa lisa de fora.", "Do lado de dentro ficam as vilosidades, dedinhos que aumentam a área para absorver a comida.", "openstaxIntestines"], [
-    scene(95e-6, "Células que absorvem", "Os enterócitos cobrem a vilosidade. Em cima, cada um tem uma escova de dobrinhas, as microvilosidades.", "Embaixo passa o capilar, que leva embora o açúcar e as proteínas já digeridas.", "openstaxIntestines", async () => (await cells()).epitelio("absortiva")),
+    scene(95e-6, "Células que absorvem", "Os enterócitos cobrem a vilosidade. Na ponta, cada um tem uma escova de dobrinhas, as microvilosidades.", "Do outro lado passa o capilar, que leva embora o açúcar e as proteínas já digeridas.", "openstaxIntestines", async () => (await cells()).epitelio("absortiva")),
     brush(), ...sugar,
   ]),
   grosso: tube("Intestino grosso", "grosso", (name) => /appendix/i.test(name) ? ["Parede do apêndice", "Um tubinho sem saída, preso no começo do intestino grosso. A parede tem as mesmas quatro camadas.", "Ele tem muitas células de defesa, e talvez sirva de reserva para as bactérias boas do intestino.", "openstaxIntestines"] : ["Parede do intestino grosso", "Aqui não há vilosidades. A superfície é lisa e cheia de furos: são as criptas, glândulas em forma de tubo.", "O músculo comprido, o de fora, se junta em três faixas, as tênias. São elas que formam os gomos do cólon.", "siuColon"], [
@@ -75,11 +75,11 @@ export const organRecipes = {
     brush("As células que absorvem no cólon também têm dobrinhas na membrana, as microvilosidades.", "ntpColon"), ...water,
   ]),
   vesicula: tube("Vesícula biliar", "vesicula", ["Parede da vesícula biliar", "Um saco de músculo que guarda a bile feita no fígado. Quando ele aperta, a bile vai para o intestino.", "Por dentro a mucosa faz pregas, parecidas com as do estômago.", "openstaxLiver"], [
-    scene(95e-6, "Células da vesícula", "Elas puxam água e sais da bile, que fica até dez vezes mais concentrada.", "Embaixo delas passam os capilares, que recolhem a água.", "openstaxLiver", async () => (await cells()).epitelio("vesicula")),
+    scene(95e-6, "Células da vesícula", "Elas puxam água e sais da bile, que fica até dez vezes mais concentrada.", "Atrás delas passam os capilares, que recolhem a água.", "openstaxLiver", async () => (await cells()).epitelio("vesicula")),
     brush(), ...water,
   ]),
   esofago: tube("Esôfago", "esofago", ["Parede do esôfago", "Um tubo de músculo que empurra a comida até o estômago, em ondas.", "Por dentro, o forro tem muitas camadas de células, e pequenas glândulas soltam muco para a comida deslizar.", "openstaxEsophagus"], [layered, sealed, ...membrane]),
-  boca: lining("Mucosa da boca e da garganta", "boca", (name) => /tongue/i.test(name) ? ["Superfície da língua", "Um forro com muitas camadas de células. Embaixo dele a língua é músculo, que mexe a comida e ajuda a falar.", "Pequenas glândulas embaixo do forro ajudam a manter tudo molhado.", "openstaxEsophagus"] : ["Mucosa da boca e da garganta", "Um forro úmido, com muitas camadas de células sobre um tecido cheio de vasos e nervos.", "Pequenas glândulas embaixo do forro ajudam a manter tudo molhado.", "siuMouth"], [layered, sealed, ...membrane]),
+  boca: lining("Mucosa da boca e da garganta", "boca", (name) => /tongue/i.test(name) ? ["Superfície da língua", "Um forro com muitas camadas de células. Por dentro, a língua é músculo, que mexe a comida e ajuda a falar.", "Pequenas glândulas, logo depois do forro, ajudam a manter tudo molhado.", "openstaxEsophagus"] : ["Mucosa da boca e da garganta", "Um forro úmido, com muitas camadas de células sobre um tecido cheio de vasos e nervos.", "Pequenas glândulas, logo depois do forro, ajudam a manter tudo molhado.", "siuMouth"], [layered, sealed, ...membrane]),
   ducto: tube("Ducto", "ducto", (name) => {
     const look = "Por dentro, um forro de células. Por fora, tecido que dá firmeza ao cano.";
     if (/lacrimal/i.test(name)) return ["Caminho da lágrima", "Canais finos que levam a lágrima do canto do olho para dentro do nariz. É por isso que o nariz escorre no choro.", look, "openstaxSenses"];
@@ -88,7 +88,7 @@ export const organRecipes = {
     if (/pancreatic/i.test(name)) return ["Ducto do pâncreas", "Leva o suco do pâncreas, cheio de enzimas, até o intestino.", look, "openstaxLiver"];
     return ["Ducto da saliva", "Leva a saliva da glândula até a boca.", look, "openstaxEsophagus"];
   }, [
-    scene(85e-6, "Células do ducto", "Um forro de células em fila, coladas umas nas outras. O líquido corre por cima e não escapa.", "Os vasos passam por baixo do forro e alimentam as células.", "openstaxEpithelium", async () => (await cells()).epitelio("ducto")),
+    scene(85e-6, "Células do ducto", "Um forro de células em fila, coladas umas nas outras. O líquido corre por dentro do canal e não escapa.", "Os vasos passam do outro lado do forro e alimentam as células.", "openstaxEpithelium", async () => (await cells()).epitelio("ducto")),
     sealed, ...membrane,
   ]),
   omento: lump("Omento e mesentério", "omento", ["Omento e mesentério", "Dobras do peritônio, a folha que forra a barriga. Seguram os órgãos e levam os vasos até eles.", "As bolinhas amarelas são células de gordura, agrupadas em volta dos vasos.", "openstaxDigestiveWall"], [
@@ -128,7 +128,7 @@ export const organRecipes = {
   ]),
   nasal: (o) => lining("Mucosa do nariz e da garganta", "nasal", /auditory tube/i.test(o.name) ? ["Tuba auditiva", "Um canal entre o ouvido do meio e a garganta. Deixa a pressão do ar igual dos dois lados do tímpano.", "Ela vive fechada e abre quando você engole ou boceja.", "openstaxSenses"]
     : /nasopharynx/i.test(o.name) ? ["Mucosa da nasofaringe", "A parte de cima da garganta, atrás do nariz. Por aqui só passa ar.", "O forro é a continuação do forro do nariz.", "openstaxRespiratoryAnatomy"]
-    : ["Mucosa do nariz", "Aquece, umedece e limpa o ar antes de ele chegar ao pulmão.", "Logo embaixo da superfície há muitos capilares. É o calor do sangue que aquece o ar.", "openstaxRespiratoryAnatomy"], [
+    : ["Mucosa do nariz", "Aquece, umedece e limpa o ar antes de ele chegar ao pulmão.", "Bem perto da superfície há muitos capilares. É o calor do sangue que aquece o ar.", "openstaxRespiratoryAnatomy"], [
     /auditory tube/i.test(o.name)
       ? airway("O forro muda perto da garganta: as células ficam altas, com cílios que batem na direção dela.", "As células cheias e claras, sem cílios, são as caliciformes: fazem o muco.", "digitalHistologyEar")
       : airway("Os cílios batem juntos e levam o muco, com a sujeira presa nele, para a garganta, onde ele é engolido.", "As células cheias e claras, sem cílios, são as caliciformes: fazem o muco.", "openstaxRespiratoryAnatomy"),
@@ -206,11 +206,11 @@ export const organRecipes = {
   epididimo: lump("Epidídimo", "epididimo", ["Epidídimo em corte", "Um tubo só, de uns 6 metros, todo enrolado. Por isso o corte mostra muitos anéis.", "Os espermatozoides levam cerca de 12 dias para atravessar e terminam de amadurecer no caminho.", "openstaxTestis"], [giantVilli, brush(), ...membrane]),
   deferente: tube("Ducto deferente", "deferente", ["Parede do ducto deferente", "O tubo que leva os espermatozoides. Tem três camadas de músculo liso: parede grossa, canal fino.", "O músculo aperta em ondas e empurra os espermatozoides para a frente.", "histDeferens"], [giantVilli, brush(), ...membrane]),
   seminal: lump("Vesícula seminal", "seminal", ["Vesícula seminal em corte", "Um tubo enrolado com parede de músculo. Faz a maior parte do líquido do sêmen.", "A mucosa tem muitas dobras. O líquido fica guardado entre elas.", "siuSeminal"], [
-    scene(95e-6, "Células que fazem o líquido", "O líquido leva muita frutose, o açúcar que dá energia ao espermatozoide.", "Ele sai pela parte de cima das células e enche o espaço entre as dobras.", "openstaxTestis", async () => (await cells()).epitelio("secretora")),
+    scene(95e-6, "Células que fazem o líquido", "O líquido leva muita frutose, o açúcar que dá energia ao espermatozoide.", "Ele sai pela ponta das células e enche o espaço entre as dobras.", "openstaxTestis", async () => (await cells()).epitelio("secretora")),
     ...factory("muco"),
   ]),
   prostata: lump("Próstata", "prostata", ["Próstata em corte", "Do tamanho de uma noz, fica logo abaixo da bexiga, em volta da uretra. Tem glândulas no meio de músculo.", "Quando o músculo aperta, o líquido das glândulas sai de uma vez para a uretra.", "siuProstate"], [
-    scene(95e-6, "Células que fazem o líquido", "Elas fazem um líquido claro e leitoso, que entra no sêmen.", "O líquido sai pela parte de cima das células e fica guardado no canal.", "openstaxTestis", async () => (await cells()).epitelio("secretora")),
+    scene(95e-6, "Células que fazem o líquido", "Elas fazem um líquido claro e leitoso, que entra no sêmen.", "O líquido sai pela ponta das células e fica guardado no canal.", "openstaxTestis", async () => (await cells()).epitelio("secretora")),
     ...factory("muco"),
   ]),
   eretil: lump("Tecido erétil", "eretil", (name) => /spongiosum|glans/i.test(name) ? ["Tecido em volta da uretra", "Uma esponja de câmaras que se enchem de sangue, com paredes de colágeno e músculo liso.", "Na ereção, é ela que protege a uretra e não deixa o canal ser esmagado.", "siuPenis"] : ["Tecido que enche de sangue", "Uma esponja de câmaras, com paredes de colágeno e músculo liso. Na ereção, elas se enchem de sangue.", "A capa de fora é firme e segura a pressão. É isso que deixa o conjunto duro.", "siuPenis"], smoothMuscle),
@@ -245,7 +245,7 @@ export const organRecipes = {
   ]),
   sinovia: ({ name }) => leaf("Membrana sinovial", "sinovia", /sheath/i.test(name) ? ["Bainha do tendão", "Um tubo com líquido em volta do tendão, nos lugares onde ele passa por uma articulação.", "O líquido fica entre as duas paredes e deixa o tendão deslizar.", "openstaxJoints"]
     : /bursa/i.test(name) ? ["Bolsa sinovial", "Um saquinho com líquido entre o osso e o que passa por cima dele: pele, músculo ou tendão.", "Sem ela, uma parte rasparia na outra a cada movimento.", "openstaxJoints"] : ["Membrana sinovial", "Forra a articulação por dentro e faz o líquido que deixa os ossos deslizarem.", "O líquido também alimenta a cartilagem, que não tem vasos.", "openstaxJoints"], [
-    scene(95e-6, "Células da sinóvia", "Ficam na beirada, soltas, sem formar um forro fechado. Colocam ácido hialurônico no líquido.", "A água do líquido vem dos capilares, que passam logo embaixo.", "siuSkeleton", async () => (await special()).sinoviocitos()),
+    scene(95e-6, "Células da sinóvia", "Ficam na beirada, soltas, sem formar um forro fechado. Colocam ácido hialurônico no líquido.", "A água do líquido vem dos capilares, que passam bem perto.", "siuSkeleton", async () => (await special()).sinoviocitos()),
     scene(2.6e-6, "Líquido que lubrifica", "Água que veio do sangue, engrossada por fios de ácido hialurônico.", "É esse líquido grosso e escorregadio que diminui o atrito.", "siuSkeleton", async () => (await inner()).geleia("sinovia")),
     ...hyaluronan,
   ]),
@@ -265,7 +265,7 @@ export const organRecipes = {
   ]),
   plexo: () => leaf("Plexo corioideo", "plexo", ["Plexo corioideo", "Tufos de capilares cobertos de células, dentro dos ventrículos. É aqui que nasce o líquor.", "O líquor corre em volta do cérebro e da medula e depois volta para o sangue.", "openstaxCnsCirculation"], [
     scene(95e-6, "Células que fazem o líquor", "Elas filtram o sangue do capilar. O que passa vira líquor.", "O líquor é quase só água, com sais e moléculas pequenas.", "openstaxNervousTissue", async () => (await cells()).epitelio("plexo")),
-    brush("A parte de cima da célula tem dobrinhas na membrana. Mais membrana é mais área para o líquido passar.", "openstaxMembrane"), ...water,
+    brush("A ponta da célula, virada para o líquido, tem dobrinhas na membrana. Mais membrana é mais área para o líquido passar.", "openstaxMembrane"), ...water,
   ]),
 
   // ---- Olho
@@ -311,7 +311,7 @@ export const organRecipes = {
   ]),
 
   // ---- Dente, pelo e unha
-  esmalte: () => leaf("Dente", "dente", ["Dente em corte", "Por fora o esmalte, a substância mais dura do corpo. Embaixo a dentina, parecida com osso.", "No meio fica a polpa, com nervos e vasos.", "openstaxEsophagus"], [
+  esmalte: () => leaf("Dente", "dente", ["Dente em corte", "Por fora o esmalte, a substância mais dura do corpo. Depois a dentina, parecida com osso.", "No meio fica a polpa, com nervos e vasos.", "openstaxEsophagus"], [
     scene(85e-6, "Prismas do esmalte", "Colunas finas de mineral, lado a lado. Vão da dentina até perto da superfície.", "Cada uma tem cerca de 5 milésimos de milímetro de largura.", "elsevierEnamel", async () => (await special()).prismas()),
     scene(2.2e-6, "Cristais do prisma", "Cada coluna é um feixe de cristais compridos e bem juntos.", "Entre uma coluna e outra o cristal é o mesmo, só muda a direção.", "elsevierEnamel", async () => (await inner()).cristais()),
     scene(46e-9, "Pontas dos cristais", "De perto, cada cristal é feito de átomos em fileiras que se repetem.", "É essa arrumação certinha que faz dele um cristal.", "elsevierEnamel", async () => (await giant()).rede()),
@@ -324,7 +324,7 @@ export const organRecipes = {
     ...sized(nailed, [4.4e-6, 74e-9, 2.4e-9]),
   ]),
   unha: ({ name }) => leaf("Unha", "unha", /perionyx/i.test(name) ? ["Pele em volta da unha", "A pele dobra sobre as beiradas da placa e ajuda a segurá-la no lugar.", "A placa é de células mortas e duras, sobre um leito vivo e cheio de vasos.", "openstaxSkinAccessories"] : ["Unha em corte", "Uma placa de células mortas, bem apertadas, sobre um leito vivo.", "O leito é cheio de vasos. É por isso que a unha parece rosada.", "openstaxSkinAccessories"], [
-    scene(130e-6, "Placa e leito", "Em cima, células mortas e duras. Embaixo, a pele viva que segura a unha.", "As células novas nascem na raiz da unha e empurram a placa para a frente.", "openstaxSkinAccessories", async () => (await skin()).epiderme("unha")),
+    scene(130e-6, "Placa e leito", "Por fora, células mortas e duras. Por dentro, a pele viva que segura a unha.", "As células novas nascem na raiz da unha e empurram a placa para a frente.", "openstaxSkinAccessories", async () => (await skin()).epiderme("unha")),
     ...sized(nailed, [4.4e-6, 74e-9, 2.4e-9]),
   ], { at: 0.36 }),
 } satisfies Partial<Record<Kind, Recipe>>;

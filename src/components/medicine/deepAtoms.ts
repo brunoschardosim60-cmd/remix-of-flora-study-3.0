@@ -1,6 +1,6 @@
 import * as T from "three";
 import { parseAtoms, type Atom } from "./labData";
-import { Kit, vary, type Item, type P3 } from "./deepKit";
+import { Kit, type Item, type P3 } from "./deepKit";
 
 /** Átomos de verdade: cor usual, raio, prótons, nêutrons do tipo mais comum e elétrons por camada. */
 export const elements: Record<string, { name: string; color: string; bond: number; ball: number; protons: number; neutrons: number }> = {
@@ -247,6 +247,5 @@ export function atomo(e: string) {
   kit.mark("Nuvem de elétrons", -0.21, 0.19, 0);
   kit.mark("Núcleo do átomo", r0 * 2.4, 0, 0);
   kit.root.userData.title = name;
-  void vary;
   return kit;
 }

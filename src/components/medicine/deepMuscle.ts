@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Kit, blob, circle, curve, honeycomb, mix, packed, pillar, redCell, smooth, strand, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
+import { Kit, blob, circle, curve, honeycomb, mix, packed, redCell, smooth, strand, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 
 /** Contração em ciclo: 0 relaxado, 1 encurtado. */
 export const squeeze = (t: number) => {
@@ -137,8 +137,6 @@ export function fibra() {
   const oval = blob([0.95, 0.42, 0.2], 0.08, 4);
   const cores: Item[] = [], spots: [number, number][] = [[-3.6, 0.9], [-6.2, 1.9], [-9, 0.35], [-5, 2.9], [-12, 1.4], [-15, 0.7], [-8, -0.6]];
   for (const [x, a] of spots) {
-    const m = new T.Matrix4().makeRotationX(a - Math.PI / 2);
-    void m;
     cores.push({ p: [x, Math.cos(a) * (R - 0.04), Math.sin(a) * (R - 0.04)], spin: a - Math.PI / 2, s: 1 });
   }
   kit.many("Núcleo da fibra", oval, kit.matter("#6b4aa8", { grain: 5, tone: 0.3, bump: 0.3, soft: 0.6 }), cores);
@@ -188,7 +186,6 @@ export function fibra() {
   kit.mark("Mitocôndria", pills[3].p[0], pills[3].p[1], pills[3].p[2]);
   kit.mark("Retículo sarcoplasmático", -1.5, 1.2, 4.15);
   kit.mark("Capilar", 0.6, 5.5, 3);
-  void pillar;
   return kit;
 }
 

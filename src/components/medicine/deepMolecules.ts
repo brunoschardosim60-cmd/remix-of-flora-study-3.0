@@ -216,7 +216,7 @@ export function triplaHelice() {
   placed.forEach((l, i) => { molecule(kit, l.filter((a) => Math.abs(a.p[0]) < 9), { tint: colors[i] }); molecule(kit, l.filter((a) => Math.abs(a.p[0]) >= 8), { tint: colors[i], detail: 0 }); });
   // Pontes de hidrogênio que seguram as três cadeias: N–H da glicina com C=O da prolina.
   const flat = placed.flat(), pairs: [P3, P3][] = [], link = neighbors(flat);
-  flat.forEach((h, i) => { if (h.e !== "H" || flat[link[i][0]]?.e !== "N") return; flat.forEach((o, j) => { if (o.e === "O" && near(h.p, o.p) < 2.25 && near(h.p, o.p) > 1.5) pairs.push([h.p, o.p]); }); });
+  flat.forEach((h, i) => { if (h.e !== "H" || flat[link[i][0]]?.e !== "N") return; flat.forEach((o) => { if (o.e === "O" && near(h.p, o.p) < 2.25 && near(h.p, o.p) > 1.5) pairs.push([h.p, o.p]); }); });
   dashes(kit, "Ponte de hidrogênio", pairs);
   const wet = waters(flat, [[-26, -15, -20], [26, 13, 8]], 150, 3), clear: Atom3[] = [];
   for (let i = 0; i < wet.length; i += 3) if (!(wet[i].p[2] > -3 && Math.hypot(wet[i].p[0], wet[i].p[1]) < 5 + wet[i].p[2] * 0.8)) clear.push(...wet.slice(i, i + 3));

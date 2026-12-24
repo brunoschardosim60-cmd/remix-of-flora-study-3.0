@@ -40,14 +40,14 @@ export const collagen = step("Corda de colágeno por dentro", "Três cadeias enr
 
 export const bright: DeepStep[] = [
   step("Sangue", "Quase metade do sangue são células, e quase todas são hemácias. O resto é plasma, um líquido claro.", "Procure os leucócitos, maiores e com núcleo, no meio das hemácias.", "openstaxBlood", async () => (await blood()).sangue("arteria")),
-  step("Dentro da hemácia", "Ela não tem núcleo. É um saco flexível cheio de hemoglobina.", "Embaixo da membrana há uma rede de espectrina, que deixa a célula dobrar e voltar à forma.", "openstaxErythrocytes", async () => (await blood()).hemacia("arteria"), 0.45),
+  step("Dentro da hemácia", "Ela não tem núcleo. É um saco flexível cheio de hemoglobina.", "Por dentro da membrana há uma rede de espectrina, que deixa a célula dobrar e voltar à forma.", "openstaxErythrocytes", async () => (await blood()).hemacia("arteria"), 0.45),
   step("Hemoglobina", "Quatro cadeias de proteína. Cada uma segura um heme, e cada heme leva um oxigênio.", "Um oxigênio (O₂) são dois átomos juntos. Cabem quatro em cada hemoglobina.", "openstaxErythrocytes", async () => (await blood()).hemoglobina("arteria"), 0.55),
   step("Heme", "Um anel com um ferro no meio. O oxigênio prende no ferro no pulmão e solta onde está faltando.", "Com oxigênio, o heme fica vermelho-vivo.", "openstaxErythrocytes", async () => (await blood()).heme("arteria")),
   atom("FE"),
 ];
 export const dark: DeepStep[] = [
   step("Sangue", "Este sangue já entregou boa parte do oxigênio. Por isso é vermelho mais escuro, nunca azul.", "Procure os leucócitos, maiores e com núcleo, no meio das hemácias.", "openstaxErythrocytes", async () => (await blood()).sangue("veia")),
-  step("Dentro da hemácia", "Ela não tem núcleo. É um saco flexível cheio de hemoglobina.", "Embaixo da membrana há uma rede de espectrina, que deixa a célula dobrar e voltar à forma.", "openstaxErythrocytes", async () => (await blood()).hemacia("veia"), 0.45),
+  step("Dentro da hemácia", "Ela não tem núcleo. É um saco flexível cheio de hemoglobina.", "Por dentro da membrana há uma rede de espectrina, que deixa a célula dobrar e voltar à forma.", "openstaxErythrocytes", async () => (await blood()).hemacia("veia"), 0.45),
   step("Hemoglobina", "Quatro cadeias de proteína, cada uma com um heme. Aqui há menos oxigênio preso.", "Sem oxigênio, a forma da molécula muda um pouco e a cor escurece.", "pdbHemoglobin", async () => (await blood()).hemoglobina("veia"), 0.55),
   step("Heme", "Um anel com um ferro no meio. O oxigênio já saiu para o tecido.", "O ferro fica livre até o sangue passar de novo pelo pulmão.", "openstaxErythrocytes", async () => (await blood()).heme("veia")),
   atom("FE"),
@@ -152,7 +152,7 @@ export const sweep: DeepStep[] = [
   { ...helix, size: 2.4e-9 }, atom("C"),
 ];
 /** Beirada de uma célula de revestimento, com a costura que a prende na vizinha. */
-export const sealed = scene(3.4e-6, "Costura entre duas células", "A junção apertada fecha o espaço entre elas. Mais embaixo, os desmossomos prendem uma na outra.", "Quase nada passa pelo meio: para atravessar, é preciso entrar na célula.", "openstaxEpithelium", async () => (await edge()).borda("lisa"));
+export const sealed = scene(3.4e-6, "Costura entre duas células", "A junção apertada fecha o espaço entre elas. Mais para dentro, os desmossomos prendem uma na outra.", "Quase nada passa pelo meio: para atravessar, é preciso entrar na célula.", "openstaxEpithelium", async () => (await edge()).borda("lisa"));
 export const brush = (text = "Dobrinhas da membrana, de até 1 milésimo de milímetro. Juntas, elas aumentam muito a área que absorve.", source = "histMicrovilli") =>
   scene(3.4e-6, "Escova da célula", text, "Dentro de cada dobrinha há um feixe de fios de actina, que a mantém em pé.", source, async () => (await edge()).borda("escova"));
 export const hyaluronan: DeepStep[] = [

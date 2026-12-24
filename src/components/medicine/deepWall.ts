@@ -1,7 +1,7 @@
 import * as T from "three";
 import { retreat } from "./deepFibre";
 import { Kit, blob, curve, honeycomb, mix, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
-import { band, glands, inward, layers, offset, round, sheet, vessels, walk, wool, type Depth } from "./deepSlice";
+import { band, glands, layers, offset, sheet, vessels, walk, wool, type Depth } from "./deepSlice";
 
 /** Paredes dos órgãos ocos. A luz do órgão fica em cima (+Z), a capa de fora embaixo. Unidade: 1 mm. */
 export type Wall = "estomago" | "delgado" | "grosso" | "vesicula" | "esofago" | "boca" | "bexiga" | "ureter" | "uretra" | "traqueia" | "bronquio" | "nasal" | "seio" | "ducto" | "deferente";
@@ -209,6 +209,5 @@ export function parede(kind: Wall = "estomago") {
   if (spec.sub) kit.mark("Submucosa", 0.01, 0.95 * near, mix(deep(0, 0.95 * near), thin(0, 0.95 * near), 0.6));
   if (spec.pits) kit.mark(kind === "estomago" ? "Glândula do estômago" : "Cripta", 0.01, spec.pits[0] * 0.5, top(0, 0) - spec.pits[2] * 0.55);
   retreat(kit, lid);
-  void [inward, round, smooth];
   return kit;
 }

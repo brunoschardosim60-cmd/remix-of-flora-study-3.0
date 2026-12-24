@@ -191,7 +191,6 @@ export function no(central = false) {
   kit.add("Membrana do axônio", surface(60, 90, (u, v) => at(mix(-70, 70, u), v * Math.PI * 2, R)), skin);
   // Mielina: à esquerda inteira, à direita aberta para contar as voltas.
   const outer = (x: number) => { const d = Math.abs(x) - half; return R + 0.6 + (wrap + 1.2 * smooth(1 - Math.abs(d - 9) / 7)) * smooth(d / 9); };
-  const fat = kit.matter("#f4e6b6", { grain: 0.7, tone: 0.05, bump: 0.08, rough: 0.34, soft: 0.7, gloss: 0.4 });
   kit.add("Bainha de mielina", surface(50, 90, (u, v) => { const x = -half - 65 * u ** 1.6; return at(x, -v * Math.PI * 2, outer(x)); }), kit.matter("#f4e6b6", { grain: 0.7, tone: 0.05, bump: 0.08, rough: 0.34, soft: 0.7, gloss: 0.4, both: true }));
   const open = [0.36 * Math.PI, 1.9 * Math.PI];
   kit.add("Bainha de mielina", surface(50, 80, (u, v) => { const x = half + 65 * u ** 1.6; return at(x, mix(open[0], open[1], v), outer(x)); }), kit.matter("#f4e6b6", { grain: 0.7, tone: 0.05, bump: 0.08, rough: 0.34, soft: 0.7, gloss: 0.4, both: true }));

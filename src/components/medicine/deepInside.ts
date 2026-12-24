@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Kit, blob, circle, curve, honeycomb, matrixOf, mix, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, curve, honeycomb, matrixOf, mix, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { sheet } from "./deepSlice";
 
 /** Membrana em corte: duas linhas escuras com um miolo claro, seguindo um caminho no plano YZ. Unidade: 100 nm. */
@@ -92,7 +92,6 @@ export function borda(kind: Edge = "escova") {
   kit.mark("Junção apertada", 0.15, seam, z1 - 3);
   kit.mark("Desmossomo", 0.2, side(z1 - 9.5) + 0.4, z1 - 9.5);
   kit.mark("Membrana da célula", 0.05, brush ? side(z1 - 6) : -2.6, brush ? z1 - 6 : bed(-2.6) - zero);
-  void [blob, circle, matrixOf, smooth, strand];
   return kit;
 }
 

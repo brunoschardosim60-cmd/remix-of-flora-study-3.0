@@ -38,7 +38,7 @@ export const recipes: Record<Kind, Recipe> = {
   coracao: () => ({
     tissue: "Músculo do coração", marks: [26e-3, ...muscleMarks.slice(1)], track: open,
     steps: [
-      step("Parede do coração", "Por fora, uma capa fina com gordura e os vasos coronários. Embaixo, o músculo que bate.", "As fibras mudam de direção de uma camada para a outra: o coração aperta torcendo.", "openstaxHeart", async () => (await heart()).miocardio(), 0.34),
+      step("Parede do coração", "Por fora, uma capa fina com gordura e os vasos coronários. Por dentro, o músculo que bate.", "As fibras mudam de direção de uma camada para a outra: o coração aperta torcendo.", "openstaxHeart", async () => (await heart()).miocardio(), 0.34),
       step("Célula do coração", "Curta, ramificada e cheia de mitocôndrias, porque ela nunca para de trabalhar.", "As linhas escuras são os discos intercalares: prendem uma célula na outra e deixam o sinal passar.", "openstaxCardiacTissue", async () => (await heart()).cardiomiocito()),
       ...contract,
     ],
@@ -89,12 +89,12 @@ export const recipes: Record<Kind, Recipe> = {
       ],
     };
   },
-  cortex: grey("Córtex do cérebro", "cortex", "A camada de fora, cinzenta, tem os corpos dos neurônios. Embaixo está a branca, feita dos fios deles.", "As dobras fazem caber muito mais córtex dentro do crânio.", "openstaxCns"),
+  cortex: grey("Córtex do cérebro", "cortex", "A camada de fora, cinzenta, tem os corpos dos neurônios. Por dentro está a branca, feita dos fios deles.", "As dobras fazem caber muito mais córtex dentro do crânio.", "openstaxCns"),
   cerebelo: grey("Córtex do cerebelo", "cerebelo", "Folhas finas de substância cinzenta por fora e branca por dentro. Ajuda a acertar os movimentos.", "As células maiores, em fila, são as de Purkinje.", "openstaxCns"),
   nucleo: grey("Núcleo do cérebro", "nucleo", "Um grupo de corpos de neurônios dentro do cérebro ou da medula, cercado de fios.", "É cinzento como o córtex: onde há corpos de neurônios, a cor é essa.", "openstaxNervousTissue"),
   medula: grey("Tronco e medula", "medula", "Aqui é o contrário do cérebro: os fios brancos ficam por fora e os corpos dos neurônios, por dentro.", "Os fios de fora sobem com as sensações e descem com as ordens.", "openstaxCns"),
-  pele: () => skinRoute("Pele", "fina", "Três andares: epiderme em cima, derme no meio e gordura embaixo.", "Procure o pelo, a glândula de suor e os vasos. A epiderme não tem vasos."),
-  peleGrossa: () => skinRoute("Pele grossa", "grossa", "Na palma e na sola não há pelo, e a camada morta é bem mais grossa, para aguentar o atrito.", "As ondas de cima são as cristas das digitais.", ),
+  pele: () => skinRoute("Pele", "fina", "Três camadas: epiderme por fora, derme no meio e gordura no fundo.", "Procure o pelo, a glândula de suor e os vasos. A epiderme não tem vasos."),
+  peleGrossa: () => skinRoute("Pele grossa", "grossa", "Na palma e na sola não há pelo, e a camada morta é bem mais grossa, para aguentar o atrito.", "As ondas da superfície são as cristas das digitais.", ),
   couro: () => skinRoute("Couro cabeludo", "cabeluda", "Pele cheia de pelos. Cada um nasce numa bolsa funda, o folículo.", "Junto de cada pelo há uma glândula de sebo e um músculo que o arrepia."),
 };
 function cartilage(tissue: string, kind: "hialina" | "elastica" | "fibrosa", text: string): ReturnType<Recipe> {
@@ -115,7 +115,7 @@ function skinRoute(tissue: string, kind: "fina" | "grossa" | "cabeluda", text: s
     tissue, marks: skinMarks, track: [[0, 0, 0.12], [0.55, 0.88, 0.25], [1.6, 0.9, 0.28], [6, 0.75, 0.35]],
     steps: [
       step(tissue + " em corte", text, look, "openstaxSkinLayers", async () => (await skin()).pele(kind)),
-      step("Epiderme", "As células nascem no fundo, sobem e morrem no caminho. A parte de cima é pele morta, trocada em cerca de quatro semanas.", "Veja a célula mudar: redonda embaixo, achatada em cima.", "openstaxSkinLayers", async () => (await skin()).epiderme(kind)),
+      step("Epiderme", "As células nascem no fundo, vão para a superfície e morrem no caminho. A camada de fora é pele morta, trocada em cerca de quatro semanas.", "Veja a célula mudar: redonda no fundo, achatada na superfície.", "openstaxSkinLayers", async () => (await skin()).epiderme(kind)),
       ...dead,
     ],
   };

@@ -1,7 +1,7 @@
 import * as T from "three";
 import { retreat } from "./deepFibre";
-import { Kit, blob, circle, curve, honeycomb, mix, packed, slab, strand, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
-import { band, glands, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
+import { Kit, curve, honeycomb, mix, packed, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
+import { band, layers, offset, round, sheet, vessels, type Depth } from "./deepSlice";
 
 /** Órgãos maciços em corte: cápsula por fora (+Z) e o miolo de cada um. Unidade: 1 mm. */
 export type Solid = "figado" | "pancreas" | "salivar" | "lacrimal" | "tireoide" | "paratireoide" | "suprarrenal" | "hipofise" | "neuroHipofise" | "pineal" | "baco" | "timo" | "testiculo" | "epididimo" | "prostata" | "seminal" | "rim" | "pulmao" | "eretil" | "omento";
@@ -56,8 +56,8 @@ export function miolo(kind: Solid = "figado") {
   if (kind === "figado") {
     body("Fígado");
     // Lóbulos de seis lados: a veia no centro, e nas quinas a tríade de artéria, veia porta e ducto da bile.
-    const step = 1.55, centers = field(step, 0.12, 0.35), h = home(centers.map((p) => p)), plates: Part[] = [], hollows: Part[] = [], lanes: Part[] = [], seams: Part[] = [], pipes: { at: P2; r: number; vein?: boolean }[] = [], ducts: Part[] = [];
-    void h;
+    const step = 1.55, centers = field(step, 0.12, 0.35), plates: Part[] = [], hollows: Part[] = [], lanes: Part[] = [], seams: Part[] = [], pipes: { at: P2; r: number; vein?: boolean }[] = [], ducts: Part[] = [];
+    home(centers);
     // A chegada fica na metade do caminho entre a borda e a veia central.
     for (const p of centers) { p[0] -= 0.36; p[1] += 0.05; }
     for (const c of centers) {
@@ -138,12 +138,11 @@ export function miolo(kind: Solid = "figado") {
     layer("Zona fasciculada", z(1.35), z(0.22), "#f0ca84", { grain: 6, tone: 0.08, soft: 0.5, lines: ["z", 0.045, 0.4] });
     layer("Zona reticular", z(1.75), z(1.35), "#c98a62", { grain: 9, tone: 0.2, bump: 0.35, soft: 0.45, pebble: [0.05, 0.7, 0.45] });
     layer("Medula da suprarrenal", () => low, z(1.75), "#8e5a7c", { grain: 6, tone: 0.16, bump: 0.25, soft: 0.45, pebble: [0.06, 0.8, 0.35] });
-    const cords: Part[] = [], lanes: Part[] = [], cells: Item[] = [];
+    const lanes: Part[] = [], cells: Item[] = [];
     for (let y = -4.4; y < 4.4; y += 0.062) { const a = z(1.32)(0, y), b = z(0.26)(0, y), w = 0.006; lanes.push({ g: tube([[0.004, y, a], [0.004, y + 0.012 * Math.sin(y * 9), (a + b) / 2], [0.004, y, b]], w, 5) }); }
     for (const [y, zz] of honeycomb(0.6, 0.5, 0.0145, 0.3, rnd)) if (near([y, zz], 0.55)) { cells.push({ p: [0.002, y, zz], s: 0.0066, c: vary("#ffffff", 0.16, rnd) }); }
     kit.joined("Capilar", lanes, kit.matter("#d8574a", { gloss: 0.3 }));
     dots("Célula da zona fasciculada", cells, "#f6dba0", { soft: 0.7 });
-    void cords;
     vessels(kit, [{ at: [0.4, z(2.7)(0, 0.4)], r: 0.2, vein: true }, { at: [-2.4, z(2.5)(0, -2.4)], r: 0.13, vein: true }, { at: [2.9, z(2.9)(0, 2.9)], r: 0.1 }]);
     const m = (n: string, d: number, y: number) => kit.mark(n, 0.01, y, z(d, 0)(0, y));
     m("Zona glomerulosa", 0.11, 0.5); m("Zona fasciculada", 0.95, -0.55); m("Zona reticular", 1.55, 0.6); m("Medula da suprarrenal", 2.2, -0.7); m("Veia", 2.7, 0.4);
@@ -157,7 +156,7 @@ export function miolo(kind: Solid = "figado") {
     for (const p of pack) if (Math.hypot(p[0] / 0.68, p[1] / 0.52) < 0.72 + rnd() * 0.28 && inside(p, r)) cells.push({ p: [0.001, ...p], s: r, c: tints[Math.floor(rnd() ** (kind === "hipofise" ? 1.2 : 1) * tints.length)] });
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.35, soft: 0.5 }));
     kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.35);
-    if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 16, 12), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); kit.mark("Célula de gordura", 0.04, fat[8].p[1], fat[8].p[2]); }
+    if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 16, 12), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); const seen = fat.map((i) => i.p).reduce((a, b) => (Math.hypot(b[1] - 0.7, b[2] + 0.45) < Math.hypot(a[1] - 0.7, a[2] + 0.45) ? b : a)); kit.mark("Célula de gordura", 0.04, seen[1], seen[2]); }
     vessels(kit, [[-1.5, -0.5], [1.7, -0.9], [0.5, -2.4], [-2.9, -2.2], [3.2, -2.6]].map((at, i) => ({ at: at as P2, r: 0.05 + 0.02 * (i % 3), vein: i % 2 > 0 })));
     kit.mark(name, 0.01, 0.02, 0.0);
     kit.mark("Artéria", 0.03, -1.5, -0.5);
@@ -179,8 +178,8 @@ export function miolo(kind: Solid = "figado") {
     const spleen = kind === "baco";
     body(spleen ? "Polpa vermelha" : "Córtex do timo");
     if (spleen) {
-      const nodes = field(1.55, 0.5, 0.45), h = home(nodes), outer: Part[] = [], inner: Part[] = [], art: { at: P2; r: number; vein?: boolean }[] = [], beams: Part[] = [], cells: Item[] = [];
-      void h;
+      const nodes = field(1.55, 0.5, 0.45), outer: Part[] = [], inner: Part[] = [], art: { at: P2; r: number; vein?: boolean }[] = [], beams: Part[] = [], cells: Item[] = [];
+      home(nodes);
       for (const p of nodes) { p[1] -= 0.16; if (!inside(p, 0.4)) continue; const R = 0.3 + rnd() * 0.1; outer.push({ g: sheet(round(p, R, 26, 0.06, p[0]), 0.005), c: vary("#ffffff", 0.1, rnd) }); inner.push({ g: sheet(round([p[0] - 0.03, p[1] - 0.02], R * 0.52, 20, 0.05, p[1]), 0.008) }); art.push({ at: [p[0] + R * 0.68, p[1] + R * 0.3], r: 0.032 }); }
       for (let i = 0; i < 9; i++) { const y = -5.4 + i * 1.32 + (i === 4 ? 0.95 : 0); if (i === 5) continue; const l = curve([[0, y, top(y) + 0.02], [0, y + 0.2, top(y) - 0.7], [0, y - 0.1, top(y) - 1.4 - rnd() * 0.6]], 18).map((p): P2 => [p[1], p[2]]); beams.push({ g: band(offset(l, (_, k) => -0.055 * (1 - 0.75 * (k / 18))), offset(l, (_, k) => 0.055 * (1 - 0.75 * (k / 18))), 0.01) }); }
       for (const [y, z] of honeycomb(0.55, 0.5, 0.0082, 0.4, rnd)) if (near([y, z], 0.5) && inside([y, z], 0.01) && rnd() < 0.8) cells.push({ p: [0.009, y, z], s: 0.0034, c: vary("#ffffff", 0.3, rnd) });
@@ -208,8 +207,8 @@ export function miolo(kind: Solid = "figado") {
   } else if (kind === "testiculo" || kind === "epididimo" || kind === "seminal" || kind === "prostata") {
     const testis = kind === "testiculo", pro = kind === "prostata", sem = kind === "seminal" || pro, R = testis ? 0.105 : pro ? 0.2 : sem ? 0.42 : 0.19, wall = testis ? 0.062 : pro ? 0.034 : sem ? 0.045 : 0.032;
     body(sem ? "Músculo liso" : "Tecido conjuntivo");
-    const seeds = field(R * (pro ? 3 : 2.3), pro ? 0.7 : 0.16, R + 0.05), h = home(seeds), outer: Part[] = [], hole: Part[] = [], nests: Item[] = [], tails: Part[] = [];
-    void h;
+    const seeds = field(R * (pro ? 3 : 2.3), pro ? 0.7 : 0.16, R + 0.05), outer: Part[] = [], hole: Part[] = [], nests: Item[] = [], tails: Part[] = [];
+    home(seeds);
     // Tubos enrolados, cortados em várias voltas. A chegada fica na parede de um deles.
     for (const p of seeds) {
       p[1] -= R - (testis ? wall * 0.5 : 0.002);
@@ -235,8 +234,8 @@ export function miolo(kind: Solid = "figado") {
   } else if (kind === "rim") {
     body("Túbulos do rim");
     // Glomérulos: os novelos de capilar que filtram o sangue, no meio dos túbulos enrolados.
-    const balls = field(0.95, 0.5, 0.3), h = home(balls), cup: Part[] = [], gap: Part[] = [], knots: Part[] = [], tubes: Part[] = [], lanes: Part[] = [], feed: Part[] = [];
-    void h;
+    const balls = field(0.95, 0.5, 0.3), cup: Part[] = [], gap: Part[] = [], knots: Part[] = [], tubes: Part[] = [], lanes: Part[] = [], feed: Part[] = [];
+    home(balls);
     for (const p of balls) {
       if (!inside(p, 0.22)) continue;
       cup.push({ g: sheet(round(p, 0.118, 28, 0.02, p[0]), 0.006) });
@@ -261,7 +260,7 @@ export function miolo(kind: Solid = "figado") {
     body(lung ? "Alvéolos" : "Tecido erétil", spec.flesh, spec.look, "tampa");
     rear(lung ? "Alvéolos" : "Tecido erétil", () => low, (x, y) => skin(x, y) - cap, lung ? "#b5665f" : "#9c4a44", { rough: 0.6, soft: 0.35, grain: 6, tone: 0.1, pebble: [lung ? 0.24 : 0.4, 1, 0.55] }, "bloco");
     // Esponja: cada bolha é aberta no corte, com a parede bem fina entre elas.
-    const step = lung ? 0.235 : 0.5, seeds = field(step, 0.6, step * 0.45, 4.6, -4.6), cells = packed(seeds, step * 0.72, { n: 16, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [], air: Item[] = [];
+    const step = lung ? 0.235 : 0.5, seeds = field(step, 0.6, step * 0.45, 4.6, -4.6), cells = packed(seeds, step * 0.72, { n: 16, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
     const way: P2[] = [];
     for (const o of cells) {
       const c: P2 = [o.at[0] - sh[0], o.at[1] - sh[1]], big = lung && Math.hypot(c[0] - 0.72, c[1] + 0.95) < 0.42;
@@ -272,7 +271,6 @@ export function miolo(kind: Solid = "figado") {
       rims.push({ g: band([...rim, rim[0]], [...rim, rim[0]].map((p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]); return [p[0] + ((p[0] - c[0]) / l) * (lung ? 0.009 : 0.055), p[1] + ((p[1] - c[1]) / l) * (lung ? 0.009 : 0.055)] as P2; }), 0.021) });
       if (lung && near(c, 1.5)) for (let k = 0; k < 9; k++) { const a = k * 0.7 + rnd(), r = (0.25 + 0.7 * rnd()) * step * 0.36; nets.push({ g: tube(curve(Array.from({ length: 5 }, (_, i): P3 => { const q = a + i * 0.5, rr = r * (1 + 0.15 * Math.sin(i * 2 + k)); return [0.03 - deep * Math.sqrt(Math.max(0, 1 - (rr / (step * 0.42)) ** 2)), c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr]; }), 12), 0.0042, 5) }); }
       if (!lung) for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, r = rnd() ** 0.5 * step * 0.32; blood.push({ p: [-deep * 0.7 + rnd() * deep * 0.4, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.008, 0.02, 0.02] }); }
-      void air;
     }
     flat(lung ? "Alvéolo" : "Espaço cavernoso", bowls, lung ? "#f0b0a6" : "#c9423c", { grain: 5, tone: 0.06, bump: 0.08, rough: 0.34, gloss: 0.45, soft: 0.55 });
     flat(lung ? "Parede do alvéolo" : "Trabécula", rims, lung ? "#dc8a84" : "#e3b2a2", { lines: ["y", 0.02, 0.2] });
@@ -309,6 +307,5 @@ export function miolo(kind: Solid = "figado") {
   }
   kit.mark(spec.shell, 0.01, -0.3, skin(0, -0.3) - cap * 0.5);
   retreat(kit, lid);
-  void [blob, circle, glands, slab, strand, wool];
   return kit;
 }

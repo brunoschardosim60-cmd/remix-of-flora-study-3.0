@@ -84,7 +84,6 @@ export function fotorreceptores() {
     cells.push({ g: slab((u, v, q) => { const i = v * n, a = Math.floor(i) % n, b = (a + 1) % n, f = i % 1, p = [0, 1, 2].map((k) => mix(mix(lo[a][k], lo[b][k], f), mix(hi[a][k], hi[b][k], f), u)); return [mix(Math.min(0, o.at[1]), p[0], 0.02 + 0.98 * q), mix(o.at[0], p[1], 0.02 + 0.98 * q), p[2]]; }, 1, n, 1), c: vary("#ffffff", 0.12, rnd) });
     if (o.at[1] > -1.6) for (let k = 0; k < 60; k++) black.push({ p: [Math.min(0.02, o.at[1] + 0.7 - rnd() * 0.75), o.at[0] + (rnd() - 0.5) * 1.15, -2.2 + rnd() * 0.56], x: [rnd() - 0.5, rnd() - 0.5, 1], s: [0.075, 0.035, 0.035] });
     for (let k = 0; k < 9; k++) { const y = o.at[0] + (rnd() - 0.5) * 1.2, x = Math.min(-0.05, o.at[1] + (rnd() - 0.5) * 1.2); fringe.push({ g: tube([[x, y, -1.64], [x, y + 0.03, -1.3], [x, y - 0.02, -0.95 - rnd() * 0.3]], 0.022, 5) }); }
-    if (o.at[1] > -0.75) cores.length = cores.length;
   }
   kit.joined("Epitélio pigmentado", cells, kit.matter("#8a5a48", wet));
   dots(kit, "Grão de melanina", black, "#1f120e", { gloss: 0.4 }, [7, 5]);
@@ -97,7 +96,6 @@ export function fotorreceptores() {
   kit.mark("Discos do bastonete", 0.1, 0, -0.1); kit.mark("Bastonete", 0.1, seats[0] ? 0.38 : 0, 0.7); kit.mark("Corpo do fotorreceptor", 0.12, 0, 2.6); kit.mark("Epitélio pigmentado", 0.02, 0.5, -2.5); kit.mark("Grão de melanina", 0.05, -0.4, -1.9); kit.mark("Coroide", 0.0, -1.4, -4.6); kit.mark("Contato com o próximo neurônio", 0.1, 0.1, 7.7);
   const near = seats.filter((p) => p[1] > -0.5).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0]))[1];
   if (near) kit.marks[1].p = [near[1] + 0.1, near[0], 0.5];
-  const cone = cones[0]?.g; if (cone) { cone.computeBoundingBox(); const c = new T.Vector3(); cone.boundingBox!.getCenter(c); }
   return kit;
 }
 

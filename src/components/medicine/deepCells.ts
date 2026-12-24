@@ -1,9 +1,9 @@
 import * as T from "three";
-import { Kit, blob, circle, column, curve, honeycomb, join, matrixOf, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, column, curve, honeycomb, join, mix, packed, redCell, slab, smooth, strand, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { wool } from "./deepSlice";
 
 /** Revestimentos de uma camada só, vistos no corte. A luz do órgão fica em cima. Unidade: 10 µm. */
-export type Lining = "absortiva" | "colo" | "ciliada" | "vesicula" | "ducto" | "estereo" | "ependima" | "plexo" | "mesotelio" | "tubulo" | "secretora";
+export type Lining = "absortiva" | "colo" | "ciliada" | "vesicula" | "ducto" | "estereo" | "ependima" | "plexo" | "mesotelio" | "secretora";
 type Spec = { h: number; w: number; top: "escova" | "cilios" | "estereo" | "liso"; name: string; cup?: number; mixed?: boolean; tone: string; inside?: string; nucleus?: number; dense?: boolean };
 const specs: Record<Lining, Spec> = {
   absortiva: { h: 2.8, w: 0.78, top: "escova", name: "Enterócito", cup: 0.1, tone: "#e08f8c" },
@@ -15,7 +15,6 @@ const specs: Record<Lining, Spec> = {
   ependima: { h: 1.15, w: 1.0, top: "cilios", name: "Célula ependimária", tone: "#c39ac2" },
   plexo: { h: 1.3, w: 1.15, top: "escova", name: "Célula do plexo", tone: "#cf98b4", dense: true },
   mesotelio: { h: 0.16, w: 2.6, top: "liso", name: "Célula do mesotélio", tone: "#eab3a4" },
-  tubulo: { h: 1.6, w: 1.3, top: "escova", name: "Célula do túbulo", tone: "#d98a7c", dense: true },
   secretora: { h: 2.4, w: 0.85, top: "liso", name: "Célula secretora", tone: "#dfa07e" },
 };
 
@@ -131,28 +130,26 @@ export function epitelio(kind: Lining = "absortiva") {
   const cupAt = edge.findIndex((_, i) => kinds[i] === "cup" && edge[i] > -3.4 && edge[i] < 3.4);
   if (cupAt >= 0) kit.mark("Célula caliciforme", 0.06, (edge[cupAt] + edge[cupAt + 1]) / 2, -h * 0.25);
   if (small.length) { const q = cores.filter((c) => c.s && Array.isArray(c.s) && c.s[0] === 0.2).reduce((a, b) => (Math.abs(b.p[1] + 1.2) < Math.abs(a.p[1] + 1.2) ? b : a)); kit.mark("Célula basal", 0.2, q.p[1], q.p[2] + 0.1); }
-  void [circle, matrixOf, smooth, surface];
   return kit;
 }
 
 /** Revestimentos de muitas camadas: o que aguenta atrito e o que estica. Unidade: 10 µm. */
-export function camadas(kind: "escamoso" | "urotelio" | "cornea" = "escamoso") {
-  const kit = new Kit(331 + kind.length), rnd = kit.rnd, stretch = kind === "urotelio", eye = kind === "cornea", W = 15, X0 = -13;
+export function camadas(kind: "escamoso" | "urotelio" = "escamoso") {
+  const kit = new Kit(331 + kind.length), rnd = kit.rnd, stretch = kind === "urotelio", W = 15, X0 = -13;
   kit.unit = 1e-5;
   kit.haze = 17;
   kit.back = "#190f14";
   // Cada fileira: altura da célula, largura, e se é a de cima (0), do meio (1) ou a do fundo (2).
   const rows: [number, number, number][] = stretch ? [[1.7, 3.4, 0], [1.15, 1.35, 1], [1.1, 1.2, 1], [1.05, 1.1, 1], [0.95, 0.9, 2]]
-    : eye ? [[0.34, 3.4, 0], [0.42, 2.8, 0], [0.75, 1.7, 1], [0.85, 1.4, 1], [1.5, 0.95, 2]]
-      : [[0.26, 3.8, 0], [0.28, 3.6, 0], [0.32, 3.3, 0], [0.4, 2.9, 0], [0.55, 2.4, 1], [0.7, 2.0, 1], [0.85, 1.7, 1], [0.95, 1.5, 1], [1.0, 1.35, 1], [1.15, 0.95, 2]];
-  const depth = rows.reduce((a, [h]) => a + h, 0), wave = (y: number, z: number) => (stretch || eye ? 0 : 0.9 * Math.cos(y * 0.52 + 0.3) * smooth(-z / depth) ** 1.6);
+    : [[0.26, 3.8, 0], [0.28, 3.6, 0], [0.32, 3.3, 0], [0.4, 2.9, 0], [0.55, 2.4, 1], [0.7, 2.0, 1], [0.85, 1.7, 1], [0.95, 1.5, 1], [1.0, 1.35, 1], [1.15, 0.95, 2]];
+  const depth = rows.reduce((a, [h]) => a + h, 0), wave = (y: number, z: number) => (stretch ? 0 : 0.9 * Math.cos(y * 0.52 + 0.3) * smooth(-z / depth) ** 1.6);
   const seeds: P2[] = [], sort: number[] = [];
   let z = 0;
   // Fileiras de apoio acima e abaixo só para fechar a borda das células.
   for (let y = -W; y < W; y += rows[0][1]) { seeds.push([y, rows[0][0] * 0.5]); sort.push(9); }
   rows.forEach(([h, w, k], r) => { for (let y = r === 0 ? -w * 4 : -W + rnd() * w; y < W; y += w * (r === 0 ? 1 : 0.9 + rnd() * 0.2)) { seeds.push([y + (r % 2 ? w * 0.3 : 0), z - h / 2 + (r ? (rnd() - 0.5) * h * 0.2 : 0)]); sort.push(k); } z -= h; });
   for (let y = -W; y < W; y += 0.95) { seeds.push([y, z - 0.5]); sort.push(9); }
-  const names = stretch ? ["Célula de cobertura", "Célula intermediária", "Célula basal"] : ["Célula achatada", "Célula do meio", "Célula basal"], tones = stretch ? ["#e39a86", "#dc8f92", "#c8788c"] : eye ? ["#e8b7ae", "#e2a4a4", "#cf8a98"] : ["#e7a59a", "#dc8f95", "#bd6b82"], lists: { g: T.BufferGeometry; c: T.Color }[][] = [[], [], []], cores: Item[] = [], pins: Item[] = [], sugar: Item[] = [];
+  const names = stretch ? ["Célula de cobertura", "Célula intermediária", "Célula basal"] : ["Célula achatada", "Célula do meio", "Célula basal"], tones = stretch ? ["#e39a86", "#dc8f92", "#c8788c"] : ["#e7a59a", "#dc8f95", "#bd6b82"], lists: { g: T.BufferGeometry; c: T.Color }[][] = [[], [], []], cores: Item[] = [], pins: Item[] = [], sugar: Item[] = [];
   packed(seeds, stretch ? 2.4 : 2.6, { n: 18, gap: 0.03, soft: 1 }).forEach((o, i) => {
     const k = sort[i];
     if (k > 2 || (k === 0 && !stretch)) return;
@@ -163,7 +160,7 @@ export function camadas(kind: "escamoso" | "urotelio" | "cornea" = "escamoso") {
     const flat = o.r[0] > 1 && !stretch && k === 0, dz = wave(y, zz);
     for (const d of stretch && !k ? [-0.42, 0.42] : [0]) cores.push({ p: [cut + 0.04, y + d, zz + dz + (stretch && !k ? 0.15 : 0)], x: [0, 1, 0], s: flat ? [0.3, 0.09, 0.09] : k === 2 ? [0.24, 0.2, 0.36] : [0.33, 0.22, 0.27], c: vary("#ffffff", 0.2, rnd) });
     if (k > 0 || !stretch) o.r.forEach((r, q) => { if (q % 3 === 0 && Math.abs(y) < 9) { const a = (q / o.r.length) * Math.PI * 2, yy = y + Math.cos(a) * r, z0 = zz + Math.sin(a) * r; if (z0 < -0.08) pins.push({ p: [cut + 0.02, yy, z0 + wave(yy, z0)], x: [0, Math.cos(a), Math.sin(a)], s: [0.08, 0.03, 0.03] }); } });
-    if (!stretch && !eye && k < 2) for (let q = 0; q < 8; q++) { const a = rnd() * 6.28, r = 0.35 + rnd() * 0.5; sugar.push({ p: [cut + 0.03, y + Math.cos(a) * r * o.r[0], zz + dz + Math.sin(a) * r * (o.r[4] ?? 0.2) * 0.8], s: 0.03 + rnd() * 0.02 }); }
+    if (!stretch && k < 2) for (let q = 0; q < 8; q++) { const a = rnd() * 6.28, r = 0.35 + rnd() * 0.5; sugar.push({ p: [cut + 0.03, y + Math.cos(a) * r * o.r[0], zz + dz + Math.sin(a) * r * (o.r[4] ?? 0.2) * 0.8], s: 0.03 + rnd() * 0.02 }); }
   });
   // As de cima são lâminas finas, empilhadas como telhas.
   if (!stretch) {
@@ -171,7 +168,7 @@ export function camadas(kind: "escamoso" | "urotelio" | "cornea" = "escamoso") {
     rows.forEach(([h, w, k], r) => {
       if (k === 0) for (let i = -Math.ceil(W / w); i <= Math.ceil(W / w); i++) {
         const c = i * w + (r % 2 ? w * 0.5 : 0) + (r ? (rnd() - 0.5) * 0.3 : 0), z0 = zt, cut = r || i ? kit.between(-0.14, 0.03) : 0, hump = 0.5 + rnd() * 0.3;
-        lists[0].push({ g: slab((u, v, q) => { const a = v * 2 - 1, y = c + a * w * 0.52, mid = z0 - h / 2 + (r % 2 ? 0 : 0); return [mix(-1.1, cut, u), y, mid + (q - 0.5) * (h - 0.025) * (1 - 0.75 * a ** 6) + hump * 0.09 * Math.exp(-((a / 0.22) ** 2)) * (q - 0.2) + wave(y, z0)]; }, 1, 16, 1), c: vary("#ffffff", 0.14, rnd) });
+        lists[0].push({ g: slab((u, v, q) => { const a = v * 2 - 1, y = c + a * w * 0.52, mid = z0 - h / 2; return [mix(-1.1, cut, u), y, mid + (q - 0.5) * (h - 0.025) * (1 - 0.75 * a ** 6) + hump * 0.09 * Math.exp(-((a / 0.22) ** 2)) * (q - 0.2) + wave(y, z0)]; }, 1, 16, 1), c: vary("#ffffff", 0.14, rnd) });
         cores.push({ p: [cut + 0.02, c, z0 - h / 2 + wave(c, z0) + 0.01], x: [0, 1, 0], s: [0.34, 0.07, h * 0.24], c: vary("#ffffff", 0.2, rnd) });
         for (let q = 0; q < 3 && r; q++) pins.push({ p: [cut + 0.015, c + (q - 1) * w * 0.3, z0 + wave(c, z0)], x: [0, 0, 1], s: [0.05, 0.03, 0.05] });
       }
@@ -193,11 +190,7 @@ export function camadas(kind: "escamoso" | "urotelio" | "cornea" = "escamoso") {
   }
   kit.joined(names[0], tiles, kit.matter(tones[0], { grain: 2.4, tone: 0.1, bump: 0.16, rough: 0.32, soft: 0.6, gloss: 0.5 }));
   if (bumps.length) kit.many("Núcleo da célula", new T.SphereGeometry(1, 14, 8), kit.matter("#9a6fa8", { soft: 0.7, gloss: 0.4 }), bumps);
-  if (eye) {
-    // Na córnea não há vasos: embaixo já vêm as lâminas transparentes de colágeno.
-    for (let l = 0; l < 9; l++) kit.add("Lâmina de colágeno", slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, -0.04 * (l % 3), u), y, -depth - 0.3 - l * 0.62 - 0.56 * q + 0.05 * Math.sin(y * 0.5 + l)]; }, 1, 40, 1), kit.matter(l % 2 ? "#bcd8df" : "#cfe5ea", { soft: 0.8, gloss: 0.4, tone: 0.05, lines: [l % 2 ? "y" : "x", 0.14, 0.2] }));
-    kit.mark("Lâmina de colágeno", 0, 1.6, -depth - 1.7);
-  } else ground(kit, -depth - 0.06, W, X0, { wave: (y) => wave(y, -depth), at: -1.9 });
+  ground(kit, -depth - 0.06, W, X0, { wave: (y) => wave(y, -depth), at: -1.9 });
   const pick = (k: number, y: number): P3 => { const i = seeds.findIndex((q, n) => sort[n] === k && Math.abs(q[0] - y) < (k ? 0.9 : 1.9)); return [0.02, seeds[i][0] + 0.25, seeds[i][1] + wave(seeds[i][0], seeds[i][1])]; };
   kit.mark(names[0], 0.03, 0.5, stretch ? -0.35 : -0.12);
   kit.mark(names[1], ...pick(1, 1.6));

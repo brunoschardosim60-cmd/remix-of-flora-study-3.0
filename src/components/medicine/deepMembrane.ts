@@ -1,6 +1,6 @@
 import * as T from "three";
 import { retreat } from "./deepFibre";
-import { Kit, blob, curve, honeycomb, matrixOf, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
+import { Kit, curve, honeycomb, mix, packed, slab, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 import { band, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 
 /** Folhas, olho, dente, pelo, unha e fibras do cérebro em corte. A superfície fica em +Z. Unidade: 1 mm. */
@@ -81,8 +81,7 @@ export function lamina(kind: Sheet = "fascia") {
   } else if (kind === "cornea") {
     const glass: Look = { grain: 1, tone: 0.05, bump: 0.06, rough: 0.12, gloss: 0.8, soft: 0.8 }, at = pile(0.2, [["Lágrima", 0.012, "#cfeefa", { ...glass, alpha: 0.35 }], ["Epitélio da córnea", 0.052, "#e3c0cf", { ...glass, pebble: [0.012, 0.6, 0.25] }], ["Membrana de Bowman", 0.014, "#f0f1ea", glass], ["Estroma da córnea", 0.5, "#cfe2ea", { ...glass, lines: ["y", 0.012, 0.22] }], ["Endotélio da córnea", 0.012, "#e6b7c4", glass]], 1.4);
     layer("Humor aquoso", () => -3.4, (x, y) => at[4][0] + bow(y, x, 1.4), "#a9d3e6", { alpha: 0.16, soft: 1, gloss: 0.9, rough: 0.05 });
-    const under = kit.add("Íris", slab((u, v, q) => { const y = mix(-W, W, v), x = mix(-13, 0, u); return [x, y, mix(-4.1, -3.4, q) + 0.05 * Math.sin(y * 9 + 0.4 * Math.sin(x * 3))]; }, 8, 160, 1), kit.matter("#6d8f9c", { grain: 3, tone: 0.2, bump: 0.3, soft: 0.4 }));
-    void under;
+    kit.add("Íris", slab((u, v, q) => { const y = mix(-W, W, v), x = mix(-13, 0, u); return [x, y, mix(-4.1, -3.4, q) + 0.05 * Math.sin(y * 9 + 0.4 * Math.sin(x * 3))]; }, 8, 160, 1), kit.matter("#6d8f9c", { grain: 3, tone: 0.2, bump: 0.3, soft: 0.4 }));
     seeds("Ceratócito", at[3][0] + 0.02, at[3][1] - 0.02, 260, 1.0, 0.014);
     const z = (i: number) => (at[i][0] + at[i][1]) / 2, m = (n: string, i: number, y: number) => kit.mark(n, 0.01, y, z(i) + bow(y, 0, 1.4));
     m("Epitélio da córnea", 1, 0.12); m("Estroma da córnea", 3, 0.16); m("Endotélio da córnea", 4, -0.14); m("Membrana de Bowman", 2, -0.2); kit.mark("Humor aquoso", 0, 0.25, -1.1); kit.mark("Íris", 0.02, 0.4, -3.6);
@@ -142,7 +141,7 @@ export function lamina(kind: Sheet = "fascia") {
     kit.mark(gel ? "Humor vítreo" : "Humor aquoso", 0, 0.25, 0.4);
   } else if (kind === "dente") {
     // Coroa do dente: esmalte, dentina e, no fundo, a polpa viva.
-    const top: Depth = (x, y) => 0.75 + 0.16 * Math.sin(y * 0.9) + 0.1 * Math.sin(x * 0.7) - 0.16 * Math.sin(0), mid: Depth = (x, y) => -0.55 + 0.24 * Math.sin(y * 1.1 + 0.3) + 0.03 * Math.sin(y * 9), low: Depth = (x, y) => -3.3 + 0.35 * Math.sin(y * 0.9);
+    const top: Depth = (x, y) => 0.75 + 0.16 * Math.sin(y * 0.9) + 0.1 * Math.sin(x * 0.7), mid: Depth = (_, y) => -0.55 + 0.24 * Math.sin(y * 1.1 + 0.3) + 0.03 * Math.sin(y * 9), low: Depth = (_, y) => -3.3 + 0.35 * Math.sin(y * 0.9);
     layer("Esmalte", mid, top, "#f6f3ea", { grain: 1.4, tone: 0.05, bump: 0.05, rough: 0.14, gloss: 0.9, soft: 0.65, lines: ["z", 0.055, 0.1] });
     layer("Dentina", low, mid, "#ecd9ae", { grain: 2, tone: 0.09, bump: 0.12, rough: 0.4, soft: 0.5, lines: ["z", 0.03, 0.26] });
     layer("Polpa", () => -9, low, "#d9776e", { grain: 4, tone: 0.18, bump: 0.35, soft: 0.5 });
@@ -153,13 +152,13 @@ export function lamina(kind: Sheet = "fascia") {
     dots("Célula que faz dentina", Array.from({ length: 330 }, (_, i) => { const y = -4.9 + i * 0.03; return { p: [0.004, y, low(0, y) - 0.03] as P3, x: [0, 0, 1] as P3, s: [0.03, 0.01, 0.01] as P3 }; }), "#b0587a");
     kit.mark("Esmalte", 0.01, 0.2, 0.2); kit.mark("Dentina", 0.01, -0.35, -1.5); kit.mark("Polpa", 0.01, 0.5, -3.9); kit.mark("Nervo", 0.03, 0.1, -4.7); kit.mark("Artéria", 0.03, 0.9, -4.7); kit.mark("Célula que faz dentina", 0.01, -0.6, low(0, -0.6) - 0.03);
   } else if (kind === "unha") {
-    const at = pile(0.42, [["Lâmina da unha", 0.5, "#f2dccb", { grain: 2, tone: 0.06, bump: 0.08, rough: 0.2, gloss: 0.7, soft: 0.7, lines: ["y", 0.014, 0.2] }], ["Leito da unha", 0.12, "#d98a90", { pebble: [0.014, 0.8, 0.3], soft: 0.5 }]], 1.6);
+    const at = pile(0.48, [["Lâmina da unha", 0.5, "#f2dccb", { grain: 2, tone: 0.06, bump: 0.08, rough: 0.2, gloss: 0.7, soft: 0.7, lines: ["y", 0.014, 0.2] }], ["Leito da unha", 0.055, "#d98a90", { pebble: [0.014, 0.8, 0.3], soft: 0.5 }]], 1.6);
     layer("Derme", () => -2.4, (x, y) => at[1][0] + bow(y, x, 1.6), "#efc0ad", { grain: 4, tone: 0.16, bump: 0.35, soft: 0.5 });
     layer("Osso do dedo", () => -9, () => -2.4, "#ecdcc0", { grain: 2, tone: 0.12, bump: 0.25, soft: 0.45, pebble: [0.3, 0.7, 0.4] });
     const lanes = Array.from({ length: 24 }, (_, i) => { const y = -4.4 + i * 0.38; return { at: [y, at[1][0] - 0.16 - rnd() * 0.9 + bow(y, 0, 1.6)] as P2, r: 0.03 + rnd() * 0.04, vein: i % 2 > 0 }; });
     vessels(kit, lanes);
     wool(kit, "Colágeno", 380, () => [kit.between(-2.4, 2.4), kit.between(-1.9, at[1][0] - 0.05)], { long: 0.16, thin: 0.008 });
-    kit.mark("Lâmina da unha", 0.01, 0.12, 0.1); kit.mark("Leito da unha", 0.01, -0.2, at[1][0] + 0.06 + bow(-0.2, 0, 1.6)); kit.mark("Derme", 0.01, 0.35, -1.0); kit.mark("Osso do dedo", 0.01, 0.2, -2.8); kit.mark("Artéria", 0.03, ...lanes[12].at);
+    kit.mark("Lâmina da unha", 0.01, 0.12, 0.1); kit.mark("Leito da unha", 0.01, -0.2, at[1][0] + 0.028 + bow(-0.2, 0, 1.6)); kit.mark("Derme", 0.01, 0.35, -1.0); kit.mark("Osso do dedo", 0.01, 0.2, -2.8); kit.mark("Artéria", 0.03, ...lanes[12].at);
   } else if (kind === "branca" || kind === "ganglio" || kind === "liso") {
     const nerve = kind === "branca", gang = kind === "ganglio";
     layer(nerve ? "Pia-máter" : gang ? "Cápsula" : "Serosa", (x, y) => 0.92 + bow(y, x), (x, y) => (nerve ? 0.96 : 1.02) + bow(y, x), "#e8c2ae", wet);
@@ -212,7 +211,6 @@ export function lamina(kind: Sheet = "fascia") {
     dots("Célula do plexo", cells, "#d9808a", { pebble: [0.01, 0.4, 0.2] }, [9, 7]);
     kit.joined("Capilar", beads, kit.matter("#cf3a35", { gloss: 0.4 }));
     kit.mark("Célula do plexo", 0.012, 0.02, -0.002); kit.mark("Tecido frouxo", 0.01, -0.06, -0.3); kit.mark("Líquor", 0, 0.35, 0.35); kit.mark("Plexo corioideo", -1.6, -0.5, -0.2);
-    void [blob, matrixOf, redCell, smooth, strand];
   }
   if (lid.children.length) retreat(kit, lid);
   return kit;

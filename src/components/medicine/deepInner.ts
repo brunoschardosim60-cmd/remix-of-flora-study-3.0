@@ -1,7 +1,7 @@
 import * as T from "three";
 import { mito, skinLine } from "./deepInside";
-import { Kit, blob, curve, honeycomb, join, matrixOf, mix, packed, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
-import { band, offset, round, sheet, wool } from "./deepSlice";
+import { Kit, blob, curve, honeycomb, join, matrixOf, mix, packed, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { offset, round, sheet, wool } from "./deepSlice";
 
 /** Dentro da célula. Unidade: 100 nm. */
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
@@ -48,8 +48,7 @@ export function reticulo(kind: Works = "enzima") {
   for (let i = 0; i < 6; i++) grains.push({ p: [-spec.r * 0.4, (i % 2 ? 1 : -1) * (19 + rnd() * 6), kit.between(-12, 10)], s: spec.r * (0.8 + rnd() * 0.2) });
   dots(kit, spec.name, grains, spec.c, { grain: 1.4, gloss: 0.45 }, [24, 18]);
   mito(kit, [0.05, 5, -17], [2.6, 7.4, 2.7], 0.12, 7); mito(kit, [0.05, -11, -18.5], [2.4, 6.4, 2.6], -0.3, 4); mito(kit, [0.05, 18.5, -4], [2.6, 6, 2.6], 1.3, 2);
-  const rib = ribs[ribs.length - 1], r0 = ribs.reduce((a, b) => (Math.hypot(b.p[0], b.p[1], b.p[2]) < Math.hypot(a.p[0], a.p[1], a.p[2]) ? b : a));
-  void rib;
+  const r0 = ribs.reduce((a, b) => (Math.hypot(b.p[0], b.p[1], b.p[2]) < Math.hypot(a.p[0], a.p[1], a.p[2]) ? b : a));
   // A chegada cai em cima de um ribossomo.
   const [dy, dz] = [r0.p[1], r0.p[2]];
   for (const o of kit.root.children) { o.position.y -= dy; o.position.z -= dz; }
@@ -300,8 +299,7 @@ export function geleia(kind: "vitreo" | "sinovia" | "humor" = "vitreo") {
   const move = (name: string, color: string, r: number, count: number) => { const items = Array.from({ length: count }, (): Item => ({ p: [kit.between(-14, 1), kit.between(-24, 24), kit.between(-16, 16)] })), m = kit.many(name, new T.SphereGeometry(r, 7, 5), kit.matter(color, { soft: 0.8, glow: 0.3 }), items), mat = new T.Matrix4(); kit.ticks.push((t) => { for (let i = 0; i < items.length; i += 2) { const p = items[i].p; m.setMatrixAt(i, mat.makeTranslation(p[0] + 0.3 * Math.sin(t * 0.9 + i), p[1] + 0.3 * Math.cos(t * 0.7 + i * 2), p[2] + 0.3 * Math.sin(t * 0.8 + i * 3))); } m.instanceMatrix.needsUpdate = true; }); kit.follow(name, m, 0.2, kit.between(-3, 3), kit.between(-2, 2)); };
   move("Água", "#a9dcf5", 0.05, 1500);
   if (kind === "humor") { move("Glicose", "#f7f2e6", 0.075, 260); move("Oxigênio (O₂)", "#ff8a7c", 0.065, 160); }
-  move(kind === "humor" ? "Proteína dissolvida" : "Proteína dissolvida", "#7fb4e8", 0.12, kind === "humor" ? 26 : 70);
+  move("Proteína dissolvida", "#7fb4e8", 0.12, kind === "humor" ? 26 : 70);
   if (cords.length) { const c = cords[0].g; c.computeBoundingBox(); kit.mark("Fibra de colágeno", -1, 3, 2); const best = cords.map((q) => { const p = q.g.attributes.position, v = new T.Vector3(); let d = 1e9, out = new T.Vector3(); for (let i = 0; i < p.count; i += 5) { v.fromBufferAttribute(p, i); const e = Math.hypot(v.x * 0.7, v.y - 3, v.z - 2); if (e < d) { d = e; out = v.clone(); } } return { d, out }; }).reduce((a, b) => (b.d < a.d ? b : a)); kit.marks[kit.marks.length - 1].p = [best.out.x, best.out.y, best.out.z]; }
-  void [band, strand, smooth];
   return kit;
 }

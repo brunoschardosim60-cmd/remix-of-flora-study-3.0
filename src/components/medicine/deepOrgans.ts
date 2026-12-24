@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ground, mitos, nuclei } from "./deepCells";
-import { Kit, blob, curve, honeycomb, matrixOf, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, curve, honeycomb, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { round, sheet, wool } from "./deepSlice";
 
 /** Células de cada órgão, no corte. Unidade: 10 µm. */
@@ -159,7 +159,7 @@ export function cordoes(kind: Cord = "hipofise") {
   lanes.forEach((l, i) => vesselLane(kit, Array.from({ length: 9 }, (_, k): P3 => { const z = 15 - k * 3.75; return [-0.3, l.at(z), z]; }), 0.46, { count: 36, speed: 0.022 + 0.003 * i, dark: kind !== "pineal" }));
   kit.mark(names[0], 0.12, 0.12, 0.16); kit.mark("Núcleo da célula", 0.4, h[0], h[1]); kit.mark("Capilar", 0.2, lanes[2].at(-1.2), -1.2);
   if (grains.length) { const g = grains.reduce((a, b) => (Math.hypot(b.p[1] + 1, b.p[2] - 0.2) < Math.hypot(a.p[1] + 1, a.p[2] - 0.2) ? b : a)); kit.mark(spec.label!, 0.1, g.p[1], g.p[2]); }
-  if (arms.length) kit.mark("Braço do pinealócito", 0.3, mix(seeds[0][0], lanes[2].at(0), 0) * 0 + 1.2, 0.5);
+  if (arms.length) kit.mark("Braço do pinealócito", 0.3, 1.2, 0.5);
   return kit;
 }
 
@@ -215,7 +215,7 @@ export function linfoide(kind: "baco" | "timo" = "baco") {
   kit.joined(spleen ? "Macrófago" : "Célula de apoio do timo", big, kit.matter(spleen ? "#e2ad8c" : "#e8a9b4", { soft: 0.65, grain: 2.4, bump: 0.2 }));
   nuclei(kit, bigCore, "#8a5fb8");
   if (balls.length) dots(kit, "Resto de hemácia", balls, "#b5443a");
-  if (spleen) { kit.joined("Fibra reticular", net, kit.matter("#f3e2c2", { soft: 0.6 })); kit.mark("Fibra reticular", 0.3, mix(0, 1, 0.5) - 2.2, 1.4); }
+  if (spleen) { kit.joined("Fibra reticular", net, kit.matter("#f3e2c2", { soft: 0.6 })); kit.mark("Fibra reticular", 0.3, -1.7, 1.4); }
   kit.add("Linfócito", slab((u, v, q) => [mix(-4, -0.7, u), mix(-14, 14, v), mix(-11, 11, q)]), kit.matter("#6d52ab", { pebble: [0.95, 1, 0.45], grain: 2, soft: 0.5 }));
   if (spleen) { vesselLane(kit, Array.from({ length: 9 }, (_, k): P3 => { const y = -16 + k * 4; return [-0.3, y, lane(y)]; }), 0.85, { count: 70, speed: 0.02, name: "Sinusoide do baço", dark: true }); kit.mark("Sinusoide do baço", 0.5, 1.2, lane(1.2)); }
   kit.mark("Linfócito", 0.05, 0.36, 0.22); kit.mark("Núcleo da célula", 0.02, 0, 0.05); kit.mark(spleen ? "Macrófago" : "Célula de apoio do timo", 0.4, giants[0][0], giants[0][1] - 0.4);
@@ -294,7 +294,7 @@ export function glomerulo() {
 
 /** Pulmão: a parede entre dois alvéolos, com o ar dos dois lados. */
 export function alveolo() {
-  const kit = start(509, "#120e12"), rnd = kit.rnd, W = 16, X0 = -14, th = 1.0, wave = (y: number) => 0.35 * Math.sin(y * 0.33) + 0.12 * Math.sin(y * 0.9 + 1) - 0.12 * Math.sin(1);
+  const kit = start(509, "#120e12"), rnd = kit.rnd, W = 16, X0 = -14, wave = (y: number) => 0.35 * Math.sin(y * 0.33) + 0.12 * Math.sin(y * 0.9 + 1) - 0.12 * Math.sin(1);
   // Capilares dentro da parede: quase tudo é vaso.
   const lanes = [-11.2, -7.6, -3.8, 0, 3.9, 7.4, 11].map((y, i) => ({ y, r: i === 3 ? 0.5 : 0.44 + rnd() * 0.08 })), skin = (name: string, up: boolean, color: string) => kit.add(name, slab((u, v, q) => { const y = mix(-W, W, v), s = up ? 1 : -1, near = lanes.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a)), k = Math.max(0, 1 - ((y - near.y) / (near.r + 0.12)) ** 2), h = mix(0.3, near.r + 0.03, Math.sqrt(k)), bump = Math.exp(-(((y - (up ? 2.0 : -1.9)) / 0.42) ** 2)) * 0.26; return [mix(X0, 0, u), y, wave(y) - 0.56 + s * (h + q * (0.035 + bump))]; }, 10, 260, 1), kit.matter(color, { soft: 0.75, gloss: 0.5, rough: 0.28, grain: 2, tone: 0.06, pebble: [3.2, 0.2, 0.1] }));
   skin("Pneumócito tipo I", true, "#f2b8ac");
@@ -385,7 +385,6 @@ export function gastrica() {
   kit.mark("Célula principal do estômago", 0.02, g.p[1] + (g.p[1] > lum ? 0.5 : -0.5), g.p[2]); kit.mark("Grão de enzima", 0.1, g.p[1], g.p[2]);
   const m = power.reduce((a, b) => (Math.hypot(b.p[1] - 0.1, b.p[2] + 0.7) < Math.hypot(a.p[1] - 0.1, a.p[2] + 0.7) ? b : a));
   kit.mark("Mitocôndria", 0.06, m.p[1], m.p[2]);
-  void matrixOf;
   return kit;
 }
 
