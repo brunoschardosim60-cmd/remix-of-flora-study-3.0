@@ -1826,6 +1826,14 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "Página aberta para consulta; texto do Flora",
     attribution: "University of Leeds, guia de histologia, página sobre os folículos.",
   },
+  leedsArteries: {
+    title: "Artérias ao microscópio",
+    organization: "University of Leeds",
+    url: "https://histology.leeds.ac.uk/home/circulatory/arteries/",
+    reviewedAt: "2026-12-24",
+    license: "Página aberta para consulta; texto do Flora",
+    attribution: "University of Leeds, guia de histologia, página sobre os folículos.",
+  },
   nigmsEgg: {
     title: "Óvulo humano ao microscópio",
     organization: "National Institute of General Medical Sciences (EUA)",
