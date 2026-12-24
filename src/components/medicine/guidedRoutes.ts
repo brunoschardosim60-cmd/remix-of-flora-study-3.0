@@ -23,7 +23,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
       {
         name: "Átrio direito",
         title: "Do corpo ao coração",
-        body: "As veias cavas trazem do corpo o sangue que já entregou o oxigênio. Esta câmara recebe esse sangue antes de ele descer ao ventrículo direito.",
+        body: "As veias cavas trazem do corpo o sangue que já entregou parte do oxigênio. Esta câmara recebe esse sangue antes de ele descer ao ventrículo direito.",
         observe: "Procure o lado direito do coração. Visto de frente, ele fica à sua esquerda.",
         question: "Qual vaso chega aqui?",
         options: ["Veia cava superior", "Aorta", "Veia pulmonar esquerda"],
@@ -54,7 +54,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
         observe: "Compare sua forma com a da tricúspide. Use a separação para ver o interior.",
         question: "O que acontece nos pulmões antes do retorno ao coração?",
         options: ["O sangue recebe oxigênio", "O sangue vai direto à aorta", "O sangue atravessa a mitral"],
-        why: "Nos capilares do pulmão, o sangue troca gases com os alvéolos. Depois volta ao coração pelas veias pulmonares.",
+        why: "Nos capilares do pulmão, os vasos de sangue mais finos, o sangue troca gases com os alvéolos. Depois volta ao coração pelas veias pulmonares.",
       },
       {
         name: "Átrio esquerdo",
@@ -123,7 +123,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
       {
         name: "Occipital",
         title: "A base do crânio",
-        body: "Forma a parte de trás e de baixo do crânio. A grande abertura dele é o forame magno, por onde passa a medula.",
+        body: "Forma a parte de trás e de baixo do crânio. A grande abertura dele é o forame magno, por onde passa a medula espinal.",
         observe: "Olhe por baixo e encontre o grande orifício central.",
         question: "Qual parte se encaixa no crânio aqui?",
         options: ["Coluna cervical", "Coluna lombar", "Esterno"],
@@ -333,7 +333,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
           "Gire o modelo para ver a base por trás. Os alvéolos são pequenos demais para aparecer aqui: veja-os na aba Histologia.",
         question: "Onde ocorre a maior parte da troca de gases?",
         options: ["Alvéolos", "Brônquio lobar", "Hilo"],
-        why: "A parede do alvéolo é muito fina e cheia de capilares: é por ela que os gases passam. Os brônquios só levam o ar.",
+        why: "A parede do alvéolo é muito fina e cheia de capilares, os vasos de sangue mais finos: é por ela que os gases passam. Os brônquios só levam o ar.",
       },
     ],
   },
@@ -346,9 +346,9 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
         title: "A entrada do olfato",
         body: "Os neurônios que sentem o cheiro, no alto do nariz, mandam o sinal para cá. Aqui eles passam o sinal a outros neurônios, que o levam adiante.",
         observe: "Gire o modelo e olhe por baixo, na parte da frente. Esquerda é a esquerda do corpo.",
-        question: "Que informação chega diretamente ao bulbo?",
+        question: "Que informação chega diretamente ao bulbo olfatório?",
         options: ["Os cheiros", "A luz que chega ao olho", "O som que chega ao ouvido"],
-        why: "O bulbo é a primeira parada do cheiro no encéfalo. A luz e o som seguem por outros caminhos.",
+        why: "O bulbo olfatório é a primeira parada do cheiro no encéfalo. A luz e o som seguem por outros caminhos.",
       },
       {
         name: "Quiasma óptico",
@@ -411,7 +411,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
           "Procure a fenda atravessada na parte de baixo. Na aba Fisiologia, compare quanto sangue vem de cada vaso.",
         question: "Qual vaso traz o sangue que vem do intestino?",
         options: ["Veia porta", "Veia hepática", "Veia cava superior"],
-        why: "A veia porta leva ao fígado o que o intestino absorveu. As veias hepáticas fazem o contrário: tiram o sangue do fígado e o levam à veia cava inferior.",
+        why: "A veia porta leva ao fígado quase tudo o que o intestino absorveu; a gordura vai por outro caminho, a linfa. As veias hepáticas fazem o contrário: tiram o sangue do fígado e o levam à veia cava inferior.",
       },
       {
         name: "Ligamento redondo do fígado",
@@ -440,7 +440,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
       {
         name: "Córtex externo do rim esquerdo",
         title: "Onde a filtração começa",
-        body: "É a camada de fora do rim. Aqui ficam os glomérulos, os novelos de capilares que filtram o sangue.",
+        body: "É a camada de fora do rim. Aqui ficam os glomérulos, os novelos de capilares (os vasos de sangue mais finos) que filtram o sangue.",
         observe:
           "Separe as peças e observe a camada de fora. Na aba Histologia, procure o espaço em que cai o líquido filtrado.",
         question: "Em que parte do rim ficam os glomérulos?",
@@ -484,7 +484,7 @@ export const guidedRoutes: Partial<Record<Specimen, GuidedRoute>> = {
       {
         name: "Córtex externo do rim direito",
         title: "Onde a filtração começa",
-        body: "É a camada de fora do rim. Aqui ficam os glomérulos, os novelos de capilares que filtram o sangue.",
+        body: "É a camada de fora do rim. Aqui ficam os glomérulos, os novelos de capilares (os vasos de sangue mais finos) que filtram o sangue.",
         observe:
           "Separe as peças e observe a camada de fora. Na aba Histologia, procure o espaço em que cai o líquido filtrado.",
         question: "Em que parte do rim ficam os glomérulos?",

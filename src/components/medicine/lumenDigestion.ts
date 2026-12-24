@@ -47,7 +47,7 @@ const pharynx: Piece = {
     {
       at: ["cavidade-oral", 0.08],
       title: "Língua, saliva e bolo",
-      text: "A língua junta a comida num bolo. A saliva, de 1 a 1,5 litro por dia, molha tudo e já começa a digerir o amido, com uma enzima chamada amilase. Os pontinhos da língua são as papilas: as filiformes a deixam áspera, as fungiformes sentem o gosto.",
+      text: "A língua junta a comida num bolo. A saliva, de 1 a 1,5 litro por dia, molha tudo e já começa a digerir o amido, com uma enzima chamada amilase. Os pontinhos da língua são as papilas: as filiformes a deixam áspera; as fungiformes e outras sentem o gosto.",
       observe: "Os pedaços coloridos viram um bolo só antes de chegar à garganta.",
       sourceId: "openstaxEsophagus",
     },
@@ -75,7 +75,7 @@ const pharynx: Piece = {
     {
       at: ["laringofaringe", 0.62],
       title: "A garganta engole sozinha",
-      text: "Daqui em diante é automático. A garganta avisa o bulbo, a parte do encéfalo logo acima da medula. A respiração para por um instante, e os músculos da faringe empurram o bolo para baixo.",
+      text: "Daqui em diante é automático. A garganta avisa o bulbo, a parte do encéfalo logo acima da medula espinal. A respiração para por um instante, e os músculos da faringe empurram o bolo para baixo.",
       observe: "A entrada da laringe fica na parede da frente, logo abaixo da epiglote.",
       sourceId: "openstaxEsophagus",
     },
@@ -232,7 +232,7 @@ const stomach: Piece = {
     {
       at: ["corpo", 0.65],
       title: "Onde nasce o suco gástrico",
-      text: "A parede tem furinhos microscópicos, as fossetas, que levam às glândulas. As células parietais soltam o ácido e o fator intrínseco; as principais soltam o pepsinogênio, que digere proteína depois de ativado. O ácido deixa o pH entre 1,5 e 3,5.",
+      text: "A parede tem furinhos microscópicos, as fossetas, que levam às glândulas. As células parietais soltam o ácido e o fator intrínseco, que ajuda a absorver a vitamina B12; as principais soltam o pepsinogênio, que digere proteína depois de ativado. O suco fica muito ácido, com pH entre 1,5 e 3,5.",
       observe: "As fossetas são tão pequenas que não aparecem neste tamanho.",
       sourceId: "openstaxStomach",
     },
@@ -247,7 +247,7 @@ const stomach: Piece = {
       at: ["antro", 0.7],
       title: "Barreira contra o ácido",
       text: "O estômago não digere a si mesmo porque um muco com bicarbonato cobre a parede e corta o ácido, e as células ficam bem coladas umas nas outras. A camada de cima é trocada inteira a cada 3 a 6 dias.",
-      observe: "A parede do antro solta muco e hormônios, entre eles a maior parte da gastrina.",
+      observe: "A parede do antro solta muco e hormônios, entre eles a maior parte da gastrina, que manda o estômago fazer mais ácido.",
       sourceId: "openstaxStomach",
     },
     {
@@ -351,8 +351,8 @@ const smallBowel: Piece = {
     {
       at: ["duodeno", 0.6],
       title: "Pregas circulares e vilosidades",
-      text: "A parede faz dobras em anel, as pregas circulares. Elas são cobertas por dedinhos de 0,5 a 1 mm, as vilosidades, cada um com capilares e um vaso linfático dentro. Tudo isso aumenta a área que absorve a comida.",
-      observe: "O aspecto de veludo são as vilosidades. As células ainda têm pelinhos cerca de mil vezes menores, as microvilosidades, que não aparecem neste tamanho.",
+      text: "A parede faz dobras em anel, as pregas circulares. Elas são cobertas por dedinhos de 0,5 a 1 mm, as vilosidades, cada um com capilares (os vasos de sangue mais finos) e um vaso linfático dentro. Tudo isso aumenta a área que absorve a comida.",
+      observe: "O aspecto de veludo são as vilosidades. As células ainda têm dobrinhas cerca de mil vezes menores, as microvilosidades, que não aparecem neste tamanho.",
       sourceId: "openstaxIntestines",
     },
     {
@@ -516,7 +516,7 @@ const largeBowel: Piece = {
       at: ["descendente", 0.35],
       title: "Água e bactérias",
       text: "O intestino grosso tira a água que sobrou: dos cerca de 500 mL que chegam por dia, só uns 150 mL viram fezes. Trilhões de bactérias, de mais de 700 espécies, vivem aqui. Algumas fabricam vitaminas, como a vitamina K.",
-      observe: "O que sobrou da comida costuma ficar de 12 a 24 horas no intestino grosso.",
+      observe: "O que sobrou da comida fica bastante tempo no intestino grosso: costuma passar de 12 horas e pode passar de um dia.",
       sourceId: "openstaxIntestines",
     },
     {
@@ -544,7 +544,7 @@ const largeBowel: Piece = {
       at: ["canal-anal", 0.4],
       title: "Esfíncteres anais",
       text: "São dois anéis de músculo. O de dentro, o interno, trabalha sozinho. O de fora, o externo, é o que você controla para segurar ou soltar.",
-      observe: "Os anéis ficam um depois do outro e relaxam para as fezes saírem.",
+      observe: "O anel externo fica por fora do interno e desce um pouco mais. Os dois relaxam para as fezes saírem.",
       sourceId: "openstaxIntestines",
     },
   ],

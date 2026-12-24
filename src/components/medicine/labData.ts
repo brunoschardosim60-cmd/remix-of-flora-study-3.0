@@ -98,7 +98,7 @@ export const specimens = {
   alveolus: [
     "Alvéolos pulmonares",
     "",
-    "O fim do caminho do ar: um bronquíolo que termina num cacho de alvéolos, enrolado em capilares. Um alvéolo está aberto. Esquema sem escala.",
+    "O fim do caminho do ar: um bronquíolo que termina num cacho de alvéolos, cercado de capilares, os vasos de sangue mais finos. Um alvéolo está aberto. Esquema sem escala.",
   ],
   lobule: [
     "Lóbulo hepático",
@@ -113,7 +113,7 @@ export const specimens = {
   nephron: [
     "Néfron",
     "",
-    "O filtro do rim, do novelo de capilares ao ducto coletor, com os vasos que o acompanham. Esquema sem escala; o néfron de verdade é mais comprido e enrolado.",
+    "O filtro do rim, do novelo de capilares (vasos de sangue bem finos) ao ducto coletor, com os vasos que o acompanham. Esquema sem escala; o néfron de verdade é mais comprido e enrolado.",
   ],
   neuron: [
     "Neurônio",

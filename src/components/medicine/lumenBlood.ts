@@ -343,7 +343,7 @@ const lungs: Piece = (() => {
         at: ["arteria-pulmonar", 0.1],
         title: "Artéria pulmonar",
         text: "É uma artéria, mas leva sangue com pouco oxigênio. Dentro do pulmão ela se divide muitas vezes, até virar vasinhos finíssimos, os capilares.",
-        observe: "As hemácias aqui são mais escuras. Compare com a cor depois do capilar.",
+        observe: "As hemácias, os glóbulos vermelhos do sangue, aqui são mais escuras. Compare com a cor depois do capilar.",
         sourceId: "openstaxCirculatoryPathways",
       },
       {

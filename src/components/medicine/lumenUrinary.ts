@@ -375,7 +375,7 @@ const femaleUrethra: Piece = {
     {
       at: ["colo-vesical", 0.1],
       title: "Colo vesical e esfíncter interno",
-      text: "É a saída da bexiga. O anel daqui, o esfíncter interno, é de músculo liso e trabalha sozinho, sem você mandar.",
+      text: "É a saída da bexiga. Na mulher, o anel de músculo daqui, o esfíncter interno, é pouco desenvolvido e trabalha sozinho, sem você mandar. O que você comanda é o externo.",
       observe: "O anel relaxa, e a urina passa da bexiga para a uretra.",
       sourceId: "openstaxUrineTransport",
     },
@@ -483,7 +483,7 @@ const nephron: Piece = {
     {
       at: ["capsula", 0.02],
       title: "Onde o xixi começa",
-      text: "O novelo vermelho é o glomérulo, um emaranhado de capilares com cerca de 0,2 mm. A pressão empurra de 10 a 20% do plasma, a parte líquida do sangue, para a cápsula de Bowman, o copinho em volta.",
+      text: "O novelo vermelho é o glomérulo, um emaranhado de capilares, os vasos de sangue mais finos, com cerca de 0,2 mm. A pressão empurra de 10 a 20% do plasma, a parte líquida do sangue, para a cápsula de Bowman, o copinho em volta.",
       observe: "O sangue fica nos capilares. Só água e moléculas pequenas atravessam a parede.",
       sourceId: "openstaxKidney",
     },
@@ -491,13 +491,13 @@ const nephron: Piece = {
       at: ["proximal", 0.05],
       title: "Túbulo proximal",
       text: "Aqui a maior parte do que foi filtrado volta para o sangue: cerca de 67% da água e do sódio, e quase toda a glicose e os aminoácidos.",
-      observe: "Os pelinhos na parede são as microvilosidades, a borda em escova.",
+      observe: "As dobrinhas na parede são as microvilosidades, a borda em escova.",
       sourceId: "openstaxTubules",
     },
     {
       at: ["alca-descendente", 0.1],
       title: "Alça de Henle: descida",
-      text: "O tubo fica fino e mergulha no fundo do rim, a medula. A água sai pela parede, e o que fica dentro vai ficando cada vez mais concentrado.",
+      text: "O tubo fica fino e mergulha no fundo do rim, a medula do rim. A água sai pela parede, e o que fica dentro vai ficando cada vez mais concentrado.",
       observe: "Lá embaixo há uma curva fechada, em grampo.",
       sourceId: "openstaxTubules",
     },

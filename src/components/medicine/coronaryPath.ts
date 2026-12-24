@@ -43,16 +43,16 @@ export const flowStage = (t: number) => [ .29, .4, .6, .71, .89, .97 ].filter(x 
 export const oxygenShift = (t: number) => MathUtils.smoothstep(t, .415, .585);
 export function describeCoronary(id: number, t: number) {
   const { artery, vein, region } = territories[id];
-  if (t < .071 && id !== 2) return ["Coronária esquerda", "Siga a hemácia em destaque. A coronária nasce na aorta, logo na saída do coração."];
+  if (t < .071 && id !== 2) return ["Coronária esquerda", "Siga a hemácia em destaque: é um glóbulo vermelho do sangue. A coronária nasce na aorta, logo na saída do coração."];
   if (t >= .22 && t < .29) return ["Ramo dentro do músculo", region + ". O ramo sai da superfície do coração, entra no músculo e se divide."];
   if (t >= .71 && t < .78) return ["Pequena veia", "O sangue de várias vênulas se junta e segue para uma veia maior."];
   return [
     [artery, "O sangue cheio de oxigênio corre pela superfície do coração até os ramos que alimentam o músculo dele, o miocárdio."],
-    ["Arteríola", "É uma artéria bem fina. O músculo da parede aperta ou relaxa e controla quanto sangue vai para os capilares."],
+    ["Arteríola", "É uma artéria bem fina. O músculo da parede aperta ou relaxa e controla quanto sangue vai para os capilares, os vasos mais finos."],
     ["Capilar do músculo do coração", "O vaso é tão fino que a hemácia passa espremida. O oxigênio sai do sangue, atravessa a parede e chega às células do coração."],
     ["Vênula", "É uma veia bem fina, que recebe o sangue dos capilares. A hemácia agora leva menos oxigênio."],
     [vein, "O sangue volta pelas veias do coração. O azul do desenho só marca que é uma veia: o sangue continua vermelho."],
-    ["Seio coronário", "Fica atrás do coração. É uma veia larga, que junta o sangue de várias veias do coração."],
+    ["Seio coronário", "Fica na parte de trás do coração, encostado nele. É uma veia larga, que junta o sangue de várias veias do coração."],
     ["Átrio direito", "O seio coronário termina no átrio direito. Aqui acaba a volta da hemácia pelo músculo do coração."],
   ][flowStage(t)];
 }

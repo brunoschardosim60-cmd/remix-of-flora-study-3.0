@@ -175,7 +175,7 @@ export const aboutName: Record<string, About> = {
   "Plexo corioide do quarto ventrículo": a(brain, "O mesmo tecido, no quarto ventrículo.", "Também fabrica líquor."),
   "Abertura lateral esquerda": a(brain, "Uma das três saídas do quarto ventrículo. Também se chama forame de Luschka.", "Deixa o líquor sair para o espaço em volta do encéfalo.", "São duas laterais e uma mediana."),
   "Abertura lateral direita": a(brain, "Uma das três saídas do quarto ventrículo. Também se chama forame de Luschka.", "Deixa o líquor sair para o espaço em volta do encéfalo.", "São duas laterais e uma mediana."),
-  Líquor: a(brain, "Um líquido claro, parecido com o plasma do sangue. O nome completo é líquido cerebrospinal.", "Protege o cérebro e a medula como uma almofada, leva nutrientes e recolhe restos."),
+  Líquor: a(brain, "Um líquido claro, parecido com o plasma do sangue. O nome completo é líquido cerebrospinal.", "Protege o cérebro e a medula espinal como uma almofada, leva nutrientes e recolhe restos."),
 };
 
 /** Cada trecho do caminho, pelo identificador. */
@@ -291,7 +291,7 @@ export const aboutRegion: Record<string, About> = {
   aqueduto: a("statpearlsAqueduct", "Um canal de cerca de 15 mm entre o terceiro e o quarto ventrículo. É o ponto mais estreito do caminho.", "Se entope, o líquor se acumula e o cérebro sofre pressão.", "Esse acúmulo se chama hidrocefalia."),
   quarto: a(brain, "A cavidade entre o cerebelo e o tronco do encéfalo.", "Tem três saídas para o líquor."),
   abertura: a(brain, "A saída do meio do quarto ventrículo.", "Passa o líquor para fora do encéfalo."),
-  subaracnoide: a(brain, "O espaço cheio de líquor em volta do cérebro e da medula.", "Amortece pancadas. Depois o líquor volta para o sangue."),
+  subaracnoide: a(brain, "O espaço cheio de líquor em volta do cérebro e da medula espinal.", "Amortece pancadas. Depois o líquor volta para o sangue."),
   "hepatico-direito": a(liver, "O tubo que traz a bile do lado direito do fígado.", "Leva a bile até o ducto hepático comum."),
   "hepatico-comum": a(liver, "O encontro dos dois ductos do fígado.", "Leva toda a bile que o fígado produz."),
   cistico: a(liver, "O encontro com o tubo da vesícula.", "Daqui para baixo o tubo se chama colédoco."),

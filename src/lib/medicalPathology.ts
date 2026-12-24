@@ -71,7 +71,7 @@ export const medicalPathologies: MedicalPathology[] = [
     pathological: "No enfisema, as paredes entre os alvéolos se desfazem. Os espaços de ar ficam grandes para sempre, e o pulmão perde a elasticidade.",
     visualLimit: "O desenho mostra um caso avançado. Só pela cor do pulmão não dá para dizer que a pessoa fuma nem que tem a doença.",
     stages: [
-      { label: "1", title: "Fumaça e inflamação", description: "A fumaça do cigarro e outros irritantes podem manter o pulmão inflamado em pessoas mais sensíveis a eles." },
+      { label: "1", title: "Fumaça e inflamação", description: "A fumaça do cigarro e outros irritantes machucam e inflamam o pulmão. Com os anos, isso pode virar enfisema." },
       { label: "2", title: "As paredes se desfazem", description: "Sem as paredes dos alvéolos, sobra menos lugar para o oxigênio passar, e os tubinhos mais finos ficam sem apoio." },
       { label: "3", title: "O ar fica preso", description: "Os espaços se emendam e o pulmão perde a elasticidade. O ar sai com dificuldade, e podem se formar bolhas." },
     ],
@@ -81,7 +81,7 @@ export const medicalPathologies: MedicalPathology[] = [
       { id: "hyperinflation", label: "Pulmão cheio demais (hiperinsuflação)", x: 84, y: 73, description: "O ar não sai todo, e o pulmão fica esticado." },
     ],
     causes: ["Cigarro, inclusive a fumaça dos outros", "Muito tempo respirando poeira, gases ou fumaça", "Em poucos casos, falta de uma proteína protetora, a alfa-1 antitripsina"],
-    findings: ["Falta de ar que piora com o tempo (dispneia)", "Dificuldade para soltar o ar, que não passa", "Em alguns casos, ar preso no pulmão e menos oxigênio passando para o sangue"],
+    findings: ["Falta de ar que piora com o tempo (dispneia)", "Dificuldade para soltar o ar, que não some de todo nem com remédio", "Em alguns casos, ar preso no pulmão e menos oxigênio passando para o sangue"],
     tests: ["Espirometria, o teste de soprar, feito depois do remédio que abre os brônquios", "Medida do oxigênio no dedo (oximetria) e outros testes da função do pulmão", "Exame de imagem, quando o médico indicar"],
     question: {
       prompt: "O que muda no pulmão com enfisema?",

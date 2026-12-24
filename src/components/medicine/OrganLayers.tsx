@@ -189,7 +189,7 @@ const extraSlides: Partial<Record<PathologyOrganId, ImageStudy>> = {
     imageAlt: "Corpúsculo renal corado por PAS",
     title: "Glomérulo · PAS",
     caption:
-      "Procure o novelo de capilares e o espaço claro em volta dele. A cor rosa destaca as camadas de apoio do filtro. Foto original, sem alterações.",
+      "Procure o novelo de capilares, os vasos de sangue mais finos, e o espaço claro em volta dele. A cor rosa destaca as camadas de apoio do filtro. Foto original, sem alterações.",
     source: {
       url: "https://commons.wikimedia.org/wiki/File:Renal_corpuscle.jpg",
       author: "Ed Uthman",

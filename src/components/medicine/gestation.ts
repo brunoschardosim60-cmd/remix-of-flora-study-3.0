@@ -84,7 +84,7 @@ export const milestones = [
   ],
   [
     "O pulmão e seus vasos",
-    "O pulmão e os seus capilares crescem juntos. Ele ainda vai amadurecer por muitas semanas.",
+    "O pulmão e os seus capilares, os vasos de sangue mais finos, crescem juntos. Ele ainda vai amadurecer por muitas semanas.",
   ],
   [
     "Reserva de gordura",

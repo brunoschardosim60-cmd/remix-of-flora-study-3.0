@@ -143,7 +143,7 @@ const noseStations: Station[] = [
   {
     at: ["cavidade-nasal", 0.1],
     title: "Cavidade nasal e conchas",
-    text: "Na parede de fora há três dobras de osso cobertas de mucosa: as conchas superior, média e inferior. Elas fazem o ar encostar mais na parede, que o aquece, umedece e limpa.",
+    text: "Na parede de fora há três dobras de osso cobertas de mucosa, um forro úmido: são as conchas superior, média e inferior. Elas fazem o ar encostar mais na parede, que o aquece, umedece e limpa.",
     observe: "O espaço é alto e estreito. As conchas ficam na parede de fora; o septo, do outro lado.",
     sourceId: "openstaxRespiratoryAnatomy",
   },
@@ -484,7 +484,7 @@ function treeStations(side: Side, lobe: Lobe): Station[] {
     {
       at: ["terminal", 0.1],
       title: "Bronquíolo terminal",
-      text: "É o último tubo que só conduz o ar. Há mais de mil deles em cada pulmão. Depois daqui começa a parte que troca gases com o sangue.",
+      text: "É o último tubo que só conduz o ar. Há milhares deles em cada pulmão. Depois daqui começa a parte que troca gases com o sangue.",
       observe: "A parede fica lisa. Depois da próxima divisão começam os alvéolos.",
       sourceId: "openstaxRespiratoryAnatomy",
     },
@@ -505,7 +505,7 @@ function treeStations(side: Side, lobe: Lobe): Station[] {
     {
       at: ["saco", 0.08],
       title: "Saco alveolar e troca de gases",
-      text: "Entre o ar e o sangue há uma parede finíssima, de cerca de 0,0005 mm. Ela é feita quase toda de células chatas, os pneumócitos tipo I. Os do tipo II soltam o surfactante, que ajuda o alvéolo a ficar aberto.",
+      text: "Entre o ar e o sangue há uma parede finíssima, de cerca de 0,0005 mm. De um lado ficam as células chatas do alvéolo, os pneumócitos tipo I; do outro, a parede do capilar, o vaso de sangue mais fino. Os pneumócitos tipo II soltam o surfactante, que ajuda o alvéolo a ficar aberto.",
       observe: "Pontos azuis: oxigênio indo para o sangue. Pontos lilás: gás carbônico vindo do sangue.",
       sourceId: "openstaxRespiratoryAnatomy",
       back: {
@@ -562,7 +562,7 @@ function airway(entry: Entry, lobe: Lobe): LumenRoute {
   const carina: Station = {
     at: ["carina", 0.05],
     title: "Carina: direito ou esquerdo?",
-    text: "A traqueia se divide em dois brônquios, um para cada pulmão. O direito é mais largo, mais curto e mais em pé. Por isso, o que a pessoa aspira sem querer para mais vezes nele.",
+    text: "A traqueia se divide em dois brônquios, um para cada pulmão. O direito é mais largo, mais curto e mais em pé. Por isso, o que a pessoa aspira sem querer acaba mais vezes nele.",
     observe: `A frente do corpo está no alto da tela: o brônquio direito aparece à direita e o esquerdo, à esquerda. A crista entre eles é a carina. A câmera segue pelo ${side}.`,
     sourceId: "statpearlsBronchi",
     back: { title: "De volta à traqueia", text: "Os dois brônquios principais se juntam na carina, e o ar dos dois pulmões sobe pela traqueia." },

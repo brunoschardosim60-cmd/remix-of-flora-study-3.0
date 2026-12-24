@@ -200,7 +200,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Capilar",
-      "O músculo do coração tem muitos capilares. O sangue deles traz o oxigênio que as mitocôndrias gastam.",
+      "O músculo do coração tem muitos capilares, os vasos de sangue mais finos. O sangue deles traz o oxigênio que as mitocôndrias gastam.",
       "#b02c3a",
       [tube([[-1.05, -0.34, -0.2], [-0.4, -0.3, -0.22], [0.2, -0.33, -0.18], [1.05, -0.3, -0.22]], 0.051, 0.043, 24)],
       "vessel",
@@ -218,7 +218,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const frontR = 0.24;
     part(
       "Bronquíolo respiratório",
-      "É o último tubo antes dos alvéolos. Já tem alguns alvéolos na parede e começa a trocar gases.",
+      "É o último tipo de bronquíolo. Já tem alguns alvéolos na parede e começa a trocar gases. Depois dele vem o ducto alveolar.",
       "#d58a8a",
       [tube([[-1.05, 0.3, 0], [-0.8, 0.24, 0], [-0.55, 0.14, 0]], 0.095), ball([-0.72, 0.33, 0.02], 0.06), ball([-0.62, 0.06, -0.03], 0.055)],
       "lung",
@@ -296,7 +296,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const centers = [sac, ...around];
     part(
       "Rede capilar",
-      "Os capilares envolvem cada alvéolo como uma rede. Só uma parede finíssima separa o sangue do ar.",
+      "Os capilares, os vasos de sangue mais finos, envolvem cada alvéolo como uma rede. Só uma parede finíssima separa o sangue do ar.",
       "#b5455d",
       centers.flatMap((c, k) =>
         series(4, (i) => {
@@ -470,7 +470,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const G: Vec = [-0.45, 0.6, 0];
     part(
       "Glomérulo",
-      "É um novelo de capilares. A pressão alta empurra água e coisas pequenas do sangue para dentro da cápsula.",
+      "É um novelo de capilares, os vasos de sangue mais finos. A pressão alta empurra água e coisas pequenas do sangue para dentro da cápsula.",
       "#b8323f",
       [
         tube(
@@ -698,7 +698,7 @@ export function unitModel(kind: UnitKind, add: Add) {
   const oligo: Vec = [0.32, 0.42, -0.06];
   part(
     "Oligodendrócito",
-    "É a célula de apoio que faz a mielina no cérebro e na medula. Uma só encapa pedaços de vários axônios.",
+    "É a célula de apoio que faz a mielina no cérebro e na medula espinal. Uma só encapa pedaços de vários axônios.",
     "#8fbf9a",
     [
       ball(oligo, 0.065, 0.06, 0.06, 20),

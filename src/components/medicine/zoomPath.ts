@@ -88,9 +88,9 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       lab: "alveolus",
       specimen: "epithelial",
       label: "Alvéolos pulmonares",
-      note: "São bolsinhas de ar de parede finíssima, enroladas em capilares. Entre o ar e o sangue há só cerca de 0,0005 mm.",
+      note: "São bolsinhas de ar de parede finíssima, cercadas de capilares, os vasos de sangue mais finos. Entre o ar e o sangue há só cerca de 0,0005 mm.",
     },
-    cell: { ...blood, note: "São as células do sangue. Nos capilares dos alvéolos, elas pegam o oxigênio, e o gás carbônico sai do sangue." },
+    cell: { ...blood, note: "São as células vermelhas do sangue. Nos capilares dos alvéolos, elas pegam o oxigênio, e o gás carbônico sai do sangue." },
     molecule: hemoglobin,
   },
   brain: {
@@ -111,7 +111,7 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     cell: {
       lab: "neuron",
       label: "Neurônio",
-      note: "Os dendritos recebem os sinais, e o axônio, encapado de mielina, leva o sinal até a célula seguinte.",
+      note: "Os dendritos recebem os sinais, e o axônio, muitas vezes encapado de mielina, leva o sinal até a célula seguinte.",
     },
     molecule: dna,
   },
@@ -150,7 +150,7 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
       lab: "nephron",
       specimen: "epithelial",
       label: "Néfron",
-      note: "É o filtro do rim: um novelo de capilares e um tubo comprido, onde o líquido filtrado vai virando urina.",
+      note: "É o filtro do rim: um novelo de capilares, os vasos de sangue mais finos, e um tubo comprido, onde o líquido filtrado vai virando urina.",
     },
     cell: {
       lab: "proximalCell",

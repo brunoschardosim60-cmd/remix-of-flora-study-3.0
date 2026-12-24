@@ -17,7 +17,7 @@ export const mitosisPhases = [
   },
   {
     name: "Prometáfase",
-    text: "Os fios do fuso se prendem ao meio de cada cromossomo e começam a levá-los para o centro da célula.",
+    text: "Os fios do fuso se prendem a um ponto apertado de cada cromossomo, o centrômero, e começam a levá-los para o centro da célula.",
   },
   {
     name: "Metáfase",
@@ -29,7 +29,7 @@ export const mitosisPhases = [
   },
   {
     name: "Telófase",
-    text: "Formam-se dois núcleos, um de cada lado. Os cromossomos se soltam de novo, o envoltório de cada núcleo se refaz, e o fuso some.",
+    text: "Formam-se dois núcleos, um de cada lado. Os cromossomos se desenrolam de novo, o envoltório de cada núcleo se refaz, e o fuso some.",
   },
   {
     name: "Citocinese",
@@ -279,8 +279,8 @@ export function mitosisModel(add: Add) {
   const parts: [T.Mesh, string, string, string][] = [
     [membrane, "Membrana plasmática", "É a capa da célula. Na anáfase a célula se estica; no fim, uma cinta aperta o meio até ela virar duas.", "#5fb3a8"],
     [chromatin, "Cromatina", "É o DNA solto. Na prófase ele se enrola em cromossomos; na telófase volta a se soltar.", "#8b5bb5"],
-    [chromatids, "Cromossomos · 4 de 46", "Cada cromossomo copiado tem duas metades iguais, unidas no meio. A célula humana tem 46 cromossomos; aqui aparecem 4, cada um de uma cor.", "#e0627a"],
-    [kinetochores, "Cinetócoros", "São os encaixes no meio de cada cromossomo. É neles que os fios do fuso se prendem para puxar.", "#f2f0e6"],
+    [chromatids, "Cromossomos · 4 de 46", "Cada cromossomo copiado tem duas metades iguais, unidas num ponto apertado, o centrômero. A célula humana tem 46 cromossomos; aqui aparecem 4, cada um de uma cor.", "#e0627a"],
+    [kinetochores, "Cinetócoros", "São os encaixes que ficam no centrômero, o ponto apertado de cada cromossomo. É neles que os fios do fuso se prendem para puxar.", "#f2f0e6"],
     [tubes, "Fuso mitótico", "São os fios que saem dos dois lados da célula. Uns puxam os cromossomos; outros se cruzam no meio ou se abrem em direção à membrana.", "#bfe8f5"],
     [centrioles, "Centrossomos", "São os pontos de onde saem os fios. Cada um tem um par de centríolos. Na prófase eles vão para lados opostos.", "#f4d35e"],
     [envelope, "Envoltório nuclear", "É a parede do núcleo. Ela se desfaz no fim da prófase e se refaz na telófase, uma em volta de cada núcleo novo.", "#b98fd0"],

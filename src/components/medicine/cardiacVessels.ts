@@ -44,7 +44,7 @@ vesselGroup("artery", true, "Faz parte das coronárias, que levam oxigênio ao p
   "Branches of right coronary artery": "Ramos da coronária direita",
   "Posterior interventricular artery": "Ramo interventricular posterior",
 });
-vesselGroup("vein", false, "Recolhe o sangue do músculo do coração e o leva ao seio coronário, atrás do coração.", {
+vesselGroup("vein", false, "Recolhe o sangue do músculo do coração e o leva ao seio coronário, na parte de trás do coração.", {
   "Great cardiac vein": "Veia cardíaca magna",
   "Middle cardiac vein": "Veia cardíaca média",
   "Inferior vein of left ventricle (//Posterior '')": "Veia posterior do ventrículo esquerdo",

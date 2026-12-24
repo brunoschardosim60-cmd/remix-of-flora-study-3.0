@@ -2,12 +2,12 @@ export const destinations = {
   left: [
     "Rim esquerdo",
     "Artéria renal esquerda",
-    "O sangue entra no rim e passa pelos glomérulos, os novelos que filtram. As hemácias ficam nos vasos e não vão para a urina. O zoom entra numa célula do rim, e não numa hemácia.",
+    "O sangue entra no rim e passa pelos glomérulos, os novelos que filtram. As hemácias, os glóbulos vermelhos, ficam nos vasos e não vão para a urina. O zoom entra numa célula do rim, e não numa hemácia.",
   ],
   right: [
     "Rim direito",
     "Artéria renal direita",
-    "A artéria renal direita passa atrás da veia cava inferior. Depois do glomérulo, o sangue segue para uma segunda rede de capilares, em volta dos túbulos.",
+    "A artéria renal direita passa atrás da veia cava inferior. Depois do glomérulo, o sangue segue para uma segunda rede de capilares, os vasos mais finos, em volta dos túbulos.",
   ],
   liver: [
     "Fígado",
@@ -74,7 +74,7 @@ export function stops(dest: Destination, lesson: Lesson) {
     ],
     [
       "Circulação pulmonar",
-      "A artéria pulmonar leva o sangue aos capilares, encostados nos alvéolos. Ele solta o gás carbônico, pega o oxigênio e volta pelas veias pulmonares.",
+      "A artéria pulmonar leva o sangue aos capilares, os vasos mais finos, encostados nos alvéolos. Ele solta o gás carbônico, pega o oxigênio e volta pelas veias pulmonares.",
     ],
     [
       "Coração esquerdo",

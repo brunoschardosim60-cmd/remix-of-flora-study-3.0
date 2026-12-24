@@ -38,8 +38,8 @@ export const notebookMedicalAssets: NotebookMedicalAsset[] = [
   atlasAsset("skeletal", "Esqueleto", "Os ossos do corpo, vistos de costas.", "skeletal", "Posterior"),
   atlasAsset("vascular", "Vasos sanguíneos", "O caminho das principais artérias e veias.", "vascular", "Anterior"),
   atlasAsset("vascular", "Vasos sanguíneos", "Trajetos vasculares em vista posterior.", "vascular", "Posterior"),
-  atlasAsset("nervous", "Sistema nervoso", "O encéfalo, a medula e os nervos.", "nervous", "Anterior"),
-  atlasAsset("nervous", "Sistema nervoso", "A medula e o caminho dos nervos, vistos de costas.", "nervous", "Posterior"),
+  atlasAsset("nervous", "Sistema nervoso", "O encéfalo, a medula espinal e os nervos.", "nervous", "Anterior"),
+  atlasAsset("nervous", "Sistema nervoso", "A medula espinal e o caminho dos nervos, vistos de costas.", "nervous", "Posterior"),
   atlasAsset("organs", "Órgãos internos", "Onde fica cada órgão, visto de frente.", "organs", "Anterior"),
   atlasAsset("organs", "Órgãos internos", "Onde fica cada órgão, visto de costas.", "organs", "Posterior"),
   ...([
@@ -61,7 +61,7 @@ export const notebookMedicalAssets: NotebookMedicalAsset[] = [
   ...[
     ["cardiovascular", "Sistema cardiovascular", "O coração, os grandes vasos e o caminho do sangue pelo corpo.", "cardiovascular-v1.png"],
     ["respiratory", "Sistema respiratório", "O caminho do ar, os pulmões e o lugar em que ele troca gases com o sangue.", "respiratory-v1.png"],
-    ["nervous-system", "Sistema nervoso", "O encéfalo e a medula, e os nervos que saem deles.", "nervous-v1.png"],
+    ["nervous-system", "Sistema nervoso", "O encéfalo e a medula espinal, e os nervos que saem deles.", "nervous-v1.png"],
     ["digestive", "Sistema digestório", "O caminho da comida e os órgãos que ajudam na digestão.", "digestive-v1.png"],
     ["musculoskeletal", "Sistema musculoesquelético", "Os ossos, as articulações e os músculos trabalhando juntos.", "musculoskeletal-v1.png"],
     ["endocrine", "Sistema endócrino", "As glândulas que fabricam os hormônios.", "endocrine-v1.png"],
@@ -78,9 +78,9 @@ export const notebookMedicalAssets: NotebookMedicalAsset[] = [
     ["pathology-brain", "Cérebro · saudável e AVC isquêmico", "O cérebro sadio ao lado do cérebro com uma área sem sangue. O lugar é ilustrativo.", "brain-stroke-comparison-v1.png"],
   ].map(([id, label, description, file]) => ({ id, label, description, src: `/medicine/pathology/${file}`, category: "Patologia" as const, transparent: true, suggestedWidth: 620 })),
   ...[
-    ["week-1", "Primeira semana", "O óvulo fecundado se divide e vira uma bolinha de células.", "week-1-v1.png"],
-    ["weeks-2-3", "Semanas 2 e 3", "O embrião gruda no útero e forma as três camadas que dão origem ao corpo.", "weeks-2-3-v1.png"],
-    ["weeks-3-8", "Semanas 3 a 8", "O corpo se dobra, e os órgãos começam a se formar.", "weeks-3-8-v2.png"],
+    ["week-1", "Primeira semana após a fecundação", "O óvulo fecundado se divide e vira uma bolinha de células.", "week-1-v1.png"],
+    ["weeks-2-3", "Semanas 2 e 3 após a fecundação", "O embrião gruda no útero e forma as três camadas que dão origem ao corpo.", "weeks-2-3-v1.png"],
+    ["weeks-3-8", "Semanas 3 a 8 após a fecundação", "O corpo se dobra, e os órgãos começam a se formar.", "weeks-3-8-v2.png"],
     ["fetal-period", "Período fetal", "O corpo cresce, e os órgãos amadurecem.", "fetal-period-v1.png"],
     ["neonatal", "Transição neonatal", "O que muda no corpo do bebê quando ele nasce.", "neonatal-transition-v1.png"],
     ["infancy", "Lactente e primeira infância", "O bebê cresce e aprende a se mexer, a andar e a falar.", "infancy-toddler-v1.png"],

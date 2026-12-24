@@ -147,7 +147,7 @@ const skeletal: Record<string, AtlasText> = {
   "frontal-bone": ["O osso da testa.", "Forma a testa e o teto das órbitas, os espaços dos olhos."],
   "parietal-bone": ["Dois ossos, um de cada lado, no alto da cabeça.", "Formam a maior parte do teto e dos lados do crânio, que protege o encéfalo."],
   "temporal-bone": ["O osso do lado da cabeça, na altura da orelha.", "Forma o lado e parte da base do crânio. Dentro dele ficam a orelha média e a interna."],
-  "occipital-bone": ["O osso de trás da cabeça.", "Forma a parte de trás e da base do crânio. Por uma abertura grande nele (forame magno), a medula se liga ao encéfalo."],
+  "occipital-bone": ["O osso de trás da cabeça.", "Forma a parte de trás e da base do crânio. Por uma abertura grande nele (forame magno), a medula espinal se liga ao encéfalo."],
   "zygomatic-bone": ["O osso da maçã do rosto.", "Dá forma à bochecha e forma parte da órbita."],
   maxilla: ["O osso da parte de cima da boca.", "Segura os dentes de cima e forma parte do céu da boca, do nariz e da órbita."],
   mandible: ["O osso do queixo e dos dentes de baixo.", "Abre e fecha a boca para mastigar e falar. Encaixa no osso temporal, perto da orelha."],
@@ -267,7 +267,7 @@ const vascular: Record<string, AtlasText> = {
 const nervous: Record<string, AtlasText> = {
   cerebrum: ["A maior parte do encéfalo, dividida em dois lados (hemisférios).", "Cuida do pensamento, da memória, da fala, dos sentidos e dos movimentos que a gente decide fazer."],
   cerebellum: ["Parte do encéfalo atrás e embaixo do cérebro.", "Ajusta os movimentos e o equilíbrio e ajuda a aprender movimentos novos."],
-  brainstem: ["A haste que liga o cérebro à medula: mesencéfalo, ponte e bulbo.", "Por ela passam os sinais entre o cérebro e a medula. Também controla a respiração e o coração."],
+  brainstem: ["A haste que liga o cérebro à medula espinal: mesencéfalo, ponte e bulbo.", "Por ela passam os sinais entre o cérebro e a medula. Também controla a respiração e o coração."],
   "spinal-cord": ["Cordão de tecido nervoso, dentro da coluna.", "Leva e traz sinais entre o encéfalo e o corpo e faz os reflexos."],
   "cauda-equina": ["Feixe de raízes de nervos no fim da coluna, parecido com um rabo de cavalo.", "Continua o caminho dos sinais abaixo de onde a medula termina."],
   "olfactory-nerve": ["O 1º nervo craniano, do teto do nariz ao cérebro.", "Leva o cheiro ao cérebro."],

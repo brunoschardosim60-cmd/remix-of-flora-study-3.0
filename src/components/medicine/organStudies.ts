@@ -43,7 +43,7 @@ export const organStudies: Record<PathologyOrganId, OrganStudy> = {
     calculate: ([rate, volume]) => (rate * volume) / 1000,
     expression: "Batimentos × sangue por batimento ÷ 1.000",
     limit:
-      "É quanto sangue um ventrículo bombeia em um minuto. Os nomes técnicos são frequência cardíaca e volume sistólico. Aqui você muda um sem mexer no outro. No corpo, quando o coração acelera demais, sobra menos tempo para ele encher.",
+      "É quanto sangue um ventrículo bombeia em um minuto. Batimentos por minuto é a frequência cardíaca; sangue por batimento é o volume sistólico. Aqui você muda um sem mexer no outro. No corpo, quando o coração acelera demais, sobra menos tempo para ele encher.",
     experiment: [
       "Se os batimentos sobem para 100 e cada um leva só 45 mL, o total por minuto diminui, fica igual ou aumenta?",
       [100, 45],
@@ -104,9 +104,9 @@ export const organStudies: Record<PathologyOrganId, OrganStudy> = {
     ],
     tissue: "Alvéolo · entre o ar e o sangue",
     features: [
-      [267, 159, "Septo alveolar", "É a parede fina entre dois alvéolos. Dentro dela correm os capilares. Quando ela se perde, sobra menos lugar para o oxigênio passar."],
+      [267, 159, "Septo alveolar", "É a parede fina entre dois alvéolos. Dentro dela correm os capilares, os vasos de sangue mais finos. Quando ela se perde, sobra menos lugar para o oxigênio passar."],
       [149, 255, "Pneumócito tipo II", "É a célula mais gordinha da parede. Ela solta o surfactante, que ajuda o alvéolo a ficar aberto. Também ajuda a consertar a parede."],
-      [379, 103, "Capilar", "As hemácias passam bem perto do ar. No meio ficam só a célula fina do alvéolo, uma camada de apoio e a célula do vaso."],
+      [379, 103, "Capilar", "As hemácias, os glóbulos vermelhos do sangue, passam bem perto do ar. No meio ficam só a célula fina do alvéolo, uma camada de apoio e a célula do vaso."],
     ],
     landmark: "Procure a célula que solta o surfactante.",
     answer: 1,
@@ -139,7 +139,7 @@ export const organStudies: Record<PathologyOrganId, OrganStudy> = {
     sources: [text("22-3-the-process-of-breathing"), text("22-1-organs-and-structures-of-the-respiratory-system"), book("544372")],
   },
   kidney: {
-    metric: "Pressão líquida de filtração",
+    metric: "Pressão efetiva de filtração",
     units: "mmHg",
     dials: [
       ["Pressão do sangue no glomérulo", "mmHg", 40, 70, 1, 55],
@@ -157,7 +157,7 @@ export const organStudies: Record<PathologyOrganId, OrganStudy> = {
     ],
     tissue: "Corpúsculo renal · o filtro do rim",
     features: [
-      [239, 159, "Glomérulo", "É um novelo de capilares: muita parede num espaço pequeno. A parede deles tem furinhos e é a primeira camada do filtro."],
+      [239, 159, "Glomérulo", "É um novelo de capilares, os vasos de sangue mais finos: muita parede num espaço pequeno. A parede deles tem furinhos e é a primeira camada do filtro."],
       [369, 184, "Espaço capsular", "É onde cai o líquido que passou pelo filtro. Daqui ele entra no túbulo."],
       [449, 190, "Túbulo proximal", "Por dentro ele tem uma franja, a borda em escova, que aumenta a área. Aqui grande parte da água e dos sais volta para o sangue."],
     ],
@@ -271,12 +271,12 @@ export const organStudies: Record<PathologyOrganId, OrganStudy> = {
       [
         "A placa",
         "Uma faixa da camada de fora do embrião, o ectoderma, engrossa e forma a placa neural.",
-        "Dela vem o tubo que forma o cérebro e a medula.",
+        "Dela vem o tubo que forma o cérebro e a medula espinal.",
       ],
       [
         "O tubo",
         "As bordas da placa se levantam, se aproximam e se fecham num tubo. É a neurulação.",
-        "O espaço dentro do tubo vira os ventrículos do cérebro e o canal da medula.",
+        "O espaço dentro do tubo vira os ventrículos do cérebro e o canal da medula espinal.",
       ],
       [
         "Três bolsas",

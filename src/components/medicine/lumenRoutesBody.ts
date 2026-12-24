@@ -105,7 +105,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       {
         at: ["subaracnoide", 0.15],
         title: "Espaço subaracnóideo",
-        text: "Você saiu do cérebro. O líquor corre por fora dele e da medula, protegendo contra pancadas. Depois passa por pequenas saliências da membrana em volta, as granulações aracnóideas, e volta para o sangue.",
+        text: "Você saiu do cérebro. O líquor corre por fora dele e da medula espinal, protegendo contra pancadas. Depois passa por pequenas saliências da membrana em volta, as granulações aracnóideas, e volta para o sangue.",
         observe: "Fim do caminho: fabricado do sangue, o líquor volta para o sangue.",
         sourceId: "openstaxCnsCirculation",
       },
