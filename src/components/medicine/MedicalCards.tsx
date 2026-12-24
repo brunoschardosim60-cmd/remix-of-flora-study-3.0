@@ -140,10 +140,10 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
     <div className="academic med-study">
       <header className="ac-heading">
         <div>
-          <span className="ac-caption">Memorização · cada cartão volta no dia certo</span>
-          <h1>Revisão espaçada</h1>
+          <span className="ac-caption">Revisão espaçada · cada cartão volta no dia certo</span>
+          <h1>Cartões</h1>
         </div>
-        <div>
+        <div className="ac-heading-actions">
           <select
             aria-label="Baralho"
             value={deck}
@@ -166,7 +166,7 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
             <>
               <div className="ms-row">
                 <span className="ac-caption">
-                  {current.spot ? "Oclusão de imagem" : current.image ? "Reconhecimento" : "Recordação livre"}
+                  {current.spot ? "Cartão com imagem" : current.image ? "Reconheça a imagem" : "Responda de memória"}
                 </span>
                 <small>{cards[current.id] ? "Revisão" : "Novo cartão"}</small>
               </div>

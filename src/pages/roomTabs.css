@@ -8,7 +8,8 @@
   border-bottom: 1px solid #82958e44;
 }
 .med-app .room-tabs button {
-  padding: 9px 12px;
+  min-height: 44px;
+  padding: 9px 14px;
   border-radius: 10px;
   font: 600 13px system-ui;
   color: inherit;
@@ -31,12 +32,13 @@
 }
 @media (max-width: 650px) {
   .med-app .room-tabs {
-    gap: 2px;
+    gap: 4px;
     margin-bottom: 12px;
   }
   .med-app .room-tabs button {
+    min-height: 44px;
     font-size: 12px;
-    padding: 7px 8px;
+    padding: 8px 10px;
   }
 }
 
@@ -63,13 +65,13 @@
 .med-app .room-tabs .room-count {
   display: inline-grid;
   place-items: center;
-  min-width: 19px;
-  height: 19px;
+  min-width: 20px;
+  height: 20px;
   margin-left: 6px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 999px;
   background: #b4533f;
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }

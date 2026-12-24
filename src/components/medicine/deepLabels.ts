@@ -10,19 +10,23 @@ const seats: [side: number, dy: number][] = [[1, -24], [-1, -24], [1, 20], [-1, 
 const gap = 26;
 const clash = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-export function deepLabels(host: HTMLElement, pick: (name: string) => void) {
+/** `nick`: apelido curto de um nome difícil, mostrado menor ao lado dele. */
+export function deepLabels(host: HTMLElement, pick: (name: string) => void, nick: (name: string) => string | undefined = () => undefined) {
   const lines = document.createElementNS(svgNs, "svg");
   lines.setAttribute("class", "dz-lines");
   lines.setAttribute("aria-hidden", "true");
   host.append(lines);
   const tags = new Map<string, Tag>();
-  let chosen: string | undefined;
+  let chosen: string | undefined, target: string | undefined;
   function make(name: string): Tag {
     const button = document.createElement("button"), line = document.createElementNS(svgNs, "line"), dot = document.createElementNS(svgNs, "circle");
     button.type = "button";
     button.className = "dz-name";
-    button.textContent = name;
+    button.textContent = button.dataset.name = name;
+    const short = nick(name);
+    if (short) { const small = document.createElement("small"); small.textContent = short; button.append(" ", small); }
     button.setAttribute("aria-pressed", String(name === chosen));
+    button.toggleAttribute("data-aim", name === target);
     // Com mouse ou dedo quem decide é o gesto (deepFlight); aqui fica só o teclado.
     button.addEventListener("click", (e) => { if (e.detail === 0) pick(name); });
     dot.setAttribute("r", "3.2");
@@ -93,6 +97,13 @@ export function deepLabels(host: HTMLElement, pick: (name: string) => void) {
       chosen = name;
       for (const [n, tag] of tags) tag.button.setAttribute("aria-pressed", String(n === name));
     },
+    /** O nome para onde o zoom vai fica em destaque. */
+    aim(name?: string) {
+      if (name === target) return;
+      target = name;
+      for (const [n, tag] of tags) tag.button.toggleAttribute("data-aim", n === name);
+    },
+    shows: (name: string) => (tags.get(name)?.show ?? 0) > 0.3,
     clear() { for (const [name, tag] of [...tags]) drop(name, tag); },
     dispose() { this.clear(); lines.remove(); },
   };

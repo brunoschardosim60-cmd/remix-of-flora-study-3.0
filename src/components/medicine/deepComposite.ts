@@ -20,6 +20,10 @@ export type Porthole = {
   /** Por quantos quadros a imagem de cada uma pode ser reaproveitada. */
   keep: [outer: number, inner: number];
 };
+/** Que peça aparece em cada quadradinho de uma parte da tela (linhas de baixo para cima): número dela na lista, mais 1; e qual exemplar, ou a que profundidade. */
+export type Look = { cells: Uint8Array; cols: number; rows: number; eye: T.PerspectiveCamera };
+/** Peça em destaque, vista pela câmera da cena dela (`inner`: a de dentro). */
+export type Glow = { camera: T.PerspectiveCamera; geometry: T.BufferGeometry; matrix: T.Matrix4; power: number; inner?: boolean; /** Só em volta deste ponto da tela (0 a 1): peça que ocupa a tela toda acende apenas onde se aponta. */ spot?: T.Vector2 };
 type Shot = { scene?: T.Scene; height: number; at: T.Vector2; age: number };
 
 /** Junta duas escalas numa imagem só, com sombra de contato, foco e a passagem de uma para a outra. */
@@ -43,7 +47,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       placeA: { value: new T.Vector3(0.5, 0.5, 1) }, placeB: { value: new T.Vector3(0.5, 0.5, 1) }, centre: { value: new T.Vector2(0.5, 0.5) },
       focusA: { value: 0 }, focusB: { value: 0 }, bare: { value: false },
       radius: { value: 0 }, birth: { value: 0 }, backing: { value: 0 }, full: { value: 0 }, match: { value: 0 }, tint: { value: false }, soften: { value: 0 }, lens: { value: 1.866 },
-      aspect: { value: 1 }, tall: { value: 800 }, fine: { value: true }, frame: { value: 1 },
+      aspect: { value: 1 }, tall: { value: 800 }, fine: { value: true }, frame: { value: 1 }, aura: { value: null as T.Texture | null }, shine: { value: 0 }, spot: { value: new T.Vector3() },
     },
     vertexShader: `varying vec2 at; varying vec3 gain;
       uniform sampler2D colorA, colorB; uniform vec3 backA, placeA, placeB; uniform vec2 centre; uniform bool bare;
@@ -61,7 +65,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
           if(a.x>=0.&&b.x>=0.) gain=clamp((a+.006)/(b+.006),.35,2.8); }
         gl_Position=vec4(position.xy,0.,1.); }`,
     fragmentShader: `varying vec2 at; varying vec3 gain;
-      uniform sampler2D colorA, colorB, depthA, depthB;
+      uniform sampler2D colorA, colorB, depthA, depthB, aura; uniform float shine; uniform vec3 spot;
       uniform vec2 clipA, clipB, fogB, centre; uniform vec3 backA, backB, placeA, placeB;
       uniform float focusA, focusB, aspect, tall, radius, birth, backing, full, match, soften, lens, frame; uniform bool fine, bare;
       float far(sampler2D d, vec2 uv, vec2 c){ return c.x*c.y/mix(c.y,c.x,texture2D(d,uv).x); }
@@ -118,6 +122,14 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
         x*=(1.+l/6.)/(1.+l*.62);
         vec2 q=(at-.5)*vec2(1.,.9); x*=1.-.62*frame*smoothstep(.12,.62,dot(q,q)*1.7);
         color.rgb=mix(color.rgb,x,graded);
+        if(shine>0.){
+          // Contorno claro e um brilho em volta da estrutura apontada, tirados das cópias menores da silhueta.
+          float edge=textureLod(aura,at,1.).r, halo=0.; vec2 px=vec2(1./aspect,1.)/tall*6.;
+          for(int i=0;i<4;i++) halo+=textureLod(aura,at+vec2(i<2?-1.:1.,i%2==0?-1.:1.)*px,3.).r*.25;
+          float lit=shine*min(.95,smoothstep(.06,.4,edge)*smoothstep(.94,.6,edge)*.95+halo*(1.-edge)*.4+edge*.07);
+          if(spot.z>0.) lit*=1.-smoothstep(.1,.26,length((at-spot.xy)*vec2(aspect,1.)));
+          color=mix(color,vec4(.27,.87,.66,1.),lit);
+        }
         color.a=min(1.,color.a);
         gl_FragColor=vec4(color.rgb/max(.0001,color.a),color.a);
         #include <colorspace_fragment>
@@ -167,6 +179,51 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
         gl_FragColor=vec4(open/9.,0.,0.,1.); }`,
     depthTest: false, depthWrite: false,
   });
+  // Peça em destaque: só a silhueta do que se vê dela, na metade da resolução.
+  let halo: T.WebGLRenderTarget | undefined;
+  const white = new T.ShaderMaterial({
+    uniforms: { depth: { value: null as T.Texture | null }, clip: { value: clips[0] }, size: { value: new T.Vector2() } },
+    vertexShader: "void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader: `uniform sampler2D depth; uniform vec2 clip, size; float far(float z){ return clip.x*clip.y/mix(clip.y,clip.x,z); }
+      void main(){ if(far(gl_FragCoord.z)>far(texture2D(depth,gl_FragCoord.xy/size).x)*1.007) discard; gl_FragColor=vec4(1.); }`,
+    side: T.DoubleSide, depthTest: false, depthWrite: false,
+  });
+  const form = new T.Mesh<T.BufferGeometry>(plane.geometry, white);
+  form.matrixAutoUpdate = form.matrixWorldAutoUpdate = form.frustumCulled = false;
+  function light({ camera: eye, geometry, matrix, power, inner, spot }: Glow) {
+    halo ??= new T.WebGLRenderTarget(1, 1, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    halo.setSize(Math.max(1, targets[0].width >> 1), Math.max(1, targets[0].height >> 1));
+    form.geometry = geometry;
+    form.matrixWorld.copy(matrix);
+    white.uniforms.depth.value = targets[inner ? 1 : 0].depthTexture;
+    white.uniforms.clip.value = clips[inner ? 1 : 0];
+    white.uniforms.size.value.set(halo.width, halo.height);
+    const cuts = renderer.clippingPlanes;
+    renderer.clippingPlanes = none;
+    renderer.setRenderTarget(halo);
+    try { renderer.render(form, eye); } finally { renderer.setRenderTarget(null); renderer.clippingPlanes = cuts; }
+    material.uniforms.aura.value = halo.texture;
+    material.uniforms.shine.value = power;
+    material.uniforms.spot.value.set(spot?.x ?? 0, spot?.y ?? 0, spot ? 1 : 0);
+  }
+  // Quem está em cada ponto: cada peça é pintada com o número dela, numa imagem bem pequena.
+  const tags: T.ShaderMaterial[] = [];
+  const tagOf = (i: number, side: T.Side) => {
+    const m = tags[i] ??= new T.ShaderMaterial({
+      uniforms: { id: { value: (i + 1) / 255 } },
+      vertexShader: `flat varying int copy; void main(){ copy=-1; vec4 p=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          p=instanceMatrix*p; copy=gl_InstanceID;
+        #endif
+        gl_Position=projectionMatrix*modelViewMatrix*p; }`,
+      fragmentShader: `uniform float id; flat varying int copy; void main(){
+        if(copy>=0) gl_FragColor=vec4(id,float(copy&255)/255.,float((copy>>8)&255)/255.,1.);
+        else { float z=gl_FragCoord.z*255.; vec2 r=vec2(fract(z),fract(z*255.)); gl_FragColor=vec4(id,floor(z)/255.,r.x-r.y/255.,r.y); } }`,
+      blending: T.NoBlending,
+    });
+    m.side = side;
+    return m;
+  };
   const probe = new T.Mesh(plane.geometry, test), centre = new T.Vector2(0.5, 0.5);
   probe.frustumCulled = false;
   let asking = false;
@@ -175,7 +232,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 14 && ease > 0.55) { ease -= 0.15; slow = 0; }
     },
-    render(outer: View, inner?: View, hole?: Porthole) {
+    render(outer: View, inner?: View, hole?: Porthole, glow?: Glow) {
       renderer.getDrawingBufferSize(size);
       const factor = Math.min(1, ((software ? 720 : 2048) * ease) / Math.max(size.x, size.y), ease < 1 ? ease : 1), u = material.uniforms, two = !!inner && !!hole, at = hole?.at ?? centre;
       // Pequena ou borrada, uma cena não precisa ser refeita a cada quadro: a imagem anterior cresce no lugar.
@@ -198,7 +255,34 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       u.bare.value = !outer.back;
       if (outer.back) u.backA.value.copy(outer.back);
       u.fine.value = !software && ease > 0.65;
+      u.shine.value = 0;
+      if (glow && glow.power > 0.02 && !software) light(glow);
       renderer.render(plane, camera);
+    },
+    /**
+     * Quem aparece em cada quadradinho de uma parte da tela. `part` vai de 0 a 1, com y para baixo; `w` e `h` são o tamanho da tela.
+     * O resultado chega alguns quadros depois, sem parar o desenho.
+     */
+    async look(view: View, list: T.Mesh[], part: { x: number; y: number; w: number; h: number }, w: number, h: number, cols: number, rows: number): Promise<Look | undefined> {
+      const eye = view.camera.clone(), v = view.camera.view, sheet = new T.WebGLRenderTarget(cols, rows), cells = new Uint8Array(cols * rows * 4), swap: [T.Mesh, T.Material][] = [], aside: [T.Object3D, number][] = [];
+      eye.setViewOffset(w, h, (v?.enabled ? v.offsetX : 0) + part.x * w, (v?.enabled ? v.offsetY : 0) + part.y * h, part.w * w, part.h * h);
+      eye.updateProjectionMatrix();
+      const rank = new Map(list.map((m, i) => [m as T.Object3D, i])), cuts = renderer.clippingPlanes;
+      view.scene.traverse((o) => {
+        const i = rank.get(o);
+        if (i !== undefined) { const mesh = o as T.Mesh, was = mesh.material as T.Material; swap.push([mesh, was]); mesh.material = tagOf(i, was.side); }
+        else if ((o as T.Mesh).isMesh || (o as T.Points).isPoints || (o as T.Line).isLine || (o as T.Sprite).isSprite) { aside.push([o, o.layers.mask]); o.layers.mask = 0; }
+      });
+      renderer.clippingPlanes = none;
+      renderer.setRenderTarget(sheet);
+      try { renderer.render(view.scene, eye); } finally {
+        renderer.setRenderTarget(null);
+        renderer.clippingPlanes = cuts;
+        for (const [mesh, was] of swap) mesh.material = was;
+        for (const [o, mask] of aside) o.layers.mask = mask;
+      }
+      try { await renderer.readRenderTargetPixelsAsync(sheet, 0, 0, cols, rows, cells); } catch { return undefined; } finally { sheet.dispose(); }
+      return { cells, cols, rows, eye };
     },
     /** Quanto as bordas escurecem: no corpo não escurecem. */
     frame(dark: number) { material.uniforms.frame.value = dark; },
@@ -262,6 +346,9 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
     dispose() {
       test.dispose();
       row.dispose();
+      halo?.dispose();
+      white.dispose();
+      for (const m of tags) m.dispose();
       plane.geometry.dispose();
       material.dispose();
       for (const t of targets) { t.depthTexture?.dispose(); t.dispose(); }

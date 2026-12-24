@@ -2,7 +2,7 @@ import {casesByExam,examSources} from "@/lib/diagnosticCases"
 import { medicineStorage } from "@/lib/medicineStorage";
 import { toast } from "sonner";
 import { useState } from "react";
-import { ExternalLink, Search } from "lucide-react";
+import { ChevronRight, ExternalLink, Search } from "lucide-react";
 import { medicalInstruments } from "@/lib/medicalInstruments";
 import { anatomyStructures, type AnatomyStructure, medicalSources, sourceReviewLabel } from "@/lib/medicineData";
 import { medicalPathologies } from "@/lib/medicalPathology";
@@ -243,6 +243,7 @@ export function MedicalLibrary({
             ))}
           </select>
           <button
+            className="ms-filter-btn"
             aria-pressed={only}
             onClick={() => {
               setOnly(!only);
@@ -344,7 +345,7 @@ export function MedicalLibrary({
               {r.text && <p>{r.text}</p>}
               {r.details && (
                 <details>
-                  <summary>Ficha de estudo</summary>
+                  <summary><ChevronRight aria-hidden="true" />Ficha de estudo</summary>
                   {!!r.aliases?.length && <p>Outros nomes · {r.aliases.join(", ")}</p>}
                   {r.details.map((line, i) => (
                     <p key={i}>{line}</p>
@@ -356,8 +357,8 @@ export function MedicalLibrary({
                 {r.author}
                 <ExternalLink />
               </a>
-              <div className="ms-row mt-3">
-                {openExam&&r.caseId&&<button onClick={()=>openExam(r.caseId!)}>Praticar com caso clínico →</button>}
+              <div className="ms-row ms-citation-actions mt-3">
+                {openExam&&r.caseId&&<button className="ms-citation-primary" onClick={()=>openExam(r.caseId!)}>Praticar com caso clínico →</button>}
                 {r.fields &&
                   (!pair.length || pair[0].kind === r.kind) &&
                   (pair.length < 2 || pair.includes(r)) && (

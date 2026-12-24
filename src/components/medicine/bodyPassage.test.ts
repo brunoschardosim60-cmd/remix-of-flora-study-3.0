@@ -54,6 +54,24 @@ describe("o que passa pelo corpo em movimento", () => {
     passage.dispose();
   });
 
+  it("esconde o que fica atrás de outro órgão e não deixa o alimento maior que o tubo", () => {
+    const passage = bodyPassage();
+    passage.build("gut", false, gut);
+    const [ghost, bolus] = passage.root.children as T.InstancedMesh[];
+    expect((bolus.material as T.Material).depthTest).toBe(true);
+    expect((ghost.material as T.Material).depthFunc).toBe(T.GreaterDepth);
+    const m = new T.Matrix4(), size = new T.Vector3();
+    for (let t = 0.02; t < 1; t += 0.01) {
+      passage.tick(t, 1, true, 1.7);
+      const wall = bolus.geometry.getAttribute("wall");
+      for (let k = 0; k < bolus.count; k++) {
+        bolus.getMatrixAt(k, m);
+        expect(size.setFromMatrixScale(m).x).toBeLessThan(wall.getX(k));
+      }
+    }
+    passage.dispose();
+  });
+
   it("acha o meio do tubo no sentido pedido", () => {
     const line = middle(gut[1].mesh, "y", -1, 6);
     expect(line[0].y).toBeGreaterThan(line[line.length - 1].y);

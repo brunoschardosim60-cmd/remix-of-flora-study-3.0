@@ -83,7 +83,7 @@ export function lens(camera: T.PerspectiveCamera, { view: v }: Pick<Pose, "view"
 }
 
 /** Cada escala começa vista um pouco mais de longe do que a marca dela: a célula inteira aparece antes de se entrar nela. */
-const early = 0.15;
+export const early = 0.15;
 /** Altura real vista na posição `p` da régua (0 = superfície do corpo). As marcas seguem uma régua que multiplica. */
 export function heightAt(marks: number[], p: number) {
   const at = p - early * smooth((p - 0.45) / 0.45), i = Math.min(marks.length - 2, Math.max(0, Math.floor(at)));
