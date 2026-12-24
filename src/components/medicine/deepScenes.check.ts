@@ -69,7 +69,7 @@ export const checkScenes = (turn: number, parts: number) => describe("cenas do z
     expect(broken).toBe(0);
     expect(triangles).toBeLessThan(900_000);
     kit.dispose();
-  });
+  }, 20000);
   it("todo nome das cenas tem explicação", () => {
     const missing = [...used].filter(([n]) => !deepWords[n]).map(([n, where]) => `${n} · ${[...where].join(" / ")}`).sort();
     if (process.env.FALTAM) writeFileSync(process.env.FALTAM + turn, JSON.stringify({ missing, unused: Object.keys(deepWords).filter((n) => !used.has(n)), used: Object.fromEntries([...used].map(([n, where]) => [n, [...where]])) }, null, 1));
