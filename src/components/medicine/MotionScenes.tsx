@@ -6,12 +6,14 @@ import type { MotionClock } from "./motionClock";
 import { processScene } from "./processScene";
 
 /** Etiquetas com linha até a peça, sempre no espaço livre entre os painéis. */
-export function PinLayer({ pins, names, selected, onPick, layout }: {
+export function PinLayer({ pins, names, selected, onPick, layout, near }: {
   pins: (Pin & { key: string; index: number })[];
   layout: string;
   names: string[];
   selected: number;
   onPick: (index: number) => void;
+  /** Corpo inteiro: ele é estreito, e os nomes ficam perto dele em vez de irem para as beiradas da cena. */
+  near: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ w: 0, l: 0, r: 0, floor: 1 });
@@ -27,8 +29,9 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
         return r && r.width < area.width * 0.6 ? r : undefined;
       };
       const panel = side(".mv-panel"), steps = side(".mv-steps");
-      const l = panel ? panel.right - area.left + 8 : area.width * 0.01;
-      const r = steps ? area.right - steps.left + 8 : Math.max(54, area.width * 0.1);
+      const far = near ? area.width / 2 - 340 : 0;
+      const l = Math.max(far, panel ? panel.right - area.left + 8 : area.width * 0.01);
+      const r = Math.max(far, steps ? area.right - steps.left + 8 : Math.max(54, area.width * 0.1));
       // As etiquetas param acima da legenda da etapa.
       const caption = scene.querySelector(".mv-caption")?.getBoundingClientRect();
       const floor = caption && area.height ? Math.max(0.4, (caption.top - area.top) / area.height) : 1;
@@ -39,7 +42,7 @@ export function PinLayer({ pins, names, selected, onPick, layout }: {
     watch.observe(el);
     for (const p of scene.querySelectorAll(".mv-panel, .mv-steps, .mv-caption")) watch.observe(p);
     return () => watch.disconnect();
-  }, [layout]);
+  }, [layout, near]);
   return (
     <div className="mv-pins" ref={box}>
       <svg aria-hidden="true">
@@ -92,8 +95,10 @@ export function InsideButton({ inside, onInside }: Inside) {
     </button>
   );
 }
-export function StepCaption({ box, order, name, inside, onInside, open, onOpen, ...step }: Step & Omit<Inside, "inside"> & {
+export function StepCaption({ box, order, name, inside, onInside, open, onOpen, aside, ...step }: Step & Omit<Inside, "inside"> & {
   box: RefObject<HTMLElement>;
+  /** Em tela larga, fica ao lado do corpo inteiro, que assim usa a altura toda. */
+  aside: boolean;
   order: number;
   name: string;
   inside: Inside["inside"] | null;
@@ -101,7 +106,7 @@ export function StepCaption({ box, order, name, inside, onInside, open, onOpen, 
   onOpen: (open: boolean) => void;
 }) {
   return (
-    <section className="mv-caption" aria-label="Etapa atual" ref={box} data-open={open}>
+    <section className="mv-caption" aria-label="Etapa atual" ref={box} data-open={open} data-aside={aside}>
       <header>
         <h3>
           <button aria-expanded={open} onClick={() => onOpen(!open)}>

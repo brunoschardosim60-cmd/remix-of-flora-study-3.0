@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Microscope, Pause, Play, Tags, X } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
 import type { createAtlas } from "./atlasRenderer";
@@ -19,13 +19,17 @@ function Source({ id }: { id?: string }) {
   return source ? <a href={source.url} target="_blank" rel="noreferrer">{source.organization} · {source.title}</a> : null;
 }
 
-export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom, onExit, links, other }: {
+export function OuterTour({ atlas, canvas, organ, loaded, start, away, handle, onStep, onAtom, onExit, links, other }: {
   atlas: ReturnType<typeof createAtlas>;
   canvas: HTMLCanvasElement;
   organ: OuterOrgan;
   /** Quantas peças do modelo já chegaram: a vista confere de novo a cada arquivo. */
   loaded: number;
   start: string | null;
+  /** O zoom até o átomo está na frente: o órgão continua montado, e o passeio espera a volta. */
+  away: boolean;
+  /** Devolve a câmera ao passo. */
+  handle: MutableRefObject<(() => void) | undefined>;
   onStep: (id: string) => void;
   onAtom: (target: DeepTarget) => void;
   onExit: () => void;
@@ -46,8 +50,9 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom,
   const [feeder, setFeeder] = useState<Feeder | null>(null);
   const [block, setBlock] = useState<Block | null>(null);
   const [playing, setPlaying] = useState(false);
-  const step = steps[at], calls = useRef({ onExit, onStep });
-  calls.current = { onExit, onStep };
+  const step = steps[at], calls = useRef({ onExit, onStep, away });
+  calls.current = { onExit, onStep, away };
+  handle.current = () => stage.current?.go(step, 1.15);
 
   // Antes da medida do espaço livre, que já precisa do palco montado.
   useLayoutEffect(() => {
@@ -63,20 +68,24 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom,
   useEffect(() => { stage.current?.sync(); }, [loaded]);
 
   // O desenho fica no meio do espaço livre, e os nomes não passam por baixo do cartão nem dos botões de cima.
+  const returning = useRef(false);
   useLayoutEffect(() => {
+    if (away) { returning.current = true; return; }
     const fit = () => {
       const w = canvas.clientWidth, h = canvas.clientHeight, box = canvas.getBoundingClientRect(), small = w < 760;
       const taken = [card.current, chips.current].flatMap((el) => { const r = el?.getBoundingClientRect(); return r?.width ? [{ x: r.left - box.left - 6, y: r.top - box.top - 6, w: r.width + 12, h: r.height + 12 }] : []; });
       const side = card.current?.getBoundingClientRect();
-      atlas.inset(0, small || !side ? 0 : box.right - side.left, small ? h * 0.4 : 0, small ? 48 : 0);
+      atlas.inset(0, small || !side ? 0 : box.right - side.left, small ? h * 0.4 : 0, small ? 48 : 0, returning.current ? 420 : 0);
+      returning.current = false;
       stage.current?.room({ left: 8, top: 8, right: w - 8, bottom: h - 8 }, taken);
     };
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(canvas);
     if (card.current) watch.observe(card.current);
-    return () => { watch.disconnect(); atlas.inset(0, 0, 0); };
-  }, [atlas, canvas, organ]);
+    return () => { watch.disconnect(); atlas.inset(0, 0, 0, 0, 420); };
+  }, [atlas, canvas, organ, away]);
+  useEffect(() => { stage.current?.rest(away); if (away) { setPlaying(false); stage.current?.choose(); } }, [away, organ]);
 
   useEffect(() => {
     stage.current?.go(step, 1.15);
@@ -112,7 +121,7 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom,
   }, [playing, at, steps, step]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest?.("input,select,textarea")) return;
+      if (calls.current.away || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest?.("input,select,textarea")) return;
       if (e.key === "ArrowRight" || e.key === "PageDown") setAt((n) => Math.min(steps.length - 1, n + 1));
       else if (e.key === "ArrowLeft" || e.key === "PageUp") setAt((n) => Math.max(0, n - 1));
       else if (e.key === "Escape") calls.current.onExit();
@@ -128,7 +137,7 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom,
   const area = feeder ? feederTint[feeder].area : undefined, name = picked?.name ?? area, word = name ? words[name] : undefined, part = picked?.part;
   const vesselsLate = organ === "lungs" && ready.organ && !ready.vessels && (["vasos", "arterias", "veias"].includes(filter) || step.open === "livro");
   return <>
-    <div className="dz-view ot-view" ref={host}>
+    <div className="dz-view ot-view" ref={host} data-away={away || undefined}>
       <div className="dz-picks ot-chips" ref={chips} role="group" aria-label="O que mostrar">
         {filters[organ].map(([id, label]) => <button key={id} aria-pressed={filter === id} onClick={() => { setFilter(id); stage.current?.filter(id); }}>{label}</button>)}
         {organ === "heart" && <button className="ot-fat" aria-pressed={fat} onClick={() => { setFat(!fat); stage.current?.fat(!fat); }}><i />Gordura</button>}
@@ -167,7 +176,7 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom,
       </section>
       {(!ready.organ || vesselsLate) && <div className="dz-status" role="status"><Loader2 />{ready.organ ? "Trazendo os vasos do pulmão" : "Preparando " + (organ === "heart" ? "os vasos do coração" : "os lobos do pulmão")}</div>}
     </div>
-    <div className="ia-bottom ot-bar">
+    {!away && <div className="ia-bottom ot-bar">
       <button className="dz-step" aria-label="Passo anterior" disabled={at === 0} onClick={() => jump(at - 1)}><ChevronLeft /></button>
       <div className="ot-rail" ref={rail} role="group" aria-label={"Passos: " + title + " por fora"}>
         {steps.map((s, i) => <button key={s.id} aria-current={i === at ? "step" : undefined} data-seen={i < at || undefined} onClick={() => jump(i)}><b>{i + 1}</b>{s.short}</button>)}
@@ -176,6 +185,6 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, onStep, onAtom,
       <button className="dz-play" onClick={() => { if (!playing && at === steps.length - 1) setAt(0); setPlaying(!playing); }}>{playing ? <Pause /> : <Play />}<span>{playing ? "Pausar" : "Passear"}</span></button>
       <button className="dz-tags" aria-pressed={names} aria-label="Mostrar nomes" title="Nomes" onClick={() => setNames(!names)}><Tags /></button>
       <button className="dz-exit" onClick={onExit}><X /><span>Voltar ao corpo</span></button>
-    </div>
+    </div>}
   </>;
 }

@@ -97,6 +97,8 @@
 .ia-launch {position:absolute;right:22px;bottom:20px;display:grid;gap:10px;justify-items:end;z-index:1}
 .ia-lab .ia-tour {padding:0 14px;border:1px solid #9cebd054;background:#15342feb;color:var(--mint)}
 .ia-lab .ia-tour.ia-coronary {border-color:#f6bca850;color:#ffd5c9;background:#352630}
+.ia-lab .ia-tour.ia-lead {border-color:var(--mint);background:#9cebd0;color:#0a2a26}
+.ia-lab .ia-tour.ia-lead:hover {background:#b9f6e2;color:#0a2a26}
 .ia-lab .ia-tour svg:last-child {height:13px;width:13px}
 @media(max-width:920px) {
   .ia-launch {right:12px;bottom:70px}

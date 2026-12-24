@@ -3,6 +3,7 @@ import {repairAnatomyName} from "./anatomyNameRepair";
 import {bloodStreams} from "./vascularFlow";
 import {bodyPassage} from "./bodyPassage";
 import {labelPass,type Pin} from "./labLabels";
+import {hraPart} from "./hraParts";
 import {activity,atrialKick,heartClock,movingMaterial} from "./anatomyMotion";
 import {contextOrgan,doubledGut,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
 import {processScene} from "./processScene";
@@ -101,7 +102,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   orbit.enableDamping = !software;
   orbit.dampingFactor = .13;
   orbit.minDistance = .025;
-  orbit.maxDistance = 5;
+  // No celular em pé, com a legenda aberta, o corpo inteiro só cabe de mais longe.
+  orbit.maxDistance = 8;
   orbit.zoomSpeed = 1.1;
   orbit.rotateSpeed = .65;
   orbit.autoRotateSpeed = .8;
@@ -150,17 +152,26 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     clearTimeout(pinTimer)
     if(!live?.labels||disposed||!callbacks.pins)return
     pinTimer=window.setTimeout(()=>{
-      if(disposed||!live?.labels)return
+      hushed=false
+      if(disposed||travelling||!live?.labels)return
       const shown=[...records.values()].filter(p=>p.mesh.visible&&subset?.has(p.id)&&(live?.view!=="Ampliar"||focusIds.has(p.id)))
       if(!shown.length)return
       if(!pass||shown.length!==pinKeys.length||shown.some((p,i)=>pinKeys[i]!==p.id)){
         pass?.dispose();pinKeys=shown.map(p=>p.id)
         pass=labelPass(shown.map(({mesh},id)=>({id,mesh})),renderer,camera)
       }
-      callbacks.pins?.(pass.read(pinKeys.findIndex(id=>focusIds.has(id))).map(p=>({...p,key:pinKeys[p.id]})))
+      const w=canvas.clientWidth||1,h=canvas.clientHeight||1,tall=camera.position.distanceTo(orbit.target)>2
+      const free={left:padLeft/w,right:padRight/w,top:padTop/h,bottom:padBottom/h,gap:tall?.03:.05}
+      callbacks.pins?.(pass.read(pinKeys.findIndex(id=>focusIds.has(id)),free).map(p=>({...p,key:pinKeys[p.id]})))
     },95)
   }
-  orbit.addEventListener("change",updatePins)
+  // Enquanto a câmera anda, as linhas apontariam para o lugar antigo: os nomes saem e voltam quando ela para.
+  let hushed=false;
+  function moved(){
+    if(live?.labels&&!hushed){hushed=true;callbacks.pins?.([])}
+    updatePins()
+  }
+  orbit.addEventListener("change",moved)
   const clock=new Vector4();
   const implant=new Group();
   implant.visible=false;implant.position.set(-.004,.883,.008);implant.scale.setScalar(.007);
@@ -227,7 +238,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       focus(middle, distance, view);
       return;
     }
-    focus(middle, Math.max(.035, size.y, size.z, size.x / camera.aspect) * 2.3, camera.position.clone().sub(orbit.target));
+    focus(middle, headroom() * Math.max(.035, size.y, size.z, size.x / freeAspect()) * 2.05, camera.position.clone().sub(orbit.target));
+    framing = fitGroup;
   }
   const target = new Vector3(), destination = new Vector3();
   let region: Region = callbacks.initialRegion ?? "Tronco";
@@ -239,15 +251,44 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   /** Quanto a câmera recua para a peça caber acima da legenda. */
   const headroom = () => canvas.clientHeight ? canvas.clientHeight/(canvas.clientHeight-padBottom-padTop) : 1;
+  // Quanto a imagem está deslocada agora (px). Com tempo dado, ela anda até o lugar novo em vez de pular.
+  const shift = { x: 0, y: 0 };
+  let shifting = 0;
   function applyOffset() {
     const {clientWidth:w,clientHeight:h} = canvas;
-    if (w && h && (padLeft || padRight || padBottom || padTop)) camera.setViewOffset(w,h,(padRight-padLeft)/2,(padBottom-padTop)/2,w,h);
+    if (w && h && (Math.abs(shift.x) > .4 || Math.abs(shift.y) > .4)) camera.setViewOffset(w,h,shift.x,shift.y,w,h);
     else camera.clearViewOffset();
   }
+  function shiftTo(x: number, y: number, ms: number) {
+    cancelAnimationFrame(shifting);
+    const from = { ...shift }, start = performance.now(), quick = ms <= 0 || software || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = () => {
+      const u = quick ? 1 : Math.min(1,(performance.now()-start)/ms), e = u*u*(3-2*u);
+      shift.x = from.x+(x-from.x)*e; shift.y = from.y+(y-from.y)*e;
+      applyOffset(); draw();
+      shifting = u < 1 ? requestAnimationFrame(step) : 0;
+    };
+    step();
+  }
+  /** Para onde a câmera volta ao se afastar, e a altura que ela mostra lá: o corpo todo, ou só o que está isolado. */
+  let base: { center: Vector3; height: number } | undefined;
+  function home() {
+    if (base) return base;
+    const alone = live ? undefined : isolated ? [current] : group, box = new Box3();
+    for (const id of alone ?? []) { const m = records.get(id)?.mesh; if (m?.visible) box.expandByObject(m); }
+    if (!box.isEmpty()) {
+      const size = box.getSize(new Vector3());
+      return base = { center: box.getCenter(new Vector3()), height: headroom()*Math.max(.02,size.y,size.z,size.x/freeAspect())*1.7 };
+    }
+    return base = { center: new Vector3(0,.865,0), height: Math.max(2.05,headroom()*Math.max(1.84,views.Corpo[3]/freeAspect())*1.03) };
+  }
+  // A pessoa levou a câmera, com o zoom ou girando: mudar o tamanho da tela não a tira de lá.
+  let roamed = false;
   function render() {
     scheduled = 0;
     if (disposed || travelling) return;
     if (animating) {
+      roamed = false;
       const factor = software || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : .2;
       camera.position.lerp(destination,factor);
       orbit.target.lerp(target,factor);
@@ -270,7 +311,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if (u===1) arc = undefined;
   }
   function aimAt(next: Aim, seconds: number) {
-    aimed = next; animating = false;
+    aimed = next; animating = false; roamed = false; framing = undefined;
     const far = headroom()*Math.max(next.height,next.width/freeAspect())/2/Math.tan(MathUtils.degToRad(camera.fov/2));
     const now = camera.position.clone().sub(orbit.target), to = next.dir.clone().normalize(), yaw = Math.atan2(now.x,now.z);
     const turn = Math.atan2(to.x,to.z)-yaw, r = Math.max(.01,now.length());
@@ -300,9 +341,11 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if (!scheduled && !disposed) scheduled = requestAnimationFrame(render);
   }
   orbit.addEventListener("change",draw);
-  orbit.addEventListener("start",()=>{animating=false;arc=undefined;});
+  orbit.addEventListener("start",()=>{animating=false;arc=undefined;roamed=true;});
+  /** O último enquadramento pedido: se uma barra aparece e ninguém mexeu na câmera, ele é refeito com o espaço novo. */
+  let framing: (() => void) | undefined;
   function focus(center: Vector3, distance: number, direction: Vector3) {
-    arc = undefined;
+    arc = undefined; framing = undefined;
     target.copy(center);
     destination.copy(center).addScaledVector(direction.normalize(), distance);
     if (first) {
@@ -318,15 +361,19 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const [x,y,height,width] = views[view];
     // Com as peças afastadas, a câmera recua na mesma proporção para caber tudo.
     const room = area===view ? 1 + 1.5*spread : 1;
-    focus(new Vector3(x,y,0),headroom()*room*Math.max(view==="Corpo" ? 1.93 : height,width/freeAspect())/.61,new Vector3(.04,.035,1));
+    // As barras podem passar na frente da beirada de uma região. Do corpo inteiro, não.
+    const space = live || view==="Corpo" ? headroom() : 1;
+    focus(new Vector3(x,view==="Corpo" ? .865 : y,0),space*room*Math.max(view==="Corpo" ? 1.84 : height,width/freeAspect())/.61,new Vector3(.04,.035,1));
+    framing = () => frame(view);
   }
   function fit(id: string) {
     const part = records.get(id);
     if (!part) return;
     const bounds = new Box3().setFromObject(part.mesh);
     const size = bounds.getSize(new Vector3());
-    focus(bounds.getCenter(new Vector3()),Math.max(.035,size.y, size.z, size.x/camera.aspect)*2.55,
+    focus(bounds.getCenter(new Vector3()),headroom()*Math.max(.035,size.y, size.z, size.x/freeAspect())*2.2,
       camera.position.clone().sub(orbit.target));
+    framing = () => fit(id);
   }
   function resize() {
     const {clientWidth:w,clientHeight:h} = canvas;
@@ -335,8 +382,10 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
     camera.updateProjectionMatrix();
+    base = undefined;
     applyOffset();
-    if(live)positionView();else if (isolated) fit(current); else if (dress && aimed) aimAt(aimed,.001); else if (group) fitGroup(); else frame(region);
+    if (roamed) { if (!travelling) { cancelAnimationFrame(scheduled); render(); } }
+    else if(live)positionView();else if (isolated) fit(current); else if (dress && aimed) aimAt(aimed,.001); else if (group) fitGroup(); else frame(region);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -350,7 +399,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const {view,growth}=live;
     if(view==="Corpo"){frame("Corpo");return}
     if(growth){
-      focus(implant.position, headroom()*(.052/Math.min(1,freeAspect()))*(view==="Região"?4:1.5),new Vector3(0,.15,1));return;
+      focus(implant.position, headroom()*(.052/Math.min(1,freeAspect()))*(view==="Região"?3.6:1.35),new Vector3(0,.15,1));framing=positionView;return;
     }
     const area=regionBounds(live);
     if(renalFocus()){
@@ -359,7 +408,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(area.isEmpty())return;
     const size=area.getSize(new Vector3());
     const span=Math.max(view==="Região"?size.y*.84:size.y,size.z,size.x/freeAspect(),.038);
-    focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.45:2.27),new Vector3(.05,.045,1))
+    focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.15:2),new Vector3(.05,.045,1));
+    framing=positionView;
   }
   function regionBounds(live:LivingSettings,cut=false){
     const {view,key}=live;
@@ -454,8 +504,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       visible=selectedPart
     }else if(!active&&context){
       visible=(contextOrgan.test(raw)&&(!female||raw!=="Urinary bladder"))||(female&&femaleContext.test(raw));
-      const renal=/^kidney[.]/i.test(raw)&&renalFocus()
-      mat=view==="Corpo"||renal?own:contextMat;
+      // Os vizinhos aparecem só como vulto: cheios, eles tapariam o sistema em estudo (o intestino na frente dos rins).
+      mat=/^kidney[.]/i.test(raw)&&renalFocus()?own:contextMat;
     }
     if(!growth&&isHra&&!female)visible=false;
     if(!growth&&female&&/testis|^urethra|^prostate|penis|deferens|seminal gland|ejaculatory|epididymis/i.test(raw))visible=false;
@@ -498,8 +548,10 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const u=released?(time-.5)*4:0;
       follicle.position.set(.052-.012*u,.909+.006*Math.sin(Math.PI*u),.021-.008*u);
     }
-    if(live.flow)streams?.tick(time,level,live.view==="Corpo",live.view==="Ampliar"?focusIds:undefined,[clock.z,heartClock.x]);
-    passage?.tick(time,level,!growth&&live.view!=="Isolar",live.view==="Corpo"?1.7:live.view==="Ampliar"?.8:1.15);
+    // De longe, os pontos crescem para continuar à vista; bem perto da parede, somem para não tapar a peça.
+    const seen=camera.position.distanceTo(orbit.target)*2*Math.tan(MathUtils.degToRad(camera.fov/2)), far=Math.log(Math.max(.03,seen)/.2)/Math.log(9.5), close=ease((seen-.022)/.05);
+    if(live.flow)streams?.tick(time,level,MathUtils.clamp(.00215*2.14**far,.0011,.0046)*close,.35*ease((seen-.6)/.6),live.view==="Ampliar"?focusIds:undefined,[clock.z,heartClock.x]);
+    passage?.tick(time,level,!growth&&live.view!=="Isolar",MathUtils.clamp(1.15*1.48**far,.6,1.7)*close);
     if(growth)embryo?.paint(key,true,time,level);
     draw()
   }
@@ -551,7 +603,11 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     mat.clippingPlanes![0].constant = -cut;
     return mat;
   }
+  // Conta cada vez que o que está à vista muda: quem mira uma peça confere de novo.
+  let paints = 0;
   function paint() {
+    base = undefined;
+    paints++;
     const updated = new Set<MeshStandardMaterial>();
     for (const [id,part] of records) {
       if(live){livingPaint(part);continue;}
@@ -636,7 +692,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const key = layer+color;
         if (!materials.has(key)) materials.set(key,tissue(layer,color));
         const base = materials.get(key)!;
-        const title = hra?raw:cardiac?.name ?? callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
+        const title = hra?hraPart(raw)?.name ?? raw:cardiac?.name ?? callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.atlasId = id;
         mesh.material = base;
@@ -661,16 +717,24 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let start: Vector2 | null = null;
   const ray = new Raycaster();
   /** O que está visível num ponto da tela (de -1 a 1), já descontando o que foi cortado. */
-  function hitAt(x: number, y: number) {
+  function hitAt(x: number, y: number, any = false) {
     ray.setFromCamera(new Vector2(x, y),camera);
-    return firstHit();
+    return firstHit(any);
   }
-  function firstHit() {
-    const visible = [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id) && (p.mesh.material!==outline||live?.key==="skin") && (!live||subset?.has(p.id))).map(p=>p.mesh);
-    return ray.intersectObjects(visible,false).find(item => {
-      const material = (item.object as Mesh).material as MeshStandardMaterial;
-      return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
-    });
+  /** `any`: para o zoom, vale o que estiver à vista. Primeiro as peças cheias; sem nenhuma ali, o vulto dos vizinhos e, por fim, a pele. */
+  function firstHit(any = false) {
+    const seen = [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id));
+    const full = seen.filter(p=>p.mesh.material!==outline && p.mesh.material!==contextMat);
+    const tries = !live ? [seen.filter(p=>p.mesh.material!==outline)]
+      : any ? [full, seen.filter(p=>p.mesh.material===contextMat), seen.filter(p=>p.mesh.material===outline)]
+      : [seen.filter(p=>subset?.has(p.id) && (p.mesh.material!==outline || live?.key==="skin"))];
+    for (const some of tries) {
+      const hit = ray.intersectObjects(some.map(p=>p.mesh),false).find(item => {
+        const material = (item.object as Mesh).material as MeshStandardMaterial;
+        return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
+      });
+      if (hit) return hit;
+    }
   }
   function down(event: PointerEvent) {
     start = event.isPrimary && event.button===0 ? new Vector2(event.clientX,event.clientY) : null;
@@ -703,15 +767,16 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
           travelling = false;
           orbit.enabled = true;
           draw();
+          updatePins();
         },
       };
     },
-    /** Zoom sem fim: quem chama cuida da roda e da pinça; o atlas continua girando. */
-    deep(on: boolean) {
+    /** Zoom sem fim: quem chama cuida da roda e da pinça; o atlas continua girando. `calm`: só de prontidão, sem parar o que a câmera faz. */
+    deep(on: boolean, calm = false) {
       orbit.enableZoom = !on;
       orbit.minDistance = on ? .0003 : .025;
       orbit.touches.TWO = on ? (-1 as TOUCH) : TOUCH.DOLLY_PAN;
-      if (on) { animating = false; orbit.autoRotate = false; }
+      if (on) { if (!calm) { animating = false; orbit.autoRotate = false; } }
       else {
         camera.near = .002; camera.updateProjectionMatrix();
         if (camera.position.distanceTo(orbit.target) < .025) camera.position.sub(orbit.target).setLength(.06).add(orbit.target);
@@ -759,7 +824,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     },
     /** A peça sob o cursor: onde foi tocada, para onde a superfície olha e para que lado ela se estende. */
     probe(x: number, y: number) {
-      const hit = hitAt(x,y), part = hit && records.get(hit.object.userData.atlasId);
+      const hit = hitAt(x,y,true), part = hit && records.get(hit.object.userData.atlasId);
       if (!hit || !part) return null;
       const normal = hit.face ? hit.face.normal.clone().transformDirection(part.mesh.matrixWorld) : new Vector3(0,0,1);
       if (normal.dot(ray.ray.direction) > 0) normal.negate();
@@ -815,7 +880,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       camera.near = .002; camera.updateProjectionMatrix();
       focus(point,height/2/Math.tan(MathUtils.degToRad(camera.fov/2)),side);
     },
-    gliding: () => animating,
+    gliding: () => animating || !!arc,
     /** Posição da câmera e do centro do giro: serve para saber se alguém girou o boneco no meio do caminho. */
     pose() { return [...camera.position.toArray(), ...orbit.target.toArray()]; },
     /** Onde um ponto do corpo aparece na tela (de 0 a 1), ou nada se estiver fora dela. */
@@ -829,10 +894,11 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       return 2*Math.max(1e-4,depth)*Math.tan(MathUtils.degToRad(camera.fov/2));
     },
     /** Chega perto do ponto até a tela mostrar `height` metros. `keep` diz quanto ele continua fora do centro;
-     *  `face` gira o boneco para olhar a superfície de frente; `home` devolve o corpo inteiro ao meio da tela. */
-    near(point: Vector3 = orbit.target.clone(), height: number, keep = 1, face?: { normal: Vector3; turn: number }, home = 0) {
+     *  `face` gira o boneco para olhar a superfície de frente; `back` devolve o corpo inteiro ao meio da tela. */
+    near(point: Vector3 = orbit.target.clone(), height: number, keep = 1, face?: { normal: Vector3; turn: number }, back = 0) {
       const ahead = camera.getWorldDirection(new Vector3()), rel = point.clone().sub(camera.position), depth = Math.max(1e-4,rel.dot(ahead));
-      const aside = rel.addScaledVector(ahead,-depth), want = height/2/Math.tan(MathUtils.degToRad(camera.fov/2));
+      // Nunca além do que o giro permite: ele puxaria a câmera de volta, e o corpo escorregaria um pouco a cada quadro.
+      const aside = rel.addScaledVector(ahead,-depth), want = MathUtils.clamp(height/2/Math.tan(MathUtils.degToRad(camera.fov/2)),orbit.minDistance,orbit.maxDistance);
       if (face && face.turn > 0) {
         // Gira pelo lado mais curto e não vira de ponta-cabeça.
         const yaw = Math.atan2(ahead.x,ahead.z), pitch = Math.asin(MathUtils.clamp(ahead.y,-1,1)), flat = Math.hypot(face.normal.x,face.normal.z);
@@ -844,16 +910,31 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const x = aside.dot(oldRight), v = aside.dot(oldUp);
         aside.set(0,0,0).addScaledVector(right,x).addScaledVector(top,v);
       }
-      animating = false;
+      animating = false; arc = undefined;
       orbit.target.copy(point).addScaledVector(aside,-keep*want/depth);
-      if (home > 0) {
-        const back = new Vector3(0,.87,0).sub(orbit.target);
-        orbit.target.addScaledVector(back.addScaledVector(ahead,-back.dot(ahead)),home);
+      if (back > 0) {
+        const rest = home().center.clone().sub(orbit.target);
+        orbit.target.addScaledVector(rest.addScaledVector(ahead,-rest.dot(ahead)),back);
       }
+      roamed = true;
       camera.position.copy(orbit.target).addScaledVector(ahead,-want);
       camera.near = Math.min(.002,want*.35);
       camera.updateProjectionMatrix();
       camera.lookAt(orbit.target);
+      camera.updateMatrixWorld();
+      draw();
+    },
+    paints: () => paints,
+    /** Quanto a imagem está deslocada pelos painéis, em pixels. */
+    view: () => ({ ...shift }),
+    /** Altura da tela (em metros) com o corpo inteiro, ou só com o que está isolado. */
+    whole: () => home().height,
+    /** Arrasta o corpo na tela, em pixels: dois dedos andando juntos. */
+    pan(dx: number, dy: number) {
+      const per = camera.position.distanceTo(orbit.target)*2*Math.tan(MathUtils.degToRad(camera.fov/2))/Math.max(1,canvas.clientHeight);
+      const move = new Vector3().setFromMatrixColumn(camera.matrixWorld,0).multiplyScalar(-dx*per).addScaledVector(new Vector3().setFromMatrixColumn(camera.matrixWorld,1),dy*per);
+      animating = false; arc = undefined; roamed = true;
+      camera.position.add(move); orbit.target.add(move);
       camera.updateMatrixWorld();
       draw();
     },
@@ -912,11 +993,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       draw();
     },
     /** Espaço coberto por painéis dos lados, pela legenda embaixo e por botões em cima: o centro da imagem passa para o meio do espaço livre. */
-    inset(left: number, right: number, bottom = 0, top = 0) {
+    inset(left: number, right: number, bottom = 0, top = 0, ms = 0) {
       if (Math.abs(left-padLeft) < 1 && Math.abs(right-padRight) < 1 && Math.abs(bottom-padBottom) < 1 && Math.abs(top-padTop) < 1) return;
-      padLeft = left; padRight = right; padBottom = Math.min(bottom, canvas.clientHeight*.4); padTop = top;
-      applyOffset();
-      draw();
+      padLeft = left; padRight = right; padBottom = Math.min(bottom, canvas.clientHeight*.48); padTop = top;
+      base = undefined;
+      shiftTo((padRight-padLeft)/2,(padBottom-padTop)/2,ms);
+      if (animating || !roamed) framing?.();
       updatePins();
     },
     retry() { for (const file of [...failed]) {failed.delete(file); void load(file);} },
@@ -932,12 +1014,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     },
     dispose() {
       disposed=true;
-      cancelAnimationFrame(scheduled);
+      cancelAnimationFrame(scheduled); cancelAnimationFrame(shifting);
       observer.disconnect();
       canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("webglcontextlost",callbacks.lost);
-      clearTimeout(pinTimer);pass?.dispose();streams?.dispose();passage?.dispose();orbit.removeEventListener("change",updatePins);
+      clearTimeout(pinTimer);pass?.dispose();streams?.dispose();passage?.dispose();orbit.removeEventListener("change",moved);
       orbit.dispose();
       if (!pending.size) draco.dispose();
       for (const part of records.values()) part.mesh.geometry.dispose();

@@ -6,7 +6,7 @@ import { smooth, type Mark } from "./deepKit";
 import { deepLabels, type Area, type Spot } from "./deepLabels";
 import { routeFor, type DeepRoute, type DeepStep } from "./deepRoutes";
 import { deepWords } from "./deepWords";
-import { bodyHeight, floorAt, haltsOf, last, nearAt, plainFirst, rule, trunkAt } from "./deepStops";
+import { bodyHeight, haltsOf, last, nearAt, plainFirst, rule, trunkAt } from "./deepStops";
 import { heightAt, lookAt, seam, shown, stage, type Stage } from "./deepStage";
 
 type Atlas = ReturnType<typeof createAtlas>;
@@ -23,17 +23,26 @@ export type DeepReport = {
   empty: boolean;
   /** Já está no fim (átomo) ou no começo (corpo inteiro). */
   end: boolean; start: boolean;
+  /** Quão perto o zoom está: 0 longe, 1 chegando numa peça, 2 na porta dela ou já dentro. */
+  close: 0 | 1 | 2;
 };
 
 const clamp = T.MathUtils.clamp;
+/** Pinça em que o corpo acompanha os dedos, sem adiantar. */
+const oneToOne = 1 / Math.log(40);
 const rest = () => new Promise<void>((done) => setTimeout(done, 24));
 
-/** O zoom contínuo: da peça do corpo sob o cursor até o átomo, sem trocar de tela. */
+/**
+ * O zoom contínuo: da peça do corpo sob o cursor até o átomo, sem trocar de tela.
+ * Fica ligado o tempo todo. `calm`: só de prontidão, com a tela do atlas por cima; ele cuida da roda e da pinça, e o toque é do atlas.
+ */
 export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLElement, on: {
   change(report: DeepReport): void;
   frame(p: number, height: number): void;
   name(name?: string): void;
-}) {
+  /** Altura da tela, em metros, depois de aproximar ou afastar com a mão. */
+  zoom?(height: number): void;
+}, calm = false) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const slots = new Map<DeepStep, Slot>(), routes = new Map<string, DeepRoute>();
   const labels = deepLabels(host, choose), tip = document.createElement("div");
@@ -49,13 +58,13 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   const spin = { yaw: 0, pitch: 0 };
   let area: Area = { left: 8, top: 8, right: 9e3, bottom: 9e3 }, covers: { x: number; y: number; w: number; h: number }[] = [];
   const open = new Map<string, number>();
-  let asked = 0, seenLevel = -1;
+  let asked = 0, seenLevel = -1, close: 0 | 1 | 2 = 0, after: (() => void) | undefined;
 
-  atlas.deep(true);
+  atlas.deep(true, calm);
   const first = () => hold?.route.marks[0] ?? plainFirst;
   /** Cena que ocupa a tela numa posição da régua: 0 é o corpo. */
   const sceneAt = (at: number) => (at <= 0 ? 0 : Math.min(last, Math.floor(at) + 1)), halts = () => haltsOf(hold?.route.steps);
-  const floor = () => floorAt(first()), bodyStop = () => trunkAt(first()), near = () => nearAt(first());
+  const floor = () => rule(atlas.whole(), first()), bodyStop = () => Math.max(floor(), trunkAt(first())), near = () => nearAt(first());
   p = goal = clamp(rule(atlas.height(), plainFirst), floor(), 0);
 
   // ---- Cenas: montar uma de cada vez, guardar poucas ----
@@ -133,12 +142,12 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const now = p <= 0 ? 0 : Math.min(last, Math.floor(p) + 1);
     if (goal > ceiling() + 0.01) { const n = Math.max(0, Math.floor(p + seam + 0.0101)); for (let i = n; i < last; i++) if (!ready(i + 1)) { void build(i + 1); return; } }
     if (goal < bottom() - 0.01) { for (let n = Math.min(last - 1, Math.floor(p - seam + 0.001)); n > 0; n--) if (!ready(n)) { void build(n); return; } }
-    const calm = Math.abs(speed) < 0.04;
-    if (p <= 0 ? p > near() - 0.12 && calm : calm) { if (now < last && !ready(now + 1)) void build(now + 1); }
+    const steady = Math.abs(speed) < 0.04;
+    if (p <= 0 ? p > near() - 0.12 && steady : steady) { if (now < last && !ready(now + 1)) void build(now + 1); }
   }
 
   // ---- A peça do corpo onde o zoom entra ----
-  let aimed: { x: number; y: number; pose: number[] } | undefined;
+  let aimed: { x: number; y: number; pose: number[]; paint: number } | undefined;
   const turned = () => {
     const now = atlas.pose(), was = aimed?.pose;
     return !was || now.some((v, i) => Math.abs(v - was[i]) > 2e-4 + 0.004 * bodyHeight(p, first()));
@@ -156,11 +165,31 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     p = now;
     return true;
   }
-  function mark(x: number, y: number) { aimed = { x, y, pose: atlas.pose() }; }
+  function mark(x: number, y: number) { aimed = { x, y, pose: atlas.pose(), paint: atlas.paints() }; }
+  /** A peça sob o cursor. Se ele errou por pouco (vaso fino, dedo grosso), vale a mais próxima em volta. */
+  function under(x: number, y: number) {
+    const box = canvas.getBoundingClientRect();
+    const at = (u: number, v: number) => atlas.probe(((u - box.left) / box.width) * 2 - 1, 1 - ((v - box.top) / box.height) * 2);
+    let hit = at(x, y);
+    for (let i = 0; i < 24 && !hit; i++) {
+      const r = [14, 30, 52][Math.floor(i / 8)], a = (i % 8) * (Math.PI / 4);
+      hit = at(x + r * Math.cos(a), y + r * Math.sin(a));
+    }
+    return hit;
+  }
+  /** A peça no meio da tela, para quem aproxima sem apontar para nada. */
+  function middle() {
+    const b = canvas.getBoundingClientRect(), v = atlas.view();
+    for (const [x, y] of [[0, 0], [0.05, 0.1], [-0.05, 0.1], [0.08, -0.08], [-0.08, -0.08], [0, 0.25]]) {
+      const hit = atlas.probe(x - (2 * v.x) / b.width, y + (2 * v.y) / b.height);
+      if (hit) return hit;
+    }
+    return null;
+  }
   /** Antes de aproximar: acha a peça sob o cursor (de novo, se o cursor ou o boneco mudou de lugar). */
   function aim(x: number, y: number) {
-    if (hold && aimed && Math.hypot(x - aimed.x, y - aimed.y) < 40 && !turned()) return;
-    const box = canvas.getBoundingClientRect(), hit = atlas.probe(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
+    if (hold && aimed && aimed.paint === atlas.paints() && Math.hypot(x - aimed.x, y - aimed.y) < 40 && !turned()) return;
+    const hit = under(x, y) ?? (atlas.height() < atlas.whole() * 0.6 ? middle() : null);
     if (hit && grab(hit)) { mark(x, y); return; }
     empty = true;
     hold = undefined;
@@ -176,19 +205,31 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     p = now;
     if (aimed) aimed.pose = atlas.pose();
   }
+  /** De onde se olhava antes de ficar de frente para a peça: na volta, o corpo retorna a esse ângulo. */
+  let faced: { side: T.Vector3; at: number } | undefined, posed = atlas.pose();
   /** Move a câmera do corpo para a altura da posição `next`. */
   function moveBody(next: number) {
+    // Girou o boneco com a mão no caminho: vale o ângulo que a pessoa escolheu.
+    if (faced && atlas.pose().some((v, i) => Math.abs(v - posed[i]) > 2e-4 + 0.004 * bodyHeight(p, first()))) faced = undefined;
+    walk(next);
+    posed = atlas.pose();
+  }
+  function walk(next: number) {
     const height = next > 0 ? heightAt(hold!.route.marks, next) : bodyHeight(next, first()), dp = next - p;
-    if (!hold) { atlas.near(undefined, height, 1, undefined, dp < 0 ? clamp(-dp / Math.max(0.02, p - floor()), 0, 1) : 0); return; }
+    if (!hold) { atlas.near(undefined, height, 1, undefined, dp < 0 ? clamp(-dp / Math.max(1e-3, p - floor()), 0, 1) : 0); return; }
     // Ao chegar, a peça vai para o meio da tela e a superfície fica de frente.
     const left = Math.max(1e-3, -0.03 - p), k = dp > 0 ? clamp(dp / left, 0, 1) : 0;
-    const turn = p > near() - 0.25 ? k : 0, home = dp < 0 && next < -0.9 ? clamp(-dp / Math.max(0.02, p - floor()), 0, 1) : 0;
-    atlas.near(hold.point, height, 1 - k, { normal: hold.normal, turn }, home);
+    const turn = p > (calm ? Math.max(near() - 0.25, -0.42) : near() - 0.25) ? k : 0, undo = dp < 0 && faced ? clamp(-dp / Math.max(0.22, p - faced.at), 0, 1) : 0, home = dp < 0 && next < -0.9 ? clamp(-dp / Math.max(1e-3, p - floor()), 0, 1) : 0;
+    if (turn > 0 && !faced) { const [x, y, z, a, b, c] = atlas.pose(); faced = { side: new T.Vector3(x - a, y - b, z - c).normalize(), at: p }; }
+    atlas.near(hold.point, height, 1 - k, undo ? { normal: faced!.side, turn: undo } : { normal: hold.normal, turn }, home);
     if (aimed) aimed.pose = atlas.pose();
   }
 
   // ---- Movimento ----
+  /** Quieto e longe, ninguém precisa de quadros novos; qualquer gesto acorda. */
+  const wake = () => { if (!raf && !over) { before = performance.now(); raf = requestAnimationFrame(loop); } };
   function push(dp: number, x: number, y: number) {
+    wake();
     tour = undefined;
     want = undefined;
     if (gliding) { gliding = undefined; aimed = undefined; }
@@ -221,6 +262,16 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       speed = 0;
       leap = undefined;
       want = undefined;
+      const then = after;
+      after = undefined;
+      then?.();
+      return;
+    }
+    // Outro botão está levando a câmera (região, órgão, volta ao corpo): o zoom acompanha em vez de brigar.
+    if (p <= 0 && atlas.gliding()) {
+      hold = undefined; aimed = undefined; faced = undefined;
+      p = goal = clamp(rule(atlas.height(), plainFirst), floor(), -0.002);
+      speed = 0; tour = undefined; want = undefined;
       return;
     }
     if (tour) {
@@ -243,6 +294,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (Math.abs(to - p) < 1e-4 && Math.abs(speed) < 1e-3) { speed = 0; return; }
     const next = ease(dt, to, tour ? 0.5 : p < 0 ? 1.3 : 1.15);
     if (p <= 0 || next < 0.3) moveBody(next);
+    on.zoom?.(next > 0 ? 0 : bodyHeight(next, first()));
     const moved = Math.abs(next - p);
     // O giro feito com a mão se desfaz enquanto se viaja: cada chegada é vista do melhor ângulo.
     if (next > 0) { const k = Math.min(1, moved * 3.2); spin.yaw *= 1 - k; spin.pitch *= 1 - k; }
@@ -302,7 +354,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       leave();
       seenLevel = -1;
       const at = hold && !gliding ? atlas.place(hold.point) : null;
-      labels.update(names && at && p > bodyStop() - 0.1 ? [{ name: hold!.part.title, x: at.x * w, y: at.y * h, open: 1 }] : [], area, 1, 1, dt, covers);
+      labels.update(names && !calm && at && p > bodyStop() - 0.1 ? [{ name: hold!.part.title, x: at.x * w, y: at.y * h, open: 1 }] : [], area, 1, 1, dt, covers);
       on.frame(p, hold ? bodyHeight(p, first()) : atlas.height());
       return;
     }
@@ -342,12 +394,20 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
 
   // ---- Avisos para a tela ----
   let sent = "";
+  /** Chegou perto? Entra num ponto e sai em outro mais longe, para a tela não piscar entre os dois. */
+  function closeness(at: number): 0 | 1 | 2 {
+    if (!hold) return 0;
+    if (at > (close === 2 ? -0.32 : -0.2)) return 2;
+    // Com um órgão ou uma peça só na tela, "perto" acompanha o tamanho do que se vê.
+    return bodyHeight(at, first()) < (close ? 0.5 : 0.4) * Math.min(1, atlas.whole() / 2.05) ? 1 : 0;
+  }
   function tell() {
+    close = closeness(leap ? Math.max(leap.to, p) : p);
     const at = leap ? leap.to : p, level = at < 0.15 ? 0 : Math.min(last, Math.floor(at) + 1), s = hold?.route.steps[level - 1];
     const blocked = want !== undefined ? sceneAt(want) : goal > ceiling() + 0.02 ? Math.max(0, Math.floor(p + seam + 0.0101)) + 1 : goal < bottom() - 0.02 ? Math.floor(p - seam + 0.001) : 0;
     const waiting = !!hold && blocked > 0 && !ready(blocked), failed = waiting && !!slot(blocked)?.failed;
-    const report: DeepReport = { level, part: hold?.part, route: hold?.route, step: s, waiting: waiting && !failed, failed, playing: !!tour, empty: empty && p <= 0, end: goal >= last - 0.02, start: p <= bodyStop() + 0.05 };
-    const key = [level, report.part?.id, report.route?.key, report.waiting, failed, report.playing, report.empty, report.end, report.start].join("|");
+    const report: DeepReport = { level, part: hold?.part, route: hold?.route, step: s, waiting: waiting && !failed, failed, playing: !!tour, empty: empty && p <= 0, end: goal >= last - 0.02, start: p <= bodyStop() + 0.05, close };
+    const key = [level, report.part?.id, report.route?.key, report.waiting, failed, report.playing, report.empty, report.end, report.start, close].join("|");
     if (key !== sent) { sent = key; on.change(report); }
   }
   function loop(now: number) {
@@ -364,6 +424,13 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     draw(dt);
     plan();
     tell();
+    // De prontidão, longe de tudo e parado: descansa até o próximo gesto.
+    if (calm && !close && !leap && !gliding && !tour && want === undefined && !building && Math.abs(goal - p) < 1e-4 && !atlas.gliding()) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      hold = undefined;
+      aimed = undefined;
+    }
   }
   raf = requestAnimationFrame((now) => { before = now; loop(now); });
 
@@ -399,7 +466,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     hush();
     const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     // Pinça no touchpad chega como roda com Ctrl e passos bem menores.
-    push(-clamp(e.deltaY * lines * (e.ctrlKey ? 0.009 : 0.0016), -0.3, 0.3), e.clientX, e.clientY);
+    // No atlas a roda anda mais devagar, para dar tempo de olhar o corpo.
+    push(-clamp(e.deltaY * lines * (e.ctrlKey ? 0.009 : 0.0016), -0.3, 0.3) * (calm ? 0.6 : 1), e.clientX, e.clientY);
   }
   function down(e: PointerEvent) {
     hush();
@@ -418,7 +486,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       hover = window.setTimeout(() => {
         if (over || p > 0 || Math.abs(speed) > 0.02) return;
         const hit = atlas.probe(...local(e.clientX, e.clientY));
-        if (!hit || hit.part.id === hold?.part.id) return;
+        if (!hit || (!calm && hit.part.id === hold?.part.id)) return;
         const b = canvas.getBoundingClientRect();
         tip.textContent = hit.part.title;
         tip.style.transform = `translate(${Math.min(e.clientX - b.left + 16, b.width - 220)}px,${e.clientY - b.top + 18}px)`;
@@ -432,7 +500,9 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (two) {
       press = undefined;
       const now = spread()!;
-      if (two.d > 8 && now.d > 8) push(Math.log(now.d / two.d) * (p > 0 ? 0.34 : 0.36), now.x, now.y);
+      // Dois dedos andando juntos arrastam o corpo.
+      if (p <= 0 && !leap && !gliding) { atlas.pan(now.x - two.x, now.y - two.y); posed = atlas.pose(); if (aimed) { aimed.x += now.x - two.x; aimed.y += now.y - two.y; aimed.pose = atlas.pose(); } }
+      if (two.d > 8 && now.d > 8) push(Math.log(now.d / two.d) * (p > 0 ? 0.34 : calm ? oneToOne : 0.36), now.x, now.y);
       return;
     }
     if (p > 0 && !leap) {
@@ -445,7 +515,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     fingers.delete(e.pointerId);
     const tap = press;
     press = undefined;
-    if (e.type !== "pointerup" || !tap || tap.moved || performance.now() - tap.at > 600 || leap) return;
+    if (calm || e.type !== "pointerup" || !tap || tap.moved || performance.now() - tap.at > 600 || leap) return;
     if (tap.name) { if (p > 0) choose(tap.name); else go(1); return; }
     const [x, y] = local(e.clientX, e.clientY);
     if (p > 0) { touch(x, y); return; }
@@ -480,22 +550,25 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   /** Sem peça escolhida, entra no que estiver no meio da tela. */
   function center() {
     if (hold) return true;
-    const b = canvas.getBoundingClientRect(), v = space?.camera.view, dx = v?.enabled ? v.offsetX : 0;
-    for (const [x, y] of [[0, 0], [0.05, 0.1], [-0.05, 0.1], [0.08, -0.08], [-0.08, -0.08], [0, 0.25]]) {
-      const hit = atlas.probe(x - (2 * dx) / b.width, y);
-      if (hit && grab(hit)) { aimed = undefined; return true; }
-    }
+    const hit = middle();
+    if (hit && grab(hit)) { aimed = undefined; return true; }
     empty = true;
     return false;
   }
+  /** Deixa a câmera do corpo em frente à peça, enquanto a cena de dentro ainda ocupa a tela. */
+  function surface() {
+    atlas.near(hold!.point, bodyHeight(near(), first()), 1);
+    posed = atlas.pose();
+  }
   function go(level: number) {
+    wake();
     tour = undefined;
     if (leap || level < 0 || level > last) return;
     if (level === 0) {
       want = undefined;
       if (p > 0.3) {
         // Do fundo para o corpo: volta direto, sem refazer as escalas do meio.
-        atlas.near(hold!.point, bodyHeight(near(), first()), 1);
+        surface();
         leap = { from: p, to: near(), k: 0 };
         aimed = undefined;
       } else { if (p <= 0) resync(); goal = near(); }
@@ -506,8 +579,34 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   }
   return {
     go,
+    /** De prontidão (a tela do atlas por cima) ou em primeiro plano. */
+    calm(next: boolean) {
+      if (next === calm) return;
+      calm = next;
+      if (calm) { labels.clear(); choose(); tour = undefined; } else atlas.rotate(false);
+      wake();
+    },
+    /** Um passo de zoom no meio da tela: os botões + e − do atlas. */
+    nudge(dir: number) {
+      const b = canvas.getBoundingClientRect(), v = atlas.view();
+      if (p <= 0 && dir > 0 && (!hold || turned())) { hold = undefined; center(); }
+      const spot = p <= 0 && hold ? atlas.place(hold.point) : null;
+      push(dir * 0.16, b.left + (spot ? spot.x * b.width : b.width / 2 - v.x), b.top + (spot ? spot.y * b.height : b.height / 2 - v.y));
+    },
+    /** Volta ao corpo; `then` devolve a câmera a quem estava com ela antes. */
+    home(then: () => void) {
+      wake();
+      tour = undefined; want = undefined; gliding = undefined;
+      if (p > 0 && hold) {
+        surface();
+        leap = { from: leap?.to ?? p, to: near(), k: 0 };
+        aimed = undefined;
+        after = then;
+      } else { goal = p; speed = 0; then(); }
+    },
     /** Anda para a parada vizinha: mais perto (1) ou mais longe (-1). */
     next(dir: number) {
+      wake();
       const at = want ?? goal, all = [bodyStop(), near(), ...halts()];
       if (p <= 0 && !hold && dir > 0) { if (!center()) return; }
       tour = undefined;
@@ -521,6 +620,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     fly(id: string, level = 0) {
       const hit = atlas.reach(id);
       if (!hit || !routeFor(hit.part, hit.along.radius)) return false;
+      wake();
       tour = undefined; leap = undefined; want = undefined; speed = 0;
       leave();
       goal = p = -0.5;
@@ -532,6 +632,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       return true;
     },
     play() {
+      wake();
       if (tour) { tour = undefined; goal = p; return; }
       if (!center()) return;
       const now = p <= near() - 0.05 ? 0 : p <= 0 ? 1 : p >= last - 0.05 ? 0 : Math.min(last, halts().findIndex((s) => s > p + 0.05) + 1);
@@ -540,6 +641,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     },
     /** Vai até uma posição qualquer da régua (arrastando o trilho). */
     seek(to: number) {
+      wake();
       if (leap || (to > 0 && !center())) return;
       tour = undefined;
       if (p <= 0) resync();
@@ -555,6 +657,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     dispose() {
       over = true;
       cancelAnimationFrame(raf);
+      raf = 0;
       hush();
       tip.remove();
       canvas.removeEventListener("wheel", wheel);

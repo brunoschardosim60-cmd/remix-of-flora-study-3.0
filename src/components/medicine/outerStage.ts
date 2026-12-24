@@ -465,6 +465,8 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     paint();
   }
   let press: { x: number; y: number; at: number; moved: boolean; name?: string } | undefined, carried: string | undefined;
+  /** O zoom entrou numa peça: o órgão fica montado, mas o toque não é dele. */
+  let resting = false;
   const fingers = new Set<number>();
   function down(e: PointerEvent) {
     if (e.isPrimary) fingers.clear();
@@ -476,7 +478,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     fingers.delete(e.pointerId);
     const tap = press;
     press = undefined;
-    if (e.type !== "pointerup" || !tap || tap.moved || performance.now() - tap.at > 600) return;
+    if (resting || e.type !== "pointerup" || !tap || tap.moved || performance.now() - tap.at > 600) return;
     if (tap.name) choose({ name: tap.name }); else touch(e.clientX, e.clientY, e.pointerType !== "mouse");
   }
   const tagOf = (e: Event) => (e.target as HTMLElement).closest?.(".dz-name");
@@ -506,7 +508,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (flowing) skin.run(dt * 0.9);
     // Com as peças andando, os nomes ainda precisam ser conferidos de novo.
     if (leaf) calm = 0;
-    drawNames(dt);
+    if (!resting) drawNames(dt);
     return colours || leaf || flowing || calm < 1.2;
   });
   return {
@@ -539,6 +541,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     /** Onde o entupimento pode andar, em metros desde a aorta, e até onde ainda é o tronco comum. */
     range: (artery: Feeder) => heart && { from: artery === "direita" ? 0.004 : 0.006, to: heart.range[artery].to - 0.004, trunk: artery === "direita" ? 0 : heart.range[artery].from },
     names(show: boolean) { names = show; calm = 0; atlas.draw(); },
+    rest(next: boolean) { resting = next; calm = 0; atlas.draw(); },
     choose: (next?: Picked) => choose(next),
     room(next: Area, taken: Box[]) { area = next; covers = taken; calm = 0; atlas.draw(); },
     dispose() {

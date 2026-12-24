@@ -8,6 +8,8 @@ type Route = {
   rich: boolean;
   phase: "fill" | "eject" | "vein" | "artery";
   n: number;
+  /** Distância do meio do vaso até a parede, em metros. */
+  wall: number;
 };
 export function vesselPath(mesh: T.Mesh, name: string) {
   const vein = /vein|vena cava/i.test(name);
@@ -40,17 +42,38 @@ export function vesselPath(mesh: T.Mesh, name: string) {
       : !/ascending aorta|carotid|pulmonary trunk/i.test(name);
   return reverse ? path.reverse() : path;
 }
+/** Raio médio do vaso em volta do caminho do sangue. */
+export function vesselRadius(mesh: T.Mesh, path: T.Vector3[]) {
+  const pts = mesh.geometry.attributes.position, p = new T.Vector3(), step = Math.max(1, Math.floor(pts.count / 90));
+  let sum = 0, n = 0;
+  for (let i = 0; i < pts.count; i += step, n++) {
+    p.fromBufferAttribute(pts, i).applyMatrix4(mesh.matrixWorld);
+    sum += Math.sqrt(path.reduce((least, q) => Math.min(least, q.distanceToSquared(p)), Infinity));
+  }
+  return n ? sum / n : 0;
+}
 export function bloodStreams() {
   const routes = new Map<string, Route>();
   const geom = new T.SphereGeometry(1, 12, 8),
     pos = geom.attributes.position;
   for (let i = 0; i < pos.count; i++)
     pos.setZ(i, pos.getZ(i) * (0.21 + 0.54 * (pos.getX(i) ** 2 + pos.getY(i) ** 2)));
-  const markers = new T.InstancedMesh(
-    geom,
-    new T.MeshBasicMaterial({ transparent: true, opacity: 0.93, depthTest: false, depthWrite: false }),
-    1024,
-  );
+  // O ponto corre no meio do vaso. Na conta do que está na frente, ele vale como se estivesse na parede: aparece no próprio
+  // vaso e some atrás dos outros. Sem isso, o azul da veia de trás apareceria em cima da artéria.
+  const walls = new T.InstancedBufferAttribute(new Float32Array(1024), 1), lift = { value: 0 };
+  walls.setUsage(T.DynamicDrawUsage);
+  geom.setAttribute("wall", walls);
+  const paint = new T.MeshBasicMaterial({ transparent: true, opacity: 0.93, depthWrite: false });
+  paint.onBeforeCompile = (shader) => {
+    shader.uniforms.lift = lift;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float wall;\nuniform float lift;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 atWall = projectionMatrix * vec4(mvPosition.xyz * max(0.03, 1.0 - max(wall, lift) / length(mvPosition.xyz)), 1.0);
+        gl_Position.z = atWall.z / atWall.w * gl_Position.w;`);
+  };
+  paint.customProgramCacheKey = () => "flora-sangue";
+  const markers = new T.InstancedMesh(geom, paint, 1024);
   markers.renderOrder = 12;
   markers.frustumCulled = false;
   markers.visible = false;
@@ -68,10 +91,11 @@ export function bloodStreams() {
       const points = vesselPath(mesh, raw);
       if (points.length < 2) continue;
       const curve = new T.CatmullRomCurve3(points);
-      const vein = /vein|vena cava/i.test(raw);
+      const vein = /vein|vena cava/i.test(raw), path = curve.getSpacedPoints(100);
       routes.set(id, {
         mesh,
-        path: curve.getSpacedPoints(100),
+        path,
+        wall: vesselRadius(mesh, path) * 1.3 + 0.0015,
         rich: vein === /pulmonary/i.test(raw),
         phase: vein ? "vein" : /ascending aorta|pulmonary trunk/i.test(raw) ? "eject" : "artery",
         n: T.MathUtils.clamp(Math.round(curve.getLength() / 0.024), 3, 18),
@@ -90,6 +114,7 @@ export function bloodStreams() {
       const out = outlet && routes.get(outlet.id)?.path[0];
       routes.set(side + " inlet", {
         mesh: atrium.mesh,
+        wall: 0.07,
         rich,
         phase: "fill",
         n: 4,
@@ -98,6 +123,7 @@ export function bloodStreams() {
       if (out)
         routes.set(side + " outlet", {
           mesh: vent.mesh,
+          wall: 0.07,
           rich,
           phase: "eject",
           n: 4,
@@ -105,14 +131,16 @@ export function bloodStreams() {
         });
     }
   }
-  /** `beat`: [ventrículos, átrios] do batimento, para o sangue acompanhar a parede perto do coração. */
-  function tick(t: number, level: number, wide: boolean, focus?: Set<string>, beat?: readonly [number, number]) {
+  /** `dot`: raio de cada ponto, em metros. `through`: quanto de corpo o sangue atravessa para continuar à vista (de longe, tudo).
+   *  `beat`: [ventrículos, átrios] do batimento, para o sangue acompanhar a parede perto do coração. */
+  function tick(t: number, level: number, dot: number, through: number, focus?: Set<string>, beat?: readonly [number, number]) {
+    lift.value = through;
     const e = T.MathUtils.smoothstep(t, 0.5, 0.75),
       fill = T.MathUtils.smoothstep(t, 0, 0.25);
     let index = 0;
     for (const route of routes.values()) {
       if (!route.mesh.visible || (focus && !focus.has(route.mesh.userData.atlasId))) continue;
-      const { phase, path, n } = route;
+      const { phase, path, n, wall } = route;
       if ((phase === "fill" && t >= 0.25) || (phase === "eject" && (t < 0.5 || t >= 0.75))) continue;
       const progress =
         phase === "fill" ? fill : phase === "eject" ? e : phase === "vein" ? t : t * 0.55 + 0.45 * e;
@@ -128,14 +156,16 @@ export function bloodStreams() {
         }
         particle.rotation.set(0.35 * Math.sin(u * 14), 0.6 * Math.sin(u * 18), i);
         particle.scale.setScalar(
-          (wide ? 0.0046 : 0.00215) * (0.58 + level * 0.42) * Math.min(1, u * 15, (1 - u) * 15),
+          dot * (0.58 + level * 0.42) * Math.min(1, u * 15, (1 - u) * 15),
         );
         particle.updateMatrix();
+        walls.setX(index, wall);
         markers.setMatrixAt(index, particle.matrix);
         markers.setColorAt(index++, route.rich ? hot : cool);
       }
     }
     markers.count = index;
+    walls.needsUpdate = true;
     markers.instanceMatrix.needsUpdate = true;
     if (markers.instanceColor) markers.instanceColor.needsUpdate = true;
   }

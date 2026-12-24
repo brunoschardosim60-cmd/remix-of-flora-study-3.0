@@ -13,6 +13,7 @@ import { bodyGroups, livingEntries, type BodyView } from "./livingAnatomy";
 import { useMotionClock } from "./motionClock";
 import { InsideButton, PinLayer, Schematic, StepCaption, StepText, Timeline } from "./MotionScenes";
 import { holdAt, insideOf, realPace, stepFocus } from "./motionSteps";
+import { covered } from "./sceneRoom";
 import "./bodyMotion.css";
 
 type Engine = ReturnType<typeof createAtlas>;
@@ -40,6 +41,8 @@ type Options = {
   engineId: number;
   catalog: Part[];
   loading: boolean;
+  /** O zoom até o átomo está na frente: os painéis saem da tela e quem cuida do espaço é ele. */
+  away: boolean;
   params: URLSearchParams;
   setParams: SetURLSearchParams;
 };
@@ -48,7 +51,7 @@ type Options = {
  * Modo "Em movimento" do atlas: o mesmo corpo 3D, com os sistemas funcionando.
  * Devolve as peças da tela (cabeçalho, painéis sobre a cena e linha do tempo) para o atlas encaixar.
  */
-export function useBodyMotion({ engine, engineId, catalog, loading, params, setParams }: Options) {
+export function useBodyMotion({ engine, engineId, catalog, loading, away, params, setParams }: Options) {
   const navigate = useNavigate();
   const sistema = motionKey(params);
   const active = !!sistema;
@@ -81,7 +84,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
   const [context, setContext] = useState(true);
   const [choice, choose] = useState(0);
   const [pins, setPins] = useState<Pins>([]);
-  const [names, setNames] = useState(program.key === "heart");
+  const [names, setNames] = useState(true);
   const [blood, setBlood] = useState(true);
   const [touched, label] = useState("");
   const [quiz, setQuiz] = useState<{ options: number[]; answer?: number; hits: number; total: number }>();
@@ -94,12 +97,15 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
   const rightBox = useRef<HTMLElement>(null);
   const captionBox = useRef<HTMLElement>(null);
   const tallest = useRef({ of: "", px: 0 });
+  const back = useRef(false);
   useLayoutEffect(() => {
     const api = engine.current;
-    if (!api || !active) return;
+    if (!api || !active || away) { back.current = away; return; }
     const measure = () => {
-      const scene = (leftBox.current ?? rightBox.current ?? captionBox.current)?.parentElement?.getBoundingClientRect();
-      if (!scene) { api.inset(0, 0); return; }
+      const ms = back.current ? 420 : 0;
+      const place = document.querySelector<HTMLElement>(".ia-lab .ia-scene");
+      if (!place) return;
+      const scene = place.getBoundingClientRect(), bars = covered(place, ".mv-views,.ia-views,.ia-coach");
       // No celular os painéis cobrem a cena por cima; só os laterais contam.
       const side = (el: HTMLElement | null) => {
         const r = el?.getBoundingClientRect();
@@ -107,20 +113,22 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       };
       const l = side(leftBox.current), r = side(rightBox.current);
       // A legenda muda de altura com o texto; vale a maior do sistema, para o corpo não subir e descer a cada etapa.
-      const c = captionBox.current?.getBoundingClientRect();
+      const middle = scene.left + scene.width / 2, box = captionBox.current?.getBoundingClientRect();
+      const c = box && box.right > middle ? box : undefined;
       const of = [program.key, growth, open, Math.round(scene.width)].join("/");
       if (tallest.current.of !== of) tallest.current = { of, px: open ? 200 : 0 };
       if (c) tallest.current.px = Math.max(tallest.current.px, scene.bottom - c.top);
-      api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, c ? tallest.current.px : 0);
+      api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, Math.max(bars.bottom, c ? tallest.current.px : 0), bars.top, ms);
     };
     measure();
+    back.current = false;
     const watch = new ResizeObserver(measure);
     for (const el of [leftBox.current, rightBox.current, captionBox.current]) if (el) watch.observe(el);
     window.addEventListener("resize", measure);
     // Ao sair, o espaço volta a ser todo da cena. Fora deste modo, quem mede é o zoom ou o passeio por fora.
-    return () => { watch.disconnect(); window.removeEventListener("resize", measure); api.inset(0, 0); };
+    return () => { watch.disconnect(); window.removeEventListener("resize", measure); api.inset(0, 0, 0, 0, 420); };
     // `catalog` muda quando o motor já existe e os arquivos chegam: mede de novo antes de enquadrar.
-  }, [active, left, right, engine, engineId, catalog, program, growth, open]);
+  }, [active, away, left, right, engine, engineId, catalog, program, growth, open, view]);
 
   const entries = useMemo(() => livingEntries(program, female), [program, female]);
   const groups = useMemo(() => bodyGroups(program, entries, catalog), [program, entries, catalog]);
@@ -145,19 +153,36 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     run(false);
   }
   function show(mode: MotionView) {
+    whole.current = false;
     if (view === mode && mode !== "Esquema") engine.current?.positionView();
     // Ao aproximar, a estrutura em destaque passa a ser a escolhida.
     if (following && selected >= 0 && (mode === "Ampliar" || mode === "Isolar")) choose(selected);
     setView(mode);
   }
 
-  // Outro sistema, fase ou perfil: recomeça a animação e volta à região.
+  // Vista pedida por quem abre o modo, e troca de vista feita pelo zoom (a câmera já está no lugar).
+  const wanted = useRef<MotionView>(), byHand = useRef(false), whole = useRef(false);
+  /** A vista acompanha o zoom feito com a mão: longe é o corpo; perto, a região em estudo. */
+  function zoomed(height: number) {
+    if (!height || (view !== "Corpo" && view !== "Região")) return;
+    const next = height > 1.25 ? "Corpo" : height < 0.9 ? "Região" : view;
+    if (next !== view) { byHand.current = true; whole.current = next === "Região"; setView(next); }
+  }
+  /** Saiu do zoom: a câmera volta para a vista de onde a pessoa partiu. */
+  function settle() {
+    if (whole.current && view === "Região") setView("Corpo"); else engine.current?.positionView();
+    whole.current = false;
+  }
+
+  // Outro sistema, fase ou perfil: recomeça a animação. Quem está vendo o corpo inteiro continua nele.
   useEffect(() => {
     if (!active) return;
     seek(0.04); respond(undefined); adjust(75); run(!still()); setFollow(true);
-    setPins([]); setNames(program.key === "heart"); setQuiz(undefined);
+    setPins([]); setQuiz(undefined);
     setSlice(program.key === "kidney" && !growth ? 48 : 0); choose(0); label("");
-    setView((v) => (v === "Esquema" && !specimen ? v : "Região"));
+    const next = wanted.current;
+    wanted.current = undefined;
+    setView((v) => (specimen ? "Região" : next ?? (v === "Esquema" || (v === "Corpo" && !growth) ? v : "Região")));
   }, [active, program, growth, female, specimen, seek, run]);
 
   const last = useRef("");
@@ -167,7 +192,8 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     const ids = groups.flat().map((p) => p.id);
     const targets = (following ? watch.flatMap((i) => groups[i]) : groups[selected] ?? []).map((p) => p.id);
     const signature = [engineId, program.key, view, growth, female, ids.length, view === "Corpo" || view === "Região" ? "" : selected].join("/");
-    const reset = signature !== last.current;
+    const reset = signature !== last.current && !byHand.current;
+    byHand.current = false;
     last.current = signature;
     engine.current?.arrange({ female, growth, key: program.key, skin, slice, context, ids, targets, view: view as BodyView, flow, labels }, program.layer, reset);
   }, [active, schematic, engine, engineId, female, program, growth, groups, view, selected, following, watch, context, skin, slice, flow, labels]);
@@ -439,10 +465,10 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
       </div>
       {schematic && <Schematic program={program} growth={growth} clock={clock} level={level} pause={() => run(false)} />}
       {labels && (
-        <PinLayer layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
+        <PinLayer near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
       )}
       {!testing && (!right || narrow()) && (
-        <StepCaption box={captionBox} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} />
+        <StepCaption box={captionBox} aside={view === "Corpo"} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} />
       )}
       {left && (
         <aside className="ia-panel mv-panel" aria-label={left === "structures" ? "Estruturas" : "Ajustes"} ref={leftBox}>
@@ -478,13 +504,16 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     </div>
   );
 
+  // No esquema, no embrião, na placenta e na prática não há corpo onde entrar.
+  const zoomable = active && !schematic && !specimen && !growth && !testing;
   const hint = loading
     ? "Preparando as estruturas…"
-    : (testing && testing.answer === undefined ? "Qual é a estrutura?" : growth ? touched || "Toque no esquema para identificar" : item?.name ?? steps[phase].name) + " · arraste para girar";
+    : (testing && testing.answer === undefined ? "Qual é a estrutura?" : growth ? touched || "Toque no esquema para identificar" : item?.name ?? steps[phase].name) + " · arraste para girar, role para aproximar";
   const credit = specimen ? "Placenta · HRA" : female ? "Corpo feminino · HRA e Z-Anatomy" : "Corpo masculino · Z-Anatomy";
 
   return {
-    active, program, schematic, header, nav, overlays, bottom, hint, credit,
+    active, program, schematic, zoomable, header, nav, overlays, bottom, hint, credit,
+    zoomed, settle, open: (next: MotionView) => { wanted.current = next; },
     pick, point, pins: setPins,
     recenter: () => engine.current?.positionView(),
   };

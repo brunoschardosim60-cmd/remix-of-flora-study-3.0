@@ -1,4 +1,5 @@
 import type { LayerId } from "./atlasLayers";
+import { hraPart, hraPlain, isHra } from "./hraParts";
 
 /** De que tecido é feita cada peça do corpo. É isso que decide o caminho do zoom até o átomo. */
 export type Kind =
@@ -111,8 +112,9 @@ const nervous: Rule[] = [
 const rules: Record<LayerId, Rule[]> = { surface, muscular, skeletal, vascular, organs, nervous };
 
 /** Tira o lado (.l/.r) e as numerações do nome original da peça. */
-export const plainName = (raw: string) => raw.replace(/\.\d+$/, "").replace(/\.(l|r|i|j)$/i, "").trim();
+export const plainName = (raw: string) => (isHra(raw) ? hraPlain(raw) : raw.replace(/\.\d+$/, "").replace(/\.(l|r|i|j)$/i, "").trim());
 export function kindOf(raw: string, layer: LayerId): Kind | undefined {
+  if (isHra(raw)) return hraPart(raw)?.kind;
   const name = plainName(raw);
   return rules[layer].find(([test]) => test.test(name))?.[1];
 }

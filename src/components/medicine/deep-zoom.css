@@ -1,10 +1,21 @@
 /* Zoom do corpo ao átomo: o desenho ocupa a tela, com um cartão curto e um trilho de escalas. */
 .dz-view {grid-column:1;grid-row:2;position:relative;min-width:0;min-height:0;overflow:hidden;pointer-events:none;z-index:2}
-.ia-lab[data-deep] .ia-scene {grid-column:1;grid-row:2}
 .ia-lab[data-deep] :is(.ia-regions,.ia-region-tools,.ia-views,.ia-tools,.ia-launch,.ia-hint,.ia-info,.ia-credit) {display:none}
 .ia-lab[data-deep] .ia-top .ia-mode {display:none}
 .ia-lab[data-deep=dentro] .ia-panel,.ia-lab[data-deep=dentro] .ia-top nav {display:none}
 .ia-lab[data-deep] .ia-panel {z-index:4}
+/* De prontidão: só o nome da peça de que a pessoa se aproxima. */
+.dz-near {position:absolute;left:50%;top:62px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:8px 16px;border-radius:20px;background:var(--plate);border:1px solid #9cebd066;color:#eafaf4;font-size:13px;box-shadow:0 8px 22px #04141855;animation:dzIn .22s ease-out}
+.dz-near b {color:#f6fffb;font:17px/1.2 Georgia,serif;text-wrap:balance}
+.dz-near span {color:var(--mint);white-space:nowrap}
+.ia-lab[data-near] .ia-region-tools {display:none}
+.ot-view[data-away] {visibility:hidden}
+/* Aviso até a primeira vez: é só aproximar. */
+.ia-coach {position:absolute;left:50%;top:110px;transform:translateX(-50%);z-index:1;display:flex;align-items:center;gap:9px;width:max-content;max-width:calc(100% - 24px);padding:8px 16px;border-radius:19px;background:var(--plate);border:1px solid var(--mint);color:#eafaf4;font:600 13px/1.35 system-ui,sans-serif;box-shadow:0 8px 22px #04141855;pointer-events:none;animation:dzIn .5s .5s both}
+.ia-coach svg {color:var(--mint)}
+.ia-scene:not(:has(.ia-region-tools)) .ia-coach {top:62px}
+@keyframes dzIn {from{opacity:0}}
+.dz-card,.dz-bar,.dz-ruler {animation:dzIn .32s ease-out}
 .dz-view :is(button,a) {pointer-events:auto}
 .dz-view .dz-name {touch-action:none}
 .dz-card {touch-action:pan-y}
@@ -67,6 +78,10 @@
   .dz-picks {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px -13px 0;padding:0 13px 2px}
   .ia-lab .dz-picks button {flex-shrink:0;min-height:34px}
   .dz-ruler {left:12px;top:10px;bottom:auto}
+  .dz-near {top:54px;flex-direction:column;gap:1px;padding:6px 16px;text-align:center;border-radius:16px}
+  .ia-coach {left:10px;transform:none;max-width:calc(100% - 66px);padding:7px 13px;gap:7px;font-size:12.5px}
+  .dz-near b {font-size:16px}
+  .dz-near span {font-size:12px}
   .dz-status {top:58px;bottom:auto;width:max-content}
   .ia-lab .dz-name {font-size:12px;padding:3px 8px}
   .ia-lab .dz-bar {flex-wrap:wrap;gap:4px 8px;padding:6px 10px;justify-content:space-between;align-content:center}

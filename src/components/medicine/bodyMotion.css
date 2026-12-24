@@ -55,6 +55,9 @@
 .ia-scene:has(.mv-panel):has(.mv-steps) .mv-caption {left:calc(50% - 75px);width:min(560px,calc(100% - 720px))}
 .ia-scene:has(.mv-panel):not(:has(.mv-steps)) .mv-caption {left:calc(50% + 100px);width:min(560px,calc(100% - 380px))}
 .ia-scene:not(:has(.mv-panel)):has(.mv-steps) .mv-caption {left:calc(50% - 200px);width:min(560px,calc(100% - 480px))}
+@media (min-width:1000px) {.ia-scene:not(:has(.mv-panel)) .mv-caption[data-aside=true] {left:18px;bottom:46px;width:min(330px,calc(50% - 190px));transform:none}
+ .mv-caption[data-aside=true] header {flex-wrap:wrap}
+ .mv-caption[data-aside=true] h3 {flex:1 1 100%}}
 .mv-caption header {display:flex;align-items:center;gap:10px}
 .mv-caption h3 {margin:0;flex:1;min-width:0}
 .ia-lab .mv-caption h3 button {width:100%;min-height:30px;justify-content:flex-start;gap:10px;padding:0;font:18px/1.25 Georgia,serif;color:var(--ice);text-align:left;white-space:normal}
@@ -124,7 +127,9 @@
  .ia-lab .ia-mode button {padding:0 8px}
  .ia-info.mv-steps {left:10px;right:10px;width:auto;top:auto;bottom:6px;max-height:58%}
  .ia-lab .ia-bottom.mv-bottom {flex-wrap:wrap;gap:6px 10px;padding:6px 12px}
- .ia-lab .mv-time {flex:1 1 60%;order:2;padding:0}
+ .ia-lab .mv-time {flex:1 1 60%;order:2;padding:0;min-width:0}
+ /* O nome da etapa já está na legenda. Em duas linhas ele mudaria a altura da barra, e o corpo pularia. */
+ .ia-lab .mv-time small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .ia-lab .mv-transport {order:1}
  .ia-lab .mv-speed {order:3}
  .ia-lab .mv-dial {order:4;flex:1 1 0}

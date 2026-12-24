@@ -10,13 +10,18 @@ import {
 } from "three";
 import type { LabPart } from "./labModels";
 export type Pin = { id: number; x: number; y: number; row: number; left: boolean; narrow: boolean };
+/** O pedaço da cena sem barras nem cartões por cima (frações de cada lado) e a distância mínima entre dois nomes. */
+export type FreeArea = { left: number; right: number; top: number; bottom: number; gap: number };
+const whole: FreeArea = { left: 0, right: 0, top: 0, bottom: 0, gap: 0.06 };
 // Read the front-most object ID at low resolution. Anchors lie on real
 // visible fragments even for a concave part whose centroid lies outside it.
-export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected: number | null, limit: number) {
+export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected: number | null, limit: number, free = whole) {
   const regions = new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     const id = bytes[4 * i] + 256 * bytes[4 * i + 1] - 1;
     if (id < 0 || bytes[4 * i + 3] === 0) continue;
+    const u = (i % w) / w, v = 1 - Math.floor(i / w) / h;
+    if (u < free.left || u > 1 - free.right || v < free.top || v > 1 - free.bottom) continue;
     if (!regions.has(id)) regions.set(id, []);
     regions.get(id)!.push(i);
   }
@@ -57,7 +62,7 @@ export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected
     const left = px < 0.5;
     if (
       pins.filter((p) => p.left === left).length >= limit ||
-      pins.some((p) => Math.hypot(p.x - px, p.y - py) < 0.06)
+      pins.some((p) => Math.hypot(p.x - px, p.y - py) < free.gap)
     )
       continue;
     pins.push({ id, x: px, y: py, left, narrow: limit === 2, row: 0 });
@@ -91,10 +96,11 @@ export function labelPass(
     return copy;
   });
   let bytes = new Uint8Array();
-  function read(selected: number | null) {
+  /** Com `free`, a leitura é mais fina (com o corpo inteiro na tela, cada órgão tem poucos pontos) e só vale o que está à vista. */
+  function read(selected: number | null, free?: FreeArea) {
     const el = renderer.domElement,
-      w = 128,
-      h = Math.max(32, Math.min(256, Math.round((w * el.clientHeight) / (el.clientWidth || 1))));
+      w = free ? Math.max(128, Math.min(512, el.clientWidth)) : 128,
+      h = Math.max(32, Math.min(2 * w, Math.round((w * el.clientHeight) / (el.clientWidth || 1))));
     target.setSize(w, h);
     if (bytes.length !== 4 * w * h) bytes = new Uint8Array(w * h * 4);
     copies.forEach((c, i) => {
@@ -120,7 +126,7 @@ export function labelPass(
     } finally {
       renderer.setRenderTarget(previous);
     }
-    return pinsFromPixels(bytes, w, h, selected, el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5);
+    return pinsFromPixels(bytes, w, h, selected, el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5, free);
   }
   return {
     read,

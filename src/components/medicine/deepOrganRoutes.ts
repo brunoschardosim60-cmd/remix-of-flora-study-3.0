@@ -184,7 +184,9 @@ export const organRecipes = {
     scene(1.3e-9, "Ureia", "O resto do uso das proteínas. O fígado fabrica, e o rim joga fora na urina.", "É pequena e se mistura bem com a água. Por isso passa fácil pelo filtro.", "siuLiver", async () => (await mol()).ureia()),
     atom("N"),
   ]),
-  ureter: tube("Ureter", "ureter", ["Parede do ureter", "Um tubo de uns 30 centímetros que leva a urina do rim à bexiga. O músculo aperta em ondas e empurra.", "Ele funciona até com a pessoa deitada: não depende da gravidade.", "openstaxUrineTransport"], [stretchy(), sealed, ...membrane]),
+  ureter: (o) => tube(/calyx|pelvis/i.test(o.name) ? "Cálices e pelve do rim" : "Ureter", "ureter", /calyx|pelvis/i.test(o.name)
+    ? ["Parede do funil do rim", "Os cálices são copinhos que recebem a urina. Eles se juntam na pelve do rim, um funil que afina e vira o ureter.", "A parede é igual à do ureter: um forro que estica, com músculo em volta.", "openstaxUrineTransport"]
+    : ["Parede do ureter", "Um tubo de uns 30 centímetros que leva a urina do rim à bexiga. O músculo aperta em ondas e empurra.", "Ele funciona até com a pessoa deitada: não depende da gravidade.", "openstaxUrineTransport"], [stretchy(), sealed, ...membrane])(o),
   bexiga: tube("Bexiga", "bexiga", ["Parede da bexiga", "Um saco de músculo que estica para guardar a urina. Cabe cerca de meio litro.", "As fibras do músculo se cruzam em várias direções. Quando apertam, a bexiga esvazia.", "openstaxUrineTransport"], [stretchy("O forro é de células que esticam. Com a bexiga vazia elas são gordinhas; quando ela enche, elas achatam."), sealed, ...membrane]),
   uretra: tube("Uretra", "uretra", ["Parede da uretra", "O canal que leva a urina para fora do corpo.", "Pequenas glândulas na parede soltam muco, que protege o canal da urina.", "openstaxUrineTransport"], [stretchy("Perto da bexiga, o forro é de células que esticam. Perto da saída, ele muda e fica parecido com o da boca."), sealed, ...membrane]),
 
