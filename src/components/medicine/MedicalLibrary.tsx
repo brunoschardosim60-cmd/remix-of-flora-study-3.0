@@ -48,7 +48,7 @@ const records: Entry[] = [
     title,
     author,
     link,
-    note: "Portal externo · Consulte a versão na fonte",
+    note: "Site de fora · Leia o texto original lá",
     text: "",
   })),
   ...medicalPathologies.flatMap((p) => [
@@ -220,7 +220,7 @@ export function MedicalLibrary({
             <Search />
             <input
               type="search"
-              placeholder="Pesquisar no acervo local"
+              placeholder="Pesquisar na biblioteca do Flora"
               aria-label="Pesquisar na biblioteca"
               value={search}
               onChange={(e) => {

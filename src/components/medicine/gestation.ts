@@ -1,151 +1,151 @@
 export const milestones = [
   [
     "Início da contagem",
-    "A idade gestacional começa no primeiro dia da última menstruação. O endométrio descama. Ainda não há embrião.",
+    "A contagem começa no primeiro dia da última menstruação. A camada de dentro do útero descama. Ainda não há embrião.",
   ],
   [
     "Ovulação",
-    "Um folículo amadurece. Num ciclo de referência de 28 dias, a ovulação ocorre perto do fim desta semana. O momento real varia.",
+    "No ovário, amadurece um folículo, a bolsinha que guarda o óvulo. Num ciclo de 28 dias, o óvulo sai perto do fim desta semana. O dia varia de pessoa para pessoa.",
   ],
   [
     "Fecundação e divisões",
-    "Na tuba, a união dos gametas forma o zigoto. As células se dividem a caminho do útero, sem aumento proporcional do volume total.",
+    "Na tuba, o óvulo e o espermatozoide se juntam e formam a primeira célula, o zigoto. Ela se divide a caminho do útero, mas o conjunto quase não cresce.",
   ],
   [
     "Implantação",
-    "O blastocisto se fixa ao endométrio. A camada externa participa da formação da porção fetal da placenta.",
+    "O embrião, agora uma bolinha oca chamada blastocisto, gruda na parede do útero. A camada de fora dele ajuda a formar a placenta.",
   ],
   [
-    "Diferenciação",
-    "Começam a se organizar os tecidos do sistema nervoso e do coração. A dobra do corpo modifica a forma do embrião.",
+    "Os primeiros tecidos",
+    "Começam a se organizar os tecidos que vão formar o sistema nervoso e o coração. O embrião se dobra e muda de forma.",
   ],
   [
-    "Curvatura embrionária",
-    "A região cefálica cresce e o corpo assume uma curva. O coração em formação começa a impulsionar sangue.",
+    "O corpo se curva",
+    "A cabeça cresce, e o corpo fica curvado. O coração, ainda em formação, começa a empurrar o sangue.",
   ],
   [
-    "Brotos dos membros",
-    "Localize as saliências que darão origem aos membros. Olhos e ouvidos começam a se definir.",
+    "Brotos dos braços e das pernas",
+    "Procure as saliências que vão virar os braços e as pernas. Os olhos e os ouvidos começam a se formar.",
   ],
   [
     "Placas das mãos e pés",
-    "As extremidades se alargam. Compare o comprimento dos membros com a semana anterior.",
+    "As pontas dos braços e das pernas se alargam. Compare o tamanho com o da semana anterior.",
   ],
   [
     "Cotovelos e dedos",
-    "A flexão dos membros torna-se mais evidente. Os raios digitais delimitam os futuros dedos.",
+    "Já dá para ver os braços e as pernas dobrados. Nas mãos e nos pés aparecem as marcas dos futuros dedos.",
   ],
   [
     "Fim do período embrionário",
-    "As pálpebras se desenvolvem e os traços faciais se definem. Os principais sistemas já têm seus primórdios.",
+    "As pálpebras se formam, e o rosto ganha traços. Todos os sistemas principais já começaram a se formar.",
   ],
   [
     "Período fetal",
-    "O crescimento e a maturação dos órgãos ganham destaque. Observe a proporção da cabeça em relação ao tronco.",
+    "Daqui em diante, os órgãos crescem e amadurecem. Repare como a cabeça é grande perto do corpo.",
   ],
   [
     "Mãos em movimento",
-    "Os dedos se individualizam e as mãos podem se fechar. A região cefálica ainda ocupa grande parte do comprimento.",
+    "Os dedos se separam, e as mãos podem se fechar. A cabeça ainda ocupa grande parte do comprimento.",
   ],
-  ["Perfil facial", "Observe o contorno da face. As pálpebras permanecem fechadas durante boa parte desta fase."],
+  ["O rosto de lado", "Observe o contorno do rosto. As pálpebras ficam fechadas durante boa parte desta fase."],
   [
     "Segundo trimestre",
-    "Os membros se alongam e o pescoço fica mais definido. O fígado participa da produção de células sanguíneas.",
+    "Os braços e as pernas se alongam, e o pescoço aparece melhor. O fígado ajuda a fabricar as células do sangue.",
   ],
   [
     "Pele fina",
-    "Os tecidos sob a pele ainda têm pouca gordura. Compare o volume dos membros com o do terceiro trimestre.",
+    "Ainda há pouca gordura embaixo da pele. Compare os braços e as pernas com os do terceiro trimestre.",
   ],
   [
     "Músculos e ossos",
-    "A ossificação avança e os músculos permitem movimentos mais coordenados. Movimento fetal e percepção materna têm tempos diferentes.",
+    "Os ossos endurecem, e os músculos permitem movimentos mais coordenados. O feto já se mexe, mas a mãe pode sentir só mais tarde.",
   ],
-  ["Lanugo", "Pelos muito finos começam a revestir o corpo. A pele e seus anexos continuam se diferenciando."],
+  ["Lanugo", "Lanugo é o nome dos pelos muito finos que começam a cobrir o corpo. A pele continua se formando."],
   [
-    "Flexão e extensão",
-    "O feto alterna posturas e realiza movimentos de sucção. Observe o espaço entre os membros e a parede uterina.",
+    "Muda de posição",
+    "O feto muda de posição e faz movimentos de sugar. Observe o espaço entre ele e a parede do útero.",
   ],
   [
-    "Percepção dos movimentos",
-    "Algumas gestantes já percebem movimentos suaves. A época da primeira percepção varia.",
+    "A mãe sente o bebê",
+    "Algumas gestantes já sentem movimentos suaves. A época da primeira vez varia de uma para outra.",
   ],
   [
     "Metade do percurso",
-    "Compare a proporção da cabeça e dos membros com a semana 11. A deglutição de líquido amniótico participa do desenvolvimento digestivo.",
+    "Compare a cabeça e as pernas com as da semana 11. O feto engole o líquido em volta dele, e isso ajuda o sistema digestivo a se desenvolver.",
   ],
   [
     "Audição em desenvolvimento",
-    "O sistema auditivo amadurece. A atividade motora alterna com intervalos de repouso.",
+    "O ouvido amadurece. O feto alterna momentos de movimento e de descanso.",
   ],
-  ["Pele e anexos", "Sobrancelhas e cílios se tornam mais definidos. O intestino acumula mecônio."],
+  ["Sobrancelhas e cílios", "As sobrancelhas e os cílios aparecem melhor. O intestino junta o mecônio, que será o primeiro cocô do bebê."],
   [
-    "Árvore respiratória",
-    "As vias aéreas inferiores continuam se ramificando. A placenta realiza as trocas gasosas.",
+    "Os tubos do pulmão",
+    "Os tubos do pulmão continuam se dividindo. Quem troca os gases é a placenta, e não o pulmão.",
   ],
   [
-    "Superfície de troca",
-    "O tecido pulmonar e sua rede capilar se desenvolvem em proximidade. A maturação continua por muitas semanas.",
+    "O pulmão e seus vasos",
+    "O pulmão e os seus capilares crescem juntos. Ele ainda vai amadurecer por muitas semanas.",
   ],
   [
     "Reserva de gordura",
-    "O tecido adiposo aumenta e a medula óssea amplia sua contribuição à formação do sangue.",
+    "A gordura aumenta, e a medula dos ossos passa a fabricar mais células do sangue.",
   ],
-  ["Respostas sensoriais", "O feto pode reagir a sons. As estruturas dos olhos continuam amadurecendo."],
+  ["Reage a sons", "O feto pode reagir a sons. Os olhos continuam amadurecendo."],
   [
-    "Crescimento cerebral",
-    "As conexões nervosas se expandem. Os circuitos de controle corporal continuam em maturação.",
+    "O cérebro cresce",
+    "As ligações entre os neurônios aumentam. O controle do corpo ainda está amadurecendo.",
   ],
   [
     "Terceiro trimestre",
-    "As pálpebras podem voltar a se abrir. Compare o volume fetal com o espaço ocupado pelo líquido amniótico.",
+    "As pálpebras podem voltar a se abrir. Compare o tamanho do feto com o espaço do líquido em volta dele.",
   ],
   [
     "Surfactante",
-    "A produção pulmonar de surfactante aumenta. Ele ajuda a reduzir a tensão superficial nos espaços aéreos.",
+    "O pulmão fabrica mais surfactante, a substância que ajuda os alvéolos a ficarem abertos.",
   ],
   [
-    "Coordenação nervosa",
-    "O cérebro cresce rapidamente. O sistema nervoso passa a coordenar mais funções corporais.",
+    "O cérebro comanda mais",
+    "O cérebro cresce depressa e passa a coordenar mais funções do corpo.",
   ],
   [
-    "Movimentos respiratórios",
-    "O tórax ensaia movimentos respiratórios em meio líquido. O oxigênio ainda vem da placenta.",
+    "Treina a respiração",
+    "O peito faz movimentos de respirar dentro do líquido. O oxigênio ainda vem da placenta.",
   ],
   [
     "Crescimento acelerado",
-    "O acúmulo de gordura dá aos membros um contorno mais arredondado. Há menos espaço para grandes mudanças de posição.",
+    "A gordura deixa os braços e as pernas mais arredondados. Sobra menos espaço para grandes mudanças de posição.",
   ],
   [
-    "Mineralização",
-    "O esqueleto continua se mineralizando. As articulações entre os ossos do crânio permitem acomodação.",
+    "Os ossos endurecem",
+    "Os ossos continuam endurecendo. Os do crânio ainda não estão colados uns nos outros, e por isso a cabeça consegue se acomodar.",
   ],
   [
     "Reservas de ferro",
-    "A transferência placentária ajuda a formar reservas de ferro. A maturação pulmonar prossegue.",
+    "A placenta passa ferro para o bebê guardar. O pulmão continua amadurecendo.",
   ],
   [
-    "Postura fetal",
-    "A flexão dos membros acomoda o corpo dentro do útero. A apresentação de cabeça para baixo é uma possibilidade, não uma regra.",
+    "Encolhido no útero",
+    "Com os braços e as pernas dobrados, o bebê cabe no útero. Ele pode estar de cabeça para baixo, mas isso não é regra.",
   ],
   [
     "Sono e atividade",
-    "Os períodos de sono e atividade se organizam. O tecido subcutâneo torna a pele menos enrugada.",
+    "As horas de sono e de atividade se organizam. A gordura embaixo da pele a deixa menos enrugada.",
   ],
   [
     "Termo inicial",
-    "A maturação cerebral e pulmonar continua. Observe como o cordão mantém a conexão com a placenta.",
+    "O cérebro e o pulmão continuam amadurecendo. Observe como o cordão liga o bebê à placenta.",
   ],
   [
     "Acomodação na pelve",
-    "A cabeça pode descer em direção à pelve em uma apresentação cefálica. O momento varia entre gestações.",
+    "Se o bebê está de cabeça para baixo, ela pode descer em direção à pelve. O momento varia de uma gestação para outra.",
   ],
   [
     "Termo completo",
-    "A troca de gases ainda ocorre pela placenta. Depois do nascimento, a expansão pulmonar altera o circuito circulatório.",
+    "A placenta ainda faz a troca de gases. Depois do nascimento, o pulmão se enche de ar e o caminho do sangue muda.",
   ],
   [
     "Data estimada",
-    "Quarenta semanas é uma referência de datação. O parto pode acontecer antes ou depois. Revise o sentido do fluxo nos vasos umbilicais.",
+    "Quarenta semanas é uma data de referência: o parto pode acontecer antes ou depois. Reveja para onde vai o sangue em cada vaso do cordão.",
   ],
 ] as const;
 

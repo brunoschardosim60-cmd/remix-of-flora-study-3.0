@@ -13,8 +13,8 @@ export const zoomLevels: { id: ZoomLevel; label: string; scale: string }[] = [
   { id: "corpo", label: "Corpo", scale: "metros" },
   { id: "orgao", label: "Órgão", scale: "centímetros" },
   { id: "tecido", label: "Tecido", scale: "décimos de milímetro" },
-  { id: "celula", label: "Célula", scale: "micrômetros" },
-  { id: "molecula", label: "Molécula", scale: "nanômetros" },
+  { id: "celula", label: "Célula", scale: "milésimos de milímetro" },
+  { id: "molecula", label: "Molécula", scale: "milionésimos de milímetro" },
 ];
 
 type Step = { label: string; note: string; general?: boolean };
@@ -39,17 +39,17 @@ export type ZoomOrgan = {
 const blood: ZoomOrgan["cell"] = {
   lab: "blood",
   label: "Hemácias",
-  note: "Células do sangue que transportam oxigênio. Não têm núcleo e têm forma de disco bicôncavo.",
+  note: "São as células do sangue que levam o oxigênio. Não têm núcleo, e a forma é a de um disco afundado no meio.",
 };
 const hemoglobin: ZoomOrgan["molecule"] = {
   lab: "hb",
   label: "Hemoglobina",
-  note: "Proteína das hemácias. Cada molécula tem quatro grupos heme, e cada heme liga uma molécula de oxigênio.",
+  note: "É a proteína das hemácias que carrega o oxigênio. Cada uma tem quatro grupos heme, e cada heme segura uma molécula de oxigênio.",
 };
 const dna: ZoomOrgan["molecule"] = {
   lab: "dna",
   label: "DNA",
-  note: "Dupla hélice presente no núcleo de quase todas as células do corpo.",
+  note: "São duas fitas enroladas uma na outra, com as instruções da célula. Fica no núcleo de quase todas as células do corpo.",
 };
 
 export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
@@ -59,19 +59,19 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     lab: "heart",
     match: /\bheart\b|cardiac|myocard|pericard|(left|right) (ventricle|atrium)|atrioventricular|mitral|tricuspid|aortic valve|pulmonary valve|papillary|interventricular septum/i,
     function:
-      "Bombeia o sangue em dois circuitos: o lado direito envia sangue aos pulmões e o lado esquerdo envia sangue oxigenado ao restante do corpo.",
+      "É a bomba do sangue. O lado direito manda o sangue para os pulmões; o esquerdo manda o sangue com oxigênio para o resto do corpo.",
     landmark: /^(left|right) ventricle\b|^heart\b/i,
     sourceId: "openstaxHeart",
     tissue: {
       lab: "myocyte",
       specimen: "muscular",
       label: "Músculo cardíaco",
-      note: "Células estriadas e ramificadas, unidas por discos intercalares que sincronizam a contração.",
+      note: "São células listradas e ramificadas, emendadas umas nas outras. As emendas, os discos intercalares, fazem todas apertarem juntas.",
     },
     cell: {
       lab: "myocyte",
       label: "Cardiomiócito",
-      note: "Célula muscular cardíaca com miofibrilas, sarcômeros e muitas mitocôndrias. Discos intercalares a ligam às vizinhas.",
+      note: "É a célula do músculo do coração. Por dentro tem fios que encurtam, as miofibrilas, e muitas mitocôndrias, que dão a energia.",
     },
     molecule: dna,
   },
@@ -81,16 +81,16 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     lab: "lung",
     match: /\blungs?\b|pulmonary (lobe|segment)|bronchopulmonary|lobe of (left|right) lung|lingula|hilum of lung|pleura/i,
     function:
-      "Fazem a troca gasosa: o oxigênio passa dos alvéolos para o sangue e o dióxido de carbono faz o caminho inverso.",
+      "Aqui o ar troca gases com o sangue: o oxigênio entra no sangue, e o gás carbônico sai dele.",
     landmark: /^(upper|superior|middle|lower|inferior) lobe of (the )?(right|left) lung/i,
     sourceId: "openstaxRespiratory",
     tissue: {
       lab: "alveolus",
       specimen: "epithelial",
       label: "Alvéolos pulmonares",
-      note: "Sacos de parede muito fina envolvidos por capilares. A membrana respiratória tem cerca de 0,5 µm.",
+      note: "São bolsinhas de ar de parede finíssima, enroladas em capilares. Entre o ar e o sangue há só cerca de 0,0005 mm.",
     },
-    cell: { ...blood, note: "Nos capilares dos alvéolos, as hemácias recebem oxigênio e liberam dióxido de carbono." },
+    cell: { ...blood, note: "São as células do sangue. Nos capilares dos alvéolos, elas pegam o oxigênio, e o gás carbônico sai do sangue." },
     molecule: hemoglobin,
   },
   brain: {
@@ -99,19 +99,19 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     lab: "brain",
     match: /\bbrain\b|cerebr|cerebell|cerebral cortex|gyrus|sulcus|thalam|hippocamp|brainstem|brain stem|pons|medulla oblongata|midbrain|corpus callosum|lateral ventricle|third ventricle|fourth ventricle/i,
     function:
-      "Integra as informações dos sentidos, comanda os movimentos e sustenta funções como memória, linguagem e emoção.",
+      "Recebe o que os sentidos percebem, comanda os movimentos e cuida da memória, da linguagem e das emoções.",
     landmark: /^(cerebrum|brain)\b|^(left|right) cerebral hemisphere/i,
     sourceId: "openstaxCns",
     tissue: {
       lab: "neuron",
       specimen: "nervous-tissue",
       label: "Tecido nervoso",
-      note: "Neurônios conduzem sinais elétricos e células da glia dão suporte, proteção e nutrição.",
+      note: "Os neurônios levam os sinais elétricos. As células da glia, em volta, apoiam, protegem e alimentam.",
     },
     cell: {
       lab: "neuron",
       label: "Neurônio",
-      note: "Corpo celular, dendritos e um axônio com mielina formada por oligodendrócitos, até os terminais sinápticos.",
+      note: "Os dendritos recebem os sinais, e o axônio, encapado de mielina, leva o sinal até a célula seguinte.",
     },
     molecule: dna,
   },
@@ -121,19 +121,19 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     lab: "liver",
     match: /\bliver\b|hepat|caudate lobe|quadrate lobe|falciform|porta hepatis/i,
     function:
-      "Processa os nutrientes absorvidos, armazena glicogênio, produz bile e transforma muitas substâncias, inclusive medicamentos.",
+      "Trata os nutrientes que vêm do intestino, guarda açúcar, fabrica a bile e transforma muitas substâncias, inclusive remédios.",
     landmark: /^liver\b|^(right|left) lobe of liver/i,
     sourceId: "openstaxDigestive",
     tissue: {
       lab: "lobule",
       specimen: "epithelial",
       label: "Lóbulo hepático",
-      note: "Lâminas de hepatócitos entre a veia central e as tríades portais. Sangue e bile correm em sentidos opostos.",
+      note: "São fileiras de células em volta de uma veia central. O sangue vai dos cantos para o centro, e a bile faz o caminho contrário.",
     },
     cell: {
       lab: "hepatocyte",
       label: "Hepatócito",
-      note: "Localize as reservas de glicogênio e o retículo. Na lateral, duas membranas delimitam o canalículo por onde passa a bile.",
+      note: "É a célula do fígado. Os grãos são glicogênio, o açúcar guardado. Do lado fica o canalículo, o canal fino por onde sai a bile.",
     },
     molecule: dna,
   },
@@ -143,19 +143,19 @@ export const zoomOrgans: Record<OrganKey, ZoomOrgan> = {
     lab: "left",
     match: /\bkidneys?\b|\brenal\b|nephr|ureter/i,
     function:
-      "Filtram o sangue e formam a urina, regulando água e eletrólitos e eliminando resíduos como a ureia.",
+      "Filtram o sangue e fazem a urina. Assim controlam a água e os sais do corpo e jogam fora restos, como a ureia.",
     landmark: /^((left|right) )?kidney\b/i,
     sourceId: "openstaxKidney",
     tissue: {
       lab: "nephron",
       specimen: "epithelial",
       label: "Néfron",
-      note: "Corpúsculo renal, túbulos, alça e ducto coletor: a unidade que filtra o sangue e forma a urina.",
+      note: "É o filtro do rim: um novelo de capilares e um tubo comprido, onde o líquido filtrado vai virando urina.",
     },
     cell: {
       lab: "proximalCell",
       label: "Célula do túbulo proximal",
-      note: "Acima, as microvilosidades formam a borda em escova. Na base, as mitocôndrias se alinham entre pregas da membrana.",
+      note: "Em cima, a franja aumenta a área que devolve água e sais ao sangue. Embaixo, as mitocôndrias dão a energia para esse trabalho.",
     },
     molecule: dna,
   },
@@ -218,7 +218,7 @@ export function zoomStep(organ: OrganKey, level: ZoomLevel) {
   if (level === "tecido") return o.tissue;
   if (level === "celula") return o.cell;
   if (level === "molecula") return o.molecule;
-  return { label: "Corpo inteiro", note: "Camadas de pele, músculos, esqueleto, vísceras, vasos e nervos.", general: false };
+  return { label: "Corpo inteiro", note: "O corpo todo, camada por camada: pele, músculos, ossos, órgãos, vasos e nervos.", general: false };
 }
 
 const query = (params: Record<string, string>) => "?" + new URLSearchParams(params).toString();

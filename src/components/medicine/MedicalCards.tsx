@@ -140,7 +140,7 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
     <div className="academic med-study">
       <header className="ac-heading">
         <div>
-          <span className="ac-caption">Memorização · FSRS</span>
+          <span className="ac-caption">Memorização · cada cartão volta no dia certo</span>
           <h1>Revisão espaçada</h1>
         </div>
         <div>

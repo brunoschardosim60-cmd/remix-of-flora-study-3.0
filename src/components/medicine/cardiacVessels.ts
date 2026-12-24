@@ -15,26 +15,26 @@ function vesselGroup(vessel: Vessel, oxygenated: boolean, note: string, names: R
     parts.set(raw, { name, vessel, color: oxygenated ? "#e53832" : "#326bca", finish: "vessel", note });
   }
 }
-vesselGroup("artery", true, "Leva sangue do ventrículo esquerdo para a circulação sistêmica.", {
+vesselGroup("artery", true, "Leva o sangue do ventrículo esquerdo para o corpo todo.", {
   "Ascending aorta": "Aorta ascendente", "Aortic arch": "Arco da aorta",
 });
-vesselGroup("artery", false, "Conduz sangue do ventrículo direito em direção aos pulmões para oxigenação.", {
+vesselGroup("artery", false, "Leva o sangue do ventrículo direito para os pulmões, para buscar oxigênio.", {
   "Pulmonary trunk": "Tronco pulmonar",
   "Bifurcation of pulmonary trunk": "Bifurcação do tronco pulmonar",
   "Left pulmonary artery": "Artéria pulmonar esquerda",
   "Right pulmonary artery": "Artéria pulmonar direita",
 });
-vesselGroup("vein", true, "Traz sangue oxigenado do pulmão para o átrio esquerdo.", {
+vesselGroup("vein", true, "Traz do pulmão para o átrio esquerdo o sangue cheio de oxigênio.", {
   "Left superior pulmonary vein": "Veia pulmonar superior esquerda",
   "Left inferior pulmonary vein": "Veia pulmonar inferior esquerda",
   "Right superior pulmonary vein": "Veia pulmonar superior direita",
   "Right inferior pulmonary vein": "Veia pulmonar inferior direita",
 });
-vesselGroup("vein", false, "Devolve sangue da circulação sistêmica ao átrio direito.", {
+vesselGroup("vein", false, "Traz de volta ao átrio direito o sangue que passou pelo corpo.", {
   "Superior vena cava": "Veia cava superior",
   "Inferior vena cava (thoracic part)": "Veia cava inferior · porção torácica",
 });
-vesselGroup("artery", true, "Parte da rede coronária que leva oxigênio ao próprio músculo cardíaco.", {
+vesselGroup("artery", true, "Faz parte das coronárias, que levam oxigênio ao próprio músculo do coração.", {
   "Right coronary artery": "Artéria coronária direita",
   "Left coronary artery": "Artéria coronária esquerda",
   "Circumflex artery of heart": "Ramo circunflexo",
@@ -44,17 +44,17 @@ vesselGroup("artery", true, "Parte da rede coronária que leva oxigênio ao pró
   "Branches of right coronary artery": "Ramos da coronária direita",
   "Posterior interventricular artery": "Ramo interventricular posterior",
 });
-vesselGroup("vein", false, "Drena o miocárdio em direção ao seio coronário, na face posterior do coração.", {
+vesselGroup("vein", false, "Recolhe o sangue do músculo do coração e o leva ao seio coronário, atrás do coração.", {
   "Great cardiac vein": "Veia cardíaca magna",
   "Middle cardiac vein": "Veia cardíaca média",
   "Inferior vein of left ventricle (//Posterior '')": "Veia posterior do ventrículo esquerdo",
   "Inferior vein of left ventricle": "Veia inferior do ventrículo esquerdo",
   "Small cardiac vein": "Veia cardíaca parva",
 });
-vesselGroup("vein", false, "Drena a parede da frente do ventrículo direito e desemboca direto no átrio direito.", {
+vesselGroup("vein", false, "Recolhe o sangue da parede da frente do ventrículo direito e entra direto no átrio direito.", {
   "Anterior cardiac veins": "Veias cardíacas anteriores",
 });
-vesselGroup("vein", false, "Recebe grande parte do retorno venoso do miocárdio e desemboca no átrio direito.", {
+vesselGroup("vein", false, "Junta a maior parte do sangue que alimentou o músculo do coração e o despeja no átrio direito.", {
   "Coronary sinus": "Seio coronário",
 });
 for (const [raw, name] of Object.entries({

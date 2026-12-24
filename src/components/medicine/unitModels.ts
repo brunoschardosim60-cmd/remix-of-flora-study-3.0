@@ -93,7 +93,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     ]).filter(([, z]) => z < 0.09);
     part(
       "Sarcolema",
-      "Membrana da célula muscular cardíaca. As células são curtas e se ramificam, formando uma rede que contrai em conjunto.",
+      "É a membrana da célula do músculo do coração. As células são curtas e ramificadas, e formam uma rede que aperta junta.",
       "#a8434b",
       [
         new T.CapsuleGeometry(r, 0.42, 8, 28).rotateZ(Math.PI / 2).translate(-0.68, 0, 0),
@@ -109,20 +109,20 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Núcleo central",
-      "Em geral há um núcleo, no centro da célula. Algumas células têm dois ou mais.",
+      "Em geral há um só, no centro da célula. Algumas têm dois ou mais.",
       "#5b3f86",
       [ball([0.04, 0, -0.03], 0.12, 0.07, 0.07), ball([-0.68, 0, 0], 0.11, 0.065, 0.065), ball([0.74, 0, 0], 0.1, 0.06, 0.06)],
     );
     part(
       "Miofibrilas · filamentos finos (actina)",
-      "Feixes contráteis que percorrem a célula. Nas bandas claras predominam os filamentos finos de actina.",
+      "São os fios que encurtam e fazem a célula apertar. As faixas claras têm os filamentos finos, de actina.",
       "#e7a7a2",
       fibrils.map(([y, z]) => rod([d1 + 0.01, y, z], [d2 - 0.01, y, z], 0.03, 0.03, 10)),
       "muscle",
     );
     part(
       "Banda A · filamentos grossos (miosina)",
-      "Faixa escura do sarcômero, onde estão os filamentos grossos. As pontes de miosina puxam a actina e o sarcômero encurta.",
+      "É a faixa escura, com os filamentos grossos, de miosina. A miosina puxa a actina, e o conjunto encurta.",
       "#7d2733",
       fibrils.flatMap(([y, z]) =>
         zLines.slice(0, -1).map((x) => rod([x + sarcomere * 0.24, y, z], [x + sarcomere * 0.76, y, z], 0.036, 0.036, 18)),
@@ -131,19 +131,19 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Discos Z",
-      "Limites de cada sarcômero, a unidade que se repete ao longo da miofibrila e dá o aspecto estriado.",
+      "Marcam o começo e o fim de cada sarcômero, a peça que se repete ao longo do fio. É ela que deixa a célula listrada.",
       "#f3dcc6",
       fibrils.flatMap(([y, z]) => zLines.map((x) => rod([x - 0.004, y, z], [x + 0.004, y, z], 0.042, 0.042, 12))),
     );
     part(
       "Túbulos T",
-      "Invaginações do sarcolema que levam o impulso elétrico para dentro da célula. No músculo cardíaco ficam só na altura dos discos Z.",
+      "São tubos que a membrana faz para dentro da célula. Por eles o sinal elétrico chega até o fundo. No coração ficam só na altura dos discos Z.",
       "#d9b25f",
       zLines.flatMap((x) => [rod([x, 0.2, -0.02], [x, 0.04, -0.05], 0.011), rod([x, -0.2, -0.02], [x, -0.06, -0.06], 0.011)]),
     );
     part(
       "Retículo sarcoplasmático",
-      "Rede de membranas que guarda cálcio e o libera a cada batimento, iniciando a contração.",
+      "É um depósito de cálcio. A cada batimento ele solta o cálcio, e a célula aperta.",
       "#7fb7c4",
       fibrils.slice(0, 5).flatMap(([y, z], f) =>
         zLines.slice(0, -1).map((x) =>
@@ -159,7 +159,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Mitocôndrias",
-      "Numerosas entre as miofibrilas. Fornecem a energia que o coração usa para contrair sem parar.",
+      "Há muitas delas entre os fios. Dão a energia para o coração bater sem parar.",
       "#c9763d",
       series(46, (i) => {
         const angle = Math.PI * (0.55 + 0.9 * rnd(i)),
@@ -177,19 +177,19 @@ export function unitModel(kind: UnitKind, add: Add) {
     ];
     part(
       "Discos intercalares",
-      "Junções em degrau entre células vizinhas. Mantêm as células unidas e deixam o impulso passar de uma para outra.",
+      "É a emenda entre duas células, em forma de degraus. Segura uma na outra e deixa o sinal elétrico passar.",
       "#e5c15a",
       [...disc(d1 - 0.02), ...disc(d2 - 0.02)],
     );
     part(
       "Junções comunicantes",
-      "Canais entre células vizinhas. Permitem que os íons passem e que o estímulo elétrico se espalhe rapidamente.",
+      "São canais entre células vizinhas. O sinal elétrico passa por eles e se espalha depressa.",
       "#5fc29a",
       [d1 - 0.02, d2 - 0.02].flatMap((x) => series(7, (i) => rod([x, 0.012, -0.17 + i * 0.05], [x + 0.035, 0.012, -0.17 + i * 0.05], 0.007))),
     );
     part(
       "Desmossomos",
-      "Placas de ancoragem nos discos. Impedem que as células se separem durante a contração.",
+      "São como botões que prendem uma célula na outra, para não se soltarem quando o coração aperta.",
       "#3e2a2a",
       [d1 - 0.02, d2 - 0.02].flatMap((x) =>
         series(6, (i) => {
@@ -200,7 +200,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Capilar",
-      "O miocárdio é muito vascularizado. O sangue dos capilares traz o oxigênio que as mitocôndrias consomem.",
+      "O músculo do coração tem muitos capilares. O sangue deles traz o oxigênio que as mitocôndrias gastam.",
       "#b02c3a",
       [tube([[-1.05, -0.34, -0.2], [-0.4, -0.3, -0.22], [0.2, -0.33, -0.18], [1.05, -0.3, -0.22]], 0.051, 0.043, 24)],
       "vessel",
@@ -218,14 +218,14 @@ export function unitModel(kind: UnitKind, add: Add) {
     const frontR = 0.24;
     part(
       "Bronquíolo respiratório",
-      "Último trecho da árvore brônquica. Já tem alguns alvéolos na parede e começa a participar das trocas.",
+      "É o último tubo antes dos alvéolos. Já tem alguns alvéolos na parede e começa a trocar gases.",
       "#d58a8a",
       [tube([[-1.05, 0.3, 0], [-0.8, 0.24, 0], [-0.55, 0.14, 0]], 0.095), ball([-0.72, 0.33, 0.02], 0.06), ball([-0.62, 0.06, -0.03], 0.055)],
       "lung",
     );
     part(
       "Ducto alveolar",
-      "Canal cuja parede é quase toda formada por aberturas de alvéolos. Leva o ar até os sacos alveolares.",
+      "A parede dele é quase toda feita de entradas de alvéolos. Leva o ar até os sacos alveolares.",
       "#dd9a96",
       [
         tube([[-0.56, 0.14, 0], [-0.3, 0.06, -0.02], [-0.06, 0.02, -0.04]], 0.1),
@@ -235,14 +235,14 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Sacos alveolares",
-      "Cachos de alvéolos no fim do ducto. A soma de milhões deles cria uma superfície enorme para as trocas gasosas.",
+      "São cachos de alvéolos no fim do caminho. Somados, os milhões de alvéolos dão uma área enorme para trocar gases.",
       "#e7aaa6",
       [ball(sac, 0.22, 0.22, 0.22, 32), ...around.map((p) => ball(p, 0.2, 0.2, 0.2, 28))],
       "lung",
     );
     part(
       "Alvéolo em corte",
-      "Pequena bolsa de ar com parede muito fina. Aqui o oxigênio passa para o sangue e o gás carbônico faz o caminho inverso.",
+      "É uma bolsinha de ar de parede muito fina. Aqui o oxigênio passa para o sangue, e o gás carbônico sai dele.",
       "#f0bdb7",
       [opened(front, frontR, 2.2)],
       "lung",
@@ -255,7 +255,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const normalAt = (p: Vec) => V(p).sub(V(front)).normalize();
     part(
       "Pneumócitos tipo I",
-      "Células achatadas que cobrem até 97% da superfície alveolar. Formam, com o capilar, a membrana respiratória de cerca de 0,5 µm.",
+      "São células chatas e finas, que cobrem até 97% do alvéolo. Com a parede do capilar, somam só cerca de 0,0005 mm entre o ar e o sangue.",
       "#f7d9d2",
       series(6, (i) => {
         const p = inner(0.7 + i * 0.35, 1.1 + i * 0.9);
@@ -264,7 +264,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Pneumócitos tipo II",
-      "Células cúbicas entre as do tipo I. Secretam o surfactante, que reduz a tensão superficial e impede o colapso dos alvéolos.",
+      "São células mais gordinhas, no meio das finas. Soltam o surfactante, que não deixa o alvéolo murchar.",
       "#d77fa0",
       series(3, (i) => {
         const p = inner(1.25 + i * 0.5, 2.2 + i * 1.6, 0.01);
@@ -273,7 +273,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Corpos lamelares (surfactante)",
-      "Grânulos dos pneumócitos tipo II onde o surfactante, uma mistura de fosfolipídios e proteínas, fica armazenado antes de ser liberado.",
+      "É onde a célula guarda o surfactante, uma mistura de gorduras e proteínas, antes de soltá-lo.",
       "#fbe7a1",
       series(3, (i) => {
         const p = inner(1.25 + i * 0.5, 2.2 + i * 1.6, 0.035);
@@ -283,7 +283,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const macro: Vec = [front[0] - 0.03, front[1] - 0.08, front[2] - 0.05];
     part(
       "Macrófago alveolar",
-      "Célula de defesa que circula pela parede do alvéolo e fagocita partículas e microrganismos que chegaram com o ar.",
+      "É uma célula de defesa que anda pelo alvéolo e come poeira e micróbios que entraram com o ar.",
       "#9d7bb8",
       [
         ball(macro, 0.06, 0.05, 0.05, 20),
@@ -296,7 +296,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const centers = [sac, ...around];
     part(
       "Rede capilar",
-      "Capilares envolvem cada alvéolo como uma malha. O sangue fica separado do ar apenas pela membrana respiratória.",
+      "Os capilares envolvem cada alvéolo como uma rede. Só uma parede finíssima separa o sangue do ar.",
       "#b5455d",
       centers.flatMap((c, k) =>
         series(4, (i) => {
@@ -314,8 +314,8 @@ export function unitModel(kind: UnitKind, add: Add) {
       "vessel",
     );
     part(
-      "Arteríola pulmonar · sangue pouco oxigenado",
-      "Ramo da artéria pulmonar. Traz do coração o sangue com pouco oxigênio e muito gás carbônico.",
+      "Arteríola pulmonar · sangue com pouco oxigênio",
+      "É um ramo fino da artéria pulmonar. Traz do coração o sangue com pouco oxigênio e mais gás carbônico.",
       "#4d6fb8",
       [tube([[-1.05, -0.12, -0.08], [-0.5, -0.2, -0.1], [-0.05, -0.28, -0.12], [0.2, -0.3, -0.2]], 0.045, 0.022)],
       "vessel",
@@ -329,7 +329,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Fibras elásticas",
-      "Envolvem as aberturas dos alvéolos. Esticam na inspiração e ajudam o pulmão a voltar ao tamanho original na expiração.",
+      "São como elásticos em volta das entradas dos alvéolos. Esticam quando o ar entra e ajudam o pulmão a encolher quando ele sai.",
       "#e9cf6b",
       [ring([sac[0] - 0.19, sac[1] + 0.02, sac[2] + 0.05], 0.09, 0.008, new T.Vector3(1, 0, 0)), ...around.slice(0, 5).map((p) => ring(p, 0.09, 0.007, V(p).sub(V(sac))))],
     );
@@ -359,7 +359,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const along = (c: Vec, z: number): [Vec, Vec] => [[c[0], c[1], -depth], [c[0], c[1], z]];
     part(
       "Veia central",
-      "Recebe o sangue que atravessou os sinusoides e o leva às veias hepáticas, rumo à veia cava inferior.",
+      "Recebe o sangue que passou pelas células do fígado. Daqui ele vai para as veias hepáticas e para a veia cava inferior.",
       "#4b3f7d",
       [rod(...along([0, 0, 0], 0.03), 0.075, 0.075, 28)],
       "vessel",
@@ -371,28 +371,28 @@ export function unitModel(kind: UnitKind, add: Add) {
       });
     part(
       "Espaço porta",
-      "Tecido conjuntivo em cada canto do lóbulo. Envolve e sustenta a tríade portal: ramo da veia porta, ramo da artéria hepática e dúctulo biliar.",
+      "Fica em cada canto do lóbulo. Junta três canais: um ramo da veia porta, um da artéria hepática e um ducto de bile.",
       "#efe0c8",
       corners.map((c) => rod([c[0] * 0.97, c[1] * 0.97, -depth], [c[0] * 0.97, c[1] * 0.97, 0.005], 0.15, 0.15, 24)),
       "viscera",
     );
     part(
       "Ramo da veia porta",
-      "Traz o sangue do intestino, rico em nutrientes absorvidos. Fica no espaço porta, em cada canto do lóbulo.",
+      "Traz o sangue que vem do intestino, cheio de nutrientes. Fica em cada canto do lóbulo.",
       "#6b5ca8",
       triad(0).map((c) => rod(...along(c, 0.03), 0.055, 0.055, 20)),
       "vessel",
     );
     part(
       "Ramo da artéria hepática",
-      "Traz sangue oxigenado. Mistura-se ao sangue portal na entrada dos sinusoides.",
+      "Traz sangue com oxigênio. Ele se mistura ao da veia porta na entrada dos sinusoides.",
       "#c43c3c",
       triad(0.085).map((c) => rod(...along(c, 0.03), 0.024, 0.024, 14)),
       "vessel",
     );
     part(
       "Dúctulo biliar",
-      "Recebe a bile produzida pelos hepatócitos. Com a veia porta e a artéria hepática forma a tríade portal.",
+      "Recebe a bile que as células do fígado fabricam. Com a veia porta e a artéria hepática, forma a tríade portal.",
       "#4f9a5c",
       triad(-0.085).map((c) => rod(...along(c, 0.03), 0.026, 0.026, 14)),
       "vessel",
@@ -403,7 +403,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     ];
     part(
       "Lâminas de hepatócitos",
-      "Placas de células que irradiam da veia central. Os hepatócitos processam nutrientes, produzem proteínas do plasma e fabricam bile.",
+      "São fileiras de células em volta da veia central. Elas tratam os nutrientes, fabricam proteínas do sangue e fazem a bile.",
       "#c98d5b",
       plates.flatMap(([phi, start]) => {
         const end = edge(phi) - 0.07;
@@ -422,7 +422,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const gaps = series(32, (i) => (i / 32) * Math.PI * 2 + 0.08 + Math.PI / 32);
     part(
       "Sinusoides",
-      "Capilares porosos entre as lâminas. O sangue corre da periferia para a veia central, em contato direto com os hepatócitos.",
+      "São capilares cheios de furos entre as fileiras de células. O sangue corre dos cantos para a veia central, bem junto das células.",
       "#9c3550",
       gaps.flatMap((phi) => {
         const end = edge(phi) - 0.05;
@@ -442,7 +442,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Células de Kupffer",
-      "Macrófagos em forma de estrela dentro dos sinusoides. Retiram do sangue hemácias e leucócitos velhos e microrganismos.",
+      "São células de defesa em forma de estrela, dentro dos sinusoides. Tiram do sangue micróbios e células velhas.",
       "#6e4126",
       series(10, (i) => {
         const phi = gaps[(i * 7) % 32],
@@ -456,7 +456,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Canalículos biliares",
-      "Sulcos entre hepatócitos vizinhos. A bile corre para fora, até os dúctulos, no sentido oposto ao do sangue.",
+      "São canais finíssimos entre as células do fígado. A bile corre por eles para os cantos, no sentido contrário ao do sangue.",
       "#5cae5f",
       plates.map(([phi, start]) => {
         const end = edge(phi) - 0.06;
@@ -470,7 +470,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     const G: Vec = [-0.45, 0.6, 0];
     part(
       "Glomérulo",
-      "Novelo de capilares de alta pressão entre duas arteríolas. A pressão empurra água e solutos pequenos para dentro da cápsula.",
+      "É um novelo de capilares. A pressão alta empurra água e coisas pequenas do sangue para dentro da cápsula.",
       "#b8323f",
       [
         tube(
@@ -488,7 +488,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Podócitos",
-      "Células da camada interna da cápsula que abraçam os capilares com prolongamentos em forma de dedos. Fazem parte da barreira de filtração.",
+      "São células que abraçam os capilares com braços em forma de dedos. Os espaços entre os dedos fazem parte do filtro.",
       "#f2d9c6",
       series(12, (i) => {
         const polar = Math.acos(1 - 2 * ((i + 0.5) / 12)),
@@ -499,7 +499,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Cápsula glomerular (de Bowman)",
-      "Envolve o glomérulo. O líquido filtrado, chamado filtrado, se acumula no espaço entre ela e os capilares e segue para o túbulo.",
+      "É o copinho em volta do novelo. Recebe o líquido filtrado e o passa para o túbulo.",
       "#e8c9b8",
       [opened(G, 0.17, 1.9)],
       "kidney",
@@ -508,14 +508,14 @@ export function unitModel(kind: UnitKind, add: Add) {
     const pole: Vec = [G[0] - 0.06, G[1] + 0.16, 0];
     part(
       "Arteríola aferente",
-      "Leva o sangue para o glomérulo. É mais calibrosa que a eferente, o que ajuda a manter a pressão alta nos capilares.",
+      "Leva o sangue para o novelo. É mais larga que a de saída, e isso ajuda a manter a pressão alta lá dentro.",
       "#c8323c",
       [tube([[-1.05, 1.0, 0.05], [-0.8, 0.92, 0.03], [-0.6, 0.82, 0.01], pole, [G[0] - 0.03, G[1] + 0.07, 0]], 0.038, 0.03)],
       "vessel",
     );
     part(
       "Células justaglomerulares",
-      "Células musculares lisas modificadas na parede da arteríola aferente. Liberam renina quando a pressão ou o fluxo caem.",
+      "São células da parede da arteríola de entrada. Quando a pressão ou o fluxo caem, soltam renina, que ajuda a subir a pressão.",
       "#e07a8a",
       series(8, (i) => {
         const a = (i / 8) * Math.PI * 2;
@@ -524,7 +524,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     );
     part(
       "Arteríola eferente",
-      "Sai do glomérulo mais estreita. Depois se ramifica nos capilares que envolvem os túbulos.",
+      "Leva o sangue para fora do novelo e é mais estreita. Depois se divide nos capilares que envolvem os túbulos.",
       "#a4304a",
       [tube([[G[0] + 0.02, G[1] + 0.07, 0], [G[0] + 0.02, G[1] + 0.18, 0.01], [-0.32, 0.92, 0.04], [-0.15, 0.98, 0.06], [0.05, 0.95, 0.08]], 0.026, 0.024)],
       "vessel",
@@ -542,21 +542,21 @@ export function unitModel(kind: UnitKind, add: Add) {
     ];
     part(
       "Túbulo contorcido proximal",
-      "Trecho sinuoso de células cúbicas com microvilosidades. Reabsorve a maior parte da água, do sódio, da glicose e dos aminoácidos filtrados.",
+      "É o primeiro trecho do tubo, cheio de curvas e com uma franja por dentro. Devolve ao sangue a maior parte da água, do sódio, da glicose e dos aminoácidos.",
       "#d98f5f",
       [tube(pct, 0.045)],
       "kidney",
     );
     part(
       "Alça do néfron · ramo descendente",
-      "Desce do córtex para a medula. Depois de um trecho espesso curto, fica fino e permeável à água.",
+      "Desce para o fundo do rim. A parte fina deixa a água sair.",
       "#e0b070",
       [tube([[-0.06, 0.24, 0], [-0.07, 0.1, 0], [-0.07, -0.05, 0]], 0.042, 0.03), tube([[-0.07, -0.05, 0], [-0.075, -0.5, 0], [-0.06, -0.8, 0], [-0.02, -0.88, 0]], 0.022)],
       "kidney",
     );
     part(
       "Alça do néfron · ramo ascendente",
-      "Volta para o córtex. Começa fina e fica espessa. O trecho espesso retira sódio e cloreto e não deixa a água passar.",
+      "Sobe de volta. Começa fina e fica grossa. A parte grossa tira sódio e cloro do líquido e não deixa a água passar.",
       "#c9a04a",
       [tube([[-0.02, -0.88, 0], [0.03, -0.8, 0], [0.05, -0.6, 0]], 0.022), tube([[0.05, -0.6, 0], [0.06, -0.2, 0], [0.07, 0.15, 0], [0.08, 0.32, 0.02]], 0.036, 0.04)],
       "kidney",
@@ -564,27 +564,27 @@ export function unitModel(kind: UnitKind, add: Add) {
     const contact: Vec = [-0.5, 0.82, 0.07];
     part(
       "Túbulo contorcido distal",
-      "Também sinuoso e de epitélio cúbico. Volta a tocar o próprio glomérulo antes de se unir ao ducto coletor.",
+      "É o último trecho do tubo, também cheio de curvas. Passa encostado no próprio glomérulo antes de chegar ao ducto coletor.",
       "#7fb0c9",
       [tube([[0.08, 0.32, 0.02], [0.02, 0.52, 0.08], [-0.22, 0.74, 0.12], contact, [-0.32, 0.9, 0.1], [-0.02, 0.86, 0.12], [0.22, 0.8, 0.06], [0.42, 0.72, 0.02], [0.53, 0.66, 0]], 0.038)],
       "kidney",
     );
     part(
       "Mácula densa",
-      "Grupo de células altas na parede do túbulo distal, encostado na arteríola aferente. Percebe o sódio do filtrado e ajusta o fluxo.",
+      "É um grupo de células na parede do túbulo distal, encostado na arteríola de entrada. Percebe o sódio do líquido e ajuda a controlar quanto o rim filtra.",
       "#3c6f99",
       [ball([contact[0] + 0.02, contact[1], contact[2] + 0.035], 0.05, 0.032, 0.022, 20)],
     );
     part(
       "Ducto coletor",
-      "Recebe vários néfrons e desce até a papila renal. Tem receptores para o hormônio antidiurético, que regula quanta água volta ao sangue.",
+      "Junta o líquido de vários néfrons e desce até a papila. Aqui o hormônio ADH decide quanta água volta para o sangue.",
       "#6c8fb2",
       [tube([[0.58, 1.02, 0], [0.57, 0.6, 0], [0.56, 0, 0], [0.55, -0.6, 0], [0.54, -1.02, 0]], 0.05, 0.075)],
       "kidney",
     );
     part(
       "Capilares peritubulares e vasos retos",
-      "Ramos da arteríola eferente. Envolvem os túbulos no córtex e descem em alças pela medula, devolvendo ao sangue o que foi reabsorvido.",
+      "São capilares em volta dos túbulos. Recebem de volta a água e as coisas boas que o tubo devolveu.",
       "#a24a6a",
       [
         tube([[0.05, 0.95, 0.08], [0.15, 0.7, 0.14], [0.02, 0.5, 0.16], [0.14, 0.35, 0.12], [0.25, 0.2, 0.1], [0.26, -0.7, 0.08], [0.32, -0.84, 0.08], [0.38, -0.7, 0.08], [0.38, 0.2, 0.08], [0.45, 0.5, 0.1]], 0.012),
@@ -599,7 +599,7 @@ export function unitModel(kind: UnitKind, add: Add) {
   const S: Vec = [-0.42, 0.08, 0];
   part(
     "Corpo celular (soma)",
-    "Parte principal do neurônio, com o núcleo e a maior parte das organelas. Integra os sinais que chegam pelos dendritos.",
+    "É o centro do neurônio, com o núcleo. Junta os sinais que chegam pelos dendritos.",
     "#c48fb0",
     [opened(S, 0.2, 1.6, 0.92)],
     "brain",
@@ -607,13 +607,13 @@ export function unitModel(kind: UnitKind, add: Add) {
   );
   part(
     "Núcleo e nucléolo",
-    "Guarda o DNA. O nucléolo evidente reflete a intensa produção de proteínas que o neurônio envia até terminais distantes.",
+    "Guarda o DNA. A bolinha dentro dele, o nucléolo, é grande porque o neurônio fabrica muita proteína.",
     "#5b3f86",
     [ball(S, 0.085, 0.08, 0.08, 24), ball([S[0] + 0.02, S[1] + 0.02, S[2] + 0.06], 0.03)],
   );
   part(
     "Retículo endoplasmático rugoso",
-    "Membranas com ribossomos espalhadas pelo corpo celular. Produzem as proteínas do neurônio.",
+    "São membranas com ribossomos, espalhadas pelo corpo da célula. Fabricam as proteínas do neurônio.",
     "#8a6fc0",
     series(14, (i) => {
       const a = i * 2.39,
@@ -640,21 +640,21 @@ export function unitModel(kind: UnitKind, add: Add) {
   );
   part(
     "Dendritos",
-    "Prolongamentos ramificados que recebem informação de outros neurônios e a conduzem até o corpo celular.",
+    "São os galhos que recebem os sinais de outros neurônios e os levam até o corpo da célula.",
     "#b97ba6",
     branches,
     "brain",
   );
   part(
     "Terminais de outros neurônios",
-    "Pontos de contato onde outros neurônios entregam sinais aos dendritos. Cada um é uma sinapse.",
+    "São os pontos em que outros neurônios entregam o sinal. Cada ponto é uma sinapse.",
     "#e6a15f",
     tips.filter((_, i) => i % 2 === 0).map((p, i) => ball([p[0] + 0.02, p[1] + 0.02, p[2] + 0.01], 0.022 + 0.006 * rnd(i))),
   );
   const hill: Vec = [S[0] + 0.19, S[1] - 0.02, 0];
   part(
     "Cone de implantação",
-    "Região onde o axônio sai do corpo celular. Os sinais que chegam ao neurônio são somados aqui.",
+    "É o lugar em que o axônio começa. Aqui os sinais que chegaram são somados.",
     "#d59bbd",
     [rod(hill, [hill[0] + 0.12, hill[1] - 0.01, 0], 0.075, 0.024, 20)],
     "brain",
@@ -662,7 +662,7 @@ export function unitModel(kind: UnitKind, add: Add) {
   const axonStart: Vec = [hill[0] + 0.12, hill[1] - 0.01, 0];
   part(
     "Segmento inicial",
-    "Começo do axônio, sem mielina. É onde o potencial de ação costuma ser disparado.",
+    "É o começo do axônio, sem a capa de mielina. É aqui que o sinal elétrico, o potencial de ação, costuma disparar.",
     "#e3a9c7",
     [rod(axonStart, [axonStart[0] + 0.1, axonStart[1], 0], 0.024, 0.022, 14)],
     "brain",
@@ -672,7 +672,7 @@ export function unitModel(kind: UnitKind, add: Add) {
     x1 = 0.86;
   part(
     "Axônio",
-    "Prolongamento único que leva o impulso do corpo celular até os terminais, às vezes por longas distâncias.",
+    "É o cabo que leva o sinal do corpo da célula até as pontas, às vezes bem longe.",
     "#d8b3c9",
     [tube(series(16, (i) => axonPath(x0 + ((x1 - x0) * i) / 15)), 0.021, 0.019)],
     "brain",
@@ -682,13 +682,13 @@ export function unitModel(kind: UnitKind, add: Add) {
   const sheaths = series(6, (i) => x0 + 0.02 + i * (internode + node)).filter((x) => x + internode < x1);
   part(
     "Bainha de mielina",
-    "Camadas de membrana de células da glia enroladas no axônio. Isolam o axônio e tornam a condução muito mais rápida.",
+    "É uma capa enrolada no axônio, feita por células de apoio. Ela isola o cabo e faz o sinal andar muito mais rápido.",
     "#f2ede0",
     sheaths.map((x) => tube(series(6, (j) => axonPath(x + (internode * j) / 5)), 0.048)),
   );
   part(
     "Nós de Ranvier",
-    "Intervalos entre segmentos de mielina. O impulso salta de nó em nó.",
+    "São os intervalos entre um pedaço de mielina e outro. O sinal pula de nó em nó.",
     "#f0a04b",
     sheaths.slice(0, -1).map((x) => {
       const p = axonPath(x + internode + node / 2);
@@ -698,7 +698,7 @@ export function unitModel(kind: UnitKind, add: Add) {
   const oligo: Vec = [0.32, 0.42, -0.06];
   part(
     "Oligodendrócito",
-    "Célula da glia do sistema nervoso central. Um único oligodendrócito forma segmentos de mielina em vários axônios.",
+    "É a célula de apoio que faz a mielina no cérebro e na medula. Uma só encapa pedaços de vários axônios.",
     "#8fbf9a",
     [
       ball(oligo, 0.065, 0.06, 0.06, 20),
@@ -711,7 +711,7 @@ export function unitModel(kind: UnitKind, add: Add) {
   const end = axonPath(x1);
   part(
     "Terminais axonais",
-    "O axônio se divide e termina em dilatações, os botões sinápticos, que liberam neurotransmissores para a próxima célula.",
+    "O axônio termina em botões. Eles soltam substâncias, os neurotransmissores, que passam o sinal para a célula seguinte.",
     "#e89a6a",
     series(4, (i) => {
       const a = -0.75 + i * 0.5;

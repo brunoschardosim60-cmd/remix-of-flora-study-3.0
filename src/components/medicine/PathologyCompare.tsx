@@ -94,7 +94,7 @@ export default function PathologyCompare({ pathology: p }: { pathology: MedicalP
       );
       const hits = ray.intersectObjects(views[side].pair.root.children).filter((hit) => hit.object.visible);
       const hit = hits.find((hit) => !["Artéria", "Ramo arterial"].includes(hit.object.name)) ?? hits[0];
-      pick(hit ? (side ? p.condition : "Referência") + " · " + hit.object.name : "");
+      pick(hit ? (side ? p.condition : "Sadio") + " · " + hit.object.name : "");
     }
     el.addEventListener("pointerdown", start);
     el.addEventListener("pointerup", identify);
@@ -135,13 +135,13 @@ export default function PathologyCompare({ pathology: p }: { pathology: MedicalP
       renderer.dispose();
     };
   }, [p.id, p.condition]);
-  if (failed) return <p>WebGL indisponível. Use as pranchas comparativas abaixo.</p>;
+  if (failed) return <p>O 3D não abriu neste aparelho. Use as imagens abaixo para comparar.</p>;
   return (
     <div className="path-pair">
       <strong>{pairTitle[p.id]}</strong>
       <div className="pair-frame">
         <div className="pair-columns">
-          <b>Referência</b>
+          <b>Sadio</b>
           <b>{p.condition}</b>
         </div>
         <canvas ref={canvas} aria-label={pairTitle[p.id] + " em dois modelos sincronizados"} />

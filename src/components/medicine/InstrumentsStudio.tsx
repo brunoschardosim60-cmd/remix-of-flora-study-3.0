@@ -124,12 +124,12 @@ export function InstrumentsStudio({ quizId, level, onLearningEvent, onOpenSurger
 
     <section className="med-instrument-hero">
       <div><span className="med-eyebrow">DO BOLSO AO CENTRO CIRÚRGICO</span><h2>{medicalInstruments.length} instrumentos.<br/><em>Uma função por vez.</em></h2><p>O formato ajuda a reconhecer; a função ajuda a escolher. O uso real exige treinamento, indicação e protocolo.</p><div><button className={mode === "catalog" ? "active" : ""} onClick={() => setMode("catalog")}><Search /> Explorar catálogo</button><button className={mode === "table" ? "active" : ""} onClick={() => setMode("table")}><Scissors /> Montar a mesa cirúrgica</button><button className={mode === "quiz" ? "active" : ""} onClick={() => setMode("quiz")}><Sparkles /> Tentar adivinhar</button></div></div>
-      <div className="med-instrument-hero-stats"><article><strong>{medicalInstruments.length}</strong><span>instrumentos descritos</span></article><article><strong>{learnedAtLevel}</strong><span>adequados ao seu nível</span></article><article><strong>{reviewIds.length}</strong><span>para revisar no quiz</span></article><ShieldCheck/><small>Conteúdo educacional. Não ensina execução autônoma de procedimentos invasivos.</small></div>
+      <div className="med-instrument-hero-stats"><article><strong>{medicalInstruments.length}</strong><span>instrumentos descritos</span></article><article><strong>{learnedAtLevel}</strong><span>adequados ao seu nível</span></article><article><strong>{reviewIds.length}</strong><span>para revisar no quiz</span></article><ShieldCheck/><small>Só para estudo. Não ensina a fazer procedimentos sozinho.</small></div>
     </section>
 
     <section className="med-instrument-reference">
       <div><img src="/medicine/references/servier/instruments-stethoscope-otoscope.png" alt="Estetoscópio e otoscópio em prancha médica" loading="lazy" decoding="async" /></div>
-      <article><span className="med-eyebrow">REFERÊNCIA VISUAL LICENCIADA</span><h2>Forma, função e comparação</h2><p>As imagens de alta definição do catálogo continuam como referência principal. Esta prancha vetorial acrescenta uma leitura limpa do contorno e das partes externas.</p><a href={medicalSources.servierMedicalArt.url} target="_blank" rel="noreferrer"><ShieldCheck /> Servier Medical Art · CC BY 4.0 <ExternalLink/></a></article>
+      <article><span className="med-eyebrow">DESENHO DE APOIO</span><h2>Forma, função e comparação</h2><p>As imagens do catálogo são a referência principal. Este desenho mostra só o contorno e as partes de fora, para ficar mais fácil de comparar.</p><a href={medicalSources.servierMedicalArt.url} target="_blank" rel="noreferrer"><ShieldCheck /> Servier Medical Art · CC BY 4.0 <ExternalLink/></a></article>
     </section>
 
     {mode === "table" ? <SurgicalTable onOpen={(id) => { setQuery(""); setCategory("Todos"); setSelectedId(id); setMode("catalog"); }} /> : mode === "catalog" ? <>

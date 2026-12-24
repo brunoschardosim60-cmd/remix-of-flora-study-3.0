@@ -151,16 +151,16 @@ export function BedsideExam({
           )}
         </div>
         {listening && (
-          <p>Ritmo sintetizado a partir da frequência do caso. Sem achados de ausculta gravados.</p>
+          <p>Som feito no computador, no ritmo do caso. Não é a gravação de um paciente.</p>
         )}
         {!Object.keys(findings).length && (
-          <p>Esta região está disponível para exploração anatômica. O caso não informa um exame regional.</p>
+          <p>Você pode ver a anatomia desta região, mas o caso não traz um exame dela.</p>
         )}
         {result && (
           <div role="status">
             <strong>{result}</strong>
             <button disabled={disabled} onClick={() => add(zone + " · " + result + " (" + state + ")")}>
-              Registrar na síntese
+              Anotar no resumo
             </button>
           </div>
         )}
@@ -180,7 +180,7 @@ export function BedsideExam({
             </button>
           </details>
         )}
-        <small>Manequim ilustrativo · A cirurgia é um treino separado da decisão clínica.</small>
+        <small>Boneco ilustrativo · A cirurgia é um treino à parte.</small>
       </div>
     </div>
   );

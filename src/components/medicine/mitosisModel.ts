@@ -9,31 +9,31 @@ type Vec = [number, number, number];
 export const mitosisPhases = [
   {
     name: "Intérfase · G2",
-    text: "O DNA já foi copiado na fase S, que costuma durar 8 a 10 horas, e a célula se prepara para dividir na G2, de cerca de 5 horas. O DNA está solto, como cromatina, e os dois centrossomos ainda estão juntos perto do núcleo.",
+    text: "A célula já copiou o DNA (fase S, de 8 a 10 horas) e se prepara para se dividir (fase G2, cerca de 5 horas). O DNA ainda está solto, como um novelo. Os dois centrossomos estão juntos, perto do núcleo.",
   },
   {
     name: "Prófase",
-    text: "A cromatina se condensa em cromossomos visíveis, cada um com duas cromátides irmãs. O nucléolo some, o envoltório nuclear se desfaz, os centrossomos se afastam e o fuso mitótico começa a se formar.",
+    text: "O DNA se enrola em cromossomos, que já dá para ver. Cada um tem duas metades iguais, as cromátides irmãs. O envoltório do núcleo se desfaz, e fios começam a se formar entre os centrossomos: é o fuso.",
   },
   {
     name: "Prometáfase",
-    text: "Microtúbulos do fuso se prendem aos cinetócoros, no centrômero de cada cromossomo, e começam a levá-los para o meio da célula.",
+    text: "Os fios do fuso se prendem ao meio de cada cromossomo e começam a levá-los para o centro da célula.",
   },
   {
     name: "Metáfase",
-    text: "As cromátides irmãs se alinham na placa metafásica, entre os dois polos. Ponto de checagem: a anáfase só começa quando todas estão presas ao fuso e alinhadas.",
+    text: "Os cromossomos ficam em fila no meio da célula. Aqui há uma conferência: a célula só continua quando todos estão presos aos fios e alinhados.",
   },
   {
     name: "Anáfase",
-    text: "As cromátides irmãs se separam e são puxadas pelos cinetócoros para polos opostos, enquanto os microtúbulos encurtam. Dura poucos minutos.",
+    text: "As metades iguais se separam, e cada uma é puxada para um lado da célula, porque os fios encurtam. Dura poucos minutos.",
   },
   {
     name: "Telófase",
-    text: "Formam-se dois núcleos-filhos: os cromossomos se descondensam, os nucléolos reaparecem, o envoltório nuclear se refaz e o fuso se desfaz.",
+    text: "Formam-se dois núcleos, um de cada lado. Os cromossomos se soltam de novo, o envoltório de cada núcleo se refaz, e o fuso some.",
   },
   {
     name: "Citocinese",
-    text: "Um sulco de clivagem, uma faixa contrátil de microfilamentos de actina, aperta o citoplasma até separar duas células-filhas, cada uma com 46 cromossomos.",
+    text: "Uma cinta de actina aperta a célula pelo meio até separá-la em duas. Cada célula nova tem 46 cromossomos.",
   },
 ] as const;
 
@@ -277,15 +277,15 @@ export function mitosisModel(add: Add) {
   // A caixa de cada peça é medida com tudo visível (metáfase); depois volta ao instante atual.
   shape(3.5);
   const parts: [T.Mesh, string, string, string][] = [
-    [membrane, "Membrana plasmática", "Na anáfase a célula se alonga; na citocinese o sulco de clivagem a estrangula até separar duas células-filhas.", "#5fb3a8"],
-    [chromatin, "Cromatina", "DNA descondensado. Na prófase ele se condensa em cromossomos; na telófase volta a se soltar dentro dos núcleos-filhos.", "#8b5bb5"],
-    [chromatids, "Cromossomos · 4 de 46", "Cada cromossomo copiado tem duas cromátides irmãs unidas no centrômero. Depois da fase S a célula humana tem 46 cromossomos e 92 cromátides; aqui aparecem 4, cada um de uma cor.", "#e0627a"],
-    [kinetochores, "Cinetócoros", "Ficam no centrômero. Na prometáfase os microtúbulos do fuso se prendem a eles; na anáfase puxam cada cromátide para um polo enquanto os microtúbulos encurtam.", "#f2f0e6"],
-    [tubes, "Fuso mitótico", "Microtúbulos que saem dos centrossomos: uns se prendem aos cinetócoros, outros se cruzam no meio da célula ou se abrem em direção à membrana.", "#bfe8f5"],
-    [centrioles, "Centrossomos", "Cada um tem um par de centríolos. Na prófase eles se afastam e vão para polos opostos.", "#f4d35e"],
-    [envelope, "Envoltório nuclear", "Se desfaz no fim da prófase e se refaz em volta de cada núcleo-filho na telófase.", "#b98fd0"],
-    [nucleoli, "Nucléolo", "Some no começo da prófase e reaparece na telófase.", "#4b2463"],
-    [ring, "Sulco de clivagem", "Faixa contrátil de microfilamentos de actina que aperta a célula na citocinese.", "#e86f51"],
+    [membrane, "Membrana plasmática", "É a capa da célula. Na anáfase a célula se estica; no fim, uma cinta aperta o meio até ela virar duas.", "#5fb3a8"],
+    [chromatin, "Cromatina", "É o DNA solto. Na prófase ele se enrola em cromossomos; na telófase volta a se soltar.", "#8b5bb5"],
+    [chromatids, "Cromossomos · 4 de 46", "Cada cromossomo copiado tem duas metades iguais, unidas no meio. A célula humana tem 46 cromossomos; aqui aparecem 4, cada um de uma cor.", "#e0627a"],
+    [kinetochores, "Cinetócoros", "São os encaixes no meio de cada cromossomo. É neles que os fios do fuso se prendem para puxar.", "#f2f0e6"],
+    [tubes, "Fuso mitótico", "São os fios que saem dos dois lados da célula. Uns puxam os cromossomos; outros se cruzam no meio ou se abrem em direção à membrana.", "#bfe8f5"],
+    [centrioles, "Centrossomos", "São os pontos de onde saem os fios. Cada um tem um par de centríolos. Na prófase eles vão para lados opostos.", "#f4d35e"],
+    [envelope, "Envoltório nuclear", "É a parede do núcleo. Ela se desfaz no fim da prófase e se refaz na telófase, uma em volta de cada núcleo novo.", "#b98fd0"],
+    [nucleoli, "Nucléolo", "É onde a célula começa a montar os ribossomos. Some no começo da prófase e reaparece na telófase.", "#4b2463"],
+    [ring, "Sulco de clivagem", "É a cinta de actina que aperta a célula pelo meio, no fim, até separar as duas.", "#e86f51"],
   ];
   for (const [mesh, name, detail, color] of parts) {
     mesh.userData.tick = step;

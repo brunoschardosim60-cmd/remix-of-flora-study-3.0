@@ -62,11 +62,11 @@ export function Pregnancy() {
   }, [play, g.week, g.speed, g.view]);
   const layers = [
     ["body", "Corpo feminino", 1],
-    ["wall", "Parede uterina", 5],
+    ["wall", "Parede do útero", 5],
     ["baby", g.week <= 4 ? "Células ampliadas" : s.phase, 2],
     ["placenta", "Placenta", 11],
-    ["cord", s.flow ? "Cordão umbilical" : "Pedículo e saco vitelino", 5],
-    ["flow", "Fluxo sanguíneo", 11],
+    ["cord", s.flow ? "Cordão umbilical" : "Pedículo (futuro cordão) e saco vitelino", 5],
+    ["flow", "Sangue em movimento", 11],
   ] as const;
   return (
     <div className="sx-explorer pg">
@@ -87,7 +87,7 @@ export function Pregnancy() {
       </header>
       <main>
         <section className="lv-panel">
-          <b>Camadas anatômicas</b>
+          <b>O que mostrar</b>
           <h2>Dentro do corpo</h2>
           {layers.map(([key, label, min]) => (
             <label key={key} className="pg-layer">
@@ -102,10 +102,10 @@ export function Pregnancy() {
           ))}
           <small>
             {s.flow
-              ? "Acompanhe os pontos luminosos nos vasos. As cores indicam a oxigenação relativa."
+              ? "Siga os pontos de luz nos vasos. Vermelho: mais oxigênio. Azul: menos."
               : g.week < 5
-                ? "A idade gestacional parte da última menstruação. A cena amplia as células para facilitar a observação."
-                : "O pedículo liga o embrião aos tecidos de suporte. O modelo simplifica a formação do cordão e só mostra seus três vasos a partir da semana 11."}
+                ? "A contagem das semanas começa na última menstruação. As células aparecem aumentadas para dar para ver."
+                : "O pedículo liga o embrião ao útero e vai virar o cordão. O modelo só mostra os três vasos do cordão a partir da semana 11."}
           </small>
           {s.flow && (
             <div className="pg-key">
@@ -185,7 +185,7 @@ export function Pregnancy() {
                 <ChevronRight />
               </button>
               <input
-                aria-label="Semana gestacional"
+                aria-label="Semana da gestação"
                 type="range"
                 min={1}
                 max={40}
@@ -225,20 +225,20 @@ export function Pregnancy() {
             <h3>{s.title}</h3>
             <p>{s.info}</p>
           </article>
-          <h3>{s.flow ? "Na interface placentária" : "Observe em 3D"}</h3>
+          <h3>{s.flow ? "Dentro da placenta" : "Observe em 3D"}</h3>
           <p>
             {s.flow
-              ? "O sangue fetal percorre as vilosidades. O sangue materno circula ao redor delas. Oxigênio e nutrientes atravessam a barreira placentária. Os dois sangues normalmente ficam separados."
+              ? "O sangue do bebê corre por dentro das vilosidades, que parecem raízes. O da mãe passa por fora delas. O oxigênio e os nutrientes atravessam a parede, mas os dois sangues normalmente não se misturam."
               : s.week < 3
-                ? "Localize o útero entre os ovários. Neste exemplo, a ovulação ocorre perto do fim da segunda semana."
+                ? "Ache o útero, entre os dois ovários. Neste exemplo, o óvulo sai perto do fim da segunda semana."
                 : s.week < 5
-                  ? "Use Bebê para ver a divisão celular ampliada. Volte a Útero para localizar o conjunto."
-                  : "Alterne entre a vista frontal e a lateral para observar a curvatura do embrião."}
+                  ? "Toque em Bebê para ver as células se dividindo, aumentadas. Toque em Útero para ver onde elas estão."
+                  : "Troque entre Frente e Lado para ver como o embrião é curvado."}
           </p>
           {s.flow && (
             <details>
-              <summary>Teste seu raciocínio</summary>
-              <p>Qual vaso devolve sangue mais oxigenado ao feto?</p>
+              <summary>Teste o que aprendeu</summary>
+              <p>Qual vaso leva ao bebê o sangue com mais oxigênio?</p>
               {["Artéria", "Veia"].map((a) => (
                 <button key={a} aria-pressed={a === answer} onClick={() => respond(a)}>
                   {a} umbilical
@@ -246,16 +246,16 @@ export function Pregnancy() {
               ))}
               {answer && (
                 <p role="status">
-                  {answer === "Veia" ? "Correto!" : "Observe a direção."} A veia retorna ao feto. As artérias saem
-                  dele.
+                  {answer === "Veia" ? "Isso mesmo!" : "Não é essa."} A veia vai da placenta para o bebê, com mais oxigênio. As duas artérias
+                  vêm do bebê para a placenta, com menos.
                 </p>
               )}
             </details>
           )}
           <small>
-            Reconstrução didática. Tamanho, posição, movimentos e ritmo são ilustrativos. A placenta a termo foi
-            adaptada para representar outras semanas. A posição cefálica a partir da semana 32 é um exemplo. Os
-            marcos variam.
+            Desenho para estudo. O tamanho, a posição e os movimentos são ilustrativos. A placenta é a de uma gestação
+            completa, adaptada para as outras semanas. A cabeça para baixo a partir da semana 32 é só um exemplo. As
+            datas variam de uma gestação para outra.
           </small>
           <a href="https://medlineplus.gov/ency/article/002398.htm" target="_blank" rel="noreferrer">
             MedlinePlus · Desenvolvimento

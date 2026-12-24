@@ -56,12 +56,12 @@ const absorbed: Piece = {
     {
       at: ["vilosidade", 0.05],
       title: "A água entra no sangue",
-      text: "O intestino delgado absorve cerca de 90% da água que você bebe, por osmose. Dentro de cada vilosidade há capilares.",
+      text: "O intestino delgado absorve cerca de 90% da água que você bebe. Ela atravessa a parede da vilosidade, por osmose, e entra nos capilares que há dentro dela.",
       observe: "A vista encolhe e passa para dentro de um capilar da vilosidade.",
       sourceId: "openstaxIntestines",
     },
     { at: ["porta", 0.08], title: "Veia porta", text: "O sangue que sai do intestino passa primeiro pelo fígado. Quem o leva até lá é a veia porta hepática.", observe: "Agora você viaja junto com as hemácias.", sourceId: "openstaxIntestines" },
-    { at: ["sinusoide", 0.1], title: "Dentro do fígado", text: "O sinusoide hepático é um espaço aberto e poroso, por onde o sangue passa em contato com as células do fígado.", observe: "Os furinhos na parede são os poros do sinusoide.", sourceId: "openstaxLiver" },
+    { at: ["sinusoide", 0.1], title: "Dentro do fígado", text: "O sinusoide é um capilar largo e cheio de furinhos. Por eles o sangue encosta nas células do fígado.", observe: "Os furinhos na parede são os poros do sinusoide.", sourceId: "openstaxLiver" },
     { at: ["veia-hepatica", 0.1], title: "Para a veia cava inferior", text: "Do fígado o sangue sai pela veia hepática e entra na veia cava inferior, que o leva ao coração.", observe: "O tubo alarga de repente quando encontra a veia cava.", sourceId: "openstaxLiver" },
   ],
   landmarks: [{ name: "Poros da parede", at: ["sinusoide", 0.5], toward: { anterior: 1 } }],
@@ -115,8 +115,8 @@ const filtered: Piece = {
   ],
   stations: [
     { at: ["aorta-abdominal", 0.1], title: "Da aorta para o rim", text: "A aorta desce até o abdome, e dela saem as artérias renais, uma para cada rim.", observe: "O sangue aqui é claro, cheio de oxigênio.", sourceId: "openstaxCirculatoryPathways" },
-    { at: ["arteria-renal", 0.25], title: "Artéria renal", text: "Dentro do rim ela se divide em ramos cada vez menores, até as arteríolas aferentes. Cada uma leva sangue a um néfron, e há cerca de 1,3 milhão em cada rim.", observe: "O tubo vai afinando.", sourceId: "openstaxKidneyAnatomy" },
-    { at: ["glomerulo", 0.08], title: "Dentro do glomérulo", text: "São capilares de alta pressão, com janelas na parede. De 10 a 20% do plasma atravessa o filtro. As células do sangue ficam.", observe: "No fim, a água sai do capilar e cai na cápsula de Bowman.", sourceId: "openstaxKidney" },
+    { at: ["arteria-renal", 0.25], title: "Artéria renal", text: "Dentro do rim ela se divide em ramos cada vez menores. Os últimos, as arteríolas aferentes, levam o sangue aos néfrons, os filtros do rim. São cerca de 1,3 milhão em cada rim.", observe: "O tubo vai afinando.", sourceId: "openstaxKidneyAnatomy" },
+    { at: ["glomerulo", 0.08], title: "Dentro do glomérulo", text: "São capilares com furinhos na parede, as janelas, e a pressão do sangue aqui é alta. De 10 a 20% do plasma, a parte líquida, atravessa o filtro. As células do sangue ficam.", observe: "No fim, a água sai do capilar e cai na cápsula de Bowman.", sourceId: "openstaxKidney" },
   ],
   landmarks: [{ name: "Janelas do capilar", at: ["glomerulo", 0.5], toward: { superior: 1 } }],
 };

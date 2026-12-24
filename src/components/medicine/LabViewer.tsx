@@ -492,7 +492,7 @@ export function LabViewer({
           </button>
         </div>
         <div className="fl-catalog">
-          {!bedside && !backLabel && !tools && !cuts && !isMicro(s) && <button className="fg-start" onClick={()=>navigate("?sistema=gut")}>Corpo em ação · 12 sistemas</button>}
+          {!bedside && !backLabel && !tools && !cuts && !isMicro(s) && <button className="fg-start" onClick={()=>navigate("?sistema=gut")}>Ver em movimento no corpo</button>}
           <p>{description}</p>
           {vascularHeart && ready && !tools && !cuts && !inside && !practice && (
             <div className="fl-steps fl-vessels" role="group" aria-label="Vasos do coração">
@@ -557,7 +557,7 @@ export function LabViewer({
             <button className="fg-start" onClick={() => navigate(lumenHref("sangue"))}>Entrar no coração e seguir o sangue</button>
           )}
           {(s === "brain" || s === "neuron") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("ventriculos"))}>Percorrer os ventrículos do encéfalo</button>
+            <button className="fg-start" onClick={() => navigate(lumenHref("ventriculos"))}>Entrar nos ventrículos, os espaços do cérebro</button>
           )}
           {(s === "liver" || s === "lobule") && !backLabel && (
             <button className="fg-start" onClick={() => navigate(lumenHref("vias-biliares"))}>Seguir a bile até o duodeno</button>
@@ -566,13 +566,13 @@ export function LabViewer({
             <button className="fg-start" onClick={() => navigate(lumenHref("urina"))}>Seguir o xixi, do rim até sair</button>
           )}
           {(s === "liver" || s === "lobule") && !backLabel && (
-            <button className="fg-start" onClick={() => navigate(lumenHref("digestao", "duodeno"))}>Percorrer o intestino delgado</button>
+            <button className="fg-start" onClick={() => navigate(lumenHref("digestao", "duodeno"))}>Entrar no intestino delgado</button>
           )}
           {s==="blood"&&<button className="fg-start" onClick={()=>change("hb")}>Dentro da hemácia · Hemoglobina</button>}
           {!backLabel && (s==="hepatocyte" || s==="proximalCell") && <button className="fg-start" onClick={() => navigate("?orgao=" + (s==="hepatocyte" ? "liver" : "kidneys") + "&escala=tecido")}>
-            {s==="hepatocyte" ? "Ver o lóbulo hepático" : "Ver o néfron"}
+            {s==="hepatocyte" ? "Ver o tecido do fígado" : "Ver o tecido do rim"}
           </button>}
-          {(s==="cell"||s==="hepatocyte"||s==="proximalCell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{isBacterium(s)?"Comparar com o 80S humano":"Ampliar ribossomo 80S"}</button>}
+          {(s==="cell"||s==="hepatocyte"||s==="proximalCell"||isBacterium(s))&&<button className="fg-start" onClick={()=>change("ribosome")}>{isBacterium(s)?"Comparar com o ribossomo humano":"Ver um ribossomo de perto"}</button>}
           {isBody(s) && ready && (
             <div className="fl-steps">
               {bodyViews.map(({ title, systems }) => {
@@ -704,14 +704,14 @@ export function LabViewer({
             </a>
             <small>
               {isMolecule(s)
-                ? "Sem águas e hidrogênios. Raios ilustrativos."
+                ? "A água e os átomos de hidrogênio não aparecem. O tamanho das bolinhas é ilustrativo."
                 : s === "blood"
-                  ? "Todas as células na mesma escala."
+                  ? "Todas as células no mesmo tamanho relativo."
                   : s === "mitosis"
-                    ? "Esquema com 4 dos 46 cromossomos. As fases aparecem com a mesma duração."
+                    ? "Aparecem 4 dos 46 cromossomos. Aqui todas as fases duram o mesmo; na célula, não."
                     : isMicro(s)
-                      ? "Modelo esquemático sem escala."
-                  : "Texturas ilustrativas sobre superfícies segmentadas."}
+                      ? "Desenho para estudo, sem escala."
+                  : "A forma vem de um modelo de anatomia. A cor e a textura são ilustrativas."}
             </small>
           </div>
         </div>
@@ -1287,7 +1287,7 @@ export function LabViewer({
                 ? extra
                   ? notice ||
                     (opt.aid === "suction"
-                      ? "Segure e passe o aspirador sobre o sangue · Estancar interrompe o novo fluxo"
+                      ? "Segure e passe o aspirador sobre o sangue · Estancar faz o sangue parar de sair"
                       : points.done === points.total
                         ? opt.threadPart === undefined
                           ? "Sutura concluída"
@@ -1302,7 +1302,7 @@ export function LabViewer({
                       (opt.keep
                         ? "Puxe a borda e solte o mouse para manter a tração. Use Soltar para relaxar."
                         : injury
-                          ? "Toque na lesão vascular para pinçar ou soltar · Arraste uma borda para afastar o tecido"
+                          ? "Toque no vaso cortado para pinçar ou soltar · Arraste uma borda para afastar o tecido"
                           : "Puxe uma borda com a pinça · Solte para ver o tecido voltar")
                     : cuts === maxWindows
                       ? "Limite de aberturas atingido. Desfaça uma para continuar."
@@ -1315,7 +1315,7 @@ export function LabViewer({
                               : "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
                           : "Toque na camada para abrir uma janela · Arraste para girar")
                 : inside
-                  ? "Arraste para olhar · WASD ou roda para mover · A câmera atravessa superfícies"
+                  ? "Arraste para olhar em volta · Teclas WASD ou roda do mouse para andar · Dá para atravessar as paredes"
                   : hideKey
                     ? "Toque nos números para revelar ou esconder cada nome"
                     : "Arraste para girar · Roda ou pinça para ampliar · Toque para identificar"}

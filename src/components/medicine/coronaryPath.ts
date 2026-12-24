@@ -43,17 +43,17 @@ export const flowStage = (t: number) => [ .29, .4, .6, .71, .89, .97 ].filter(x 
 export const oxygenShift = (t: number) => MathUtils.smoothstep(t, .415, .585);
 export function describeCoronary(id: number, t: number) {
   const { artery, vein, region } = territories[id];
-  if (t < .071 && id !== 2) return ["Coronária esquerda", "Acompanhe a hemácia em destaque desde a origem da coronária na aorta."];
-  if (t >= .22 && t < .29) return ["Ramo intramiocárdico", region + ". O ramo deixa a superfície do coração e se divide no músculo."];
-  if (t >= .71 && t < .78) return ["Pequena veia", "O sangue de várias vênulas se reúne e segue para um vaso de maior calibre."];
+  if (t < .071 && id !== 2) return ["Coronária esquerda", "Siga a hemácia em destaque. A coronária nasce na aorta, logo na saída do coração."];
+  if (t >= .22 && t < .29) return ["Ramo dentro do músculo", region + ". O ramo sai da superfície do coração, entra no músculo e se divide."];
+  if (t >= .71 && t < .78) return ["Pequena veia", "O sangue de várias vênulas se junta e segue para uma veia maior."];
   return [
-    [artery, "O sangue rico em oxigênio percorre a superfície do coração até os ramos que irrigam o miocárdio."],
-    ["Arteríola", "O músculo liso da parede regula o calibre do vaso e a distribuição de sangue pelos capilares."],
-    ["Capilar do miocárdio", "A hemácia se deforma. O oxigênio sai do sangue e atravessa o endotélio em direção às fibras cardíacas."],
-    ["Vênula", "As vênulas recebem o sangue que passou pelos capilares. A hemácia agora transporta menos oxigênio."],
-    [vein, "O sangue retorna pela rede venosa do coração. O azul identifica a via venosa. O sangue continua vermelho."],
-    ["Seio coronário", "Na face posterior, o seio coronário recebe o sangue de várias veias cardíacas."],
-    ["Átrio direito", "O seio coronário desemboca no átrio direito. A hemácia concluiu este percurso pelo miocárdio."],
+    [artery, "O sangue cheio de oxigênio corre pela superfície do coração até os ramos que alimentam o músculo dele, o miocárdio."],
+    ["Arteríola", "É uma artéria bem fina. O músculo da parede aperta ou relaxa e controla quanto sangue vai para os capilares."],
+    ["Capilar do músculo do coração", "O vaso é tão fino que a hemácia passa espremida. O oxigênio sai do sangue, atravessa a parede e chega às células do coração."],
+    ["Vênula", "É uma veia bem fina, que recebe o sangue dos capilares. A hemácia agora leva menos oxigênio."],
+    [vein, "O sangue volta pelas veias do coração. O azul do desenho só marca que é uma veia: o sangue continua vermelho."],
+    ["Seio coronário", "Fica atrás do coração. É uma veia larga, que junta o sangue de várias veias do coração."],
+    ["Átrio direito", "O seio coronário termina no átrio direito. Aqui acaba a volta da hemácia pelo músculo do coração."],
   ][flowStage(t)];
 }
 

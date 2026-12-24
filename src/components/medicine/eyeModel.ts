@@ -294,7 +294,7 @@ export function eyeModel(add: Add) {
   const scleraTop = Math.asin(Math.sqrt(1 - 0.48 * 0.48));
   part(
     "Esclera",
-    "A parte branca e resistente da túnica fibrosa, a camada externa do olho. Na frente ela continua como a córnea.",
+    "É o branco do olho: a camada de fora, resistente. Na frente ela continua como a córnea.",
     "#efe9e1",
     shell(1, 0.95, scleraTop),
     "skin",
@@ -311,14 +311,14 @@ export function eyeModel(add: Add) {
   corneaPts.push(corneaPts[0]);
   part(
     "Vasos episclerais",
-    "Vasos finos na superfície da esclera, que levam sangue à parede externa do olho.",
+    "São vasos finos por cima do branco do olho, que levam sangue à parede de fora.",
     "#b2352e",
     scleralVessels(),
     "vessel",
   );
   clear(
     "Córnea",
-    "Parte transparente da túnica fibrosa, na frente do olho. É ela que mais desvia a luz: cerca de dois terços do poder de foco do olho.",
+    "É a janela transparente na frente do olho. É ela que mais desvia a luz: cerca de dois terços do poder de foco.",
     "#f1faff",
     lathe(corneaPts),
     0.18,
@@ -327,7 +327,7 @@ export function eyeModel(add: Add) {
   // Túnica vascular.
   part(
     "Coroide",
-    "Camada da túnica vascular, cheia de vasos, entre a esclera e a retina.",
+    "É a camada do meio, cheia de vasos, entre o branco do olho e a retina.",
     "#5b2a24",
     shell(0.948, 0.925, 0.72),
     "vessel",
@@ -345,7 +345,7 @@ export function eyeModel(add: Add) {
   }
   part(
     "Corpo ciliar",
-    "Estrutura muscular da túnica vascular, atrás da íris. Segura o cristalino pelas fibras da zônula e muda a forma dele para focalizar.",
+    "É um anel com músculo, atrás da íris. Segura o cristalino por fios finos e muda a forma dele para dar o foco.",
     "#4c2a25",
     mergeGeometries(ciliary),
     "muscle",
@@ -360,7 +360,7 @@ export function eyeModel(add: Add) {
   add(
     iris,
     "Íris",
-    "Parte colorida da túnica vascular. Na luz forte ela fecha a pupila; na luz fraca, abre. Use o botão de luz para ver.",
+    "É a parte colorida do olho. Na luz forte ela fecha a pupila; na luz fraca, abre. Use o botão de luz para ver.",
     "#6b4a2b",
     0,
   );
@@ -378,7 +378,7 @@ export function eyeModel(add: Add) {
   // Cristalino e zônula.
   const lens = clear(
     "Cristalino",
-    "Lente atrás da pupila. Para ver de perto, o músculo ciliar deixa o cristalino mais grosso; olhando ao longe, o olho fica relaxado.",
+    "É a lente atrás da pupila. Para ver de perto, o músculo ciliar aperta e o cristalino engrossa. Para ver de longe, o músculo relaxa.",
     "#f6edcf",
     lensGeometry(live.lens),
     0.55,
@@ -409,7 +409,7 @@ export function eyeModel(add: Add) {
   }
   part(
     "Fibras da zônula",
-    "Fibras finas que ligam o corpo ciliar ao cristalino e o mantêm no lugar.",
+    "São fios finos que prendem o cristalino e o mantêm no lugar.",
     "#efe4cc",
     mergeGeometries(fibres),
     "valve",
@@ -418,14 +418,14 @@ export function eyeModel(add: Add) {
   // Túnica nervosa.
   part(
     "Retina",
-    "A túnica nervosa, camada mais interna do olho. É nela que a luz forma a imagem.",
+    "É a camada de dentro do olho, a que sente a luz. É nela que a imagem se forma.",
     "#e39b78",
     shell(0.925, 0.91, 0.62),
     "brain",
   );
   part(
     "Fóvea",
-    "O centro da retina, no eixo do olhar. É a região de maior acuidade visual.",
+    "É o centro da retina, bem na direção do olhar. É onde a visão é mais nítida.",
     "#b9763c",
     new T.SphereGeometry(1, 24, 12).scale(0.07, 0.07, 0.012).translate(0, 0, -0.9),
     "cell",
@@ -433,7 +433,7 @@ export function eyeModel(add: Add) {
   const disc = v(Math.sin(0.27), 0.03, -Math.cos(0.27)).normalize().multiplyScalar(0.9);
   part(
     "Disco óptico",
-    "Onde as fibras do nervo óptico deixam o olho. Ali não há fotorreceptores: é o ponto cego.",
+    "É por onde o nervo óptico sai do olho. Aqui não há células que sentem a luz: é o ponto cego.",
     "#f3dfab",
     new T.SphereGeometry(1, 24, 12)
       .scale(0.085, 0.1, 0.02)
@@ -443,7 +443,7 @@ export function eyeModel(add: Add) {
   );
   part(
     "Nervo óptico",
-    "Leva os sinais da retina para o encéfalo. Sai do olho pelo disco óptico.",
+    "É o cabo que leva os sinais da retina para o encéfalo.",
     "#efe7d8",
     new T.TubeGeometry(
       new T.CatmullRomCurve3([disc.clone().multiplyScalar(1.03), disc.clone().multiplyScalar(1.15), v(0.38, 0.02, -1.5), v(0.5, 0.04, -2.2)]),
@@ -470,7 +470,7 @@ export function eyeModel(add: Add) {
   ];
   part(
     "Vasos da retina",
-    "Artérias e veias que chegam pelo disco óptico e se ramificam sobre a retina, contornando a fóvea.",
+    "São artérias e veias que entram pelo disco óptico e se espalham sobre a retina. Elas dão a volta na fóvea.",
     "#a3232b",
     mergeGeometries(
       arcades.map((pts, k) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x, y]) => onSphere(x, y))), 32, k < 4 ? 0.011 : 0.007, 6, false)),
@@ -485,7 +485,7 @@ export function eyeModel(add: Add) {
     aqueous.push([cornea.inner * Math.cos(a), cornea.center + cornea.inner * Math.sin(a)]);
   }
   aqueous.push([irisOuter, irisZ], [0.3, irisZ + 0.005], [0.12, 0.72], [0, 0.71], [0, cornea.center + cornea.inner]);
-  clear("Humor aquoso", "Líquido da cavidade anterior, entre a córnea e o cristalino.", "#e3f1ff", lathe(aqueous), 0.06);
+  clear("Humor aquoso", "É o líquido claro da parte da frente do olho, entre a córnea e o cristalino.", "#e3f1ff", lathe(aqueous), 0.06);
   const vitreousPts: [number, number][] = [];
   for (let i = 0; i <= 32; i++) {
     const a = -Math.PI / 2 + ((Math.asin(0.5 / retinaR) + Math.PI / 2) * i) / 32;
@@ -494,7 +494,7 @@ export function eyeModel(add: Add) {
   vitreousPts.push([0.42, 0.52], [0.25, 0.4], [0, 0.36], [0, -retinaR]);
   const vitreous = clear(
     "Humor vítreo",
-    "Gel da cavidade posterior, atrás do cristalino. Os raios mostram a imagem real e invertida que se forma na retina.",
+    "É o gel que enche o olho, atrás do cristalino. Os raios mostram a imagem que se forma na retina, de cabeça para baixo.",
     "#dbeeff",
     lathe(vitreousPts),
     0.1,
@@ -509,7 +509,7 @@ export function eyeModel(add: Add) {
     pts.push(dir.clone().multiplyScalar(0.7).add(v(0.1, 0, -1.45)), apex.clone().addScaledVector(dir, 0.18));
     part(
       name,
-      "Um dos seis músculos extraoculares, quatro retos e dois oblíquos, que movem o olho. Este se prende " + place + ".",
+      "É um dos seis músculos que movem o olho. Este se prende " + place + ".",
       "#a8443b",
       band(
         pts,
@@ -526,7 +526,7 @@ export function eyeModel(add: Add) {
   const pulley = v(0.95, 0.95, 0.75);
   part(
     "Oblíquo superior",
-    "Um dos dois músculos oblíquos. Corre pela parede de cima da órbita e o tendão faz uma curva antes de se prender atrás, em cima do olho.",
+    "É um dos seis músculos que movem o olho. Corre pela parede de cima da órbita, e o tendão faz uma curva antes de se prender atrás, em cima do olho.",
     "#a8443b",
     mergeGeometries([
       band(
@@ -541,7 +541,7 @@ export function eyeModel(add: Add) {
   );
   part(
     "Oblíquo inferior",
-    "O outro músculo oblíquo. Sai da frente do assoalho da órbita, passa por baixo do olho e se prende atrás, no lado de fora.",
+    "É um dos seis músculos que movem o olho. Sai da frente do chão da órbita, passa por baixo do olho e se prende atrás, no lado de fora.",
     "#a8443b",
     band(
       [v(0.88, -0.9, 0.72), v(0.42, -1.17, 0.35), v(-0.2, -1.13, 0.02), v(-0.63, -0.68, -0.37)],

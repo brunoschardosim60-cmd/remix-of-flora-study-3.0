@@ -62,7 +62,7 @@ export function microModel(kind: string, add: Add) {
   if (kind === "cell") {
     part(
       "Membrana plasmática",
-      "Bicamada lipídica que seleciona o trânsito de substâncias e recebe sinais.",
+      "É a capa da célula, feita de duas camadas de gordura. Escolhe o que entra e o que sai e recebe os sinais de fora.",
       "#419f99",
       [new T.SphereGeometry(1, 96, 72).scale(0.99, 0.87, 0.79)],
       0,
@@ -70,7 +70,7 @@ export function microModel(kind: string, add: Add) {
     // Envoltório nuclear: duas bicamadas, com um espaço estreito entre elas. No corte aparecem as duas.
     part(
       "Envoltório nuclear",
-      "Duas membranas separam o nucleoplasma do citosol. Os poros controlam a passagem de RNA e proteínas.",
+      "São as duas membranas em volta do núcleo. Os poros controlam o que entra e o que sai.",
       "#867cc7",
       [ball(-0.12, 0.06, 0, 0.34, 0.32, 0.32), ball(-0.12, 0.06, 0, 0.325, 0.305, 0.305)],
       0,
@@ -78,7 +78,7 @@ export function microModel(kind: string, add: Add) {
     // Poros: anéis espalhados de modo uniforme pela superfície (espiral de Fibonacci).
     part(
       "Poros nucleares",
-      "Aberturas que atravessam as duas membranas do envoltório nuclear e controlam o que entra e sai do núcleo.",
+      "São os furos do envoltório do núcleo. Controlam o que entra e o que sai.",
       "#c9c2f2",
       series(70, (i) => {
         const y = 1 - (2 * (i + 0.5)) / 70,
@@ -92,12 +92,12 @@ export function microModel(kind: string, add: Add) {
       }),
       0.05,
     );
-    part("Nucléolo", "Local de processamento do RNA ribossômico e montagem inicial das subunidades.", "#e28ac1", [
+    part("Nucléolo", "É onde começa a montagem dos ribossomos, as máquinas que fabricam proteínas.", "#e28ac1", [
       ball(-0.13, 0.07, -0.07, 0.119),
     ]);
     part(
       "Cromatina",
-      "DNA associado a proteínas. Regiões menos compactas costumam ser mais acessíveis à transcrição.",
+      "É o DNA enrolado em proteínas. As partes mais soltas são mais fáceis de ler.",
       "#ece2ff",
       [
         curve(
@@ -123,14 +123,14 @@ export function microModel(kind: string, add: Add) {
     }
     part(
       "Retículo rugoso",
-      "Recebe proteínas destinadas à secreção e às membranas durante a tradução.",
+      "É um labirinto de membranas coberto de ribossomos. Aqui são feitas as proteínas que vão para fora da célula ou para as membranas.",
       "#6099d5",
       folds,
       0.12,
     );
     part(
       "Ribossomos 80S",
-      "Complexos de RNA e proteínas que traduzem RNA mensageiro. Aqui aparecem livres e ligados ao retículo.",
+      "São as máquinas que fabricam proteínas, seguindo a receita do RNA mensageiro. Uns ficam soltos; outros, presos ao retículo.",
       "#ffe499",
       series(90, (i) => {
         if (i < 72) {
@@ -145,7 +145,7 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Retículo liso",
-      "Rede tubular envolvida na síntese de lipídios e no armazenamento de cálcio.",
+      "É uma rede de tubos sem ribossomos. Fabrica gorduras e guarda cálcio.",
       "#78cdc9",
       series(5, (k) =>
         curve(
@@ -161,7 +161,7 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Complexo de Golgi",
-      "Cisternas modificam e separam proteínas para diferentes destinos.",
+      "É o correio da célula: termina as proteínas, separa e manda cada uma para o seu lugar.",
       "#e495ad",
       series(5, (k) =>
         cisterna(
@@ -178,7 +178,7 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Vesículas",
-      "Transportam carga entre compartimentos e até a superfície celular.",
+      "São bolsinhas que levam a carga de uma parte da célula para outra, ou até a superfície.",
       "#ffc8cb",
       series(7, (i) => ball(0.69 + 0.065 * Math.cos(i * 2.3), 0.18 + i * 0.038, -0.14, 0.025)),
       0.28,
@@ -190,14 +190,14 @@ export function microModel(kind: string, add: Add) {
     ];
     part(
       "Mitocôndrias",
-      "Têm duas membranas: a externa, lisa, e a interna, dobrada em cristas. É nelas que se produz a maior parte do ATP da célula.",
+      "São as usinas de energia. A membrana de fora é lisa, e a de dentro é dobrada. Aqui se faz a maior parte do ATP, a energia da célula.",
       "#df7842",
       mito.flatMap(([x, y, z]) => [ball(x, y, z, 0.185, 0.108, 0.125), ball(x, y, z, 0.172, 0.097, 0.113)]),
       -0.098,
     );
     part(
       "Cristas mitocondriais",
-      "Dobras da membrana interna ampliam a superfície disponível para a produção de ATP.",
+      "São as dobras da membrana de dentro. Elas dão mais espaço para fabricar ATP.",
       "#ffcc67",
       mito.flatMap(([x, y, z]) =>
         series(7, (i) => {
@@ -218,14 +218,14 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Lisossomos",
-      "Compartimentos ácidos cujas enzimas degradam material captado ou reciclado.",
+      "São bolsas ácidas que digerem o que a célula engoliu e as peças velhas dela mesma.",
       "#bed45f",
       [ball(0.14, -0.39, -0.14, 0.075), ball(-0.777, 0.217, -0.097, 0.071)],
       0.21,
     );
     part(
       "Peroxissomos",
-      "Pequenas vesículas com enzimas do metabolismo de lipídios e da desintoxicação, como a que desfaz o peróxido de hidrogênio.",
+      "São bolsinhas que quebram gorduras e desfazem substâncias tóxicas, como a água oxigenada.",
       "#9fd17a",
       [
         ball(-0.42, -0.2, 0.22, 0.05),
@@ -252,7 +252,7 @@ export function microModel(kind: string, add: Add) {
     const centre = new T.Vector3(0.36, -0.02, 0.1);
     part(
       "Microtúbulos",
-      "Os filamentos mais grossos do citoesqueleto. Partem da região dos centríolos e servem de trilho para vesículas e organelas.",
+      "São os fios mais grossos do esqueleto da célula. Saem de perto dos centríolos e servem de trilho para a carga.",
       "#b9e7ff",
       series(24, () => {
         const end = shell(direction(), 0.93);
@@ -266,7 +266,7 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Filamentos intermediários",
-      "Cabos resistentes do citoesqueleto que dão sustentação mecânica e ligam o envoltório nuclear à periferia.",
+      "São cabos resistentes que seguram a forma da célula e o núcleo no lugar.",
       "#d7c6a8",
       series(14, () => {
         const n = direction();
@@ -285,7 +285,7 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Microfilamentos",
-      "Os filamentos mais finos do citoesqueleto. Formam uma malha logo abaixo da membrana e participam da forma e do movimento da célula.",
+      "São os fios mais finos do esqueleto da célula. Ficam logo abaixo da membrana e ajudam na forma e no movimento.",
       "#f2a0a0",
       series(150, () => {
         const n = direction();
@@ -311,7 +311,7 @@ export function microModel(kind: string, add: Add) {
       });
     part(
       "Centríolos",
-      "Dois centríolos idênticos ficam perto do núcleo, perpendiculares entre si. Organizam os microtúbulos.",
+      "São dois cilindros iguais perto do núcleo, um em pé e o outro deitado. Organizam os microtúbulos.",
       "#9fe3d8",
       [...centriole(new T.Vector3(0, 1, 0), centre), ...centriole(new T.Vector3(1, 0, 0), centre.clone().add(new T.Vector3(0.05, 0.06, 0)))],
       0.06,
@@ -344,14 +344,14 @@ export function microModel(kind: string, add: Add) {
     add(
       secretory,
       "Vesículas de secreção",
-      "Brotam do complexo de Golgi, levam a carga até a membrana plasmática e se fundem a ela para liberar o conteúdo fora da célula.",
+      "Saem do complexo de Golgi, vão até a membrana, se juntam a ela e soltam a carga fora da célula.",
       "#ffb3c1",
       0.28,
     );
   } else if (kind === "virus") {
     part(
       "Envelope lipídico",
-      "Membrana adquirida da célula hospedeira. Muitos vírus não possuem envelope.",
+      "É uma capa que o vírus leva da célula que invadiu. Muitos vírus não têm envelope.",
       "#389596",
       [ball(0, 0, 0, 0.754)],
       -0.04,
@@ -378,35 +378,35 @@ export function microModel(kind: string, add: Add) {
     }
     part(
       "Hastes das espículas",
-      "Ancoram as glicoproteínas de superfície ao envelope deste modelo.",
+      "São as hastes que prendem as pontas de fora ao envelope, neste modelo.",
       "#ffac76",
       spike,
       -0.01,
     );
     part(
       "Domínios de ligação",
-      "Regiões externas que podem reconhecer receptores celulares.",
+      "São as pontas de fora. Elas podem reconhecer a célula em que o vírus vai entrar.",
       "#f28064",
       heads,
       -0.01,
     );
     part(
       "Matriz proteica",
-      "Neste exemplo, sustenta o envelope e o conecta aos componentes internos.",
+      "Neste exemplo, segura o envelope por dentro e o liga ao resto do vírus.",
       "#e2b268",
       [ball(0, 0, 0, 0.665)],
       0,
     );
     part(
       "Capsídeo",
-      "Conjunto proteico que protege o material genético. Aqui foi representado com simetria icosaédrica.",
+      "É a casca de proteína que protege as instruções do vírus. Neste modelo ela tem 20 faces.",
       "#8972bf",
       [new T.IcosahedronGeometry(0.61, 0)],
       0.16,
     );
     part(
       "Genoma de RNA",
-      "Este exemplo contém RNA. Há também vírus com genoma de DNA. O vírion não possui ribossomos.",
+      "São as instruções do vírus, aqui em RNA. Há vírus de DNA também. O vírus não tem ribossomos: usa os da célula que invade.",
       "#ffcfaa",
       [
         curve(
@@ -419,7 +419,7 @@ export function microModel(kind: string, add: Add) {
   } else if (kind === "ribosome") {
     part(
       "Subunidade maior · 60S",
-      "O RNA ribossômico participa da catálise da ligação peptídica. S indica sedimentação, por isso 60S e 40S formam 80S.",
+      "É a metade maior, que emenda os aminoácidos. O S mede a velocidade com que a peça afunda, e não o peso: por isso 60S com 40S dá 80S, e não 100S.",
       "#4f999b",
       [
         ball(-0.035, 0.32, -0.18, 0.63, 0.38, 0.32),
@@ -430,14 +430,14 @@ export function microModel(kind: string, add: Add) {
     );
     part(
       "Subunidade menor · 40S",
-      "Posiciona o RNA mensageiro e participa da conferência entre códon e anticódon.",
+      "É a metade menor. Segura o RNA mensageiro e confere se a peça que chegou é a certa.",
       "#6879c1",
       [ball(0, -0.32, -0.13, 0.62, 0.226, 0.32), ball(0.4, -0.265, -0.12, 0.24)],
       0.32,
     );
     part(
       "RNA mensageiro",
-      "A sequência de códons é lida no sentido 5′ para 3′. Cada códon tem três nucleotídeos.",
+      "É a receita da proteína. O ribossomo lê de três em três letras; cada trio se chama códon. A leitura vai da ponta 5′ para a 3′.",
       "#f3a748",
       [
         curve(
@@ -454,9 +454,9 @@ export function microModel(kind: string, add: Add) {
     );
     const titles = ["Sítio E · saída", "Sítio P · peptidil", "Sítio A · entrada"];
     const details = [
-      "O RNA transportador sem aminoácido deixa o ribossomo.",
-      "Mantém o RNA transportador ligado à cadeia antes da transferência.",
-      "Recebe o RNA transportador com o próximo aminoácido, de acordo com o códon.",
+      "É a saída (sítio E). O RNA transportador já entregou o aminoácido e vai embora.",
+      "É o lugar do meio (sítio P). Segura o RNA transportador que está com a proteína em formação.",
+      "É a chegada (sítio A). Aqui entra o RNA transportador com o próximo aminoácido da receita.",
     ];
     for (let i = 0; i < 3; i++) {
       const x = (i - 1) * 0.273;
@@ -482,14 +482,14 @@ export function microModel(kind: string, add: Add) {
     }
     part(
       "Aminoácido",
-      "Carga do RNA transportador no sítio A, antes da formação da nova ligação.",
+      "É a peça que vai entrar na proteína: o aminoácido que acabou de chegar.",
       "#ed7954",
       [ball(0.24, 0.41, 0.18, 0.061)],
       0.12,
     );
     part(
       "Cadeia polipeptídica",
-      "A cadeia em formação se alonga a cada ciclo de tradução.",
+      "É a proteína saindo. Ela cresce um aminoácido por vez.",
       "#ed98b7",
       series(8, (i) => ball(-0.035 - 0.039 * i, 0.406 + 0.059 * i, 0.18 + 0.053 * Math.sin(i), 0.049)),
       0.22,
@@ -552,7 +552,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   }
   part(
     "Hemácias",
-    "Discos bicôncavos de 7 a 8 μm, grossos na borda e finos no centro, o que aumenta a superfície para as trocas de gases. Não têm núcleo nem mitocôndrias. Cada uma leva cerca de 300 milhões de moléculas de hemoglobina e vive até 120 dias.",
+    "São discos de 7 a 8 milésimos de milímetro, afundados no meio, e isso facilita a troca de gases. Não têm núcleo nem mitocôndrias. Cada uma leva cerca de 300 milhões de moléculas de hemoglobina e vive até 120 dias.",
     "#c1253a",
     reds,
   );
@@ -560,13 +560,13 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   const [nx, ny] = white[0];
   part(
     "Neutrófilo",
-    "O leucócito mais comum: 50 a 70% dos leucócitos, com 10 a 12 μm. Chega primeiro às infecções e fagocita, sobretudo bactérias.",
+    "É o glóbulo branco mais comum: de 50 a 70% deles. Chega primeiro às infecções e engole os micróbios, sobretudo bactérias. Mede de 10 a 12 milésimos de milímetro.",
     "#d9c7e4",
     [ball(nx, ny, 0, 5.5 * um, 5.5 * um, 4.6 * um)],
   ).userData.glass = 0.36;
   part(
     "Núcleo do neutrófilo",
-    "Núcleo de 2 a 5 lobos unidos por pontes finas; os lobos aumentam com a idade da célula.",
+    "O núcleo é dividido em 2 a 5 partes, ligadas por pontes finas. Quanto mais velha a célula, mais partes.",
     "#5d2e7a",
     lobes(
       [
@@ -580,7 +580,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   );
   part(
     "Grânulos do neutrófilo",
-    "Grânulos finos, lilás-claros, com lisozima, peróxido de hidrogênio e defensinas.",
+    "São grãos finos, lilás-claros, com substâncias que matam micróbios.",
     "#e9b7d0",
     ring(70, nx, ny, 0.3, 0.014, 0.18),
   );
@@ -588,13 +588,13 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   const [ex, ey] = white[1];
   part(
     "Eosinófilo",
-    "2 a 4% dos leucócitos, com 10 a 12 μm. Aumenta nas alergias, nas infecções por vermes parasitas e em algumas doenças autoimunes.",
+    "São de 2 a 4% dos glóbulos brancos. Aumentam nas alergias, nas infecções por vermes e em algumas doenças autoimunes. Medem de 10 a 12 milésimos de milímetro.",
     "#f2d4c6",
     [ball(ex, ey, 0, 5.5 * um, 5.5 * um, 4.6 * um)],
   ).userData.glass = 0.36;
   part(
     "Núcleo do eosinófilo",
-    "Núcleo de 2 a 3 lobos, menos segmentado que o do neutrófilo.",
+    "O núcleo tem 2 ou 3 partes, menos dividido que o do neutrófilo.",
     "#5a2d74",
     lobes(
       [
@@ -606,7 +606,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   );
   part(
     "Grânulos do eosinófilo",
-    "Grânulos grandes, vermelho-alaranjados na coloração com eosina. Contêm moléculas anti-histamínicas e toxinas contra vermes parasitas.",
+    "São grãos grandes, que ficam laranja-avermelhados na lâmina. Têm substâncias contra a histamina e contra vermes.",
     "#e8613c",
     ring(46, ex, ey - 0.03, 0.3, 0.03, 0.18),
   );
@@ -614,13 +614,13 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   const [bx, by] = white[2];
   part(
     "Basófilo",
-    "Menos de 1% dos leucócitos, com 8 a 10 μm. Libera histamina e heparina e intensifica a inflamação.",
+    "É o mais raro: menos de 1% dos glóbulos brancos. Solta histamina e heparina e aumenta a inflamação. Mede de 8 a 10 milésimos de milímetro.",
     "#cbc6e6",
     [ball(bx, by, 0, 4.5 * um, 4.5 * um, 3.8 * um)],
   ).userData.glass = 0.36;
   part(
     "Núcleo do basófilo",
-    "Núcleo de dois lobos, difícil de ver porque os grânulos o cobrem.",
+    "O núcleo tem duas partes, mas quase não se vê, porque os grãos o cobrem.",
     "#4a2a6c",
     lobes(
       [
@@ -632,7 +632,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   );
   part(
     "Grânulos do basófilo",
-    "Grânulos grandes, azul-escuros a roxos na coloração básica. São tantos que escondem o núcleo.",
+    "São grãos grandes, que ficam azul-escuros ou roxos na lâmina. São tantos que escondem o núcleo.",
     "#2f2370",
     ring(34, bx, by, 0.25, 0.036, 0.16),
   );
@@ -640,13 +640,13 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   const [lx, ly] = white[3];
   part(
     "Linfócito",
-    "20 a 30% dos leucócitos. Os pequenos medem 6 a 9 μm, os grandes 10 a 14 μm. Há três tipos, NK, B e T, e as células de memória vivem por muitos anos.",
+    "São de 20 a 30% dos glóbulos brancos. Há três tipos: NK, B e T. Alguns guardam a memória das infecções e vivem muitos anos. Medem de 6 a 14 milésimos de milímetro.",
     "#b8cdee",
     [ball(lx, ly, 0, 3.75 * um, 3.75 * um, 3.3 * um)],
   ).userData.glass = 0.36;
   part(
     "Núcleo do linfócito",
-    "Núcleo simples, sem lobos. No linfócito pequeno ele ocupa quase toda a célula, e o citoplasma fica como um halo.",
+    "O núcleo é redondo e inteiro. No linfócito pequeno ele ocupa quase toda a célula, e sobra só uma beirada em volta.",
     "#3f2768",
     [ball(lx + 0.015, ly + 0.01, 0, 0.2, 0.195, 0.17)],
   );
@@ -654,7 +654,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   const [mx, my] = white[4];
   part(
     "Monócito",
-    "O maior leucócito: 12 a 20 μm e 2 a 8% do total. Nos tecidos, vira macrófago.",
+    "É o maior glóbulo branco: de 12 a 20 milésimos de milímetro. São de 2 a 8% do total. Quando sai do sangue e entra nos tecidos, vira macrófago, uma célula que engole restos e micróbios.",
     "#c4c8de",
     [ball(mx, my, 0, 8 * um, 7.6 * um, 6.4 * um)],
   ).userData.glass = 0.36;
@@ -676,7 +676,7 @@ function bloodSmear(part: (name: string, info: string, color: string, geos: T.Bu
   ];
   part(
     "Plaquetas",
-    "Não são células: são fragmentos do citoplasma de megacariócitos, com 2 a 4 μm. Vivem cerca de 10 dias, atuam na hemostasia e liberam fatores de crescimento para o reparo dos tecidos.",
+    "Não são células inteiras: são pedaços de uma célula grande, o megacariócito. Ajudam a parar o sangramento e a consertar o tecido. Vivem cerca de 10 dias e medem de 2 a 4 milésimos de milímetro.",
     "#d9b07e",
     plates.map(([x, y, z], i) => new T.SphereGeometry(1, 18, 12).scale(1.6 * um, 1.3 * um, 0.55 * um).rotateZ(i).rotateX(0.5 * Math.sin(i)).translate(x, y, z)),
   );

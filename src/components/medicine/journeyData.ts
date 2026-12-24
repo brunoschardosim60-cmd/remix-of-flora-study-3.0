@@ -2,22 +2,22 @@ export const destinations = {
   left: [
     "Rim esquerdo",
     "Artéria renal esquerda",
-    "O sangue entra na rede renal. A filtração ocorre nos glomérulos. As hemácias normalmente ficam nos vasos. O zoom acompanha uma célula do tecido, não a passagem de uma hemácia para o filtrado.",
+    "O sangue entra no rim e passa pelos glomérulos, os novelos que filtram. As hemácias ficam nos vasos e não vão para a urina. O zoom entra numa célula do rim, e não numa hemácia.",
   ],
   right: [
     "Rim direito",
     "Artéria renal direita",
-    "A artéria renal direita passa atrás da veia cava inferior. Após o glomérulo, a arteríola eferente abastece uma segunda rede capilar ao redor dos túbulos.",
+    "A artéria renal direita passa atrás da veia cava inferior. Depois do glomérulo, o sangue segue para uma segunda rede de capilares, em volta dos túbulos.",
   ],
   liver: [
     "Fígado",
     "Artéria hepática",
-    "Aqui seguimos a chegada arterial. O fígado também recebe sangue pela veia porta. Os dois fluxos convergem nos sinusoides, próximos aos hepatócitos.",
+    "Aqui o sangue chega pela artéria. O fígado também recebe sangue pela veia porta, que vem do intestino. Os dois se juntam nos sinusoides, bem perto das células do fígado.",
   ],
   spleen: [
     "Baço",
     "Artéria esplênica",
-    "Na polpa vermelha, macrófagos ajudam a retirar hemácias envelhecidas. A polpa branca participa da resposta imune a antígenos do sangue.",
+    "O baço tem duas partes. Na polpa vermelha, células de defesa engolem as hemácias velhas. Na polpa branca, outras vigiam o sangue contra micróbios.",
   ],
 } as const;
 export type Destination = keyof typeof destinations;
@@ -26,21 +26,21 @@ export const lessons = {
     title: "Ribossomo 80S",
     parts: ["Entrada no sítio A", "Ligação peptídica", "Translocação", "Saída pelo sítio E"],
     text: [
-      "O RNA transportador traz um aminoácido. Seu anticódon reconhece o códon exposto do RNA mensageiro.",
-      "A subunidade maior catalisa a transferência da cadeia do transportador no sítio P para o aminoácido no sítio A.",
-      "O ribossomo avança um códon. Em relação a ele, o RNA mensageiro e os transportadores se deslocam de A para P e de P para E.",
-      "O transportador sem carga sai. A cadeia aumentou em um aminoácido e o sítio A pode receber o próximo transportador.",
+      "O RNA transportador traz um aminoácido, uma peça da proteína. As três letras dele combinam com três letras da receita, o RNA mensageiro.",
+      "A metade maior do ribossomo emenda a proteína que já estava pronta na peça que acabou de chegar.",
+      "O ribossomo anda três letras na receita. Os transportadores passam para o lugar seguinte: do A para o P e do P para o E.",
+      "O transportador vazio vai embora. A proteína cresceu uma peça, e o lugar A fica livre para a próxima.",
     ],
     url: "https://openstax.org/books/biology-2e/pages/15-5-ribosomes-and-protein-synthesis",
   },
   bacteria: {
     title: "Bactéria e macrófago",
-    parts: ["Reconhecimento", "Englobamento", "Fagolisossomo", "Degradação"],
+    parts: ["Reconhecimento", "A célula engole", "Digestão", "Destruição"],
     text: [
-      "O macrófago reconhece padrões na superfície bacteriana. Observe a aproximação do bacilo.",
-      "Prolongamentos da membrana envolvem a bactéria. Ela fica dentro de uma vesícula chamada fagossomo.",
-      "O fagossomo se funde a lisossomos. A acidificação e as enzimas favorecem a digestão do material capturado.",
-      "Neste exemplo, a bactéria é degradada. Alguns microrganismos resistem a essa defesa. A animação comprime o tempo.",
+      "O macrófago, uma célula de defesa, reconhece sinais na superfície da bactéria. Observe a bactéria chegando perto.",
+      "A membrana se estica em volta da bactéria e a engole. Ela fica presa numa bolsa chamada fagossomo.",
+      "A bolsa se junta aos lisossomos, que têm ácido e enzimas. Eles digerem o que foi engolido.",
+      "Aqui a bactéria é destruída. Alguns micróbios resistem a essa defesa. Na vida real leva mais tempo.",
     ],
     url: "https://openstax.org/books/anatomy-and-physiology-2e/pages/21-2-barrier-defenses-and-the-innate-immune-response",
   },
@@ -48,10 +48,10 @@ export const lessons = {
     title: "Vírus e anticorpos",
     parts: ["Aproximação", "Ligação específica", "Neutralização", "Bloqueio da entrada"],
     text: [
-      "Um vírus envelopado se aproxima da membrana celular. As espículas podem reconhecer receptores na superfície.",
-      "Anticorpos específicos já presentes se ligam a regiões das espículas. Os braços do Y fazem o reconhecimento.",
-      "Ao ocupar pontos de ligação, os anticorpos podem impedir que o vírus se fixe à célula.",
-      "Aqui a partícula é bloqueada antes da entrada. A neutralização não equivale à destruição imediata do vírus.",
+      "O vírus chega perto da célula. As pontas dele, as espículas, podem se encaixar em receptores da membrana.",
+      "Anticorpos que já existiam no corpo se prendem às espículas. São os braços do Y que reconhecem o vírus.",
+      "Com as pontas ocupadas, o vírus pode não conseguir se prender à célula.",
+      "Aqui o vírus é barrado antes de entrar. Neutralizar não quer dizer destruir na hora.",
     ],
     url: "https://openstax.org/books/anatomy-and-physiology-2e/pages/21-5-the-immune-response-against-pathogens",
   },
@@ -62,37 +62,37 @@ export function stops(dest: Destination, lesson: Lesson) {
   return [
     [
       "Corpo em 3D",
-      "O traço mostra um percurso pelo coração, pelo pulmão esquerdo e até o órgão escolhido. Acompanhe a hemácia a partir da veia cava inferior.",
+      "A linha mostra o caminho: coração, pulmão esquerdo, coração de novo e o órgão escolhido. Siga a hemácia desde a veia cava inferior.",
     ],
     [
       "Veia cava inferior",
-      "O sangue com menos oxigênio retorna da parte inferior do corpo em direção ao átrio direito. As hemácias continuam vermelhas.",
+      "Por aqui o sangue com menos oxigênio volta da parte de baixo do corpo para o átrio direito. As hemácias continuam vermelhas.",
     ],
     [
       "Coração direito",
-      "O sangue passa do átrio pela valva tricúspide ao ventrículo direito. Na ejeção, atravessa a valva pulmonar rumo aos pulmões.",
+      "O sangue passa do átrio para o ventrículo direito pela valva tricúspide. Quando o ventrículo aperta, ele sai pela valva pulmonar para os pulmões.",
     ],
     [
       "Circulação pulmonar",
-      "A artéria pulmonar leva sangue aos capilares junto aos alvéolos. O sangue libera CO₂, recebe O₂ e volta pelas veias pulmonares.",
+      "A artéria pulmonar leva o sangue aos capilares, encostados nos alvéolos. Ele solta o gás carbônico, pega o oxigênio e volta pelas veias pulmonares.",
     ],
     [
       "Coração esquerdo",
-      "O átrio esquerdo recebe sangue mais oxigenado. Ele passa pela valva mitral e chega ao ventrículo esquerdo.",
+      "O átrio esquerdo recebe o sangue cheio de oxigênio. Ele passa pela valva mitral e chega ao ventrículo esquerdo.",
     ],
     [
       "Aorta",
-      "O ventrículo ejeta sangue pela valva aórtica. Siga o arco e a aorta descendente até uma ramificação abdominal.",
+      "O ventrículo empurra o sangue pela valva aórtica. Siga a curva da aorta e a descida até um ramo no abdome.",
     ],
     [
       artery,
-      "A câmera acompanha uma das ramificações até o órgão. A rede de vasos menores foi resumida para facilitar a navegação.",
+      "A câmera segue um dos ramos até o órgão. Os vasos menores foram resumidos para o caminho ficar claro.",
     ],
     [organ, detail],
     [
       "Célula humana",
-      "O zoom deixa o sangue e focaliza uma célula nucleada representativa no tecido. Observe o núcleo, as mitocôndrias e o retículo. Escolha um processo para ampliar.",
+      "O zoom sai do sangue e entra numa célula do órgão. Veja o núcleo, as mitocôndrias e o retículo. Escolha um processo para ver de perto.",
     ],
-    [lessons[lesson].title, "Observe o processo por etapas. Cada repetição reinicia a demonstração."],
+    [lessons[lesson].title, "Veja o processo passo a passo. No fim ele começa de novo."],
   ];
 }

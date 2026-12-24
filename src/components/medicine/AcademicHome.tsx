@@ -94,7 +94,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
       </select><button className="ac-primary" onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button></div>
     </header>
     {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
-    {!ready && <p role="status">O progresso da nuvem ainda não foi confirmado. As sugestões usam o histórico local.</p>}
+    {!ready && <p role="status">Seu progresso ainda está carregando. Por enquanto, as sugestões usam o que ficou guardado neste aparelho.</p>}
     <nav className="ms-quick" aria-label="Acesso rápido">
       {shortcuts.map(([id,name,Icon])=><button key={id} onClick={()=>go(id)}><Icon/>{name}{id==="cards"&&dueCount>0&&<b>({dueCount})</b>}<ArrowRight/></button>)}
     </nav>

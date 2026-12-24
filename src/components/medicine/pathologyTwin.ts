@@ -13,11 +13,11 @@ type Piece = { g: BufferGeometry; raw: string; base: Color; tint: Float32Array }
 
 /** O que mudou na cópia doente, para a legenda. */
 export const twinNotes: Record<TwinKind, string> = {
-  heart: "Área pálida no ventrículo esquerdo: tecido fibroso que substituiu parte do músculo perdido.",
-  lungs: "Pulmões maiores e mais pálidos, com bolhas na superfície: hiperinsuflação e espaços aéreos que se juntaram.",
-  liver: "Superfície em nódulos regenerativos separados por faixas claras de fibrose.",
-  kidney: "Rim esquerdo com a pelve renal dilatada, saindo pelo hilo.",
-  brain: "Área alterada na face lateral do hemisfério esquerdo: o território que ficou sem fluxo.",
+  heart: "A área clara do ventrículo esquerdo é a cicatriz que tomou o lugar do músculo perdido.",
+  lungs: "Os pulmões estão maiores e mais pálidos, porque o ar fica preso. As bolhas são espaços de ar que se emendaram.",
+  liver: "A superfície está cheia de caroços, os nódulos, separados por faixas claras de cicatriz.",
+  kidney: "No rim esquerdo, a pelve renal está alargada e aparece saindo pelo hilo.",
+  brain: "A área alterada, no lado de fora do hemisfério esquerdo, é a parte que ficou sem sangue.",
 };
 
 const finish: Record<TwinKind, Parameters<typeof biologicalMaterial>[1]> = {

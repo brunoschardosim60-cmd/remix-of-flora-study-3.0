@@ -23,7 +23,7 @@ export function PathRound({ record, close }: Props & { close: () => void }) {
   return (
     <section className="flora-scope">
       <div className="scope-row" style={{ justifyContent: "space-between" }}>
-        <div className="scope-tag">Patologia · Discussão de casos</div>
+        <div className="scope-tag">Doenças · Casos para resolver</div>
         <button onClick={close}>Voltar ao atlas</button>
       </div>
       {item ? (
@@ -37,7 +37,7 @@ export function PathRound({ record, close }: Props & { close: () => void }) {
       ) : (
         <>
           <h2>
-            {results.filter(Boolean).length} de {deck.length} casos completos sem erro
+            {results.filter(Boolean).length} de {deck.length} casos sem erro
           </h2>
           {deck.map((x, i) => (
             <p key={x.id}>
@@ -81,11 +81,11 @@ function Case({
     const clamp = (n: number) => Math.sign(n) * Math.min(Math.abs(n), (z - 1) * 50);
     P([clamp(x), clamp(y)]);
   }
-  const hints = [...item.findings, "Exames para discussão · " + item.tests.join(" · ")];
+  const hints = [...item.findings, "Exames que ajudam · " + item.tests.join(" · ")];
   return (
     <>
       <h2>
-        Caso {progress} · {choice ? item.condition : "Que processo explica a imagem?"}
+        Caso {progress} · {choice ? item.condition : "Que doença é esta?"}
       </h2>
       <div className="scope-grid">
         <div className="scope-col">
@@ -128,11 +128,11 @@ function Case({
               alt={
                 choice
                   ? v.imageAlt
-                  : "Amostra de " +
+                  : "Imagem de " +
                     {
-                      histology: "histologia",
+                      histology: "tecido no microscópio",
                       ultrasound: "ultrassom",
-                      gross: "macroscopia",
+                      gross: "órgão inteiro",
                       comparison: "comparação",
                     }[v.kind]
               }
@@ -168,7 +168,7 @@ function Case({
           {choice && (
             <>
               <p>{v.caption}</p>
-              <p>Referência saudável · {item.healthy}</p>
+              <p>No órgão sadio · {item.healthy}</p>
               <p>{item.visualLimit}</p>
             </>
           )}
@@ -176,10 +176,10 @@ function Case({
         <div className="scope-col">
           {!choice ? (
             <>
-              <strong>1 · Selecione a hipótese do acervo</strong>
+              <strong>1 · Escolha a doença</strong>
               <p>
-                Observe a arquitetura antes de solicitar pistas. Uma imagem isolada não confirma o diagnóstico
-                nem a causa.
+                Olhe bem a imagem antes de pedir pistas. Na vida real, uma imagem sozinha não fecha o diagnóstico nem
+                mostra a causa.
               </p>
               {hints.slice(0, clue).map((h) => (
                 <p className="scope-note" key={h}>
@@ -188,7 +188,7 @@ function Case({
               ))}
               {clue < hints.length && (
                 <button onClick={() => H(clue + 1)}>
-                  Revelar pista {clue + 1} de {hints.length}
+                  Ver a pista {clue + 1} de {hints.length}
                 </button>
               )}
               {cases.map((x) => (
@@ -200,14 +200,14 @@ function Case({
           ) : (
             <>
               <div className="scope-note" role="status">
-                <strong>{choice === item ? "Hipótese correta" : "Sua escolha · " + choice.condition}</strong>
+                <strong>{choice === item ? "Isso mesmo!" : "Não é essa. Você marcou " + choice.condition}</strong>
                 <p>{item.pathological}</p>
-                {choice !== item && <p>Na hipótese escolhida · {choice.pathological}</p>}
+                {choice !== item && <p>Na doença que você marcou · {choice.pathological}</p>}
               </div>
               {!done ? (
                 <>
-                  <strong>2 · Reconstrua a evolução possível</strong>
-                  <p>Selecione os eventos em ordem, do inicial ao tardio.</p>
+                  <strong>2 · Ponha em ordem o que acontece</strong>
+                  <p>Toque nas etapas, da primeira à última.</p>
                   {order.map((i, j) => (
                     <strong key={i}>
                       {j + 1} · {item.stages[i].title}
@@ -232,13 +232,13 @@ function Case({
                         record?.({ id: "pathology:round-" + item.id, label: item.condition, correct });
                       }}
                     >
-                      Conferir evolução
+                      Conferir a ordem
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <strong>{ordered ? "Sequência correta" : "Reveja a sequência"}</strong>
+                  <strong>{ordered ? "Ordem certa" : "A ordem certa é esta"}</strong>
                   {item.stages.map((s, i) => (
                     <div key={s.title}>
                       <strong>
@@ -252,7 +252,7 @@ function Case({
                     {item.source.title} ↗
                   </a>
                   <button className="scope-main" onClick={() => next(correct)}>
-                    Avançar na rodada
+                    Próximo caso
                   </button>
                 </>
               )}

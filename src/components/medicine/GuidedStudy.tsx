@@ -149,7 +149,7 @@ export function GuidedStudy({
           jump={(i) => start(i)}
         />
       )}
-      <a className="fg-start sx-link" href={"?sistema="+(organ==="lungs"?"lung":organ==="brain"?"nerve":organ==="liver"?"liver":organ??"gut")}>Corpo em ação · 12 sistemas</a>
+      <a className="fg-start sx-link" href={"?sistema="+(organ==="lungs"?"lung":organ==="brain"?"nerve":organ==="liver"?"liver":organ??"gut")}>Ver em movimento no corpo</a>
       <h2>{route.title}</h2>
       <div className="fg-line">
         <small>{summary ? "Balanço" : "Etapa " + (index + 1) + " de " + steps.length}</small>

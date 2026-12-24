@@ -14,11 +14,11 @@ import {
 import type { PathologyOrganId } from "@/lib/medicalPathology";
 
 export const pairTitle: Record<PathologyOrganId, string> = {
-  lungs: "Espaços aéreos e septos",
-  heart: "Contração das fibras do miocárdio",
-  brain: "Fluxo em um ramo arterial",
-  liver: "Relevo da superfície hepática",
-  kidney: "Pelve e cálices renais",
+  lungs: "Os alvéolos e as paredes entre eles",
+  heart: "As fibras do coração apertando",
+  brain: "O sangue numa artéria do cérebro",
+  liver: "A superfície do fígado",
+  kidney: "A pelve e os cálices do rim",
 };
 
 type Point = [number, number, number];
@@ -102,7 +102,7 @@ export function pathologyPair(id: PathologyOrganId, changed: boolean) {
     }
     tissue.setAttribute("color", colors);
     tissue.computeVertexNormals();
-    add(changed ? "Espaços aéreos ampliados" : "Espaços aéreos e septos", tissue, "#ffffff");
+    add(changed ? "Alvéolos emendados" : "Alvéolos e paredes", tissue, "#ffffff");
     motion.push((t) => root.scale.setScalar(0.94 + (changed ? 0.025 : 0.077) * Math.sin(t)));
   } else if (id === "heart") {
     for (let i = -6; i <= 6; i++) {
@@ -121,7 +121,7 @@ export function pathologyPair(id: PathologyOrganId, changed: boolean) {
           0.17 * (1 - x * x) + 0.02 * Math.sin(i),
         ]);
         const { mesh } = tube(
-          scar ? "Cicatriz fibrosa" : "Fibra muscular",
+          scar ? "Cicatriz" : "Fibra muscular",
           points,
           0.061,
           scar ? "#ecd7b0" : i % 2 ? "#ac393b" : "#ce5d54",
@@ -165,11 +165,11 @@ export function pathologyPair(id: PathologyOrganId, changed: boolean) {
     }
     surface.setAttribute("color", colors);
     surface.computeVertexNormals();
-    const piece = add(changed ? "Nódulos e faixas de fibrose" : "Superfície lisa", surface, "#ffffff");
+    const piece = add(changed ? "Nódulos e faixas de cicatriz" : "Superfície lisa", surface, "#ffffff");
     piece.rotation.x = -0.52;
   } else if (id === "kidney") {
     const cortex = add(
-      "Parênquima em corte",
+      "Tecido do rim, cortado",
       new SphereGeometry(1, 56, 38, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
       "#ac534b",
     );
@@ -228,9 +228,9 @@ export function pathologyPair(id: PathologyOrganId, changed: boolean) {
       "#d15b56",
       0.75,
     );
-    if (changed) bead("Obstrução", [-0.04, 0.075, 0.01], [0.18, 0.146, 0.14], "#712332");
+    if (changed) bead("Coágulo", [-0.04, 0.075, 0.01], [0.18, 0.146, 0.14], "#712332");
     for (let i = 0; i < 11; i++) {
-      const cell = bead("Fluxo ilustrativo", [0, 0, 0], [0.063, 0.044, 0.065], "#df363c");
+      const cell = bead("Hemácia", [0, 0, 0], [0.063, 0.044, 0.065], "#df363c");
       motion.push((t) => {
         const f = (t / (Math.PI * 2) + i / 11) % 1;
         cell.visible = !changed || f < 0.39;

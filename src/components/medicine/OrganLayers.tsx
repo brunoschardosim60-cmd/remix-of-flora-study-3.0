@@ -103,7 +103,7 @@ function Physiology({ organ, finish }: Task) {
           </g>
         </svg>
         <label className="ol-row">
-          Eixo horizontal
+          O que muda no gráfico
           <select value={axis} onChange={(e) => setAxis(+e.target.value)}>
             {dials.map(([name], i) => (
               <option key={name} value={i}>
@@ -113,7 +113,7 @@ function Physiology({ organ, finish }: Task) {
           </select>
         </label>
         <p>{expression}</p>
-        <small>Linha tracejada em rosa = valor inicial. As outras entradas ficam fixas ao traçar a curva.</small>
+        <small>A linha tracejada rosa é o valor inicial. No gráfico só muda o item escolhido acima.</small>
       </section>
       <section>
         <div className="ol-live">
@@ -146,7 +146,7 @@ function Physiology({ organ, finish }: Task) {
         <p>{limit}</p>
         <div className="ol-challenge">
           <b>Preveja a mudança</b>
-          <p>Use como referência os valores iniciais. {prompt}</p>
+          <p>Comece dos valores iniciais. {prompt}</p>
           <div className="ol-row">
             {["Diminui", "Igual", "Aumenta"].map((name, i) => (
               <button
@@ -189,7 +189,7 @@ const extraSlides: Partial<Record<PathologyOrganId, ImageStudy>> = {
     imageAlt: "Corpúsculo renal corado por PAS",
     title: "Glomérulo · PAS",
     caption:
-      "Procure o tufo de capilares e o espaço claro ao redor. A coloração destaca as membranas basais. Imagem original sem alterações.",
+      "Procure o novelo de capilares e o espaço claro em volta dele. A cor rosa destaca as camadas de apoio do filtro. Foto original, sem alterações.",
     source: {
       url: "https://commons.wikimedia.org/wiki/File:Renal_corpuscle.jpg",
       author: "Ed Uthman",
@@ -201,7 +201,7 @@ const extraSlides: Partial<Record<PathologyOrganId, ImageStudy>> = {
     imageAlt: "Tecido nervoso em micrografia",
     title: "Tecido nervoso",
     caption:
-      "Identifique o corpo celular e os prolongamentos. A imagem é um exemplo de tecido nervoso e não representa a região exata do modelo.",
+      "Procure o corpo da célula e os braços que saem dele. É um exemplo de tecido nervoso, e não a região exata do modelo.",
     source: {
       url: "https://commons.wikimedia.org/wiki/File:416_Nervous_Tissue-new.jpg",
       author: "OpenStax College",
@@ -261,7 +261,7 @@ function Histology({ organ, finish }: Task) {
   const slide =
     extraSlides[organ] ??
     medicalPathologies.find((p) => p.id === organ)?.visuals.find((v) => v.kind === "histology");
-  const { features, tissue, landmark } = organStudies[organ];
+  const { features, tissue, landmark, answer } = organStudies[organ];
   const [selected, pick] = useState(0);
   const [testing, test] = useState(false);
   const [order, shuffle] = useState(() => sequence([0, 1, 2]));
@@ -271,7 +271,7 @@ function Histology({ organ, finish }: Task) {
     if (testing) {
       respond(id);
       test(false);
-      finish(id === 1);
+      finish(id === answer);
       label(true);
     }
     pick(id);
@@ -291,7 +291,7 @@ function Histology({ organ, finish }: Task) {
         )}
         {real && slide ? (
           <>
-            <b>{extraSlides[organ] ? "Referência histológica" : "Alteração patológica"}</b>
+            <b>{extraSlides[organ] ? "Foto de tecido normal" : "Foto do tecido doente"}</b>
             <StudyImage visual={slide} />
           </>
         ) : (
@@ -318,13 +318,13 @@ function Histology({ organ, finish }: Task) {
               ))}
             </div>
             <small>
-              Desenho interpretativo de tecido normal. Selecione os pontos para investigar as relações.
+              Desenho de um tecido normal. Toque nos números para ver o que é cada parte.
             </small>
           </>
         )}
       </section>
       <section>
-        <b>{testing ? "Encontre no desenho" : "Estrutura e função"}</b>
+        <b>{testing ? "Encontre no desenho" : "O que é e para que serve"}</b>
         {testing ? (
           <>
             <h2>{landmark}</h2>
@@ -350,15 +350,15 @@ function Histology({ organ, finish }: Task) {
             <p>{features[selected][3]}</p>
             {response !== undefined && (
               <div className="ol-challenge" role="status">
-                {response === 1 ? "Acertou. " : "Revise o ponto " + (order.indexOf(1) + 1) + ". "}
-                {features[1][2]} · {landmark}
+                {response === answer ? "Acertou. " : "O certo é o ponto " + (order.indexOf(answer) + 1) + ". "}
+                {features[answer][2]} · {features[answer][3]}
                 <button
                   onClick={() => {
                     showReal(false);
-                    pick(1);
+                    pick(answer);
                   }}
                 >
-                  Ver estrutura correta
+                  Ver a resposta no desenho
                 </button>
               </div>
             )}
@@ -404,10 +404,10 @@ function Development({ organ, finish }: Task) {
     <>
       <section className="ol-scene">
         <b>
-          {test ? "Reconstrua a sequência" : "Linha do tempo"} · {test ? chosen.length : stage + 1}/
+          {test ? "Monte a sequência" : "Linha do tempo"} · {test ? chosen.length : stage + 1}/
           {development.length}
         </b>
-        <h2>{test ? "Qual evento vem em seguida?" : title}</h2>
+        <h2>{test ? "O que vem em seguida?" : title}</h2>
         {test ? (
           order.map((id) => (
             <button
@@ -449,7 +449,7 @@ function Development({ organ, finish }: Task) {
             />
           </>
         )}
-        <small>Ordem conceitual dos marcos. Alguns processos se sobrepõem e a duração de cada fase varia.</small>
+        <small>Esta ordem é para ajudar a estudar: no embrião, algumas etapas acontecem ao mesmo tempo.</small>
       </section>
       <section>
         <b>{test ? "Sua sequência" : "Como se forma"}</b>
@@ -462,7 +462,7 @@ function Development({ organ, finish }: Task) {
             </ol>
             {mistake !== undefined && (
               <p role="status">
-                Ainda falta um evento anterior a “{development[mistake][0]}”. {development[chosen.length][1]}
+                Ainda falta uma etapa antes de “{development[mistake][0]}”. {development[chosen.length][1]}
               </p>
             )}
             {complete && <h2>{assisted ? "Sequência concluída com pista" : "Sequência correta"}</h2>}
@@ -475,7 +475,7 @@ function Development({ organ, finish }: Task) {
             <OrganDevelopment organ={organ} stage={stage} />
             <p>{body}</p>
             <div className="ol-challenge">
-              <b>O que isso permite</b>
+              <b>O resultado</b>
               <p>{effect}</p>
             </div>
           </>
@@ -486,7 +486,7 @@ function Development({ organ, finish }: Task) {
           </button>
         ) : (
           <button className="ol-action" onClick={start}>
-            Ordenar os marcos <ArrowRight />
+            Pôr as etapas em ordem <ArrowRight />
           </button>
         )}
       </section>
@@ -505,7 +505,7 @@ function Pathology({ organ, finish }: Task) {
   return (
     <>
       <section className="ol-scene">
-        <b>Comparação morfológica</b>
+        <b>Sadio e doente, lado a lado</b>
         <h2>{p.condition}</h2>
         <div className="ol-row">
           {p.visuals.map((v, i) => (
@@ -536,9 +536,9 @@ function Pathology({ organ, finish }: Task) {
               onChange={(e) => slide(+e.target.value)}
             />
             <div className="ol-row">
-              <button onClick={() => slide(100)}>Referência</button>
+              <button onClick={() => slide(100)}>Sadio</button>
               <button onClick={() => slide(50)}>Comparar</button>
-              <button onClick={() => slide(0)}>Alteração</button>
+              <button onClick={() => slide(0)}>Doente</button>
             </div>
             <p>
               {p.healthy} {p.pathological}
@@ -550,7 +550,7 @@ function Pathology({ organ, finish }: Task) {
         )}
       </section>
       <section>
-        <b>Do mecanismo ao caso</b>
+        <b>Como a doença acontece</b>
         {p.stages.map((s, i) => (
           <button className="ol-item" key={s.label} aria-pressed={i === stage} onClick={() => view(i)}>
             {i + 1} · {s.title}
@@ -558,7 +558,7 @@ function Pathology({ organ, finish }: Task) {
         ))}
         <p>{p.stages[stage].description}</p>
         <details>
-          <summary>Achados e investigação</summary>
+          <summary>O que se encontra e os exames</summary>
           <p>{p.findings.join(" · ")}</p>
           <p>{p.tests.join(" · ")}</p>
         </details>
@@ -566,7 +566,7 @@ function Pathology({ organ, finish }: Task) {
           <b>Caso simulado</b>
           <p>{clinical}</p>
           <details>
-            <summary>Conferir o raciocínio</summary>
+            <summary>Ver a resposta</summary>
             <p>{bridge}</p>
           </details>
         </div>
@@ -587,7 +587,7 @@ function Pathology({ organ, finish }: Task) {
         ))}
         {answer !== undefined && (
           <p role="status">
-            {answer === p.question.answer ? "Correto. " : "Revise o mecanismo. "}
+            {answer === p.question.answer ? "Isso mesmo. " : "Ainda não. "}
             {p.question.explanation}
           </p>
         )}
@@ -697,7 +697,7 @@ export function OrganLayers({
                 );
               })}
               <div className="ol-return">
-                <b>Relacionar à anatomia · escolha uma estrutura em 3D</b>
+                <b>Ver no modelo 3D</b>
                 <div>
                   {landmarks.map((name, i) => (
                     <button

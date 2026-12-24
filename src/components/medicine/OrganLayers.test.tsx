@@ -23,6 +23,17 @@ describe("Percursos integrados", () => {
     expect(pathology.visuals[1].source.url).toMatch(/^https:/);
   });
 
+  it("marca como certa a estrutura que a pergunta da lâmina descreve", () => {
+    const right = Object.fromEntries(Object.entries(organStudies).map(([id, s]) => [id, s.features[s.answer][2]]));
+    expect(right).toEqual({
+      heart: "Disco intercalar",
+      lungs: "Pneumócito tipo II",
+      kidney: "Espaço capsular",
+      liver: "Espaço porta",
+      brain: "Bainha de mielina",
+    });
+  });
+
   it("conecta os seis modelos às disciplinas e a perguntas distintas", () => {
     const keys = Object.keys(organFor) as Specimen[];
     expect(keys).toHaveLength(6);
@@ -75,9 +86,9 @@ describe("Percursos integrados", () => {
   it("separa os acertos independentes das sequências com pista", () => {
     const { dialog } = launch();
     fireEvent.click(dialog.getByText("Embriologia", { selector: "nav button" }));
-    expect(dialog.getByRole("img").getAttribute("aria-label")).toContain("Evaginação");
-    fireEvent.click(dialog.getByText("Ordenar os marcos"));
-    fireEvent.click(dialog.getByText("Alveolização"));
+    expect(dialog.getByRole("img").getAttribute("aria-label")).toContain("Um broto");
+    fireEvent.click(dialog.getByText("Pôr as etapas em ordem"));
+    fireEvent.click(dialog.getByText("Os alvéolos"));
     for (const [name] of organStudies.lungs.development) fireEvent.click(dialog.getByRole("button", { name }));
     expect(JSON.parse(localStorage.getItem("test.layers")!)[2]).toBe(false);
   });
