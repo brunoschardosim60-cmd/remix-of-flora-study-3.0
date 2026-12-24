@@ -3,7 +3,6 @@ import type { View } from "./deepComposite";
 import { mix, smooth, type Kit } from "./deepKit";
 
 export const fov = 30;
-const half = Math.tan(T.MathUtils.degToRad(fov / 2));
 /** Posições da câmera ao longo da viagem: onde na régua, giro e inclinação. */
 export type Look = [at: number, yaw: number, pitch: number][];
 
@@ -20,11 +19,22 @@ export function lookAt(track: Look, p: number): [number, number] {
   return [last[1], last[2]];
 }
 
+/** De onde se olha, em metros. A mesma pose serve a duas cenas ao mesmo tempo: é por isso que a de dentro cai no lugar certo da de fora. */
+export type Pose = {
+  q: T.Quaternion;
+  /** Ponto no meio da tela, contando do ponto de chegada da cena. */
+  aim: T.Vector3;
+  /** Distância da câmera até ele e altura do que cabe na tela ali. */
+  far: number; height: number;
+  fov: number; aspect: number; view: T.PerspectiveCamera["view"];
+};
+export const distanceFor = (height: number, angle: number) => height / 2 / Math.tan(T.MathUtils.degToRad(angle / 2));
+
 /** Uma escala montada: luz, neblina e câmera. O ponto de chegada fica sempre na origem da cena. */
 export function stage(kit: Kit) {
   const scene = new T.Scene(), rig = new T.Group(), camera = new T.PerspectiveCamera(fov, 1, 0.01, 100);
-  const back = new T.Color(kit.back);
-  scene.background = back;
+  // O fundo é posto na hora de juntar as imagens: assim a cena de dentro nasce sem fundo próprio, sobre a de fora.
+  const back = new T.Color(kit.back), haze = new T.Vector2();
   scene.fog = new T.Fog(back, 1, 10);
   const lamp = (color: string, power: number, ...at: [number, number, number]) => {
     const l = new T.DirectionalLight(color, power);
@@ -38,32 +48,24 @@ export function stage(kit: Kit) {
   lamp("#ffc8b4", 0.7, 1.8, -2.6, 1.2);
   rig.add(new T.HemisphereLight("#fff6ee", "#7a5a5c", 0.95));
   scene.add(rig, kit.root);
-  const turn = new T.Euler(0, 0, 0, "YXZ"), q = new T.Quaternion(), roll = new T.Quaternion(), front = new T.Vector3(0, 0, 1), spot = new T.Vector3();
   return {
     kit, camera, scene,
-    /** `height`: altura real, em metros, do que cabe na tela. `whole`: 1 mira no meio da peça, 0 na chegada. */
-    view(height: number, yaw: number, pitch: number, tilt: number, body: { aspect: number; view: T.PerspectiveCamera["view"] }, whole = 0): View {
-      const d = height / kit.unit / (2 * half);
-      turn.set(-pitch, yaw, 0);
-      q.setFromEuler(turn);
-      if (kit.middle && whole) spot.set(...kit.middle).applyQuaternion(kit.root.quaternion).multiplyScalar(whole);
-      else spot.set(0, 0, 0);
-      camera.position.set(0, 0, d).applyQuaternion(q).add(spot);
-      camera.quaternion.copy(q).multiply(roll.setFromAxisAngle(front, -tilt));
-      rig.quaternion.copy(camera.quaternion);
-      camera.aspect = body.aspect;
+    /** Meio da peça, em metros contados da chegada: é para onde se olha na primeira parada. */
+    middle: kit.middle ? new T.Vector3(...kit.middle).applyQuaternion(kit.root.quaternion).multiplyScalar(kit.unit) : new T.Vector3(),
+    view(pose: Pose): View {
+      const d = pose.far / kit.unit;
+      camera.position.set(0, 0, d).applyQuaternion(pose.q).addScaledVector(pose.aim, 1 / kit.unit);
+      camera.quaternion.copy(pose.q);
+      rig.quaternion.copy(pose.q);
+      camera.fov = pose.fov;
+      camera.aspect = pose.aspect;
       camera.near = d * 0.03;
       camera.far = d * 6 + kit.haze * 4;
-      if (body.view?.enabled) {
-        const v = body.view;
-        camera.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height);
-      } else camera.clearViewOffset();
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
+      lens(camera, pose);
       const fog = scene.fog as T.Fog;
       fog.near = d * 1.05 + kit.haze * 0.12;
       fog.far = d * 1.9 + kit.haze;
-      return { scene, camera, focus: d };
+      return { scene, camera, focus: d, height: pose.height, back, fog: haze.set(fog.near, fog.far) };
     },
     dispose() {
       scene.clear();
@@ -72,6 +74,13 @@ export function stage(kit: Kit) {
   };
 }
 export type Stage = ReturnType<typeof stage>;
+/** Deslocamento que os painéis pedem e as contas finais da câmera. */
+export function lens(camera: T.PerspectiveCamera, { view: v }: Pick<Pose, "view">) {
+  if (v?.enabled) camera.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
 
 /** Cada escala começa vista um pouco mais de longe do que a marca dela: a célula inteira aparece antes de se entrar nela. */
 const early = 0.15;
@@ -80,11 +89,43 @@ export function heightAt(marks: number[], p: number) {
   const at = p - early * smooth((p - 0.45) / 0.45), i = Math.min(marks.length - 2, Math.max(0, Math.floor(at)));
   return marks[i] * (marks[i + 1] / marks[i]) ** (at - i);
 }
-/** Quais escalas aparecem em `p` e quanto a de dentro já cobriu a de fora. */
-export const seam = 0.16;
-export function shown(p: number, count: number, first = 0.3): { outer: number; inner?: number; blend: number } {
-  if (p < first) return { outer: 0, inner: p > 0 ? 1 : undefined, blend: smooth(p / first) };
-  const n = Math.round(p);
-  if (n >= 1 && n < count && Math.abs(p - n) < seam) return { outer: n, inner: n + 1, blend: smooth((p - n + seam) / (2 * seam)) };
-  return { outer: Math.min(count, Math.floor(p) + 1), blend: 0 };
+
+/** Perto da passagem a cena de dentro precisa estar pronta: antes disso o zoom espera por ela. */
+export const seam = 0.12;
+/** Até onde uma cena preenche a tela em volta do alvo, em alturas da marca dela, quando ninguém mediu. */
+export const usual = 0.6;
+export type Nest = {
+  /** Cena em volta (0 é o corpo) e a que nasce dentro dela. */
+  outer: number; inner?: number;
+  /** Raio da janela em volta do alvo, em alturas de tela: é um tamanho real, por isso cresce junto com o zoom. */
+  radius: number;
+  /** De 0 a 1: a de dentro surgiu; o fundo dela entrou; ela já cobre tudo; a cor ainda segue a de fora. */
+  birth: number; back: number; full: number; match: number;
+  /** Desfoque da cena de fora, ampliada além do que ela mostra bem. */
+  soften: number;
+  /** Quanto a de dentro já tomou a tela: decide de quem são os nomes. */
+  done: number;
+};
+const alone = (outer: number): Nest => ({ outer, radius: 0, birth: 0, back: 0, full: 0, match: 0, soften: 0, done: 0 });
+/**
+ * Quais cenas aparecem em `p` e com que tamanho. A de dentro nasce pequenina no alvo da de fora, na escala dela,
+ * e cresce com o zoom até cobrir a tela sozinha; nada é trocado de repente.
+ */
+export function nest(p: number, height: number, marks: number[], halts: number[], reach: (scene: number) => number = () => usual): Nest {
+  const count = marks.length - 1;
+  for (let n = 0; n < count; n++) {
+    // A parada de cada escala mostra só ela; a próxima começa a surgir logo depois.
+    const start = n ? Math.max(n - 0.66, halts[n - 1] + 0.05) : -Infinity, end = n ? n + 0.34 : Math.min(0.34, halts[0] - 0.01);
+    if (p < start) return alone(n);
+    if (p >= end) continue;
+    const base = (reach(n + 1) * marks[n]) / height, birth = smooth((base - 0.03) / 0.05) * (n ? smooth((p - start) / 0.13) : 1);
+    if (birth <= 0) return alone(n);
+    const radius = base * (1 + 1.2 * smooth((p - n + 0.02) / 0.24));
+    return {
+      outer: n, inner: n + 1, radius, birth,
+      back: smooth((p - n - 0.02) / (end - n - 0.03)), full: smooth((p - n - 0.1) / (end - n - 0.1)),
+      match: 1 - smooth((radius - 0.15) / 0.6), soften: 0.022 * smooth((radius - 0.15) / 0.6), done: smooth((radius - 0.3) / 0.4),
+    };
+  }
+  return alone(count);
 }
