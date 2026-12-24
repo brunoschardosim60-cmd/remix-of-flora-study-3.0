@@ -15,6 +15,7 @@ import {
   loadSessions,
   loadTopics,
   loadWeekly,
+  normalizeSessions,
   rescheduleTopicRevision,
   saveSessions,
   saveTopics,
@@ -53,6 +54,7 @@ import {
   saveRemoteStudyState,
 } from "@/lib/studyStateStore";
 import { reportError } from "@/lib/errorHandling";
+import { isUnchangedRemoteUpdate, mergeIncomingSessions, sameContent } from "@/lib/mergeIncomingSessions";
 
 type SyncStatus = "local" | "local_only" | "offline" | "syncing" | "synced" | "error";
 
@@ -83,6 +85,25 @@ export function useStudyDashboard() {
   const [isOnline, setIsOnline] = useState(true);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveGamificationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteSessionsRef = useRef<StudySession[]>([]);
+  const remoteTopicsRef = useRef<StudyTopic[]>([]);
+  const remoteWeeklyRef = useRef<WeeklySlot[]>([]);
+  const remoteAppliedRef = useRef<{ sessions: StudySession[]; topics: StudyTopic[]; weekly: WeeklySlot[] } | null>(null);
+  const pendingRemoteSavesRef = useRef(0);
+  const sessionRefreshIdRef = useRef(0);
+  const topicsRef = useRef(topics);
+  const weeklyRef = useRef(weekly);
+  const sessionsRef = useRef(sessions);
+  topicsRef.current = topics;
+  weeklyRef.current = weekly;
+  sessionsRef.current = sessions;
+
+  const saveStudyState = useCallback((userId: string, state: Parameters<typeof saveRemoteStudyState>[1]) => {
+    pendingRemoteSavesRef.current += 1;
+    return Promise.resolve().then(() => saveRemoteStudyState(userId, state)).finally(() => {
+      pendingRemoteSavesRef.current -= 1;
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -174,7 +195,7 @@ export function useStudyDashboard() {
 
         if (remote && !initialMergeDone) {
           nextState = mergeStudyStates(localState, remote);
-          await saveRemoteStudyState(user.id, nextState);
+          await saveStudyState(user.id, nextState);
           markInitialMergeComplete(user.id);
         }
 
@@ -190,6 +211,9 @@ export function useStudyDashboard() {
         setTopics(nextState.topics);
         setWeekly(nextState.weekly);
         setSessions(nextState.sessions);
+        remoteSessionsRef.current = nextState.sessions;
+        remoteTopicsRef.current = nextState.topics;
+        remoteWeeklyRef.current = nextState.weekly;
 
         const remoteGamification =
           gamificationSyncMode === "remote"
@@ -205,10 +229,11 @@ export function useStudyDashboard() {
         setGamification(remoteGamification);
         setSyncStatus("synced");
         setCanRestoreFromLocal(false);
+        remoteAppliedRef.current = { topics: nextState.topics, weekly: nextState.weekly, sessions: nextState.sessions };
         setHydrated(true);
 
         if (!remote) {
-          await saveRemoteStudyState(user.id, nextState);
+          await saveStudyState(user.id, nextState);
           markInitialMergeComplete(user.id);
         }
       } catch (error) {
@@ -228,11 +253,12 @@ export function useStudyDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, gamificationSyncMode, studySyncMode, user]);
+  }, [authLoading, gamificationSyncMode, studySyncMode, user, saveStudyState]);
 
   // Realtime: listen for admin changes to study sessions/state
   useEffect(() => {
     if (!user || studySyncMode === "local_only") return;
+    let cancelled = false;
 
     const studyStateChannel = supabase
       .channel(`study-state-realtime-${user.id}`)
@@ -246,9 +272,37 @@ export function useStudyDashboard() {
         },
         (payload) => {
           const row = payload.new as { topics?: unknown; weekly_slots?: unknown; sessions?: unknown };
-          if (row.topics) setTopics(row.topics as StudyTopic[]);
-          if (row.weekly_slots) setWeekly(row.weekly_slots as WeeklySlot[]);
-          if (row.sessions) setSessions(row.sessions as StudySession[]);
+          if (cancelled) return;
+          let nextTopics = topicsRef.current;
+          let nextWeekly = weeklyRef.current;
+          let nextSessions = sessionsRef.current;
+          let hasLocalChanges = false;
+          if (row.topics) {
+            const incoming = row.topics as StudyTopic[];
+            const result = mergeIncomingSessions(nextTopics, incoming, remoteTopicsRef.current);
+            remoteTopicsRef.current = incoming;
+            hasLocalChanges ||= result.hasLocalChanges;
+            if (!sameContent(nextTopics, result.sessions)) nextTopics = result.sessions;
+          }
+          if (row.weekly_slots) {
+            const incoming = row.weekly_slots as WeeklySlot[];
+            const result = mergeIncomingSessions(nextWeekly, incoming, remoteWeeklyRef.current);
+            remoteWeeklyRef.current = incoming;
+            hasLocalChanges ||= result.hasLocalChanges;
+            if (!sameContent(nextWeekly, result.sessions)) nextWeekly = result.sessions;
+          }
+          if (row.sessions) {
+            const incoming = normalizeSessions(row.sessions);
+            const result = mergeIncomingSessions(nextSessions, incoming, remoteSessionsRef.current);
+            remoteSessionsRef.current = incoming;
+            hasLocalChanges ||= result.hasLocalChanges;
+            if (!sameContent(nextSessions, result.sessions)) nextSessions = result.sessions;
+          }
+          remoteAppliedRef.current = !hasLocalChanges && !saveTimeoutRef.current && !pendingRemoteSavesRef.current
+            ? { topics: nextTopics, weekly: nextWeekly, sessions: nextSessions } : null;
+          if (nextTopics !== topicsRef.current) { topicsRef.current = nextTopics; setTopics(nextTopics); }
+          if (nextWeekly !== weeklyRef.current) { weeklyRef.current = nextWeekly; setWeekly(nextWeekly); }
+          if (nextSessions !== sessionsRef.current) { sessionsRef.current = nextSessions; setSessions(nextSessions); }
           setSyncStatus("synced");
         }
       )
@@ -265,6 +319,7 @@ export function useStudyDashboard() {
           filter: `user_id=eq.${user.id}`,
         },
         async () => {
+          const requestId = ++sessionRefreshIdRef.current;
           // Only reload sessions — do NOT overwrite topics/weekly since
           // this event is often triggered by our own save and the snapshot
           // may still contain stale topic data (e.g. revision not yet toggled).
@@ -274,16 +329,22 @@ export function useStudyDashboard() {
               .select("*")
               .eq("user_id", user.id)
               .order("start_at", { ascending: true });
-            if (!rows) return;
-            const freshSessions = rows.map((r) => ({
+            if (!rows || cancelled || requestId !== sessionRefreshIdRef.current) return;
+            const freshSessions = normalizeSessions(rows.map((r) => ({
               id: r.id,
-              topicId: r.topic_id,
-              subject: r.subject,
+              topicId: r.topic_id ?? null,
+              subject: r.subject ?? null,
               start: r.start_at,
               end: r.end_at,
               durationMs: r.duration_ms,
-            })) as StudySession[];
-            setSessions(freshSessions);
+            })));
+            const current = sessionsRef.current;
+            const { sessions: merged, hasLocalChanges } = mergeIncomingSessions(current, freshSessions, remoteSessionsRef.current);
+            const nextSessions = sameContent(current, merged) ? current : merged;
+            remoteSessionsRef.current = freshSessions;
+            remoteAppliedRef.current = !hasLocalChanges && !saveTimeoutRef.current && !pendingRemoteSavesRef.current
+              ? { sessions: nextSessions, topics: topicsRef.current, weekly: weeklyRef.current } : null;
+            if (nextSessions !== current) { sessionsRef.current = nextSessions; setSessions(nextSessions); }
             setSyncStatus("synced");
           } catch (error) {
             reportError("Erro ao recarregar sessoes em tempo real:", error, { devOnly: true });
@@ -293,6 +354,7 @@ export function useStudyDashboard() {
       .subscribe();
 
     return () => {
+      cancelled = true;
       supabase.removeChannel(studyStateChannel);
       supabase.removeChannel(studySessionsChannel);
     };
@@ -323,6 +385,13 @@ export function useStudyDashboard() {
     saveWeekly(weekly);
     saveSessions(sessions);
 
+    const remoteApplied = remoteAppliedRef.current;
+    if (isUnchangedRemoteUpdate(remoteApplied, sessions, topics, weekly)) {
+      remoteAppliedRef.current = null;
+      return;
+    }
+    remoteAppliedRef.current = null;
+
     if (!user) return;
 
     if (studySyncMode === "local_only") {
@@ -330,7 +399,7 @@ export function useStudyDashboard() {
       return;
     }
 
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    if (saveTimeoutRef.current) { clearTimeout(saveTimeoutRef.current); saveTimeoutRef.current = null; }
     if (!isOnline) {
       setSyncStatus("offline");
       return;
@@ -338,20 +407,21 @@ export function useStudyDashboard() {
 
     setSyncStatus("syncing");
     saveTimeoutRef.current = setTimeout(() => {
-      saveRemoteStudyState(user.id, { topics, weekly, sessions })
+      saveTimeoutRef.current = null;
+      saveStudyState(user.id, { topics, weekly, sessions })
         .then(() => {
-          setSyncStatus("synced");
+          if (!pendingRemoteSavesRef.current) setSyncStatus("synced");
         })
         .catch((error) => {
           reportError("Erro ao sincronizar estado de estudo remoto:", error, { devOnly: true });
-          setSyncStatus("error");
+          if (!pendingRemoteSavesRef.current) setSyncStatus("error");
         });
     }, 350);
 
     return () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+      if (saveTimeoutRef.current) { clearTimeout(saveTimeoutRef.current); saveTimeoutRef.current = null; }
     };
-  }, [hydrated, sessions, studySyncMode, topics, user, weekly]);
+  }, [hydrated, sessions, studySyncMode, topics, user, weekly, saveStudyState]);
 
   useEffect(() => {
     if (!hydrated || !user || studySyncMode !== "remote" || !isOnline || syncStatus === "synced" || syncStatus === "syncing") {
@@ -359,15 +429,15 @@ export function useStudyDashboard() {
     }
 
     setSyncStatus("syncing");
-    saveRemoteStudyState(user.id, { topics, weekly, sessions })
+    saveStudyState(user.id, { topics, weekly, sessions })
       .then(() => {
-        setSyncStatus("synced");
+        if (!pendingRemoteSavesRef.current) setSyncStatus("synced");
       })
       .catch((error) => {
         reportError("Erro ao sincronizar estado remoto após reconexao:", error, { devOnly: true });
-        setSyncStatus("error");
+        if (!pendingRemoteSavesRef.current) setSyncStatus("error");
       });
-  }, [hydrated, isOnline, studySyncMode, syncStatus, user, topics, weekly, sessions]);
+  }, [hydrated, isOnline, studySyncMode, syncStatus, user, topics, weekly, sessions, saveStudyState]);
 
   const todayRevisions = getTodayRevisions(topics);
   const overdueRevisions = getOverdueRevisions(topics);
@@ -521,8 +591,8 @@ export function useStudyDashboard() {
       if (user && studySyncMode === "remote") {
         const currentWeekly = loadWeekly();
         const currentSessions = loadSessions();
-        saveRemoteStudyState(user.id, { topics: updated, weekly: currentWeekly, sessions: currentSessions })
-          .then(() => setSyncStatus("synced"))
+        saveStudyState(user.id, { topics: updated, weekly: currentWeekly, sessions: currentSessions })
+          .then(() => { if (!pendingRemoteSavesRef.current) setSyncStatus("synced"); })
           .catch((err) => reportError("Erro ao salvar quiz:", err, { devOnly: true }));
       }
 
@@ -544,7 +614,7 @@ export function useStudyDashboard() {
         }).catch(() => { /* non-critical */ });
       }
     }
-  }, [user, studySyncMode, topics]);
+  }, [user, studySyncMode, topics, saveStudyState]);
 
   const handleRestoreFromLocal = useCallback(async () => {
     if (!user || studySyncMode === "local_only") return;

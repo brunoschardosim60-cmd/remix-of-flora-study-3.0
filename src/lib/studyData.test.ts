@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { generateRevisionDates } from "./studyData";
+import { generateRevisionDates, normalizeSessionTimestamp } from "./studyData";
+
+describe("normalizeSessionTimestamp", () => {
+  it("usa a mesma forma UTC e aceita datas vazias", () => {
+    expect(normalizeSessionTimestamp("2026-12-24T20:00:00+00:00")).toBe("2026-12-24T20:00:00.000Z");
+    expect(normalizeSessionTimestamp("")).toBe("");
+    expect(normalizeSessionTimestamp(null)).toBeNull();
+  });
+});
 
 describe("generateRevisionDates", () => {
   it("calcula revisoes em dias corridos quando skipWeekends=false", () => {
