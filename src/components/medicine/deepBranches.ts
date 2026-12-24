@@ -1,6 +1,6 @@
 import type { Kind } from "./deepKinds";
 import { recipes } from "./deepRoutes";
-import { atom, brush, cells, dna, edge, factory, helix, inner, membrane, mol, nerve, organs, ropes, scene, sealed, skin, type DeepStep } from "./deepSteps";
+import { atom, brush, cells, close, dna, edge, factory, helix, inner, membrane, mol, nerve, organs, ropes, scene, sealed, skin, type DeepStep } from "./deepSteps";
 
 /**
  * Entrar em qualquer nome da tela. Quase todo nome segue o caminho de um tecido que já existe:
@@ -106,6 +106,20 @@ const tubule: Way = () => fit([
 const foamy = past(as("pulmao"), say(film, "Feito de fosfolipídios", "O surfactante é feito quase todo dos mesmos fosfolipídios que formam as membranas. Este desenho é de uma membrana.", undefined, "histAlveolus"), lipid, end("P"));
 const steroid = told(told(as("suprarrenal"), 2, "Células do córtex da suprarrenal", "Cada faixa faz um tipo de hormônio, e todas usam a mesma matéria-prima, o colesterol.", undefined, "openstaxAdrenal"), 5, "Cortisol", "É o hormônio da faixa do meio. Os das outras faixas também são feitos de colesterol e têm forma parecida.", undefined, "openstaxAdrenal");
 
+// ------------------------------------------------------------ cenas que só existem aqui
+
+const tunnel = (size: number) => scene(size, "Dentro do canal central", "É um túnel no meio do cilindro de osso. Por ele correm vasos de sangue e nervos, que mantêm o osso vivo.", "Os furinhos na parede são a entrada dos canalículos, túneis mais finos ainda, que levam até as células.", "openstaxBone", async () => (await close()).canalCentral());
+const thread = (size: number) => scene(size, "Capilar, o vaso mais fino", "Apesar do nome, não é cabelo: é um tubo de sangue com cerca de 0,01 mm de largura. Gases, como o oxigênio, passam pela parede dele.", "As hemácias, os glóbulos vermelhos, vão em fila, uma a uma. Os pontos azuis, aumentados, são o oxigênio entrando no tecido.", "clinicCapillaries", async () => (await close()).capilar());
+const burrow = scene(1.6e-6, "Canalículo por dentro", "Um túnel bem fininho, cavado no osso duro. Dentro dele passa o braço de um osteócito, a célula do osso.", "Os braços de duas células se tocam no meio do túnel. Por eles, e pelo espaço em volta, chegam oxigênio e alimento.", "mdpiOsteocyte", async () => (await close()).canaliculo());
+const engine = scene(0.95e-6, "Mitocôndria por dentro", "É a usina da célula. Ela tem duas membranas, e a de dentro é cheia de dobras, as cristas.", "As bolinhas amarelas são as máquinas que montam o ATP, a energia da célula. O hidrogênio passa por elas e as faz girar.", "pdbAtpSynthase", async () => (await close()).mitocondria());
+const [, , globin, haem, iron] = own("arteria");
+/** Do capilar visto de perto entra-se direto na hemoglobina, porque ele já ocupa o lugar da estrutura. */
+const narrow: Way = (kind, at) => (at === 1 ? [thread(44e-6), ...bright(kind, at).slice(1)] : [own("arteria")[0], thread(20e-6), globin, haem, iron]);
+const canal: Way = (_kind, at) => (at === 1 ? [tunnel(62e-6), thread(20e-6), globin, haem, iron] : [own("osso")[0], tunnel(34e-6), globin, haem, iron]);
+const shortcut = told((kind, at) => (at === 1 ? canal(kind, at) : narrow(kind, at)), 3, "O vaso que vem pelo atalho", "O canal perfurante corre de lado e liga um canal central ao outro. Por ele passam vasos como este.", undefined, "openstaxBone");
+const fold = say(film, "Membrana da crista", "A crista é uma dobra desta camada dupla de gordura. É nela que ficam presas as máquinas de ATP.", undefined, "pdbAtpSynthase");
+const power: Way = (kind, at) => (at < 3 ? [own(kind)[0], ...fit([engine, fold, lipid, end("P")])] : [...own(kind).slice(0, 2), ...fit([engine, lipid, end("P")])]);
+
 // ------------------------------------------------------------ quem segue quem
 
 const table: [names: string, way: Way][] = [
@@ -113,7 +127,8 @@ const table: [names: string, way: Way][] = [
   ["Sangue|Hemoglobina|Heme|Ferro|Espaço cavernoso", stream],
   // Dentro da vilosidade da placenta a hemácia é do bebê; a da mãe tem nome próprio.
   ["Hemácia", (kind, at) => (kind === "placenta" ? own("arteriaUmbilical") : stream(kind, at))],
-  ["Capilar|Capilar da papila|Capilar do glomérulo|Arteríola|Artéria|Artéria coronária|Artéria espiral|Artéria espiral da mãe|Vaso da pele|Vaso do osso|Vaso do periósteo|Vaso do pericôndrio|Vaso da pia-máter|Vaso que mergulha|Vasos da parede|Vasos do nervo|Papila do pelo|Coroide|Medula do ovário|Polpa|Sangue da mãe|Canal central|Canal perfurante", bright],
+  ["Capilar|Capilar da papila|Papila do pelo", narrow], ["Canal central|Vaso do osso", canal], ["Canal perfurante", shortcut],
+  ["Arteríola|Artéria|Artéria coronária|Artéria espiral|Artéria espiral da mãe|Vaso da pele|Vaso do periósteo|Vaso do pericôndrio|Vaso da pia-máter|Vaso que mergulha|Vasos da parede|Vasos do nervo|Coroide|Medula do ovário|Polpa|Sangue da mãe", bright],
   ["Veia|Vênula|Veia do coração|Veia central|Veia porta|Vênula de parede alta|Sinusoide|Sinusoide do baço|Resto de hemácia", dark],
   ["Artéria pulmonar", as("arteriaPulmonar")], ["Veia pulmonar", as("veiaPulmonar")],
   ["Artéria umbilical|Artéria do bebê", as("arteriaUmbilical")], ["Veia umbilical|Veia do bebê", as("veiaUmbilical")],
@@ -123,8 +138,8 @@ const table: [names: string, way: Way][] = [
   ["Endotélio", by({ 1: lining, 2: lining, 3: skins })], ["Endocárdio|Endotélio do sinusoide", lining],
   ["Endotélio com poros|Membrana da hemácia", skins],
   ["Globina alfa|Globina beta", protein], ["Histidina", to(end("N"))],
-  ["Oxigênio (O₂)", (kind) => (kind === "humor" ? own("humor") : [...own(kind === "placenta" ? "placenta" : "pulmao").slice(0, 4), end("O")])],
-  ["Neutrófilo|Macrófago|Célula de Kupffer", nucleus()],
+  ["Oxigênio (O₂)", (kind, at) => (kind === "humor" ? own(kind) : [...(kind === "placenta" || kind === "pulmao" ? own(kind) : bright(kind, at)).slice(0, 4), end("O")])],
+  ["Neutrófilo|Macrófago|Célula de Kupffer|Pericito", nucleus()],
   ["Plasma|Seio da linfa|Linfa", by({ 1: home("linfatico", "linfonodo"), 2: fluid, 3: fluid })],
   ["Valva da veia|Valva do vaso da linfa|Miolo da valva", as("valva")],
   ["Túnica média|Músculo liso|Músculo circular|Músculo longitudinal|Músculo oblíquo|Músculo cruzado|Muscular da mucosa|Músculo eretor do pelo|Músculo da íris|Corpo ciliar|Miométrio|Célula de músculo liso|Actina e miosina|Corpo denso|Célula que aperta o cacho|Parede do túbulo", smooth],
@@ -132,6 +147,7 @@ const table: [names: string, way: Way][] = [
   // Osso e cartilagem
   ["Osso|Osso compacto|Osso esponjoso|Osso do dedo|Ósteon|Lamelas externas|Matriz óssea|Cristal de hidroxiapatita", as("osso")],
   ["Osteócito|Osteócito na lacuna", nucleus("Núcleo do osteócito", "A célula continua viva dentro do osso duro. No núcleo fica o DNA, a receita de tudo o que ela faz.", "openstaxBone")],
+  ["Canalículo", by({ 1: to(burrow, ...membrane), 2: to(burrow, ...membrane), 3: as("osso") })], ["Braço do osteócito", to(burrow, ...membrane)],
   ["Cartilagem hialina|Matriz da cartilagem|Lacuna|Gota de matriz|Proteoglicano (escova)|Sulfato de condroitina|Sulfato (carga negativa)", gristle],
   ["Proteoglicano", told(gristle, 4, "Escova de açúcar", "Um miolo de proteína com ramos de açúcar, que prendem a água. Esta é a maior de todas, a da cartilagem. As dos outros tecidos são menores.")],
   ["Condrócito", by({ 1: gristle, 2: maker("Fábrica do condrócito", "As folhas dobradas são o retículo rugoso. Nelas, a célula monta o colágeno e as outras proteínas do gel.", "openstaxConnective") })],
@@ -188,7 +204,10 @@ const table: [names: string, way: Way][] = [
   ["Histona|Subunidade grande|Subunidade pequena|Proteína nova", protein],
   ["Capa do núcleo|Poro do núcleo", to(say(film, "Membrana do núcleo", "A capa do núcleo são duas membranas como esta, uma por dentro da outra. Os poros atravessam as duas.", undefined, "openstaxNucleus"), lipid, end("P"))],
   ["Nucléolo", to(nucleolus, ...factory("muco").slice(1))],
-  ["Retículo rugoso|Ribossomo|Luz do retículo", by({ 2: (kind, at) => (kind === "mama" ? own("mama") : (["pancreas", "salivar", "lacrimal"] as Kind[]).includes(kind) ? own("pancreas") : collagenWorks(kind, at)), 3: mucusWorks })],
+  ["Mitocôndria", power], ["Crista da mitocôndria", to(engine, fold, lipid, end("P"))], ["Membrana de dentro|Membrana de fora", pouch],
+  ["ATP sintase", to(say(film, "Onde ela fica presa", "A ATP sintase atravessa uma membrana como esta. O hidrogênio passa por dentro dela, e ela gira e monta o ATP.", undefined, "pdbAtpSynthase"), spiral, end("C"))],
+  ["DNA da mitocôndria", by({ 4: to(...dna().slice(2)) })],
+  ["Retículo rugoso|Ribossomo|Luz do retículo", by({ 4: mucusWorks, 2: (kind, at) => (kind === "mama" ? own("mama") : (["pancreas", "salivar", "lacrimal"] as Kind[]).includes(kind) ? own("pancreas") : collagenWorks(kind, at)), 3: mucusWorks })],
   ["RNA mensageiro|RNA transportador", to(rna, end("N"))], ["Aminoácido", to(amino, end("N"))],
   ["Citoplasma", past(lard, ribosome, spiral, end("C"))],
   ["Complexo de Golgi", to(say(plant, "Golgi, ao lado da fábrica", "O Golgi são as bolsas curvas. Ele recebe as proteínas do retículo, termina e embala cada uma.", "As bolsinhas em volta levam e trazem o material.", "openstaxOrganelles"), ...pouch("omento", 1).slice(2))],
@@ -221,7 +240,7 @@ const table: [names: string, way: Way][] = [
 
   // Digestão
   ["Glândula do estômago|Célula parietal|Canal do ácido|Ácido clorídrico|Cloreto (Cl⁻)", as("estomago")],
-  ["Bomba de ácido", by({ 3: as("estomago"), 4: protein })], ["Hidrogênio (H⁺)", past(as("estomago"), end("H"))],
+  ["Bomba de ácido", by({ 3: as("estomago"), 4: protein })], ["Hidrogênio (H⁺)", (kind, at) => [...(at > 3 && (kind === "estomago" || kind === "mucosaEstomago") ? own("estomago") : fluid(kind, at)).slice(0, 4), end("H")]],
   ["Cripta", as("grosso")], ["Vilosidade", as("delgado")], ["Enterócito", home("delgado", "grosso")],
   ["Vaso lactífero|Vaso que traz a linfa|Endotélio do vaso da linfa", as("linfatico")],
   ["Célula da vesícula", as("vesicula")], ["Transportador de glicose|Aquaporina", protein],
@@ -230,7 +249,7 @@ const table: [names: string, way: Way][] = [
   // Pulmão e rim
   ["Alvéolo|Alvéolos|Parede do alvéolo", as("pulmao")], ["Pneumócito tipo I", by({ 2: as("pulmao"), 3: skins })],
   ["Pneumócito tipo II|Corpo lamelar|Surfactante", foamy],
-  ["Glomérulo|Cápsula de Bowman|Espaço do filtrado|Filtrado|Podócito|Fenda de filtração|Ureia", as("rim")],
+  ["Glomérulo|Capilar do glomérulo|Cápsula de Bowman|Espaço do filtrado|Filtrado|Podócito|Fenda de filtração|Ureia", as("rim")],
   ["Pé do podócito", past(as("rim"), lipid, end("P"))], ["Albumina", past(as("rim"), spiral, end("C"))], ["Túbulo|Túbulos do rim", tubule],
 
   // Defesa
@@ -288,13 +307,13 @@ const ways = new Map(table.flatMap(([names, way]) => names.split("|").map((n) =>
 /** Nomes que não levam a um lugar próprio, e por quê. "Nome@2" vale só para a cena 2. */
 export const noPlace: [why: string, names: string][] = [
   ["É uma força ou um raio de luz, não uma peça.", "Ligação covalente|Ponte de hidrogênio|Atração elétrica|Ligação com o ferro|Ligação que gira com a luz|Luz"],
-  ["É uma marca, um limite ou um espaço vazio: o que está em volta tem caminho.", "Disco Z|Linha M|Vão entre moléculas|Outros prolongamentos|Bainha do prisma@3|Membrana da célula@2|Zona pelúcida@2"],
+  ["É uma marca, um limite ou um espaço vazio: o que está em volta tem caminho.", "Disco Z|Linha M|Vão entre moléculas|Outros prolongamentos|Bainha do prisma@3|Membrana da célula@2|Zona pelúcida@2|Matriz da mitocôndria"],
   ["Falta a cena das fibras de elastina.", "Fibra elástica|Lâminas elásticas|Membrana elástica interna"],
   ["Falta a cena da malha fina onde as células se apoiam.", "Membrana basal|Cápsula do cristalino"],
   ["Falta a cena do muco.", "Muco|Camada de muco|Muco do colo|Poeira presa no muco"],
   ["Falta a cena do pigmento.", "Melanina|Grão de melanina|Camada pigmentada|Melanócito@1"],
-  ["Falta a cena desta parte vista de perto.", "Mitocôndria|Crista da mitocôndria|Canalículo|Braço do osteócito|Braço do astrócito|Sarcolema|Plaqueta|Grânulos|Germe engolido|Glândula sebácea|Ilhota|Medula da suprarrenal|Dentina|Célula que faz dentina|Endotélio da córnea|Mucosa do ouvido médio|Disco intercalar|Junção comunicante"],
-  ["Falta a cena desta molécula.", "ATP|Colesterol|Potássio (K⁺)|Cálcio (Ca²⁺)|Cálcio que entra|Cálcio@4|Fosfato@4|Cálcio preso na proteína|Gás carbônico (CO₂)|Hormônio|Grão de hormônio@3|Titina|Espectrina|Filamento intermediário|Envelope da célula|Gordura entre as células|Membrana da fenda|Cauda da histona"],
+  ["Falta a cena desta parte vista de perto.", "Braço do astrócito|Sarcolema|Plaqueta|Grânulos|Germe engolido|Glândula sebácea|Ilhota|Medula da suprarrenal|Dentina|Célula que faz dentina|Endotélio da córnea|Mucosa do ouvido médio|Disco intercalar|Junção comunicante"],
+  ["Falta a cena desta molécula.", "ATP|Colesterol|Potássio (K⁺)|Cálcio (Ca²⁺)|Cálcio que entra|Cálcio@4|Fosfato@4|Cálcio preso na proteína|Gás carbônico (CO₂)|Hormônio|Grão de hormônio@3|Titina|Espectrina|Filamento intermediário|Envelope da célula|Gordura entre as células|Membrana da fenda|Cauda da histona|DNA da mitocôndria@3"],
 ];
 
 /** Cenas que vêm depois de `scene` (1 = tecido … 5 = átomos) quando se entra em `name`: exatamente 6 - scene, ou nada se o nome não leva a lugar próprio. */
