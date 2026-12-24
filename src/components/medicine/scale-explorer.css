@@ -102,6 +102,9 @@
   .ia-lab .ia-tour {width:27vw;max-width:116px;white-space:normal;line-height:1.25;padding:7px;gap:4px}
   .ia-lab .ia-tour svg:last-child {display:none}
 }
-@media(max-height:520px){
-  .ia-lab .ia-tour {display:none}
+@media(max-height:480px){
+  /* Celular deitado: o canto livre é o da esquerda. */
+  .ia-lab .ia-tour,.ia-lab .ia-tour.ia-coronary {left:12px;right:auto;bottom:8px;width:auto;max-width:none;min-height:36px;white-space:nowrap}
+  .ia-lab .ia-tour.ia-coronary {bottom:50px}
+  .ia-lab .ia-tour svg:last-child {display:none}
 }

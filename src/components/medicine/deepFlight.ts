@@ -41,7 +41,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   tip.hidden = true;
   host.append(tip);
   let space: Space | undefined, inside = false, mixer: ReturnType<typeof deepComposite> | undefined;
-  let hold: Hold | undefined, p = 0, goal = 0, speed = 0, lean = 0, raf = 0, before = 0, clock = 0, over = false, building = false;
+  let hold: Hold | undefined, p = 0, goal = 0, speed = 0, lean = 0, raf = 0, before = 0, clock = 0, beat = 0, over = false, building = false;
   let gliding: { goal: number } | undefined, empty = false, chosen: string | undefined, names = true;
   /** Salto direto entre duas escalas distantes, sem montar as do meio. */
   let leap: { from: number; to: number; k: number } | undefined, want: number | undefined;
@@ -273,8 +273,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const at = (i: number) => { mesh.getMatrixAt(i, inst); return inst.elements[0] ** 2 + inst.elements[1] ** 2 + inst.elements[2] ** 2 < 1e-3 ? null : point.setFromMatrixPosition(inst).applyMatrix4(mesh.matrixWorld); };
     const good = () => { seen.copy(point).applyMatrix4(view.camera.matrixWorldInverse); const d = -seen.z; if (d < view.focus * 0.4 || d > view.focus * 1.7) return false; seen.applyMatrix4(view.camera.projectionMatrix); return Math.abs(seen.x) < 0.75 && Math.abs(seen.y) < 0.75; };
     if (m.pick !== undefined && at(m.pick) && good()) return point;
-    if (clock - (m.when ?? -9) < 0.6) return null;
-    m.when = clock;
+    if (beat - (m.when ?? -9) < 0.6) return null;
+    m.when = beat;
     m.pick = undefined;
     const goal = new T.Vector3(...m.p), best = new T.Vector3();
     let least = Infinity;
@@ -329,8 +329,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (main > 0) {
       const spots = spotsOf(main, mainView, w, h);
       labels.update(names ? spots : [], area, small ? 4 : 8, alpha, dt, covers);
-      if (names && clock - asked > 0.13 && alpha > 0.1) {
-        asked = clock;
+      if (names && beat - asked > 0.13 && alpha > 0.1) {
+        asked = beat;
         const level = main, list = spots.slice(0, 24);
         mixer!.seen(list.map((s) => [s.x / w, 1 - s.y / h, s.depth]), mainView === inner, (seen) => {
           if (level === seenLevel) list.forEach((s, i) => open.set(s.name, seen[i]));
@@ -356,7 +356,9 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const gone = (now - before) / 1000, dt = clamp(gone, 0, 0.05);
     before = now;
     if (!canvas.clientWidth) return;
+    // `clock` move o que se mexe na cena; `beat` conta o tempo mesmo com movimento reduzido.
     if (!reduced) clock += dt;
+    beat += dt;
     advance(dt);
     if (inside && gone < 0.5) mixer?.pace(gone);
     draw(dt);
@@ -388,7 +390,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
 
   // ---- Mouse, toque e teclado ----
   const fingers = new Map<number, { x: number; y: number }>();
-  let press: { x: number; y: number; at: number; moved: boolean } | undefined, hover = 0;
+  let press: { x: number; y: number; at: number; moved: boolean; name?: string } | undefined, hover = 0, carried: string | undefined;
   const spread = () => { const [a, b] = [...fingers.values()]; return b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : undefined; };
   const local = (x: number, y: number): [number, number] => { const b = canvas.getBoundingClientRect(); return [((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2]; };
   const hush = () => { clearTimeout(hover); tip.hidden = true; };
@@ -401,8 +403,10 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   }
   function down(e: PointerEvent) {
     hush();
+    // O primeiro dedo de um gesto novo: nenhum outro pode ter ficado na lista.
+    if (e.isPrimary) fingers.clear();
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    press = fingers.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, at: performance.now(), moved: false } : undefined;
+    press = fingers.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, at: performance.now(), moved: false, name: carried } : undefined;
     if (inside) canvas.setPointerCapture?.(e.pointerId);
   }
   function move(e: PointerEvent) {
@@ -442,6 +446,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const tap = press;
     press = undefined;
     if (e.type !== "pointerup" || !tap || tap.moved || performance.now() - tap.at > 600 || leap) return;
+    if (tap.name) { if (p > 0) choose(tap.name); else go(1); return; }
     const [x, y] = local(e.clientX, e.clientY);
     if (p > 0) { touch(x, y); return; }
     const hit = atlas.probe(x, y);
@@ -451,6 +456,20 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     goal = Math.max(p, near());
   }
   const out = () => hush();
+  const tagOf = (e: Event) => (e.target as HTMLElement).closest?.(".dz-name");
+  /** Dedo ou roda em cima de uma etiqueta: o gesto continua no desenho, como se ela não estivesse ali. */
+  function relay(e: PointerEvent) {
+    const tag = tagOf(e);
+    if (!tag) return;
+    carried = tag.textContent ?? undefined;
+    canvas.dispatchEvent(new PointerEvent(e.type, e));
+    carried = undefined;
+    // Sem isto o dedo fica preso na etiqueta, que some quando a cena troca.
+    canvas.setPointerCapture(e.pointerId);
+  }
+  const relayWheel = (e: WheelEvent) => { if (tagOf(e)) wheel(e); };
+  host.addEventListener("pointerdown", relay);
+  host.addEventListener("wheel", relayWheel, { passive: false });
   canvas.addEventListener("wheel", wheel, { passive: false });
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
@@ -544,6 +563,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       canvas.removeEventListener("pointerup", lift);
       canvas.removeEventListener("pointercancel", lift);
       canvas.removeEventListener("pointerleave", out);
+      host.removeEventListener("pointerdown", relay);
+      host.removeEventListener("wheel", relayWheel);
       labels.dispose();
       if (p > 0 && hold) atlas.near(hold.point, bodyHeight(near(), first()), 1);
       leave();

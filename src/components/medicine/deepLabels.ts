@@ -23,7 +23,8 @@ export function deepLabels(host: HTMLElement, pick: (name: string) => void) {
     button.className = "dz-name";
     button.textContent = name;
     button.setAttribute("aria-pressed", String(name === chosen));
-    button.addEventListener("click", () => pick(name));
+    // Com mouse ou dedo quem decide é o gesto (deepFlight); aqui fica só o teclado.
+    button.addEventListener("click", (e) => { if (e.detail === 0) pick(name); });
     dot.setAttribute("r", "3.2");
     host.append(button);
     lines.append(line, dot);

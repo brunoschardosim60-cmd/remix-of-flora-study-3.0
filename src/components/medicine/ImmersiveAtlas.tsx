@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal, Play } from "lucide-react";
+import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal, Play, Route } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
 import { challenges, emptyStack, layers, peel, regionPhrase, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 import { ScaleExplorer, type Destination } from "./ScaleExplorer";
@@ -24,6 +24,8 @@ const label = (layer:LayerId) => layers.find(l=>l.id===layer)?.label;
 const side = ["Frente","Perfil esquerdo","Costas","Perfil direito"];
 const AtlasPathology = lazy(() => import("./AtlasPathology"));
 const DeepZoom = lazy(() => import("./DeepZoom").then(m => ({ default: m.DeepZoom })));
+/** Tela em que o painel cobriria o boneco: celular em pé ou deitado. */
+const cramped = () => window.innerWidth <= 820 || window.innerHeight <= 480;
 /** `?zoom=1` abre o zoom; `?zoom=vascular:Left ventricle&nivel=3` já vai até a peça e entra. */
 function deepFrom(params: URLSearchParams): DeepTarget | null {
   const zoom = params.get("zoom");
@@ -67,7 +69,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   // Só a região escolhida, com as peças afastadas do centro (0 = juntas).
   const [only,setOnly] = useState(false);
   const [spread,setSpread] = useState(0);
-  const [panel,setPanel] = useState<"layers"|"search"|"organs"|null>(()=>window.innerWidth>820 ? "layers" : null);
+  const [panel,setPanel] = useState<"layers"|"search"|"organs"|"inside"|null>(()=>cramped() ? null : "layers");
   const [query,setQuery] = useState("");
   // Lista de todas as peças do boneco, para a busca achar também o que ainda não foi baixado.
   const [index,setIndex] = useState<{entries:Entry[]; finder:(query:string)=>(part:Entry)=>boolean}|null>(null);
@@ -111,12 +113,12 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   }
   function exitScale() {
     setTrip(null); setStep("corpo");
-    if (window.innerWidth <= 820) setPanel(null);
+    if (cramped()) setPanel(null);
     if (params.has("escala")) setParams({}, {replace:true});
   }
   function enterDeep(target: DeepTarget = {}) {
     setPart(null); setSolo(false); setSpin(false); setOnly(false); setSpread(0); setPathology(null); setOrganView(null); setTrip(null);
-    if (window.innerWidth <= 820) setPanel(null);
+    if (cramped()) setPanel(null);
     setDeepLevel(0); setDeep(target);
   }
   function exitDeep() {
@@ -145,7 +147,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     } else {
       if (!p && solo) return;
       setPart(p);
-      if (p && window.innerWidth<=820) setPanel(null);
+      if (p && cramped()) setPanel(null);
     }
   };
   useEffect(()=>{
@@ -221,7 +223,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     if (wanted.level) enterDeep({id:match.id,level:wanted.level});
     // Peça escondida por outra (a retina dentro do olho) aparece sozinha.
     else if (wanted.solo || !api.current?.shows(match.id)) isolate(match);
-    else { setPart(match); api.current?.fit(match.id); if (window.innerWidth<=820) setPanel(null); }
+    else { setPart(match); api.current?.fit(match.id); if (cramped()) setPanel(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[wanted,atlasParts]);
   useEffect(()=>{
@@ -237,7 +239,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     if (!organView) beforeOrgan.current = {stack,depth};
     setOrganView(key); setPart(null); setSolo(false); setSpin(false); setHidden([]);
     setStack(s=>({...s,[organLayer[key]]:1}));
-    if (window.innerWidth<=820) setPanel(null);
+    if (cramped()) setPanel(null);
   }
   function closeOrgan() {
     if (!organView) return;
@@ -270,13 +272,13 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     focus(challenges[index].region);
   }
   function isolate(p:Part) {
-    if (diving) { setDeep({id:p.id}); if (window.innerWidth<=820) setPanel(null); return; }
+    if (diving) { setDeep({id:p.id}); if (cramped()) setPanel(null); return; }
     setPart(p); setSolo(true); setSpin(false); api.current?.fit(p.id);
     setPanel(null);
   }
   /** Abre uma peça achada na busca, mesmo que a camada dela esteja desligada ou ainda não tenha sido baixada. */
   function openEntry({layer,raw}:Entry) {
-    if (diving) { setDeep({layer,raw}); if (window.innerWidth<=820) setPanel(null); return; }
+    if (diving) { setDeep({layer,raw}); if (cramped()) setPanel(null); return; }
     if (organView) setOrganView(null);
     if (!stack[layer]) { setDepth(null); setStack({...stack,[layer]:1}); }
     setHidden([]); setPanel(null); setWanted({layer,raw,solo:true});
@@ -319,10 +321,11 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
         <button aria-label="Voltar à Medicina" title="Voltar à Medicina" onClick={()=>navigate("/medicina")}><ArrowLeft/></button>}
       <div className="ia-brand"><HeartPulse/><span>Flora <em>Atlas</em></span></div>
       <div className="ia-mode" role="group" aria-label="Modo do atlas">
-        <button aria-pressed={!system} onClick={()=>{if(system)setParams({});}}><Compass/>Explorar</button>
+        <button aria-pressed={!system && panel!=="inside"} onClick={()=>{if(system)setParams({});else if(panel==="inside")setPanel(null);}}><Compass/>Explorar</button>
         <button aria-pressed={system} onClick={()=>{if(!system)enterMotion();}}><Play/>Em movimento</button>
+        <button aria-pressed={!system && panel==="inside"} title="Entrar no corpo e viajar por dentro" onClick={()=>{if(task)reset();if(system){panelBefore.current="inside";setParams({});}else choosePanel("inside");}}><Route/>Por dentro</button>
       </div>
-      {system ? motion.header : !task && !diving && <ZoomLadder current={travelling ? step : "corpo"} organ={organ} onZoom={goToScale} compact />}
+      {system ? motion.header : !task && !diving && organ && <ZoomLadder current={travelling ? step : "corpo"} organ={organ} onZoom={goToScale} compact />}
       <nav aria-label="Ferramentas do atlas">
         {system ? motion.nav : <>
           {!task && <>
@@ -344,7 +347,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
         <label>Separar peças<input type="range" min={0} max={1} step={0.01} value={spread} aria-label={"Separar as peças: "+region} onChange={e=>{setOnly(true);setSpread(Number(e.target.value));}}/></label>
       </div>}
       {!system && panel && !task && <aside className="ia-panel">
-        <div className="ia-line"><strong>{panel==="layers"?"Camadas":panel==="search"?"Estruturas":"Estudo de órgãos"}</strong>
+        <div className="ia-line"><strong>{panel==="layers"?"Camadas":panel==="search"?"Estruturas":panel==="inside"?"Por dentro do corpo":"Estudo de órgãos"}</strong>
           <button aria-label="Fechar painel" onClick={()=>setPanel(null)}><X/></button></div>
         {panel==="layers" && <>
           <p>Use o olho para combinar. Toque no nome para ver apenas um sistema.</p>
@@ -371,14 +374,14 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
           <div className="ia-results">{found.slice(0,shown).map(p=><button key={p.layer+p.raw} onClick={()=>openEntry(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
           {found.length>shown && <p>E mais {(found.length-shown).toLocaleString("pt-BR")}. Escreva o nome para achar.</p>}
         </>}
+        {panel==="inside" && <>
+          <p>Escolha um caminho e viaje por dentro dele, como uma câmera bem pequena. Dá para parar, olhar em volta e tocar nas coisas.</p>
+          {listedIds.map(r=>{const [name,way]=lumenRoutes[r].title.split(" · ");return <button className="ia-organ ia-way" key={r} onClick={()=>navigate(lumenHref(r))}><span>{name}<small>{way}</small></span><ChevronRight/></button>;})}
+        </>}
         {panel==="organs" && <>
           <p>Toque num órgão para vê-lo sozinho, aqui mesmo. Gire, selecione as partes e depois veja o sistema dele em movimento.</p>
           {organKeys.map(key=><button className="ia-organ" key={key} aria-pressed={organView===key} onClick={()=>showOrgan(key)}>{zoomOrgans[key].name}<ChevronRight/></button>)}
           <button className="ia-organ" onClick={()=>setPathology(organView ? pathologyFor[organView] : "lungs")}>Patologia · sadio ao lado do doente<ChevronRight/></button>
-          <details className="ia-more">
-            <summary>Por dentro · entre no corpo</summary>
-            {listedIds.map(r=><button className="ia-organ" key={r} onClick={()=>navigate(lumenHref(r))}>{lumenRoutes[r].title}<ChevronRight/></button>)}
-          </details>
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}><Microscope/>Laboratório · tecido, célula e molécula<ChevronRight/></button>
         </>}
       </aside>}
