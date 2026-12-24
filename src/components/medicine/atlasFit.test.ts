@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { Mesh, BoxGeometry, Vector3 } from "three";
-import { fitProfile, joinUreter, registerArm, registerLeg } from "./atlasFit";
+import { fitProfile, joinUreter, registerArm, registerLeg, registerSkull } from "./atlasFit";
 import { fitPlacenta, wallRadius, umbilicalPaths, navel } from "./gestationFit";
 import { microModel } from "./microModels";
 
@@ -105,15 +105,17 @@ describe("Registro das malhas do atlas", () => {
     for (const [move, from, to, near] of [
       [registerArm, mm(226, 1095, -40), mm(255, 1140, -14), 0.003],
       [registerArm, mm(262, 867, 15), mm(360, 958, 17), 0.003],
-      [registerArm, mm(287, 699, 95), mm(455, 796, 63), 0.02],
+      [registerArm, mm(287.5, 698.7, 95.2), mm(453.6, 799.7, 62.3), 0.003],
+      [registerArm, mm(334, 767.7, 71.9), mm(463.4, 917.1, 81.6), 0.003],
       [registerLeg, mm(82, 430, -27), mm(122, 442, -19), 0.003],
       [registerLeg, mm(103, 12, 137), mm(150, 71, 150), 0.012],
     ] as const) {
       expect(move(from.clone()).distanceTo(to)).toBeLessThan(near);
       const other = move(from.clone().setX(-from.x));
-      expect(other.setX(-other.x).distanceTo(move(from.clone()))).toBeLessThan(1e-6);
+      // O corpo da pele não é um espelho perfeito: o lado direito cai perto do esquerdo, sem trocar de lado.
+      expect(other.setX(-other.x).distanceTo(move(from.clone()))).toBeLessThan(0.03);
     }
-    for (const [move, x, z, top, low] of [[registerArm, 260, 10, 1.46, 0.7], [registerLeg, 90, -30, 0.98, 0.01]] as const) {
+    for (const [move, x, z, top, low] of [[registerArm, 260, 10, 1.46, 0.7], [registerArm, -260, 10, 1.46, 0.7], [registerLeg, 90, -30, 0.98, 0.01], [registerLeg, -90, -30, 0.98, 0.01]] as const) {
       let before = move(new Vector3(x / 1000, top, z / 1000));
       for (let y = top - 0.001; y > low; y -= 0.001) {
         const now = move(new Vector3(x / 1000, y, z / 1000));
@@ -121,6 +123,11 @@ describe("Registro das malhas do atlas", () => {
         before = now;
       }
     }
+  });
+  it("põe a nuca dentro da pele feminina sem tirar o crânio de cima da coluna", () => {
+    expect(registerSkull(new Vector3(0, 1.6, -0.103)).z).toBeCloseTo(-0.087, 3);
+    expect(registerSkull(new Vector3(0, 1.55, -0.02)).z).toBeCloseTo(-0.02, 6);
+    expect(registerSkull(new Vector3(0, 1.59, 0.1)).z).toBeCloseTo(0.111, 6);
   });
   it("mantém as organelas na célula e as cristas nas mitocôndrias", () => {
     microModel("cell", (mesh, name) => {

@@ -338,7 +338,7 @@ export const programs: BodyProgram[] = [
       {
         name: "Rim esquerdo",
         pattern: "^kidney.l",
-        info: "Por fora fica o córtex, onde o sangue é filtrado. Por dentro fica a medula, onde a urina é concentrada.",
+        info: "Por fora fica o córtex, onde o sangue é filtrado. Por dentro fica a medula do rim, onde a urina é concentrada.",
         lab: "left",
       },
       {
@@ -374,7 +374,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Alça e túbulo distal",
-        info: "Na alça, o trecho que desce deixa sair água e o que sobe só deixa sair sal. Isso deixa a medula salgada, e o rim usa esse sal para guardar água.",
+        info: "Na alça, o trecho que desce deixa sair água e o que sobe só deixa sair sal. Isso deixa a medula do rim salgada, e ele usa esse sal para guardar água.",
       },
       {
         name: "Coleta",
@@ -409,7 +409,7 @@ export const programs: BodyProgram[] = [
     title: "Nervoso",
     layer: "nervous",
     phys: "Como o impulso viaja",
-    emb: "Como o cérebro e a medula se formam",
+    emb: "Como o cérebro e a medula espinal se formam",
     chapter: "12-4-the-action-potential",
     origin: "https://www.ncbi.nlm.nih.gov/books/NBK526024/",
     dial: "Ritmo dos impulsos",
@@ -471,11 +471,11 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Tubo neural",
-        info: "As bordas se encontram e fecham um tubo, que vira o encéfalo e a medula. Células da beirada, a crista neural, vão formar parte dos nervos do corpo.",
+        info: "As bordas se encontram e fecham um tubo, que vira o encéfalo e a medula espinal. Células da beirada, a crista neural, vão formar parte dos nervos do corpo.",
       },
       {
         name: "Vesículas",
-        info: "A ponta da cabeça incha em bolsas, as vesículas, que viram as partes do encéfalo. O resto do tubo vira a medula.",
+        info: "A ponta da cabeça incha em bolsas, as vesículas, que viram as partes do encéfalo. O resto do tubo vira a medula espinal.",
       },
     ],
     question: "Onde o impulso é renovado no axônio com mielina?",
@@ -594,7 +594,7 @@ export const programs: BodyProgram[] = [
       {
         name: "Suprarrenais",
         pattern: "suprarenal gland",
-        info: "Ficam em cima dos rins. A parte de fora, o córtex, faz cortisol. A de dentro, a medula, solta adrenalina.",
+        info: "Ficam em cima dos rins. A parte de fora, o córtex, faz cortisol. A de dentro, a medula da suprarrenal, solta adrenalina.",
       },
       {
         name: "Pineal",
@@ -782,7 +782,7 @@ export const programs: BodyProgram[] = [
     growth: [
       {
         name: "Somitos",
-        info: "Ao lado da futura medula surgem blocos de células: os somitos.",
+        info: "Ao lado da futura medula espinal surgem blocos de células: os somitos.",
       },
       {
         name: "A viagem",

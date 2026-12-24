@@ -111,23 +111,23 @@ const more: Record<string, Entry[]> = {
   ],
   nerve: [
     [
-      "Medula cervical",
+      "Medula espinal cervical",
       "cervical_spinal_cord",
-      "É a parte da medula que fica no pescoço. Dela saem nervos para os braços.",
+      "É a parte da medula espinal que fica no pescoço. Dela saem nervos para os braços.",
     ],
-    ["Medula torácica", "thoracic_spinal_cord", "É a parte da medula que fica no peito. Dela saem nervos para o tronco."],
+    ["Medula espinal torácica", "thoracic_spinal_cord", "É a parte da medula espinal que fica no peito. Dela saem nervos para o tronco."],
     [
-      "Medula lombar",
+      "Medula espinal lombar",
       "lumbar_spinal_cord",
-      "Dela saem nervos para as pernas. Fica mais alta que as vértebras de mesmo nome, porque a medula é mais curta que a coluna.",
+      "Dela saem nervos para as pernas. Fica mais alta que as vértebras de mesmo nome, porque a medula espinal é mais curta que a coluna.",
     ],
     [
-      "Medula sacral",
+      "Medula espinal sacral",
       "sacral_spinal_cord",
-      "É a ponta de baixo da medula. O modelo mostra só alguns segmentos.",
+      "É a ponta de baixo da medula espinal. O modelo mostra só alguns segmentos.",
     ],
-    ["Cauda equina", "^cauda equina", "É o feixe de raízes que continua descendo depois do fim da medula. Vai para as pernas, a bexiga e o intestino."],
-    ["Plexo braquial", "brachial plexus", "É uma rede de nervos que sai da medula no pescoço e passa pela axila. Dela nascem os nervos do braço, como o mediano."],
+    ["Cauda equina", "^cauda equina", "É o feixe de raízes que continua descendo depois do fim da medula espinal. Vai para as pernas, a bexiga e o intestino."],
+    ["Plexo braquial", "brachial plexus", "É uma rede de nervos que sai da medula espinal no pescoço e passa pela axila. Dela nascem os nervos do braço, como o mediano."],
     ["Nervo tibial", "^tibial nerve", "Continua o ciático atrás do joelho. Comanda a batata da perna e a sola do pé."],
   ],
   bone: [

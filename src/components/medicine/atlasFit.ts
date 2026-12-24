@@ -1,4 +1,4 @@
-import { Mesh, Vector3, BufferAttribute } from "three";
+import { Mesh, Quaternion, Vector3, BufferAttribute } from "three";
 import { hraSeat } from "./hraSeats";
 /**
  * Braços e pernas do corpo masculino levados para dentro da pele feminina. O meio de cada membro foi medido em cortes da pele
@@ -32,14 +32,14 @@ const leg: Row[] = [
   [600, 90, -16, 607.5, 108, 0, 1],
   [560, 86, -13, 568.5, 108.5, -3.5, 1],
   [500, 81, -11, 510.1, 111.5, -2.5, 1],
-  [460, 79, -16, 471.2, 116.5, -7.6, 1],
-  [430, 82, -27, 442, 122.5, -19, 1],
-  [400, 89, -39, 416.1, 126.2, -29, 0.98],
-  [360, 90, -49, 381.5, 127, -37, 0.95],
-  [320, 90, -54, 347, 128.6, -41, 0.93],
-  [280, 89, -55, 312.4, 130.4, -43.4, 0.92],
-  [240, 90, -54, 277.9, 133, -44, 0.93],
-  [200, 90, -54, 243.3, 134.9, -44, 0.95],
+  [460, 79, -16, 471.2, 116.5, -7.6, 0.97],
+  [430, 82, -27, 442, 122.5, -19, 0.95],
+  [400, 89, -39, 416.1, 126.2, -29, 0.93],
+  [360, 90, -49, 381.5, 127, -37, 0.9],
+  [320, 90, -54, 347, 128.6, -41, 0.88],
+  [280, 89, -55, 312.4, 130.4, -43.4, 0.88],
+  [240, 90, -54, 277.9, 133, -44, 0.9],
+  [200, 90, -54, 243.3, 134.9, -44, 0.94],
   [160, 87, -53, 208.8, 136, -42.5, 0.98],
   [120, 84, -49, 174.2, 135.3, -39.4, 1],
   [85, 80, -44, 144, 136, -36, 1],
@@ -59,29 +59,146 @@ function carry(rows: Row[], x: number, y: number, z: number) {
     at = (k: number) => a[k] + (b[k] - a[k]) * t;
   return [at(4) + (x - at(1)) * at(6), at(3), at(5) + (z - at(2)) * at(6)];
 }
-// Mão: gira no punho até as pontas dos cinco dedos caírem nas da pele. Medido nas pontas dos dedos dos dois corpos.
-const wrist = [262, 867, 15],
-  newWrist = [360, 958, 17],
-  hand = [
-    [0.8432, -0.5258, -0.1535],
-    [0.4627, 0.8345, -0.3169],
-    [0.2931, 0.1951, 0.9418],
-  ];
+// Mão: a palma gira inteira no punho e cada dedo segue as próprias juntas, do polegar ao mínimo. Em milímetros: primeiro as
+// juntas nos ossos do corpo masculino, da palma à ponta; depois as mesmas juntas no meio dos dedos da pele feminina.
+const wrist = new Vector3(262, 867, 15),
+  newWrist = new Vector3(360, 958, 17),
+  palm = new Quaternion(0.08758, -0.05367, 0.23996, 0.96533),
+  turnPalm = (p: Vector3) => p.sub(wrist).applyQuaternion(palm).add(newWrist);
+const fingers = [
+  [
+    [[282.9, 840.8, 31.8], [312.6, 812.4, 48.2], [324.6, 788, 61.8], [334, 767.7, 71.9]],
+    [[423.7, 932.6, 49], [445.6, 924.4, 66.8], [463.4, 917.1, 81.6]],
+  ],
+  [
+    [[275.1, 833.9, 24.1], [296.9, 769.6, 39.1], [308.6, 735, 56.1], [316, 720.4, 72.6], [320.3, 708.7, 87.1]],
+    [[429, 888, 30], [455, 862.5, 44.9], [468.4, 847, 55.8], [479.8, 834.4, 64.4]],
+  ],
+  [
+    [[270.6, 833.9, 14.2], [275.1, 770.5, 37.9], [280.4, 731.3, 60.5], [284.6, 711.1, 81.4], [287.5, 698.7, 95.2]],
+    [[414.7, 875.1, 28], [433.5, 838.6, 42.4], [445.9, 815.2, 55.1], [453.6, 799.7, 62.3]],
+  ],
+  [
+    [[259.6, 832.3, 19.9], [256.8, 776, 38.9], [257, 738.5, 61], [257, 718.4, 81.6], [259.9, 711.9, 95.5]],
+    [[399.4, 863.9, 29], [411.2, 826.4, 40.1], [419, 801.3, 52], [422.5, 786.9, 56.6]],
+  ],
+  [
+    [[250.4, 834.9, 25.9], [236.9, 782.8, 43.1], [233.1, 752.4, 59.3], [230.8, 735.3, 71.3], [228, 723.5, 82.8]],
+    [[379.3, 873.6, 27], [384.9, 841.3, 34.4], [387.4, 822.8, 43.9], [389.2, 807.8, 51]],
+  ],
+].map(([bones, skin]) => {
+  const from = bones.map((p) => new Vector3().fromArray(p)),
+    to = [turnPalm(from[0].clone()), ...skin.map((p) => new Vector3().fromArray(p))],
+    turns = to.slice(1).map((p, i) => {
+      const old = from[i + 1].clone().sub(from[i]).applyQuaternion(palm).normalize();
+      return new Quaternion().setFromUnitVectors(old, p.clone().sub(to[i]).normalize()).multiply(palm);
+    });
+  // Em cada junta, o giro é o meio-termo dos dois ossos vizinhos: o dedo dobra sem quebrar.
+  return { from, to, turn: to.map((_, i) => (turns[i - 1] ?? turns[i]).clone().slerp(turns[i] ?? turns[i - 1], 0.5)) };
+});
+const nearest = fingers.map(() => ({ far: 0, bone: 1, t: 0 })),
+  spot = new Vector3(),
+  gap = new Vector3(),
+  spin = new Quaternion();
+/** Leva um ponto da mão junto com o dedo mais perto dele. */
+function bend(p: Vector3) {
+  let close = Infinity;
+  fingers.forEach(({ from }, n) => {
+    const best = nearest[n];
+    best.far = Infinity;
+    for (let i = 1; i < from.length; i++) {
+      gap.subVectors(from[i], from[i - 1]);
+      const along = Math.max(0, spot.subVectors(p, from[i - 1]).dot(gap) / gap.lengthSq()),
+        t = i < from.length - 1 ? Math.min(1, along) : along,
+        far = spot.addScaledVector(gap, -t).lengthSq();
+      if (far < best.far) {
+        best.far = far;
+        best.bone = i;
+        best.t = t;
+      }
+    }
+    close = Math.min(close, best.far);
+  });
+  const sum = new Vector3();
+  let all = 0;
+  fingers.forEach(({ from, to, turn }, n) => {
+    const { far, bone, t } = nearest[n];
+    // Dedo longe quase não pesa: pular poupa conta no tablet.
+    if (far > 9 * close + 36) return;
+    gap.subVectors(p, spot.lerpVectors(from[bone - 1], from[bone], t));
+    gap.applyQuaternion(spin.slerpQuaternions(turn[bone - 1], turn[bone], Math.min(1, t)));
+    const weight = 1 / (far + 4) ** 2;
+    sum.addScaledVector(gap.add(spot.lerpVectors(to[bone - 1], to[bone], t)), weight);
+    all += weight;
+  });
+  return sum.divideScalar(all);
+}
 export function registerArm(p: Vector3) {
   const side = Math.sign(p.x),
     x = Math.abs(p.x) * 1000,
     y = p.y * 1000,
     z = p.z * 1000;
   if (y >= 1440 || x < 80) return p;
-  let to = carry(arm, x, y, z);
-  const turned = pass(888, 850, y);
+  const to = new Vector3().fromArray(carry(arm, x, y, z)),
+    turned = pass(888, 850, y);
   if (turned) {
-    const d = [x - wrist[0], y - wrist[1], z - wrist[2]];
-    to = to.map((v, i) => v + (newWrist[i] + hand[i][0] * d[0] + hand[i][1] * d[1] + hand[i][2] * d[2] - v) * turned);
+    const bent = pass(846, 822, y),
+      spot = turnPalm(new Vector3(x, y, z));
+    if (bent) spot.lerp(bend(new Vector3(x, y, z)), bent);
+    // A mão direita da pele não é o espelho exato da esquerda.
+    if (side < 0) spot.add(new Vector3(-5.5, 1.5, -1));
+    to.lerp(spot, turned);
   }
   // Perto do tronco nada muda.
-  const weight = Math.min(1, (x - 80) / 48);
-  return p.set(side * (x + (to[0] - x) * weight), y + (to[1] - y) * weight, z + (to[2] - z) * weight).multiplyScalar(0.001);
+  p.set(x, y, z).lerp(to, Math.min(1, (x - 80) / 48)).multiplyScalar(0.001);
+  return p.setX(p.x * side);
+}
+/** A perna direita da pele também não é o espelho da esquerda: altura no feminino, quanto fica mais para fora e mais à frente. */
+const rightLeg = [
+  [880, 0, 0],
+  [740, 1, 0.5],
+  [680, 3, 0.5],
+  [620, 8, 1.5],
+  [560, 7.5, 4],
+  [500, 5.5, 4.5],
+  [440, 5.5, 6.5],
+  [400, 5.5, 7],
+  [360, 7, 8],
+  [320, 6.5, 9],
+  [280, 6.5, 9],
+  [240, 6, 9],
+  [200, 5.5, 8.5],
+  [170, 6.5, 8.5],
+];
+/** O pé direito é mais curto que o esquerdo: posição do calcanhar aos dedos, meio do esquerdo, meio do direito, largura. */
+const rightFoot = [
+  [-90, 133.5, 130, 1.04],
+  [-60, 134, 137.5, 1.08],
+  [-20, 138.5, 144, 1.08],
+  [20, 144, 152, 1.08],
+  [60, 148, 155, 1.03],
+  [90, 149.5, 154, 1.05],
+  [110, 149, 154.5, 1],
+  [130, 149.5, 152, 0.96],
+  [150, 143, 146, 1.08],
+];
+/** Dedos do pé direito, do dedão ao mínimo: lugar do dedo no corpo masculino e quanto a ponta anda para fora, para cima e para a frente. */
+const rightToes = [
+  [63.6, 0, 2.5, -0.5],
+  [81.1, -3, 9, -1.5],
+  [99.2, -4.5, 9, -4.5],
+  [115.6, -2, 6, -4.5],
+  [129.6, -2, 3, 0],
+];
+/** A linha da tabela na posição pedida, no meio do caminho entre as duas vizinhas. */
+function between(rows: number[][], at: number) {
+  const way = Math.sign(rows[1][0] - rows[0][0]);
+  let i = 1;
+  while (i < rows.length - 1 && (at - rows[i][0]) * way > 0) i++;
+  const a = rows[i - 1],
+    b = rows[i],
+    t = Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])));
+  return a.map((v, k) => v + (b[k] - v) * t);
 }
 export function registerLeg(p: Vector3) {
   const side = Math.sign(p.x),
@@ -90,14 +207,32 @@ export function registerLeg(p: Vector3) {
     z = p.z * 1000;
   if (y >= 880) return p;
   let to = carry(leg, x, y, z);
+  if (side < 0) {
+    const [, out, front] = between(rightLeg, to[1]);
+    to = [to[0] + out, to[1], to[2] + front];
+  }
   // Pé: mais estreito e mais alto. O meio dele foi medido em cortes do calcanhar aos dedos.
   const foot = pass(112, 80, y);
   if (foot) {
     const ahead = -103 + (z + 107) * 1.055,
       spot = [141 + 0.085 * ahead + (x - 88 - 0.16 * z) * 0.82, y + 59, ahead];
+    if (side < 0) {
+      const [, left, right, wide] = between(rightFoot, ahead),
+        [, out, up, front] = between(rightToes, x - 0.16 * z),
+        toe = pass(70, 125, ahead);
+      spot[0] = right + (spot[0] - left) * wide + out * toe;
+      spot[1] += up * toe - 2;
+      spot[2] = -84.5 + (ahead + 103.5) * 0.942 + front * toe;
+    }
     to = to.map((v, i) => v + (spot[i] - v) * foot);
   }
   return p.set(side * to[0], to[1], to[2]).multiplyScalar(0.001);
+}
+/** Crânio: a cabeça da pele feminina fica mais à frente. A nuca entra, o rosto avança e a base não sai de cima da coluna. */
+export function registerSkull(p: Vector3) {
+  const z = p.z * 1000;
+  p.z += 0.001 * (z < -20 ? (16 * (-20 - z)) / 83 : 11 * Math.min(1, (z + 20) / 80));
+  return p;
 }
 // Distal ends measured on the reference bladder models. Leave the renal ends untouched.
 export function joinUreter(v: Vector3, left: boolean, female: boolean) {
@@ -147,6 +282,8 @@ function seatNode(p: Vector3, female: boolean) {
   if (female) registerLeg(spot);
   return p.add(spot).sub(new Vector3(left ? 0.133 : -0.108, 0.536, 0.022));
 }
+const skull =
+  /^(occipital|parietal|frontal|temporal|sphenoid|ethmoid|nasal|lacrimal|zygomatic|palatine) bone|^(maxilla|mandible|vomer)\b|nasal concha|\b(incisor|canine|premolar|molar)\b/i;
 const lower =
   /^(femur|tibia|fibula|patella|calcaneus|talus|navicular bone|cuboid bone|\w+ cuneiform bone|sciatic nerve|tibial nerve|rectus femoris)|gastrocnemius|flexor digitorum (longus|brevis)|metatars|of foot|plantar|dorsalis pedis|femoral (vein|artery)|saphenous vein|popliteal (vein|artery)|(tibial|fibular) (artery|vein)|external iliac (artery|vein)/i;
 const upper =
@@ -160,6 +297,7 @@ function findFit(name: string): Fit | null {
   if (seat) return { both: true, move: seat };
   if (/^Yao_/.test(name)) return { both: true, move: seatNode };
   if (/^(clavicle|scapula)\b/i.test(name)) return { both: false, move: (p) => registerShoulder(p, /^clavicle/i.test(name)) };
+  if (skull.test(name)) return { both: false, move: registerSkull };
   if (lower.test(name)) return { both: false, move: registerLeg };
   if (upper.test(name) && !/brachiocephalic/i.test(name)) return { both: false, move: registerArm };
   return null;
