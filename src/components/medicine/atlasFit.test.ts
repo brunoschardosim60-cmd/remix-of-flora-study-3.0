@@ -47,7 +47,7 @@ describe("Registro das malhas do atlas", () => {
     }
   });
   it("não acumula deformações ao alternar o perfil", () => {
-    for (const name of ["Radial artery.L", "Femoral artery.R", "VH_F_left_ureter"]) {
+    for (const name of ["Radial artery.L", "Femoral artery.R", "Lateral head of gastrocnemius.l", "Flexor digitorum longus.l", "VH_F_left_ureter"]) {
       const mesh = new Mesh(new BoxGeometry(0.002, 0.002, 0.002));
       mesh.position.set(
         name.startsWith("Radial") ? 0.252 : 0.1,
@@ -69,6 +69,35 @@ describe("Registro das malhas do atlas", () => {
     expect(
       joinUreter(new Vector3(0.0208, 0.8561, 0.0069), true, true).distanceTo(new Vector3(0.0184, 0.8562, 0.0091)),
     ).toBeLessThan(0.0001);
+  });
+  it("assenta as peças do outro corpo uma vez só e nos dois perfis", () => {
+    const at = (name: string, [x, y, z]: number[], female = false) => {
+      const mesh = new Mesh(new BoxGeometry(0.004, 0.004, 0.004));
+      mesh.position.set(x, y, z).multiplyScalar(0.001);
+      mesh.updateMatrixWorld();
+      const center = () => { mesh.geometry.computeBoundingBox(); return mesh.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(mesh.matrixWorld).multiplyScalar(1000); };
+      fitProfile(mesh, name, female);
+      const first = center();
+      fitProfile(mesh, name, !female);
+      fitProfile(mesh, name, female);
+      expect(center().distanceTo(first), name).toBeLessThan(0.01);
+      return first;
+    };
+    // O alto da medula encontra a ponta de baixo do bulbo (1539 a 1545 mm de altura, 28 mm para trás).
+    expect(at("VH_F_C1_segment_of_cervical_spinal_cord", [-1.7, 1555, -10.5]).distanceTo(new Vector3(0, 1543, -28.6))).toBeLessThan(4);
+    // O disco entre L3 e L4 fica entre os corpos das duas (1034 e 1028 mm de altura, de -18 a 18 mm).
+    for (const female of [false, true]) {
+      const disc = at("VH_F_intervertebral_disk_of_third_lumbar_vertebra", [7.5, 1073.7, -36.1], female);
+      expect(Math.abs(disc.x)).toBeLessThan(1);
+      expect(Math.abs(disc.y - 1031)).toBeLessThan(2);
+      expect(Math.abs(disc.z)).toBeLessThan(3);
+    }
+    // A cricóidea apoia na traqueia (alto em 1461 mm, 9 mm à frente).
+    const ring = at("VH_F_cricoid_cartilage", [-1, 1462, 29]);
+    expect(Math.abs(ring.y - 1466)).toBeLessThan(4);
+    expect(Math.abs(ring.z - 9)).toBeLessThan(3);
+    // Linfonodos poplíteos: atrás do joelho nos dois perfis.
+    for (const female of [false, true]) expect(at("Yao_medulla_of_lymph_node_a", [133, 536, 22], female).z).toBeLessThan(-30);
   });
   it("mantém as organelas na célula e as cristas nas mitocôndrias", () => {
     microModel("cell", (mesh, name) => {
