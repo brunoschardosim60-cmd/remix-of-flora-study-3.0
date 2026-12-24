@@ -202,7 +202,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (!made) return false;
     const route = routes.get(made.key) ?? made;
     routes.set(made.key, route);
-    if (hold?.part.id !== hit.part.id) { chosen = undefined; on.name(); }
+    if (hold?.part.id !== hit.part.id) choose();
     hold = { ...hit, route, plain: route };
     turns.clear();
     bond = undefined;
@@ -643,6 +643,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       front = swap = later = undefined;
       ring.hidden = true;
       if (turns.size) forget(1);
+      // De volta ao corpo, a estrutura escolhida lá dentro deixa de valer: a próxima peça começa do zero.
+      if (chosen || picked) choose();
       const at = hold && !gliding ? atlas.place(hold.point) : null;
       labels.update(names && !calm && at && p > bodyStop() - 0.1 ? [{ name: hold!.part.title, x: at.x * w, y: at.y * h, open: 1 }] : [], area, 1, 1, dt, covers);
       on.frame(p, hold ? bodyHeight(p, first()) : atlas.height());
@@ -813,7 +815,9 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (calm || e.type !== "pointerup" || !tap || tap.moved || e.timeStamp - tap.at > 600 || leap) return;
     if (tap.name) { if (p > 0) touch(e.timeStamp, tap.name); else go(1); return; }
     const [x, y] = local(e.clientX, e.clientY);
-    if (p > 0) { void sight(e.clientX, e.clientY, e.pointerType === "mouse" ? 10 : 22).then((hit) => { if (!over && p > 0) touch(e.timeStamp, hit?.name, hit); }); return; }
+    // A resposta do toque demora um instante: se nesse meio tempo a cena trocou, ela já não vale.
+    const seen = front?.scene;
+    if (p > 0) { void sight(e.clientX, e.clientY, e.pointerType === "mouse" ? 10 : 22).then((hit) => { if (!over && p > 0 && front?.scene === seen) touch(e.timeStamp, hit?.name, hit); }); return; }
     const hit = atlas.probe(x, y);
     if (!hit || !grab(hit)) return;
     tour = undefined;

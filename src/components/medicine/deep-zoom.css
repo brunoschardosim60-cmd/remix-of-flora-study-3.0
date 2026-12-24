@@ -107,7 +107,7 @@
   .ia-lab .dz-picks button {flex-shrink:0;min-height:34px}
   .dz-ruler {left:12px;top:10px;bottom:auto}
   .dz-trail {left:8px;top:8px;max-width:calc(100% - 16px)}
-  .dz-trail:not([hidden]) ~ .dz-ruler {top:62px}
+  .dz-trail:not([hidden]) ~ .dz-ruler {top:62px;max-width:calc(48% - 26px)}
   .dz-ahead {left:auto;right:8px;top:60px;bottom:auto;transform:none;max-width:52%;padding:6px 12px;flex-direction:column;gap:0;border-radius:12px;font-size:13px}
   .ia-lab .dz-name small {display:none}
   .dz-near {top:54px;flex-direction:column;gap:1px;padding:6px 16px;text-align:center;border-radius:16px}
@@ -129,9 +129,16 @@
   .dz-rail {order:0;flex:1}
   .dz-rail small {display:none}
   .ia-lab .dz-rail button {min-height:42px}
+  .ia-lab .dz-play {flex:0 0 auto}
   .dz-card {top:8px;bottom:auto;right:8px;width:min(290px,42%);max-height:calc(100% - 16px)}
   .dz-trail {max-width:calc(100% - min(290px,42%) - 28px)}
-  .dz-ahead {bottom:8px}
+  .dz-ahead {left:50%;right:auto;top:auto;bottom:8px;transform:translateX(-50%);max-width:38%;padding:5px 12px;flex-direction:row;gap:8px;font-size:13px}
+  .dz-ruler,.dz-trail:not([hidden]) ~ .dz-ruler {left:12px;top:auto;bottom:8px;max-width:calc(31% - 24px)}
+}
+/* Celular pequeno deitado: na régua só cabe o nome da escala atual. */
+@media(max-width:759px) and (max-height:540px) and (orientation:landscape) {
+  .dz-rail button:not([aria-current]) span {visibility:hidden}
+  .dz-rail button span {white-space:nowrap}
 }
 .dz-rail {touch-action:none}
 .dz-rail::before {content:"";position:absolute;inset:0 0 auto;height:22px;z-index:1;cursor:ew-resize}
