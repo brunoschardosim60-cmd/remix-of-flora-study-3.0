@@ -10,6 +10,7 @@ export type Recipe = (o: { radius: number; name: string }) => Omit<DeepRoute, "k
 
 export const muscle = () => import("./deepMuscle"), blood = () => import("./deepBlood"), fibre = () => import("./deepFibre"), skin = () => import("./deepSkin");
 export const nerve = () => import("./deepNerve"), brain = () => import("./deepBrain"), heart = () => import("./deepHeart"), mol = () => import("./deepMolecules"), atoms = () => import("./deepAtoms");
+export const close = () => import("./deepClose");
 export const wall = () => import("./deepWall"), solid = () => import("./deepSolid"), sheets = () => import("./deepMembrane"), cells = () => import("./deepCells"), organs = () => import("./deepOrgans"), special = () => import("./deepSpecial");
 export const edge = () => import("./deepInside"), inner = () => import("./deepInner"), giant = () => import("./deepGiant"), nodes = () => import("./deepNodes"), disc = () => import("./deepDisc"), womb = () => import("./deepWomb"), bond = () => import("./deepPlacenta");
 
