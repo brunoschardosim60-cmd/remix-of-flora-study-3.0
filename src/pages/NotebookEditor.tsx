@@ -347,9 +347,13 @@ export default function NotebookEditor() {
   });
   const [zoomMode, setZoomMode] = useState<ZoomMode>(() => {
     const stored = loadStringStorage(NOTEBOOK_ZOOM_MODE_STORAGE_KEY);
-    return stored === "width" || stored === "manual" ? stored : "page";
+    return stored === "manual" || stored === "page" ? stored : "width";
   });
-  const [pagesCollapsed, setPagesCollapsed] = useState(() => loadStringStorage(NOTEBOOK_PAGES_COLLAPSED_STORAGE_KEY) === "1");
+  const [pagesCollapsed, setPagesCollapsed] = useState(() => {
+    const stored = loadStringStorage(NOTEBOOK_PAGES_COLLAPSED_STORAGE_KEY);
+    // Em tela estreita o papel precisa do espaço: as páginas começam guardadas.
+    return stored ? stored === "1" : window.innerWidth < 1000;
+  });
   const [pageOrientation, setPageOrientation] = useState<"portrait" | "landscape">(() =>
     loadStringStorage(NOTEBOOK_ORIENTATION_STORAGE_KEY) === "landscape" ? "landscape" : "portrait"
   );
@@ -368,7 +372,7 @@ export default function NotebookEditor() {
   const handlePenDetected = () => {
     if (penPref) return;
     setPenOnly(true);
-    toast("Caneta detectada: agora só a caneta escreve e o dedo rola a página. Dá para trocar no botão \"Só caneta\".", { duration: 7000 });
+    toast("Caneta detectada: agora só a caneta escreve e o dedo rola a página. Para riscar com o dedo, toque em \"Desenhar com o dedo\".", { duration: 7000 });
   };
   // No modo texto, encostar a caneta na folha já começa a escrever à mão.
   const penOnPaper = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -506,7 +510,9 @@ export default function NotebookEditor() {
     // Mede somente o trecho realmente visível. O container pode crescer com a
     // folha e, nesse caso, clientHeight sozinho faria "Página" parecer 100%.
     const visibleViewportHeight = window.innerHeight - containerTop - 94;
-    const availableWidth = Math.max(280, container.clientWidth - 56);
+    const style = window.getComputedStyle(container);
+    const side = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const availableWidth = Math.max(240, container.clientWidth - side - (container.clientWidth < 600 ? 16 : 40));
     const availableHeight = Math.max(300, Math.min(container.clientHeight - 48, visibleViewportHeight));
     const next = zoomMode === "width"
       ? availableWidth / pageWidth
@@ -526,7 +532,7 @@ export default function NotebookEditor() {
       observer.disconnect();
       window.removeEventListener("resize", updateFittedZoom);
     };
-  }, [expandedEditor, floraOpen, pagesCollapsed, updateFittedZoom, zoomMode]);
+  }, [expandedEditor, floraOpen, loading, pagesCollapsed, updateFittedZoom, zoomMode]);
 
   const setManualZoom = useCallback((next: number | ((value: number) => number)) => {
     setZoomMode("manual");
@@ -556,6 +562,25 @@ export default function NotebookEditor() {
     return () => {
       container.removeEventListener("wheel", handleWheel);
       container.removeEventListener("gesturestart", handleGestureStart);
+    };
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      // Só quando é o teclado; o zoom de dois dedos do navegador não conta.
+      if (viewport.scale > 1.02) return;
+      document.documentElement.style.setProperty("--nb-vh", `${Math.round(viewport.height)}px`);
+      const node = window.getSelection()?.anchorNode;
+      const line = node instanceof Element ? node : node?.parentElement;
+      if (line?.closest(".ProseMirror")) window.requestAnimationFrame(() => line.scrollIntoView({ block: "nearest" }));
+    };
+    viewport.addEventListener("resize", fit);
+    fit();
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      document.documentElement.style.removeProperty("--nb-vh");
     };
   }, []);
 
@@ -2280,10 +2305,10 @@ export default function NotebookEditor() {
             </div>
 
             <div className={`nb-save-state ${saveStatus}`}>
-              {saveStatus === "saving" && <><RefreshCw className="animate-spin" /><span>Salvando</span></>}
+              {saveStatus === "saving" && <><RefreshCw className="animate-spin" /><span>Salvando…</span></>}
               {saveStatus === "saved" && <><Cloud /><span>Salvo</span></>}
               {saveStatus === "error" && <><CloudOff /><span>Erro ao salvar</span></>}
-              {saveStatus === "offline" && <><CloudOff /><span>Offline{pendingOffline > 0 ? ` · ${pendingOffline}` : ""}</span></>}
+              {saveStatus === "offline" && <><CloudOff /><span>{navigator.onLine === false ? "Sem internet: guardado aqui" : "Guardado aqui, falta enviar"}</span></>}
             </div>
 
             <form className="nb-editor-search" onSubmit={(event) => { event.preventDefault(); searchAndJumpToPage(); }}>
@@ -2300,7 +2325,7 @@ export default function NotebookEditor() {
                   <DropdownMenuItem onClick={() => setHandwritingMode((value) => !value)}><span className="mr-2 text-base font-bold" style={{ fontFamily: "Caveat, cursive" }}>Aa</span>{handwritingMode ? "Usar tipografia digital" : "Usar caligrafia manuscrita"}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setPaperMargin((value) => !value)}><span className="mr-3 block h-4 w-0.5 rounded bg-red-400" />{paperMargin ? "Esconder margem" : "Mostrar margem"}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setPageOrientation((value) => value === "portrait" ? "landscape" : "portrait")}><LayoutTemplate className="mr-2 h-4 w-4" />{pageOrientation === "portrait" ? "Usar folha horizontal" : "Usar folha vertical"}</DropdownMenuItem>
-                  <DropdownMenuLabel className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">Modelo da página</DropdownMenuLabel>
+                  <DropdownMenuLabel className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Modelo da página</DropdownMenuLabel>
                   <div className="grid grid-cols-2 gap-1 px-1 pb-1">{PAGE_TEMPLATES.map((value) => <Button key={value} type="button" variant={pageTemplate === value ? "secondary" : "ghost"} size="sm" className="h-8 justify-start text-xs" onClick={() => changePageTemplate(value)}><LayoutTemplate className="mr-1.5 h-3.5 w-3.5" />{PAGE_TEMPLATE_LABELS[value]}</Button>)}</div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setExpandedEditor((value) => !value)}>{expandedEditor ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}{expandedEditor ? "Sair da tela cheia" : "Abrir tela cheia"}</DropdownMenuItem>
@@ -2498,7 +2523,7 @@ export default function NotebookEditor() {
             <PageSidebarGrid
               pages={pages}
               currentPage={currentPage}
-              onSelectPage={setCurrentPage}
+              onSelectPage={(index) => { setCurrentPage(index); if (window.innerWidth < 1000) setPagesCollapsed(true); }}
               onAddPage={addPage}
               onDeletePage={(idx) => { void deletePage(idx); }}
               onDuplicatePage={(idx) => { void duplicatePage(idx); }}

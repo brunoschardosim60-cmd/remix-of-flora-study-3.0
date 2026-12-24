@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUpRight, Bot, BoxSelect, ChevronDown, Circle, Copy, Eraser, Feather, Highlighter,
-  Hand, Paintbrush, Pen, Pencil, PenTool, Redo2, Sparkles, Square,
-  StickyNote, Trash2, Type, Undo2,
+  ArrowUpRight, Bot, BoxSelect, Circle, Copy, Eraser, Feather, Highlighter,
+  Hand, MoreHorizontal, Paintbrush, Pen, Pencil, PenTool, Redo2, Sparkles, Square,
+  Trash2, Type, Undo2,
 } from "lucide-react";
 import "./notebook-premium.css";
 
@@ -71,68 +71,80 @@ export function NotebookStudioToolbar({
   autoSolveEnabled, onToggleAutoSolve, solvingMath, onSolveSelection,
   hasSelection, onDuplicateSelection, onDeleteSelection, penOnly, penSeen, onPenOnlyChange,
 }: NotebookStudioToolbarProps) {
-  // Como no Samsung Notes: texto, caneta, marca-texto, borracha e seleção ficam sempre à mão, num toque só.
+  // Sempre à vista: caneta, marca-texto, borracha, desfazer, refazer, cor e espessura. O resto fica em "Mais".
   const pick = (tool: DrawingTool) => { onModeChange("draw"); onDrawToolChange(tool); };
   const isTool = (tool: DrawingTool) => mode === "draw" && drawTool === tool;
-  const [brushesOpen, setBrushesOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
-  const currentBrush = BRUSHES.find((brush) => brush.id === drawBrush) ?? BRUSHES[0];
-  const CurrentBrushIcon = currentBrush.Icon;
+  const [panel, setPanel] = useState<"" | "cor" | "espessura" | "mais">("");
+  const toggle = (name: "cor" | "espessura" | "mais") => setPanel((open) => (open === name ? "" : name));
+  const root = useRef<HTMLDivElement>(null);
 
-  return <div className={`nb-studio-dock ${mode === "draw" ? "is-drawing" : ""}`}>
-    <div className="nb-studio-mode" role="toolbar" aria-label="Ferramentas do caderno">
-      <button type="button" className={mode === "text" ? "active" : ""} aria-pressed={mode === "text"} onClick={() => onModeChange("text")} title="Digitar texto"><Type /><span>Texto</span></button>
-      <button type="button" className={isTool("pen") || (mode === "draw" && ["line", "rect", "circle"].includes(drawTool)) ? "active" : ""} aria-pressed={isTool("pen")} onClick={() => pick("pen")} title="Caneta"><Pen /><span>Caneta</span></button>
-      <button type="button" className={isTool("marker") ? "active" : ""} aria-pressed={isTool("marker")} onClick={() => pick("marker")} title="Marca-texto"><Highlighter /><span>Marca-texto</span></button>
-      <button type="button" className={isTool("eraser") ? "active" : ""} aria-pressed={isTool("eraser")} onClick={() => pick("eraser")} title="Borracha"><Eraser /><span>Borracha</span></button>
-      <button type="button" className={isTool("select") ? "active" : ""} aria-pressed={isTool("select")} onClick={() => pick("select")} title="Selecionar e mover o que foi desenhado"><BoxSelect /><span>Seleção</span></button>
-    </div>
+  // Um toque fora fecha o painel aberto.
+  useEffect(() => {
+    if (!panel) return;
+    const close = (event: Event) => {
+      if (event.type === "keydown" ? (event as KeyboardEvent).key === "Escape" : !root.current?.contains(event.target as Node)) setPanel("");
+    };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", close);
+    };
+  }, [panel]);
 
-    <span className="nb-studio-divider" />
+  const tool = (id: DrawingTool, label: string, Icon: typeof Pen, on = isTool(id)) =>
+    <button type="button" className={`nb-dock-btn ${on ? "active" : ""}`} aria-pressed={on} onClick={() => pick(id)} title={label}><Icon /><span>{label}</span></button>;
 
-    {mode === "draw" ? <div className="nb-studio-drawing-tools">
-      <div className="nb-studio-popover-wrap">
-        <button type="button" className="nb-studio-brush-trigger" onClick={() => setBrushesOpen((open) => !open)} title="Escolher tipo de caneta"><CurrentBrushIcon /><span>{currentBrush.label}</span><ChevronDown /></button>
-        {brushesOpen && <div className="nb-studio-popover nb-brush-popover">{BRUSHES.map(({ id, label, Icon }) => <button key={id} type="button" className={drawBrush === id ? "active" : ""} onClick={() => { onDrawBrushChange(id); setBrushesOpen(false); }}><Icon /><span>{label}</span></button>)}</div>}
-      </div>
-
-      <div className="nb-studio-group nb-studio-shapes">
-        <StudioButton active={drawTool === "line"} onClick={() => onDrawToolChange("line")} label="Seta"><ArrowUpRight /></StudioButton>
-        <StudioButton active={drawTool === "rect"} onClick={() => onDrawToolChange("rect")} label="Retângulo"><Square /></StudioButton>
-        <StudioButton active={drawTool === "circle"} onClick={() => onDrawToolChange("circle")} label="Círculo"><Circle /></StudioButton>
-      </div>
-
-      <div className="nb-studio-colors" aria-label="Cores da caneta">
-        {PEN_COLORS.slice(0, 5).map((color) => <button key={color} type="button" className={penColor === color ? "active" : ""} style={{ backgroundColor: color }} onClick={() => onColorChange(color)} aria-label={`Cor ${color}`} />)}
-        <label title="Mais cores"><input type="color" value={penColor} onChange={(event) => onColorChange(event.target.value)} /><span style={{ background: `conic-gradient(#ed5d66, #e9a133, #3aaf74, #3982dc, #9a61cf, #ed5d66)` }} /></label>
-      </div>
-
-      <div className="nb-studio-widths" aria-label="Espessura do traço">{PEN_WIDTHS.map((width) => <button type="button" key={width} className={penWidth === width ? "active" : ""} onClick={() => onWidthChange(width)} title={`${width}px`}><span style={{ width: Math.max(3, width), height: Math.max(3, width), backgroundColor: penColor }} /></button>)}</div>
-
-      {drawTool === "select" && hasSelection && <div className="nb-studio-group nb-selection-actions">
-        {onSolveSelection && <StudioButton active onClick={onSolveSelection} label="Explicar seleção com a Flora" disabled={solvingMath}>{solvingMath ? <span className="nb-studio-spinner" /> : <Sparkles />}</StudioButton>}
-        <StudioButton onClick={() => onDuplicateSelection?.()} label="Duplicar seleção"><Copy /></StudioButton>
-        <StudioButton onClick={() => onDeleteSelection?.()} label="Apagar seleção"><Trash2 /></StudioButton>
-      </div>}
-
-      {penSeen && onPenOnlyChange && <button type="button" className={`nb-studio-ai ${penOnly ? "active" : ""}`} aria-pressed={!!penOnly} onClick={() => onPenOnlyChange(!penOnly)} title={penOnly ? "Só a caneta risca; o dedo rola a página" : "Caneta e dedo riscam"}>{penOnly ? <Pen /> : <Hand />}<span>{penOnly ? "Só caneta" : "Dedo risca"}</span></button>}
-
-      <div className="nb-studio-group nb-history-tools">
-        <StudioButton onClick={onUndo} label="Desfazer" disabled={!canUndo}><Undo2 /></StudioButton>
-        <StudioButton onClick={onRedo} label="Refazer" disabled={!canRedo}><Redo2 /></StudioButton>
-        <StudioButton onClick={onClear} label="Limpar desenhos"><Trash2 /></StudioButton>
-      </div>
-
-      <button type="button" className={`nb-studio-ai ${autoSolveEnabled ? "active" : ""}`} onClick={() => onToggleAutoSolve(!autoSolveEnabled)} title="Reconhecer contas desenhadas"><Sparkles /><span>Reconhecer</span>{mathStatus !== "idle" && <i className={mathStatus} />}</button>
-    </div> : <div className="nb-studio-text-hint"><span>Formate pelo topo da folha. Com caneta (stylus) é só escrever na folha.</span></div>}
+  return <div ref={root} className="nb-studio-dock" role="toolbar" aria-label="Ferramentas do caderno">
+    <button type="button" className={`nb-dock-btn ${mode === "text" ? "active" : ""}`} aria-pressed={mode === "text"} onClick={() => onModeChange("text")} title="Digitar texto"><Type /><span>Texto</span></button>
+    {tool("pen", "Caneta", Pen, mode === "draw" && ["pen", "line", "rect", "circle"].includes(drawTool))}
+    {tool("marker", "Marca-texto", Highlighter)}
+    {tool("eraser", "Borracha", Eraser)}
 
     <span className="nb-studio-divider" />
+
+    <button type="button" className="nb-dock-btn" onClick={onUndo} disabled={!canUndo} title="Desfazer" aria-label="Desfazer"><Undo2 /></button>
+    <button type="button" className="nb-dock-btn" onClick={onRedo} disabled={!canRedo} title="Refazer" aria-label="Refazer"><Redo2 /></button>
 
     <div className="nb-studio-popover-wrap">
-      <button type="button" className="nb-studio-secondary" onClick={() => setNotesOpen((open) => !open)}><StickyNote /><span>Nota</span></button>
-      {notesOpen && <div className="nb-studio-popover nb-note-popover"><strong>Cor da nota</strong><div>{STICKY_COLORS.map((color) => <button key={color} type="button" style={{ backgroundColor: color }} onClick={() => { onAddSticky(color); setNotesOpen(false); }} aria-label={`Adicionar nota ${color}`} />)}</div></div>}
+      <button type="button" className="nb-dock-btn" aria-label="Cor" title="Cor" aria-expanded={panel === "cor"} onClick={() => toggle("cor")}><i className="nb-dock-color" style={{ background: penColor }} /></button>
+      {panel === "cor" && <div className="nb-studio-popover nb-dock-grid" aria-label="Cores da caneta">
+        {PEN_COLORS.map((color) => <button key={color} type="button" className={`nb-dock-btn ${penColor === color ? "active" : ""}`} onClick={() => { onColorChange(color); setPanel(""); }} aria-label={`Cor ${color}`}><i className="nb-dock-color" style={{ background: color }} /></button>)}
+        <label className="nb-dock-btn" title="Outra cor"><input type="color" value={penColor} onChange={(event) => onColorChange(event.target.value)} aria-label="Outra cor" /><i className="nb-dock-color" style={{ background: "conic-gradient(#ed5d66, #e9a133, #3aaf74, #3982dc, #9a61cf, #ed5d66)" }} /></label>
+      </div>}
     </div>
 
-    <button type="button" className={`nb-studio-flora ${floraOpen ? "active" : ""}`} onClick={onToggleFlora}><Bot /><span>Flora</span></button>
+    <div className="nb-studio-popover-wrap">
+      <button type="button" className="nb-dock-btn" aria-label="Espessura" title="Espessura" aria-expanded={panel === "espessura"} onClick={() => toggle("espessura")}><i className="nb-dock-width" style={{ width: penWidth + 4, height: penWidth + 4, background: penColor }} /></button>
+      {panel === "espessura" && <div className="nb-studio-popover nb-dock-grid" aria-label="Espessura do traço">
+        {PEN_WIDTHS.map((width) => <button type="button" key={width} className={`nb-dock-btn ${penWidth === width ? "active" : ""}`} onClick={() => { onWidthChange(width); setPanel(""); }} aria-label={`Espessura ${width}`}><i className="nb-dock-width" style={{ width: width + 4, height: width + 4, background: penColor }} /></button>)}
+      </div>}
+    </div>
+
+    <div className="nb-studio-popover-wrap">
+      <button type="button" className={`nb-dock-btn ${isTool("select") || floraOpen ? "active" : ""}`} aria-expanded={panel === "mais"} onClick={() => toggle("mais")} title="Mais ferramentas"><MoreHorizontal /><span>Mais</span></button>
+      {panel === "mais" && <div className="nb-studio-popover nb-dock-more" onClick={(event) => { if ((event.target as HTMLElement).closest("button")) setPanel(""); }}>
+        {tool("select", "Selecionar", BoxSelect)}
+        {tool("line", "Seta", ArrowUpRight)}
+        {tool("rect", "Retângulo", Square)}
+        {tool("circle", "Círculo", Circle)}
+        <strong>Tipo de caneta</strong>
+        {BRUSHES.map(({ id, label, Icon }) => <button key={id} type="button" className={`nb-dock-btn ${drawBrush === id ? "active" : ""}`} aria-pressed={drawBrush === id} onClick={() => { onDrawBrushChange(id); pick("pen"); }}><Icon /><span>{label}</span></button>)}
+        <strong>Nota adesiva</strong>
+        <div className="nb-dock-notes">{STICKY_COLORS.map((color) => <button key={color} type="button" className="nb-dock-btn" onClick={() => onAddSticky(color)} aria-label={`Adicionar nota ${color}`}><i className="nb-dock-color" style={{ background: color }} /></button>)}</div>
+        <strong>Outros</strong>
+        <button type="button" className={`nb-dock-btn ${floraOpen ? "active" : ""}`} onClick={onToggleFlora}><Bot /><span>Flora</span></button>
+        <button type="button" className={`nb-dock-btn ${autoSolveEnabled ? "active" : ""}`} onClick={() => onToggleAutoSolve(!autoSolveEnabled)} title="Reconhecer contas desenhadas"><Sparkles /><span>Reconhecer contas</span>{mathStatus !== "idle" && <i className={mathStatus} />}</button>
+        <button type="button" className="nb-dock-btn" onClick={() => { if (window.confirm("Apagar todos os desenhos e notas desta página?")) onClear(); }}><Trash2 /><span>Limpar a página</span></button>
+      </div>}
+    </div>
+
+    {penSeen && onPenOnlyChange && <button type="button" className={`nb-dock-btn nb-dock-finger ${penOnly ? "" : "active"}`} aria-pressed={!penOnly} onClick={() => onPenOnlyChange(!penOnly)} title={penOnly ? "Agora o dedo move a página" : "Agora o dedo desenha"}><Hand /><span>Desenhar com o dedo</span></button>}
+
+    {mode === "draw" && drawTool === "select" && hasSelection && <div className="nb-dock-selection">
+      {onSolveSelection && <button type="button" className="nb-dock-btn active" onClick={onSolveSelection} disabled={solvingMath}>{solvingMath ? <span className="nb-studio-spinner" /> : <Sparkles />}<span>Explicar</span></button>}
+      <button type="button" className="nb-dock-btn" onClick={() => onDuplicateSelection?.()}><Copy /><span>Duplicar</span></button>
+      <button type="button" className="nb-dock-btn" onClick={() => onDeleteSelection?.()}><Trash2 /><span>Apagar seleção</span></button>
+    </div>}
   </div>;
 }

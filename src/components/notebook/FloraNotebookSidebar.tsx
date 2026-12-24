@@ -161,7 +161,7 @@ export function FloraNotebookSidebar({
       {/* Summary preview */}
       {summary && (
         <div className="px-4 py-3 border-b" style={{ borderColor: "var(--nb-toolbar-border)" }}>
-          <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Resumo IA</p>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">Resumo IA</p>
           <p className="text-xs text-foreground/80 leading-relaxed max-h-24 overflow-y-auto">
             {summary}
           </p>
@@ -170,7 +170,7 @@ export function FloraNotebookSidebar({
 
       {/* Activity feed */}
       <div className="nb-flora-chat-area">
-        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Histórico</p>
+        <p className="text-xs uppercase tracking-widest text-muted-foreground">Histórico</p>
         {activities.length > 0 ? (
           activities.map((activity) => (
             <div key={activity.id} className="nb-flora-activity-item">
