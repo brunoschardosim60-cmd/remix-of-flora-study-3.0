@@ -1,80 +1,103 @@
 import { Mesh, Vector3, BufferAttribute } from "three";
 import { hraSeat } from "./hraSeats";
-// Cross-section landmarks in mm. Retarget the Z-Anatomy arm pose to the HRA
-// reference skin without translating the chest or the vascular origins.
-const arm = [
-  // height, source X, target X, height offset, Z offset, radial scale
-  [1440, 135, 135, 0, 0, 1],
-  [1380, 131, 139, 0, -5, 1],
-  [1340, 160, 181, 0, -10, 0.97],
-  [1300, 179, 202, 0, -12, 0.94],
-  [1260, 192, 212, 0, -9, 0.94],
-  [1220, 201, 225, 0, -3, 0.94],
-  [1180, 206, 237, 0, 0, 0.94],
-  [1140, 215, 256, 0, 0, 0.94],
-  [1100, 215, 276, 0, 6, 0.92],
-  [1060, 215, 292, 3, 3, 0.91],
-  [1020, 223, 314, 7, 10, 0.9],
-  [980, 235, 333, 12, 14, 0.83],
-  [940, 245, 364, 17, 20, 0.8],
-  [900, 252, 388, 21, 22, 0.78],
-  [860, 262, 406, 25, 22, 0.76],
-  [800, 276, 418, 30, 22, 0.76],
-  [720, 298, 434, 42, 24, 0.76],
+/**
+ * Braços e pernas do corpo masculino levados para dentro da pele feminina. O meio de cada membro foi medido em cortes da pele
+ * dos dois corpos, a cada 2 cm; ombro, cotovelo, punho, joelho e tornozelo caem na altura da articulação de cada um.
+ * Cada linha, em milímetros: altura, x e z do meio no masculino; altura, x e z do meio no feminino; tamanho.
+ */
+type Row = readonly [number, number, number, number, number, number, number];
+const arm: Row[] = [
+  [1440, 135, -15, 1440, 135, -15, 1],
+  [1385, 169, -25, 1385, 177, -30, 1],
+  [1340, 184, -27, 1347, 187.8, -28.1, 1],
+  [1300, 194, -29, 1313.2, 197.3, -26.5, 1],
+  [1240, 202, -37, 1262.5, 211.7, -24, 1],
+  [1200, 206, -40, 1228.7, 221.2, -22.4, 1],
+  [1160, 212, -40, 1194.9, 230.8, -20.7, 1],
+  [1120, 221, -42, 1161.1, 244.5, -19, 1],
+  [1095, 226, -40, 1140, 255, -14, 1],
+  [1060, 231, -30, 1112.1, 270, -5.2, 0.98],
+  [1020, 236, -21, 1080.1, 287, -2, 0.96],
+  [980, 240, -13, 1048.2, 303.5, 1.8, 0.95],
+  [940, 247, -2, 1016.3, 322, 6.5, 0.95],
+  [900, 255, 7, 984.3, 341.5, 11.4, 0.97],
+  [867, 262, 15, 958, 360, 17, 1],
 ];
-export function registerArm(p: Vector3) {
-  const y = p.y * 1000,
-    x = Math.abs(p.x) * 1000;
-  if (y >= 1440 || y < 690 || x < 80) return p;
+const leg: Row[] = [
+  [880, 90, -10, 880, 90, -10, 1],
+  [800, 95, -12, 802.1, 99, -8, 1],
+  [740, 97, -12, 743.7, 105, -3, 1],
+  [680, 98, -13, 685.3, 109, 0, 1],
+  [640, 95, -17, 646.4, 108, 1, 1],
+  [600, 90, -16, 607.5, 108, 0, 1],
+  [560, 86, -13, 568.5, 108.5, -3.5, 1],
+  [500, 81, -11, 510.1, 111.5, -2.5, 1],
+  [460, 79, -16, 471.2, 116.5, -7.6, 1],
+  [430, 82, -27, 442, 122.5, -19, 1],
+  [400, 89, -39, 416.1, 126.2, -29, 0.98],
+  [360, 90, -49, 381.5, 127, -37, 0.95],
+  [320, 90, -54, 347, 128.6, -41, 0.93],
+  [280, 89, -55, 312.4, 130.4, -43.4, 0.92],
+  [240, 90, -54, 277.9, 133, -44, 0.93],
+  [200, 90, -54, 243.3, 134.9, -44, 0.95],
+  [160, 87, -53, 208.8, 136, -42.5, 0.98],
+  [120, 84, -49, 174.2, 135.3, -39.4, 1],
+  [85, 80, -44, 144, 136, -36, 1],
+];
+/** Quanto a pessoa já passou de `from` rumo a `to`, sem quina: 0 antes, 1 depois. */
+const pass = (from: number, to: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/** O lugar novo de um ponto do lado esquerdo (x positivo), em milímetros. */
+function carry(rows: Row[], x: number, y: number, z: number) {
   let i = 1;
-  while (i < arm.length - 1 && arm[i][0] > y) i++;
-  const a = arm[i - 1],
-    b = arm[i],
-    t = Math.min(1, (a[0] - y) / (a[0] - b[0]));
-  const at = (k: number) => a[k] + (b[k] - a[k]) * t;
-  const weight = Math.min(1, Math.max(0, (x - 80) / 48));
-  const mapped = at(2) + (x - at(1)) * at(5);
-  p.x += Math.sign(p.x) * (mapped - x) * weight * 0.001;
-  p.y += at(3) * weight * 0.001;
-  p.z += at(4) * weight * 0.001;
-  return p;
+  while (i < rows.length - 1 && rows[i][0] > y) i++;
+  const a = rows[i - 1],
+    b = rows[i],
+    t = (a[0] - y) / (a[0] - b[0]),
+    at = (k: number) => a[k] + (b[k] - a[k]) * t;
+  return [at(4) + (x - at(1)) * at(6), at(3), at(5) + (z - at(2)) * at(6)];
 }
-// Align both legs with the same landmarks, preserving the midline connections at the pelvis.
-const leg = [
-  [960, 0, 0, 1],
-  [880, 0, 0, 1],
-  [840, 6, -6, 1],
-  [800, 17, -8, 1],
-  [760, 26, -10, 1],
-  [700, 37, -7, 1],
-  [650, 46, -6, 1],
-  [600, 54, -4, 1],
-  [550, 59, 6, 0.98],
-  [500, 62, 16, 0.95],
-  [450, 66, 23, 0.91],
-  [400, 61, 23, 0.89],
-  [350, 57, 19, 0.86],
-  [300, 63, 19, 0.84],
-  [250, 62, 17, 0.82],
-  [200, 51, 19, 0.86],
-  [150, 56, 22, 0.89],
-  [100, 64, 24, 0.9],
-  [50, 72, 28, 0.9],
-  [0, 73, 28, 0.9],
-];
+// Mão: gira no punho até as pontas dos cinco dedos caírem nas da pele. Medido nas pontas dos dedos dos dois corpos.
+const wrist = [262, 867, 15],
+  newWrist = [360, 958, 17],
+  hand = [
+    [0.8432, -0.5258, -0.1535],
+    [0.4627, 0.8345, -0.3169],
+    [0.2931, 0.1951, 0.9418],
+  ];
+export function registerArm(p: Vector3) {
+  const side = Math.sign(p.x),
+    x = Math.abs(p.x) * 1000,
+    y = p.y * 1000,
+    z = p.z * 1000;
+  if (y >= 1440 || x < 80) return p;
+  let to = carry(arm, x, y, z);
+  const turned = pass(888, 850, y);
+  if (turned) {
+    const d = [x - wrist[0], y - wrist[1], z - wrist[2]];
+    to = to.map((v, i) => v + (newWrist[i] + hand[i][0] * d[0] + hand[i][1] * d[1] + hand[i][2] * d[2] - v) * turned);
+  }
+  // Perto do tronco nada muda.
+  const weight = Math.min(1, (x - 80) / 48);
+  return p.set(side * (x + (to[0] - x) * weight), y + (to[1] - y) * weight, z + (to[2] - z) * weight).multiplyScalar(0.001);
+}
 export function registerLeg(p: Vector3) {
-  const y = p.y * 1000;
-  if (y >= 960) return p;
-  let i = 1;
-  while (i < leg.length - 1 && leg[i][0] > y) i++;
-  const a = leg[i - 1],
-    b = leg[i],
-    t = Math.min(1, (a[0] - y) / (a[0] - b[0]));
-  const at = (k: number) => a[k] + (b[k] - a[k]) * t;
-  const side = Math.sign(p.x);
-  p.x = side * (0.075 + (Math.abs(p.x) - 0.075) * at(3) + at(1) * 0.001);
-  p.z = -0.05 + (p.z + 0.05) * at(3) + at(2) * 0.001;
-  return p;
+  const side = Math.sign(p.x),
+    x = Math.abs(p.x) * 1000,
+    y = p.y * 1000,
+    z = p.z * 1000;
+  if (y >= 880) return p;
+  let to = carry(leg, x, y, z);
+  // Pé: mais estreito e mais alto. O meio dele foi medido em cortes do calcanhar aos dedos.
+  const foot = pass(112, 80, y);
+  if (foot) {
+    const ahead = -103 + (z + 107) * 1.055,
+      spot = [141 + 0.085 * ahead + (x - 88 - 0.16 * z) * 0.82, y + 59, ahead];
+    to = to.map((v, i) => v + (spot[i] - v) * foot);
+  }
+  return p.set(side * to[0], to[1], to[2]).multiplyScalar(0.001);
 }
 // Distal ends measured on the reference bladder models. Leave the renal ends untouched.
 export function joinUreter(v: Vector3, left: boolean, female: boolean) {
@@ -98,7 +121,7 @@ const girdle = [
   // altura, desvio em X, desvio em Z
   [1440, 0, 0],
   [1410, 4, -2.5],
-  [1368, 12.5, -7],
+  [1385, 7, -4],
 ];
 export function registerShoulder(p: Vector3, clavicle: boolean) {
   const y = p.y * 1000,

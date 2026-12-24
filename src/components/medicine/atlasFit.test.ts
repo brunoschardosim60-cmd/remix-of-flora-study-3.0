@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { Mesh, BoxGeometry, Vector3 } from "three";
-import { fitProfile, joinUreter } from "./atlasFit";
+import { fitProfile, joinUreter, registerArm, registerLeg } from "./atlasFit";
 import { fitPlacenta, wallRadius, umbilicalPaths, navel } from "./gestationFit";
 import { microModel } from "./microModels";
 
@@ -98,6 +98,29 @@ describe("Registro das malhas do atlas", () => {
     expect(Math.abs(ring.z - 9)).toBeLessThan(3);
     // Linfonodos poplíteos: atrás do joelho nos dois perfis.
     for (const female of [false, true]) expect(at("Yao_medulla_of_lymph_node_a", [133, 536, 22], female).z).toBeLessThan(-30);
+  });
+  it("leva braço e perna para dentro da pele feminina, sem degrau nem lado trocado", () => {
+    const mm = (x: number, y: number, z: number) => new Vector3(x, y, z).multiplyScalar(0.001);
+    // Meio do membro medido em cortes da pele feminina: cotovelo, punho, ponta do dedo médio, joelho e ponta do pé.
+    for (const [move, from, to, near] of [
+      [registerArm, mm(226, 1095, -40), mm(255, 1140, -14), 0.003],
+      [registerArm, mm(262, 867, 15), mm(360, 958, 17), 0.003],
+      [registerArm, mm(287, 699, 95), mm(455, 796, 63), 0.02],
+      [registerLeg, mm(82, 430, -27), mm(122, 442, -19), 0.003],
+      [registerLeg, mm(103, 12, 137), mm(150, 71, 150), 0.012],
+    ] as const) {
+      expect(move(from.clone()).distanceTo(to)).toBeLessThan(near);
+      const other = move(from.clone().setX(-from.x));
+      expect(other.setX(-other.x).distanceTo(move(from.clone()))).toBeLessThan(1e-6);
+    }
+    for (const [move, x, z, top, low] of [[registerArm, 260, 10, 1.46, 0.7], [registerLeg, 90, -30, 0.98, 0.01]] as const) {
+      let before = move(new Vector3(x / 1000, top, z / 1000));
+      for (let y = top - 0.001; y > low; y -= 0.001) {
+        const now = move(new Vector3(x / 1000, y, z / 1000));
+        expect(now.distanceTo(before), "altura " + y.toFixed(3)).toBeLessThan(0.0045);
+        before = now;
+      }
+    }
   });
   it("mantém as organelas na célula e as cristas nas mitocôndrias", () => {
     microModel("cell", (mesh, name) => {
