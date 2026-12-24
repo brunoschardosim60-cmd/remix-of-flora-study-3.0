@@ -46,7 +46,7 @@ export const recipes: Record<Kind, Recipe> = {
   osso: () => ({
     tissue: "Osso", grain: true, marks: boneMarks, track: side,
     steps: [
-      step("Osso compacto e esponjoso", "Por fora o osso é denso, feito de cilindros colados. Por dentro são traves finas, com medula nos espaços.", "Cada cilindro é um ósteon. O furo no meio leva vasos e nervos: osso é tecido vivo.", "openstaxBone", async () => (await fibre()).osso()),
+      step("Osso compacto e esponjoso", "Por fora o osso é denso, feito de cilindros colados. Por dentro são traves finas, com medula óssea nos espaços.", "Cada cilindro é um ósteon. O furo no meio leva vasos e nervos: osso é tecido vivo.", "openstaxBone", async () => (await fibre()).osso()),
       step("Célula do osso", "O osteócito mora numa câmara dentro do osso duro e cuida dos minerais em volta.", "Os braços passam por túneis finos. Por eles, uma célula alimenta a outra.", "openstaxBone", async () => (await fibre()).osteocito()),
       step("Colágeno com mineral", "Cordas de colágeno cobertas de cristais. O colágeno deixa o osso flexível e o cristal deixa duro.", "Sem mineral o osso dobraria. Sem colágeno, quebraria fácil.", "openstaxBone", async () => (await fibre()).fibrilas("osso")),
       step("Moléculas de colágeno", "Cada fio é uma corda de três cadeias. Os cristais se encaixam entre elas.", "As cordas ficam em fila, com pequenos vãos, e os cristais ocupam esses espaços.", "pdbCollagen", async () => (await fibre()).tropocolageno("osso")),
@@ -77,7 +77,7 @@ export const recipes: Record<Kind, Recipe> = {
     return vessel("Veia", "Parede fina e espaço grande. A pressão é baixa, e o sangue corre quase sem pulso.", has ? "A valva deixa o sangue ir para o coração e fecha se ele tentar voltar." : "O sangue é vermelho escuro. O azul que se vê na pele é efeito da luz.", dark, async (r) => (await blood()).vaso("veia", r, { valve: has }))(o);
   },
   veiaPulmonar: vessel("Veia pulmonar", "É veia porque chega ao coração. Mas traz sangue rico em oxigênio, direto do pulmão.", "Compare com as outras veias: aqui o sangue é vermelho-vivo.", bright, async (r) => (await blood()).vaso("veia", r, { poor: false, valve: false })),
-  seioVenoso: vessel("Seio venoso", "Um canal dentro da dura-máter, a capa dura do cérebro. Recolhe o sangue que já passou pelo cérebro.", "A parede é de colágeno, revestida pelas mesmas células lisas dos vasos.", dark, async (r) => (await blood()).vaso("veia", r, { valve: false, sinus: true })),
+  seioVenoso: vessel("Seio venoso", "Um canal dentro da dura-máter, a capa dura do cérebro. Recolhe o sangue que já passou pelo cérebro.", "A parede é de colágeno, revestida pelas mesmas células achatadas dos vasos.", dark, async (r) => (await blood()).vaso("veia", r, { valve: false, sinus: true })),
   nervo: ({ radius }) => {
     const r = Math.min(9e-3, Math.max(0.3e-3, radius));
     return {
@@ -104,7 +104,7 @@ export const recipes: Record<Kind, Recipe> = {
   },
   cortex: grey("Córtex do cérebro", "cortex", "A camada de fora, cinzenta, tem os corpos dos neurônios. Por dentro está a branca, feita dos fios deles.", "As dobras fazem caber muito mais córtex dentro do crânio.", "openstaxCns"),
   cerebelo: grey("Córtex do cerebelo", "cerebelo", "Folhas finas de substância cinzenta por fora e branca por dentro. Ajuda a acertar os movimentos.", "As células maiores, em fila, são as de Purkinje.", "openstaxCns"),
-  nucleo: grey("Núcleo do cérebro", "nucleo", "Um grupo de corpos de neurônios dentro do cérebro ou da medula, cercado de fios.", "É cinzento como o córtex: onde há corpos de neurônios, a cor é essa.", "openstaxNervousTissue"),
+  nucleo: grey("Núcleo do cérebro", "nucleo", "Um grupo de corpos de neurônios dentro do cérebro ou da medula espinal, cercado de fios.", "É cinzento como o córtex: onde há corpos de neurônios, a cor é essa.", "openstaxNervousTissue"),
   medula: grey("Tronco e medula", "medula", "Aqui é o contrário do cérebro: os fios brancos ficam por fora e os corpos dos neurônios, por dentro.", "Os fios de fora sobem com as sensações e descem com as ordens.", "openstaxCns"),
   pele: () => skinRoute("Pele", "fina", "Três camadas: epiderme por fora, derme no meio e gordura no fundo.", "Procure o pelo, a glândula de suor e os vasos. A epiderme não tem vasos."),
   peleGrossa: () => skinRoute("Pele grossa", "grossa", "Na palma e na sola não há pelo, e a camada morta é bem mais grossa, para aguentar o atrito.", "As ondas da superfície são as cristas das digitais.", ),
