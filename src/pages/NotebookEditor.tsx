@@ -891,7 +891,7 @@ export default function NotebookEditor() {
 
     try {
       const imageData = canvasRef.current?.getImageData();
-      if (!imageData) throw new Error("No image data");
+      if (!imageData) throw new Error("Não consegui ler o desenho");
 
       const { data, error } = await supabase.functions.invoke<SolveMathResponse>("solve-math", {
         body: {

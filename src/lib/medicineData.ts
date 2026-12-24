@@ -1182,7 +1182,7 @@ export const medicalSources: Record<string, MedicalSource> = {
     attribution: "Access for free at openstax.org.",
   },
   nihHraHeart3D: {
-    title: "3D Reference Organ for Heart, Female v1.2",
+    title: "Órgão de referência em 3D: coração, corpo feminino (v1.2)",
     organization: "Human Reference Atlas / NIH 3D",
     url: "https://3d.nih.gov/entries/3DPX-020966",
     reviewedAt: "2026-08-28",
@@ -1190,7 +1190,7 @@ export const medicalSources: Record<string, MedicalSource> = {
     attribution: "Kristen Browne; Heidi Schlehlein. 2022. 3D Reference Organ for Heart, Female v1.2. https://doi.org/10.48539/HBM384.VWVH.465.",
   },
   nihHraBrain3D: {
-    title: "3D Reference Organ for Brain, Female v1.3",
+    title: "Órgão de referência em 3D: cérebro, corpo feminino (v1.3)",
     organization: "Human Reference Atlas / NIH 3D",
     url: "https://3d.nih.gov/entries/3DPX-020959",
     reviewedAt: "2026-08-28",
@@ -1198,7 +1198,7 @@ export const medicalSources: Record<string, MedicalSource> = {
     attribution: "Kristen Browne; Heidi Schlehlein. 2023. 3D Reference Organ for Brain, Female v1.3. https://doi.org/10.48539/HBM425.NDKM.969.",
   },
   nihHraLung3D: {
-    title: "3D Reference Organ for Lung, Female v1.3",
+    title: "Órgão de referência em 3D: pulmão, corpo feminino (v1.3)",
     organization: "Human Reference Atlas / NIH 3D",
     url: "https://3d.nih.gov/entries/3DPX-020974",
     reviewedAt: "2026-08-28",
@@ -1206,7 +1206,7 @@ export const medicalSources: Record<string, MedicalSource> = {
     attribution: "Kristen Browne; Heidi Schlehlein. 2023. 3D Reference Organ for Lung, Female v1.3. https://doi.org/10.48539/HBM794.PKQV.978.",
   },
   nihHraLiver3D: {
-    title: "3D Reference Organ for Liver, Female v1.1",
+    title: "Órgão de referência em 3D: fígado, corpo feminino (v1.1)",
     organization: "Human Reference Atlas / NIH 3D",
     url: "https://3d.nih.gov/entries/3DPX-020973",
     reviewedAt: "2026-08-28",
@@ -1214,7 +1214,7 @@ export const medicalSources: Record<string, MedicalSource> = {
     attribution: "Kristen Browne. 2021. 3D Reference Organ for Liver, Female v1.1. https://doi.org/10.48539/HBM798.JZZM.649.",
   },
   nihHraKidney3D: {
-    title: "3D Reference Organs for Kidney, Female, Left and Right v1.2",
+    title: "Órgãos de referência em 3D: rins esquerdo e direito, corpo feminino (v1.2)",
     organization: "Human Reference Atlas / NIH 3D",
     url: "https://3d.nih.gov/entries/3DPX-020967",
     reviewedAt: "2026-08-28",
@@ -1230,19 +1230,19 @@ export const medicalSources: Record<string, MedicalSource> = {
     attribution: "Access for free at openstax.org.",
   },
   ahaAcs2025: {
-    title: "Guideline for the Management of Patients With Acute Coronary Syndromes",
+    title: "Diretriz para o cuidado de pessoas com síndrome coronariana aguda",
     organization: "American Heart Association / American College of Cardiology",
     url: "https://professional.heart.org/en/guidelines-statements/2025-accahaacepnaemspscai-guideline-for-the-management-of-patients-with-acutecir0000000000001309",
     reviewedAt: "2026-08-28",
   },
   ahaHeartAttackDiagnosis: {
-    title: "Diagnosing a Heart Attack",
+    title: "Como se descobre um infarto",
     organization: "American Heart Association",
     url: "https://www.heart.org/en/health-topics/heart-attack/diagnosing-a-heart-attack",
     reviewedAt: "2026-08-28",
   },
   ahaChestPain2021: {
-    title: "Chest Pain Guideline — Top Things to Know",
+    title: "Diretriz de dor no peito: os pontos principais",
     organization: "American Heart Association / American College of Cardiology",
     url: "https://professional.heart.org/en/science-news/2021-guideline-for-the-evaluation-and-diagnosis-of-chest-pain/top-things-to-know",
     reviewedAt: "2026-08-28",
@@ -1715,9 +1715,9 @@ export const medicalSources: Record<string, MedicalSource> = {
     reviewedAt: "2026-08-25",
   },
   anvisaHandHygiene: {
-    title: "Higiene das Mãos em Serviços de Saúde",
-    organization: "Ministério da Saúde / Anvisa",
-    url: "https://www.gov.br/saude/pt-br/composicao/saes/seguranca-do-paciente/publicacoes/protocolos-de-seguranca-do-paciente/protocolo-higiene-das-maos.pdf/view",
+    title: "Protocolo para a prática de higiene das mãos em serviços de saúde",
+    organization: "Ministério da Saúde / Anvisa / Fiocruz",
+    url: "https://www.gov.br/anvisa/pt-br/centraisdeconteudo/publicacoes/servicosdesaude/publicacoes/protocolo-de-higiene-das-maos",
     reviewedAt: "2026-08-25",
   },
   cfmMedicalRecord: {
