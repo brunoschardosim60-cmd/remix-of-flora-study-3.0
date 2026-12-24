@@ -57,6 +57,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   const assistantFlushTimerRef = useRef<number | null>(null);
   const partialAssistantRef = useRef(false);
   const summaryAbortRef = useRef<AbortController | null>(null);
+  const pendingSaveRef = useRef<(() => void) | null>(null);
   const sendAbortRef = useRef<AbortController | null>(null);
   const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/flora-engine`;
 
@@ -212,7 +213,13 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
 
     let cancelled = false;
     const controller = new AbortController();
-    controller.signal.addEventListener("abort", () => { cancelled = true; setIsDailySummaryLoading(false); });
+    controller.signal.addEventListener("abort", () => {
+      cancelled = true;
+      if (summaryAbortRef.current !== controller) return;
+      summaryAbortRef.current = null;
+      clearAssistantFlush(true);
+      setIsDailySummaryLoading(false);
+    });
     summaryAbortRef.current = controller;
     (async () => {
       setIsDailySummaryLoading(true);
@@ -291,14 +298,17 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
     const unfinished = partialAssistantRef.current && messages[messages.length - 1]?.role === "assistant";
     const complete = unfinished ? messages.slice(0, -1) : messages;
     if (!user || complete.length === 0 || !chatLoaded) return;
-    const timer = setTimeout(() => {
+    const saveNow = () => {
+      pendingSaveRef.current = null;
       supabase.functions.invoke("flora-engine", {
         body: {
           action: "save_chat",
           data: { threadId, messages: complete.slice(-100).map((m) => ({ role: m.role, content: m.content, metadata: m.metadata || {} })) },
         },
       }).catch(() => {});
-    }, 2000);
+    };
+    pendingSaveRef.current = saveNow;
+    const timer = setTimeout(saveNow, 2000);
     return () => clearTimeout(timer);
   }, [messages, user, chatLoaded, threadId]);
 
@@ -307,11 +317,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
     if (!raw.trim() || isSending) return;
     const messageToSend = raw.trim();
     // A pergunta passa na frente do resumo do dia que ainda estiver chegando.
-    if (summaryAbortRef.current) {
-      summaryAbortRef.current.abort();
-      summaryAbortRef.current = null;
-      clearAssistantFlush(true);
-    }
+    summaryAbortRef.current?.abort();
     setMessages((prev) => [...prev, { role: "user", content: messageToSend }]);
     if (overrideText === undefined) setInput("");
     setIsSending(true);
@@ -475,6 +481,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   }, [isSending, messages, send]);
 
   const resetChat = useCallback(async () => {
+    pendingSaveRef.current?.();
+    summaryAbortRef.current?.abort();
     sendAbortRef.current?.abort();
     sendAbortRef.current = null;
     clearAssistantFlush(true);
@@ -494,6 +502,9 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
 
   const selectThread = useCallback((id: string | null) => {
     if (id === threadId) return;
+    // O que falta guardar da conversa antiga vai antes da troca.
+    pendingSaveRef.current?.();
+    summaryAbortRef.current?.abort();
     sendAbortRef.current?.abort();
     sendAbortRef.current = null;
     clearAssistantFlush(true);
@@ -507,6 +518,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
       await supabase.functions.invoke("flora-engine", { body: { action: "delete_thread", data: { threadId: id } } });
       setThreads((prev) => prev.filter((t) => t.id !== id));
       if (threadId === id) {
+        pendingSaveRef.current = null;
+        summaryAbortRef.current?.abort();
         sendAbortRef.current?.abort();
         sendAbortRef.current = null;
         clearAssistantFlush(true);

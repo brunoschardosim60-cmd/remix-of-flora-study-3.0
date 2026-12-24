@@ -110,4 +110,13 @@ describe("useFloraChatStream", () => {
     await act(async () => { moreSummary(chunk(" atrasado")); await new Promise((resolve) => setTimeout(resolve, 120)); });
     expect(result.current.messages.map((m) => m.content)).toEqual(["Pergunta", "Resposta"]);
   });
+
+  it("guarda a pergunta da conversa antiga ao trocar logo de conversa", async () => {
+    const { result } = await mountStreamingChat();
+    act(() => result.current.selectThread("new"));
+    const saved = invokeMock.mock.calls.map(([, options]) => options.body).filter((body) => body.action === "save_chat");
+    expect(saved).toHaveLength(1);
+    expect(saved[0].data.threadId).toBe("old");
+    expect(saved[0].data.messages.map((m: { content: string }) => m.content)).toEqual(["Pergunta"]);
+  });
 });
