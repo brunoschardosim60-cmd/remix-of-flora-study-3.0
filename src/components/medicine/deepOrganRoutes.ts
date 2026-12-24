@@ -78,7 +78,7 @@ export const organRecipes = {
   estomago: tube("Estômago", "estomago", ["Parede do estômago", "São três camadas de músculo, uma a mais que no resto do tubo digestivo. Elas amassam e misturam a comida.", "Do lado de dentro, os furinhos são as entradas das glândulas que fazem o suco gástrico.", "openstaxStomach"], [pinch, ...acid]),
   mucosaEstomago: lining("Mucosa do estômago", "estomago", mucosa, [pinch, ...acid]),
   delgado: tube("Intestino delgado", "delgado", ["Parede do intestino delgado", "Quatro camadas, como em quase todo o tubo digestivo: mucosa, submucosa, músculo e a capa lisa de fora.", "Do lado de dentro ficam as vilosidades, dedinhos que aumentam a área para absorver a comida.", "openstaxIntestines"], [
-    scene(95e-6, "Células que absorvem", "Os enterócitos cobrem a vilosidade. Na ponta, cada um tem uma escova de dobrinhas, as microvilosidades.", "Do outro lado passa o capilar, que leva embora o açúcar e as proteínas já digeridas.", "openstaxIntestines", async () => (await cells()).epitelio("absortiva")),
+    scene(95e-6, "Células que absorvem", "Os enterócitos cobrem a vilosidade. Na ponta, cada um tem uma escova de dobrinhas, as microvilosidades.", "Do outro lado passa o capilar, um vaso de sangue bem fino, que leva embora o açúcar e as proteínas já digeridas.", "openstaxIntestines", async () => (await cells()).epitelio("absortiva")),
     brush(), ...sugar,
   ]),
   grosso: tube("Intestino grosso", "grosso", (name) => /ileocecal/i.test(name) ? ["Válvula ileocecal", "É a portinha entre o intestino delgado e o grosso. Controla a passagem da comida de um para o outro.", "Do lado do grosso não há vilosidades: a superfície é lisa e cheia de furos, as criptas.", "openstaxIntestines"] : /appendix/i.test(name) ? ["Parede do apêndice", "Um tubinho sem saída, preso no começo do intestino grosso. A parede tem as mesmas quatro camadas.", "Ele tem muitas células de defesa, e talvez sirva de reserva para as bactérias boas do intestino.", "openstaxIntestines"] : ["Parede do intestino grosso", "Aqui não há vilosidades. A superfície é lisa e cheia de furos: são as criptas, glândulas em forma de tubo.", "O músculo comprido, o de fora, se junta em três faixas, as tênias. São elas que formam os gomos do cólon.", "siuColon"], [
@@ -86,7 +86,7 @@ export const organRecipes = {
     brush("As células que absorvem no cólon também têm dobrinhas na membrana, as microvilosidades.", "ntpColon"), ...water,
   ]),
   vesicula: tube("Vesícula biliar", "vesicula", ["Parede da vesícula biliar", "Um saco de músculo que guarda a bile feita no fígado. Quando ele aperta, a bile vai para o intestino.", "Por dentro a mucosa faz pregas, parecidas com as do estômago.", "openstaxLiver"], [
-    scene(95e-6, "Células da vesícula", "Elas puxam água e sais da bile, que fica até dez vezes mais concentrada.", "Atrás delas passam os capilares, que recolhem a água.", "openstaxLiver", async () => (await cells()).epitelio("vesicula")),
+    scene(95e-6, "Células da vesícula", "Elas puxam água e sais da bile, que fica até dez vezes mais concentrada.", "Atrás delas passam os capilares, os vasos de sangue mais finos, que recolhem a água.", "openstaxLiver", async () => (await cells()).epitelio("vesicula")),
     brush(), ...water,
   ]),
   esofago: tube("Esôfago", "esofago", ["Parede do esôfago", "Um tubo de músculo que empurra a comida até o estômago, em ondas.", "Por dentro, o forro tem muitas camadas de células, e pequenas glândulas soltam muco para a comida deslizar.", "openstaxEsophagus"], [layered, sealed, ...membrane]),
@@ -130,7 +130,7 @@ export const organRecipes = {
 
   // ---- Respiração
   pulmao: lump("Pulmão", "pulmao", ["Pulmão em corte", "Uma esponja de bolsinhas de ar, os alvéolos, com paredes bem finas.", "Os tubos levam o ar, e os vasos correm ao lado deles.", "siuRespiratory"], [
-    scene(105e-6, "Alvéolo", "Uma bolsa de ar cercada de capilares. Aqui o oxigênio entra no sangue e o gás carbônico sai.", "As células gordinhas soltam o surfactante, que não deixa as paredes grudarem.", "openstaxLungs", async () => (await organs()).alveolo()),
+    scene(105e-6, "Alvéolo", "Uma bolsa de ar cercada de capilares, os vasos de sangue mais finos. Aqui o oxigênio entra no sangue e o gás carbônico sai.", "As células gordinhas soltam o surfactante, que não deixa as paredes grudarem.", "openstaxLungs", async () => (await organs()).alveolo()),
     scene(2.2e-6, "Entre o ar e o sangue", "A parede tem meio milésimo de milímetro. O gás atravessa a célula do alvéolo e a do capilar.", "Nada empurra os gases: eles vão de onde há mais para onde há menos.", "openstaxLungs", async () => (await inner()).barreira()),
     ...sized(bright.slice(2), [46e-9, 2.3e-9]),
   ], 0.3),
@@ -142,7 +142,7 @@ export const organRecipes = {
   ]),
   nasal: (o) => lining("Mucosa do nariz e da garganta", "nasal", /auditory tube/i.test(o.name) ? ["Tuba auditiva", "Um canal entre o ouvido do meio e a garganta. Deixa a pressão do ar igual dos dois lados do tímpano.", "Ela vive fechada e abre quando você engole ou boceja.", "openstaxSenses"]
     : /nasopharynx/i.test(o.name) ? ["Mucosa da nasofaringe", "A parte de cima da garganta, atrás do nariz. Por aqui só passa ar.", "O forro é a continuação do forro do nariz.", "openstaxRespiratoryAnatomy"]
-    : ["Mucosa do nariz", "Aquece, umedece e limpa o ar antes de ele chegar ao pulmão.", "Bem perto da superfície há muitos capilares. É o calor do sangue que aquece o ar.", "openstaxRespiratoryAnatomy"], [
+    : ["Mucosa do nariz", "Aquece, umedece e limpa o ar antes de ele chegar ao pulmão.", "Bem perto da superfície há muitos capilares, os vasos de sangue mais finos. É o calor do sangue que aquece o ar.", "openstaxRespiratoryAnatomy"], [
     /auditory tube/i.test(o.name)
       ? airway("O forro muda perto da garganta: as células ficam altas, com cílios que batem na direção dela.", "As células cheias e claras, sem cílios, são as caliciformes: fazem o muco.", "digitalHistologyEar")
       : airway("Os cílios batem juntos e levam o muco, com a sujeira presa nele, para a garganta, onde ele é engolido.", "As células cheias e claras, sem cílios, são as caliciformes: fazem o muco.", "openstaxRespiratoryAnatomy"),
@@ -157,14 +157,14 @@ export const organRecipes = {
   ]),
 
   // ---- Glândulas
-  tireoide: lump("Tireoide", "tireoide", ["Folículos da tireoide", "Bolsas redondas, forradas de células e cheias de coloide, um líquido grosso. É nele que o hormônio é feito.", "Entre as bolsas passam os capilares, que levam o hormônio.", "openstaxThyroid"], [
+  tireoide: lump("Tireoide", "tireoide", ["Folículos da tireoide", "Bolsas redondas, forradas de células e cheias de coloide, um líquido grosso. É nele que o hormônio é feito.", "Entre as bolsas passam os capilares, os vasos de sangue mais finos, que levam o hormônio.", "openstaxThyroid"], [
     scene(110e-6, "Parede do folículo", "Uma fila de células em volta do coloide. Elas tiram iodo do sangue e mandam para dentro.", "Depois engolem gotas do coloide e soltam o hormônio do outro lado, no sangue.", "openstaxThyroid", async () => (await organs()).foliculo()),
     sealed,
     scene(30e-9, "Tireoglobulina", "A proteína que enche o coloide. O iodo gruda nela, e dela saem os hormônios da tireoide.", "Os pontos roxos são os iodos.", "openstaxThyroid", async () => (await giant()).tireoglobulina()),
     scene(2.1e-9, "Tiroxina (T4)", "Um dos hormônios da tireoide. Tem quatro iodos: daí o 4 do nome.", "Ela regula o ritmo do corpo: quanta energia as células gastam.", "openstaxThyroid", async () => (await mol()).tiroxina()),
     atom("I"),
   ]),
-  paratireoide: lump("Paratireoide", "paratireoide", ["Paratireoide em corte", "Um grãozinho atrás da tireoide. Em geral são quatro, e elas vigiam o cálcio do sangue.", "As células se juntam em cordões, com capilares entre eles.", "openstaxParathyroid"], [
+  paratireoide: lump("Paratireoide", "paratireoide", ["Paratireoide em corte", "Um grãozinho atrás da tireoide. Em geral são quatro, e elas vigiam o cálcio do sangue.", "As células se juntam em cordões, com capilares, os vasos de sangue mais finos, entre eles.", "openstaxParathyroid"], [
     cords("paratireoide", "Células principais", "Quando o cálcio do sangue cai, elas soltam o PTH, o hormônio da paratireoide.", "O PTH tira cálcio do osso e faz o rim perder menos. Assim o cálcio do sangue volta a subir.", "openstaxParathyroid"), ...factory("hormonio"),
   ]),
   suprarrenal: lump("Suprarrenal", "suprarrenal", ["Suprarrenal em corte", "São duas glândulas numa só: a casca, chamada córtex, e o miolo, a medula, que faz adrenalina.", "A casca tem três faixas, e cada uma faz o seu tipo de hormônio.", "openstaxAdrenal"], [
@@ -174,11 +174,11 @@ export const organRecipes = {
     scene(1.9e-9, "Cortisol", "Um hormônio feito a partir do colesterol. A marca da família são os quatro anéis colados.", "Conte os anéis: três de seis lados e um de cinco.", "openstaxOrganic", async () => (await mol()).cortisol()),
     atom("O"),
   ]),
-  hipofise: lump("Hipófise, parte da frente", "hipofise", ["Hipófise, parte da frente", "Do tamanho de um feijão, ela faz vários hormônios, e muitos deles mandam em outras glândulas.", "As células ficam em cordões, com capilares entre eles.", "openstaxPituitary"], [
+  hipofise: lump("Hipófise, parte da frente", "hipofise", ["Hipófise, parte da frente", "Do tamanho de um feijão, ela faz vários hormônios, e muitos deles mandam em outras glândulas.", "As células ficam em cordões, com capilares, os vasos de sangue mais finos, entre eles.", "openstaxPituitary"], [
     cords("hipofise", "Células que fazem hormônio", "Há vários tipos, e cada um faz o seu: o do crescimento, o que manda na tireoide, o que manda na suprarrenal.", "As cores diferentes vêm dos corantes do laboratório, que pegam mais em umas células do que em outras.", "siuPituitary"), ...factory("hormonio"),
   ]),
   neuroHipofise: lump("Hipófise, parte de trás", "neuroHipofise", ["Hipófise, parte de trás", "Ela não fabrica hormônio. Guarda dois que vêm do hipotálamo: a ocitocina e o ADH.", "Quase tudo aqui são axônios, os fios dos neurônios que trazem os hormônios.", "openstaxPituitary"], [
-    scene(120e-6, "Pontas dos axônios", "Os hormônios descem pelo fio e ficam guardados em grãos, na ponta, perto de um capilar.", "As células com núcleo, entre os fios, são de apoio.", "openstaxPituitary", async () => (await organs()).terminais()),
+    scene(120e-6, "Pontas dos axônios", "Os hormônios descem pelo fio e ficam guardados em grãos, na ponta, perto de um capilar, um vaso de sangue bem fino.", "As células com núcleo, entre os fios, são de apoio.", "openstaxPituitary", async () => (await organs()).terminais()),
     scene(2.6e-6, "Saída do hormônio", "Quando chega o sinal do neurônio, a bolsinha se abre e o hormônio passa para o sangue.", "A parede do capilar tem furinhos. É por eles que o hormônio entra.", "openstaxPituitary", async () => (await brain()).liberacao()),
     ...sized([{ ...signal[1], text: "Uma porta na membrana. Ela abre com a mudança de voltagem e o sódio entra. É esse sinal que manda soltar o hormônio.", source: "openstaxActionPotential" }, signal[2]], [42e-9, 1.5e-9]), atom("NA"),
   ]),
@@ -191,7 +191,7 @@ export const organRecipes = {
   ]),
 
   // ---- Urina
-  rim: lump("Rim", "rim", ["Rim em corte", "Na casca do rim ficam os glomérulos, novelos de capilares que filtram o sangue.", "Em volta deles há muitos tubinhos. Neles o corpo pega de volta o que é útil.", "openstaxKidney"], [
+  rim: lump("Rim", "rim", ["Rim em corte", "Na casca do rim ficam os glomérulos, novelos de vasos de sangue bem finos, os capilares, que filtram o sangue.", "Em volta deles há muitos tubinhos. Neles o corpo pega de volta o que é útil.", "openstaxKidney"], [
     scene(100e-6, "Glomérulo", "Um novelo de capilares dentro de uma cápsula. A pressão do sangue empurra água e coisas pequenas para fora.", "As células com braços, abraçadas nos capilares, são os podócitos.", "openstaxKidney", async () => (await organs()).glomerulo()),
     scene(2.2e-6, "O filtro do rim", "São três camadas: a parede furada do capilar, a membrana basal e os pés dos podócitos.", "Células do sangue e proteínas grandes ficam. Água, sais e glicose passam.", "openstaxKidney", async () => (await inner()).filtro()),
     scene(46e-9, "Fenda do filtro", "Entre um pé e outro há uma fenda, fechada por uma rede bem fina.", "Só o que é muito pequeno atravessa. A albumina, uma proteína do sangue, fica para trás.", "histPodocytes", async () => (await giant()).fendaRim()),
@@ -205,7 +205,7 @@ export const organRecipes = {
   uretra: tube("Uretra", "uretra", ["Parede da uretra", "O canal que leva a urina para fora do corpo.", "Pequenas glândulas na parede soltam muco, que protege o canal da urina.", "openstaxUrineTransport"], [stretchy("Perto da bexiga, o forro é de células que esticam. Perto da saída, ele muda e fica parecido com o da boca."), sealed, ...membrane]),
 
   // ---- Defesa
-  baco: lump("Baço", "baco", ["Baço em corte", "Um filtro do sangue. A parte vermelha é cheia de hemácias, e as ilhas claras são de células de defesa.", "As ilhas claras ficam em volta das artérias pequenas.", "openstaxImmune"], [
+  baco: lump("Baço", "baco", ["Baço em corte", "Um filtro do sangue. A parte vermelha é cheia de hemácias, os glóbulos vermelhos, e as ilhas claras são de células de defesa.", "As ilhas claras ficam em volta das artérias pequenas.", "openstaxImmune"], [
     scene(105e-6, "Células do baço", "Linfócitos por toda parte e, entre eles, macrófagos que engolem as hemácias velhas.", "Uma hemácia vive até 120 dias. Depois é desmontada, e o ferro dela é usado de novo.", "openstaxErythrocytes", async () => (await organs()).linfoide("baco")),
     ...dna(),
   ]),
@@ -314,7 +314,7 @@ export const organRecipes = {
     } satisfies Record<string, Words>)[part];
     return measured("Placenta", startFor(24e-3, 0.2, 142e-6), early(open), [
       step(title, text, look, source, async () => (await bond()).placenta(part), 0.2),
-      scene(118e-6, "Vilosidade", "Dentro dela correm os capilares do bebê. Do lado de fora, solto, passa o sangue da mãe.", "A capa rosa é uma célula só, enorme e com muitos núcleos. É ela que encosta no sangue da mãe.", "siuPlacenta", async () => (await bond()).vilosidade()),
+      scene(118e-6, "Vilosidade", "Dentro dela correm os capilares do bebê, os vasos de sangue mais finos. Do lado de fora, solto, passa o sangue da mãe.", "A capa rosa é uma célula só, enorme e com muitos núcleos. É ela que encosta no sangue da mãe.", "siuPlacenta", async () => (await bond()).vilosidade()),
       scene(3.4e-6, "Entre a mãe e o bebê", "O oxigênio atravessa a capa da vilosidade e a parede do capilar. O gás carbônico faz o caminho contrário.", "As dobrinhas em pé aumentam a área que toca o sangue da mãe.", "columbiaPlacenta", async () => (await inner()).barreira("placenta")),
       ...sized(infant(bright).slice(2), [46e-9, 2.3e-9]),
     ]);
@@ -357,7 +357,7 @@ export const organRecipes = {
     if (/tympanic membrane/i.test(name)) return leaf("Membrana do tímpano", "timpano", ["Membrana do tímpano", "Fina e com 9 a 10 milímetros de largura. Ela vibra com o som e passa o movimento ao martelo.", "São três camadas: pele por fora, fibras no meio e mucosa por dentro.", "unmcEar"], [
       fibroblast("Célula entre as fibras", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "Umas fibras saem do meio para a beirada; outras dão a volta. Juntas, deixam a membrana firme.", "openstaxConnective"), ...ropes(),
     ], { first: 9e-3, at: 0.46 });
-    if (/falx|tentorium|dura/i.test(name)) return leaf("Dura-máter", "dura", ["Dura-máter em corte", "A capa mais de fora do cérebro e da medula. É grossa e forte: o nome quer dizer mãe dura.", "É quase toda de colágeno, e os vasos passam por dentro dela.", "openstaxCnsCirculation"], [
+    if (/falx|tentorium|dura/i.test(name)) return leaf("Dura-máter", "dura", ["Dura-máter em corte", "A capa mais de fora do cérebro e da medula espinal. É grossa e forte: o nome quer dizer mãe dura.", "É quase toda de colágeno, e os vasos passam por dentro dela.", "openstaxCnsCirculation"], [
       fibroblast("Célula da dura-máter", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "As fibras mudam de direção de uma folha para a outra: assim ela aguenta puxões de vários lados.", "openstaxConnective"), ...ropes(),
     ]);
     if (/suspensory ligaments/i.test(name)) return leaf("Ligamento da mama", "fascia", ["Ligamento suspensor da mama", "Faixas de colágeno que vão da pele até o músculo do peito. São elas que sustentam a mama.", "Quase tudo são fibras, e as células são poucas.", "seerBreast"], [
@@ -375,25 +375,25 @@ export const organRecipes = {
   ]),
   sinovia: ({ name }) => leaf("Membrana sinovial", "sinovia", /sheath/i.test(name) ? ["Bainha do tendão", "Um tubo com líquido em volta do tendão, nos lugares onde ele passa por uma articulação.", "O líquido fica entre as duas paredes e deixa o tendão deslizar.", "openstaxJoints"]
     : /bursa/i.test(name) ? ["Bolsa sinovial", "Um saquinho com líquido entre o osso e o que passa por cima dele: pele, músculo ou tendão.", "Sem ela, uma parte rasparia na outra a cada movimento.", "openstaxJoints"] : ["Membrana sinovial", "Forra a articulação por dentro e faz o líquido que deixa os ossos deslizarem.", "O líquido também alimenta a cartilagem, que não tem vasos.", "openstaxJoints"], [
-    scene(95e-6, "Células da sinóvia", "Ficam na beirada, soltas, sem formar um forro fechado. Colocam ácido hialurônico no líquido.", "A água do líquido vem dos capilares, que passam bem perto.", "siuSkeleton", async () => (await special()).sinoviocitos()),
+    scene(95e-6, "Células da sinóvia", "Ficam na beirada, soltas, sem formar um forro fechado. Colocam ácido hialurônico no líquido.", "A água do líquido vem dos capilares, os vasos de sangue mais finos, que passam bem perto.", "siuSkeleton", async () => (await special()).sinoviocitos()),
     scene(2.6e-6, "Líquido que lubrifica", "Água que veio do sangue, engrossada por fios de ácido hialurônico.", "É esse líquido grosso e escorregadio que diminui o atrito.", "siuSkeleton", async () => (await inner()).geleia("sinovia")),
     ...hyaluronan,
   ]),
 
   // ---- Nervos e cérebro
-  ganglio: () => leaf("Gânglio", "ganglio", ["Gânglio em corte", "Um grupo de corpos de neurônios fora do cérebro e da medula.", "As bolas maiores são os corpos dos neurônios. Entre elas passam feixes de fios.", "openstaxPns"], [
+  ganglio: () => leaf("Gânglio", "ganglio", ["Gânglio em corte", "Um grupo de corpos de neurônios fora do cérebro e da medula espinal.", "As bolas maiores são os corpos dos neurônios. Entre elas passam feixes de fios.", "openstaxPns"], [
     scene(120e-6, "Neurônio do gânglio", "O corpo do neurônio, cercado por pequenas células que cuidam dele, as satélites.", "Os grumos dentro dele são as fábricas de proteína.", "openstaxNervousTissue", async () => (await special()).neuronioGanglio()),
     ...factory("neuronio"),
   ]),
-  branca: ({ name }) => leaf("Substância branca", "branca", /optic nerve/i.test(name) ? ["Nervo óptico em corte", "Leva para o cérebro o que o olho vê. É uma extensão do próprio cérebro, e por isso é feito como ele.", "Cada fio vem de um neurônio da retina.", "siuEye"] : ["Substância branca em corte", "Feixes de fios que levam recados de uma parte a outra do cérebro e da medula. É branca por causa da mielina, que é gordura.", "Aqui não há corpos de neurônios, só os fios deles e as células de apoio.", "openstaxNervousTissue"], [
-    scene(110e-6, "Fios com mielina", "No cérebro e na medula, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "Veja o sinal pular de um intervalo para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
+  branca: ({ name }) => leaf("Substância branca", "branca", /optic nerve/i.test(name) ? ["Nervo óptico em corte", "Leva para o cérebro o que o olho vê. É uma extensão do próprio cérebro, e por isso é feito como ele.", "Cada fio vem de um neurônio da retina.", "siuEye"] : ["Substância branca em corte", "Feixes de fios que levam recados de uma parte a outra do cérebro e da medula espinal. É branca por causa da mielina, que é gordura.", "Aqui não há corpos de neurônios, só os fios deles e as células de apoio.", "openstaxNervousTissue"], [
+    scene(110e-6, "Fios com mielina", "No cérebro e na medula espinal, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "Veja o sinal pular de um intervalo para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
     ...sized([{ ...signal[0], build: async () => (await nerve()).no(true) }, ...signal.slice(1)], [3.4e-6, 42e-9, 1.5e-9]),
   ]),
-  ependima: () => leaf("Parede do ventrículo", "ependima", ["Parede do ventrículo", "Os ventrículos e os canais que os ligam são espaços dentro do cérebro e da medula, cheios de líquor.", "Uma fila de células separa o líquor do tecido nervoso.", "openstaxCnsCirculation"], [
+  ependima: () => leaf("Parede do ventrículo", "ependima", ["Parede do ventrículo", "Os ventrículos e os canais que os ligam são espaços dentro do cérebro e da medula espinal, cheios de líquor.", "Uma fila de células separa o líquor do tecido nervoso.", "openstaxCnsCirculation"], [
     scene(95e-6, "Células do epêndima", "Uma camada só de células, com cílios que ajudam o líquor a andar.", "Elas ficam bem juntas, quase sem espaço entre uma e outra.", "openstaxNervousTissue", async () => (await cells()).epitelio("ependima")),
     ...sweep,
   ]),
-  plexo: () => leaf("Plexo corioideo", "plexo", ["Plexo corioideo", "Tufos de capilares cobertos de células, dentro dos ventrículos. É aqui que nasce o líquor.", "O líquor corre em volta do cérebro e da medula e depois volta para o sangue.", "openstaxCnsCirculation"], [
+  plexo: () => leaf("Plexo corioideo", "plexo", ["Plexo corioideo", "Tufos de capilares, os vasos de sangue mais finos, cobertos de células, dentro dos ventrículos. É aqui que nasce o líquor.", "O líquor corre em volta do cérebro e da medula espinal e depois volta para o sangue.", "openstaxCnsCirculation"], [
     scene(95e-6, "Células que fazem o líquor", "Elas filtram o sangue do capilar. O que passa vira líquor.", "O líquor é quase só água, com sais e moléculas pequenas.", "openstaxNervousTissue", async () => (await cells()).epitelio("plexo")),
     brush("A ponta da célula, virada para o líquido, tem dobrinhas na membrana. Mais membrana é mais área para o líquido passar.", "openstaxMembrane"), ...water,
   ]),
