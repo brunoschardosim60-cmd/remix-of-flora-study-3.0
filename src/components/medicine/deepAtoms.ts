@@ -70,7 +70,7 @@ export function crystal(id: "2DN2" | "1BNA") {
     }).catch((e) => { files.delete(id); throw e; }));
   return files.get(id)!;
 }
-export const point = (a: Atom) => new T.Vector3(a.x, a.y, a.z);
+export const point = (a: Pick<Atom, "x" | "y" | "z">) => new T.Vector3(a.x, a.y, a.z);
 /** Muda os átomos de lugar: `center` vai para a origem e `x` (e depois `y`) para os eixos da tela. */
 export function settle(atoms: Atom[], center: T.Vector3, x: T.Vector3, y: T.Vector3) {
   const ax = x.clone().normalize(), az = ax.clone().cross(y).normalize(), ay = az.clone().cross(ax);

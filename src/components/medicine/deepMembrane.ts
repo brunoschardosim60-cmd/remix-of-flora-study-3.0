@@ -4,7 +4,7 @@ import { Kit, blob, curve, honeycomb, matrixOf, mix, packed, redCell, slab, smoo
 import { band, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 
 /** Folhas, olho, dente, pelo, unha e fibras do cérebro em corte. A superfície fica em +Z. Unidade: 1 mm. */
-export type Sheet = "fascia" | "dura" | "valva" | "esclera" | "cornea" | "pleura" | "sinovia" | "iris" | "cristalino" | "retina" | "vitreo" | "humor" | "dente" | "unha" | "branca" | "ganglio" | "ependima" | "plexo" | "liso" | "timpano";
+export type Sheet = "fascia" | "dura" | "valva" | "esclera" | "cornea" | "pleura" | "sinovia" | "iris" | "cristalino" | "zonula" | "retina" | "vitreo" | "humor" | "dente" | "unha" | "branca" | "ganglio" | "ependima" | "plexo" | "liso" | "timpano";
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.32, soft: 0.5, gloss: 0.45 };
 /** Fibras deitadas (ao longo do corte) ou cortadas de topo. */
@@ -39,7 +39,7 @@ export function lamina(kind: Sheet = "fascia") {
     kit.mark("Artéria", 0.012, ...lanes[4].at);
   } else if (kind === "fascia" || kind === "dura" || kind === "esclera" || kind === "valva") {
     // Folhas de colágeno empilhadas, cada uma puxando para um lado.
-    const spec = { fascia: { t: 0.8, n: 5, tone: "#efe2cf", top: "Tecido frouxo", low: "Tecido frouxo" }, dura: { t: 0.95, n: 6, tone: "#e6d6c4", top: "", low: "" }, esclera: { t: 0.8, n: 7, tone: "#f3ece0", top: "Camada de fora, com vasos", low: "Coroide" }, valva: { t: 0.5, n: 3, tone: "#efe3d2", top: "", low: "" } }[kind];
+    const spec = { fascia: { t: 0.8, n: 5, tone: "#efe2cf", top: "Tecido frouxo", low: "Tecido frouxo" }, dura: { t: 0.95, n: 6, tone: "#e6d6c4", top: "", low: "" }, esclera: { t: 0.8, n: 7, tone: "#f3ece0", top: "Conjuntiva", low: "Coroide" }, valva: { t: 0.5, n: 3, tone: "#efe3d2", top: "", low: "" } }[kind];
     const list: Parameters<typeof pile>[1] = [], label = kind === "dura" ? "Dura-máter" : kind === "valva" ? "Miolo da valva" : kind === "esclera" ? "Esclera" : "Folha de colágeno";
     if (spec.top) list.push([spec.top, kind === "esclera" ? 0.16 : 0.42, kind === "esclera" ? "#eec3b2" : "#f0cdb0", { grain: 3, tone: 0.16, bump: 0.35, soft: 0.5 }]);
     if (kind === "valva") list.push(["Endocárdio", 0.03, "#efb7a8", wet]);
@@ -106,6 +106,25 @@ export function lamina(kind: Sheet = "fascia") {
     for (let i = 0; i < 26; i++) { const z0 = at[1][0] - i * 0.18, tone = new T.Color("#e9f0e4").lerp(new T.Color("#ead9a0"), Math.min(1, i / 16)); layer("Fibras do cristalino", (x, y) => z0 - 0.18 + bow(y, x, 1.4 * (1 - i / 30)), (x, y) => z0 + bow(y, x, 1.4 * (1 - i / 30)) - 0.004, "#" + tone.getHexString(), { ...clear, lines: ["y", 0.011, 0.2], tone: 0.06 }); }
     layer("Humor aquoso", (x, y) => 0.55 + bow(y, x, 1.4), () => 2.6, "#a9d3e6", { alpha: 0.13, soft: 1, gloss: 0.9, rough: 0.05 });
     kit.mark("Cápsula do cristalino", 0.01, 0.2, at[0][0] + 0.01 + bow(0.2, 0, 1.4)); kit.mark("Epitélio do cristalino", 0.01, -0.12, at[1][0] + 0.01 + bow(-0.12, 0, 1.4)); kit.mark("Fibras do cristalino", 0.01, 0.1, 0.05); kit.mark("Humor aquoso", 0, 0.4, 1.2);
+  } else if (kind === "zonula") {
+    // A beirada da lente (embaixo) presa ao músculo em volta (em cima) por fios finos. A chegada é num deles.
+    const clear: Look = { grain: 0.8, tone: 0.04, bump: 0.04, rough: 0.1, gloss: 0.9, soft: 0.9 }, rim = (y: number) => -0.42 - 0.34 * y * y, ring = (x: number, y: number) => 0.78 + 0.1 * Math.sin(x * 7.5 + 0.6) + 0.12 * y * y;
+    layer("Corpo ciliar", ring, (x, y) => 3.4 + 0.05 * y * x * 0.2, "#b9605a", { grain: 4, tone: 0.14, bump: 0.3, soft: 0.45, lines: ["y", 0.06, 0.3] });
+    layer("Cápsula do cristalino", (_, y) => rim(y) - 0.022, (_, y) => rim(y), "#dfeaf0", clear);
+    layer("Epitélio do cristalino", (_, y) => rim(y) - 0.044, (_, y) => rim(y) - 0.022, "#dfb6cc", { ...clear, pebble: [0.013, 0.6, 0.25] });
+    for (let i = 0; i < 18; i++) layer("Fibras do cristalino", (_, y) => rim(y) - 0.05 - (i + 1) * 0.17, (_, y) => rim(y) - 0.05 - i * 0.17 - 0.004, "#" + new T.Color("#e9f0e4").lerp(new T.Color("#ead9a0"), i / 17).getHexString(), { ...clear, lines: ["y", 0.011, 0.2], tone: 0.06 });
+    layer("Humor aquoso", (_, y) => rim(y), ring, "#a9d3e6", { alpha: 0.1, soft: 1, gloss: 0.9, rough: 0.05 }, "bloco");
+    const ropes: Part[] = [], feet: Part[] = [], thread = (x: number, y: number, r: number, home = false) => {
+      const b = home ? 0.05 : y * 0.42 + kit.between(-0.16, 0.16), foot: P3 = [x, y, rim(y)], hi: P3 = [x, b, ring(x, b) + 0.04], mid: P3 = home ? [0, 0, 0] : [x, mix(b, y, 0.55), mix(hi[2], foot[2], 0.6)];
+      ropes.push({ g: tube(curve([hi, mid, foot], home ? 30 : 14), r, home ? 14 : 6, { cap: 0 }), c: vary("#ffffff", 0.1, rnd) });
+      // Perto da lente o fio se abre em fiozinhos, que grudam na cápsula.
+      for (let k = 0; k < 4; k++) feet.push({ g: tube([[x, mix(mid[1], y, 0.62), mix(mid[2], foot[2], 0.62)], [x - 0.01 * k, y + (k - 1.5) * 0.045, rim(y + (k - 1.5) * 0.045) + 0.002]], r * 0.36, 5, { cap: 0 }) });
+    };
+    thread(0, -0.06, 0.01, true);
+    for (let i = 0; i < 210; i++) thread(-0.03 - rnd() * 3.4, kit.between(-1.45, 1.45), kit.between(0.006, 0.013));
+    for (const y of [-1.2, -0.82, -0.45, 0.3, 0.62, 0.95, 1.3]) thread(-0.012, y, 0.011);
+    flat("Fibra zonular", [...ropes, ...feet], "#eef4f6", { gloss: 0.6, rough: 0.25, soft: 0.8, tone: 0.03 });
+    kit.mark("Fibra zonular", 0.012, 0, 0); kit.mark("Corpo ciliar", 0.01, 0.35, 1.15); kit.mark("Cápsula do cristalino", 0.01, 0.42, rim(0.42)); kit.mark("Fibras do cristalino", 0.01, -0.2, -0.95);
   } else if (kind === "retina") {
     // De dentro do olho (em cima) para fora: a luz atravessa tudo e só é captada no fundo.
     const list: Parameters<typeof pile>[1] = [["Fibras do nervo óptico", 0.03, "#f0dcb4", { lines: ["y", 0.007, 0.4], grain: 9, soft: 0.6 }], ["Células ganglionares", 0.03, "#d9b3dc", { pebble: [0.02, 0.9, 0.35], soft: 0.5 }], ["Camada de contatos", 0.04, "#f0dcd2", { grain: 20, tone: 0.12, soft: 0.6 }], ["Neurônios do meio", 0.045, "#9a7fce", { pebble: [0.0095, 1, 0.4], soft: 0.5 }], ["Camada de contatos", 0.018, "#f0dcd2", { grain: 20, tone: 0.12, soft: 0.6 }], ["Núcleos dos fotorreceptores", 0.045, "#7d62bd", { pebble: [0.0078, 1, 0.4], soft: 0.5 }], ["Cones e bastonetes", 0.055, "#eebf8f", { lines: ["y", 0.0042, 0.5], soft: 0.6 }], ["Epitélio pigmentado", 0.015, "#3a241c", { pebble: [0.014, 0.8, 0.3], soft: 0.3 }], ["Coroide", 0.24, "#8a3a36", { grain: 5, tone: 0.2, bump: 0.35, soft: 0.45 }], ["Esclera", 0.8, "#efe6d8", along]], depth = list.slice(0, 6).reduce((a, l) => a + l[1], 0) + 0.02, at = pile(depth, list);
@@ -143,7 +162,7 @@ export function lamina(kind: Sheet = "fascia") {
     kit.mark("Lâmina da unha", 0.01, 0.12, 0.1); kit.mark("Leito da unha", 0.01, -0.2, at[1][0] + 0.06 + bow(-0.2, 0, 1.6)); kit.mark("Derme", 0.01, 0.35, -1.0); kit.mark("Osso do dedo", 0.01, 0.2, -2.8); kit.mark("Artéria", 0.03, ...lanes[12].at);
   } else if (kind === "branca" || kind === "ganglio" || kind === "liso") {
     const nerve = kind === "branca", gang = kind === "ganglio";
-    layer(nerve ? "Pia-máter" : gang ? "Cápsula do gânglio" : "Serosa", (x, y) => 0.92 + bow(y, x), (x, y) => (nerve ? 0.96 : 1.02) + bow(y, x), "#e8c2ae", wet);
+    layer(nerve ? "Pia-máter" : gang ? "Cápsula" : "Serosa", (x, y) => 0.92 + bow(y, x), (x, y) => (nerve ? 0.96 : 1.02) + bow(y, x), "#e8c2ae", wet);
     layer(nerve ? "Substância branca" : gang ? "Gânglio" : "Músculo liso", () => -9, (x, y) => 0.92 + bow(y, x), nerve ? "#f0e6d8" : gang ? "#e4bd9c" : "#c4665f", nerve ? { pebble: [0.05, 0.7, 0.25], grain: 5, tone: 0.08, soft: 0.6 } : gang ? { grain: 5, tone: 0.14, bump: 0.25, soft: 0.5, lines: ["y", 0.05, 0.2] } : { pebble: [0.06, 0.9, 0.35], grain: 5, tone: 0.1, soft: 0.45 });
     const inside = (p: P2, g = 0.05) => p[1] < 0.9 + bow(p[0], 0) - g;
     if (nerve || kind === "liso") {
@@ -156,7 +175,7 @@ export function lamina(kind: Sheet = "fascia") {
       dots(nerve ? "Axônio com mielina" : "Célula de músculo liso", list, nerve ? "#fbf3df" : "#d98078", {}, [8, 6]);
       dots("Axônio", cores, "#e0a43a", {}, [7, 5]);
       vessels(kit, [[-0.95, -0.35], [1.25, 0.2], [0.55, -1.7], [-2.6, -0.9], [2.9, -1.6]].map(([y, z], i) => ({ at: [y, z] as P2, r: 0.045 + 0.02 * (i % 3), vein: i % 2 > 0 })));
-      kit.mark(nerve ? "Axônio com mielina" : "Célula de músculo liso", 0.006, 0.01, 0.0); kit.mark(nerve ? "Tecido de apoio" : "Tecido conjuntivo", 0.01, cells[0].at[0] + cells[0].r[0], cells[0].at[1]); kit.mark("Artéria", 0.03, -0.95, -0.35); kit.mark("Veia", 0.03, 1.25, 0.2);
+      kit.mark(nerve ? "Axônio com mielina" : "Célula de músculo liso", 0.006, 0.01, 0.0); const beside = cells.reduce((a, b) => (Math.hypot(b.at[0] + 0.6, b.at[1] + 0.3) < Math.hypot(a.at[0] + 0.6, a.at[1] + 0.3) ? b : a)); kit.mark(nerve ? "Tecido de apoio" : "Tecido conjuntivo", 0.01, beside.at[0] + beside.r[0], beside.at[1]); kit.mark("Artéria", 0.03, -0.95, -0.35); kit.mark("Veia", 0.03, 1.25, 0.2);
     } else {
       // Corpos grandes de neurônios, em grupos, com fios passando entre eles.
       const seats = honeycomb(3.6, 3.4, 0.085, 0.45, rnd).map(([y, z]) => [y, z - 2.6] as P2).filter((p) => inside(p, 0.06) && Math.sin(p[0] * 2.3 + 1) + Math.cos(p[1] * 2.1) > -0.55), h = seats.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)), [hy, hz] = h;
@@ -169,7 +188,7 @@ export function lamina(kind: Sheet = "fascia") {
       vessels(kit, [[-0.8, -0.5], [1.1, -0.2], [0.2, -1.8]].map(([y, z], i) => ({ at: [y, z] as P2, r: 0.045, vein: i === 1 })));
       kit.mark("Corpo do neurônio", 0.016, 0.02, 0.012); kit.mark("Axônio", 0.01, -0.2, 0.3); kit.mark("Artéria", 0.03, -0.8, -0.5); kit.mark("Veia", 0.03, 1.1, -0.2);
     }
-    name(nerve ? "Pia-máter" : gang ? "Cápsula do gânglio" : "Serosa", 0.3, nerve ? 0.94 : 0.97);
+    name(nerve ? "Pia-máter" : gang ? "Cápsula" : "Serosa", 0.3, nerve ? 0.94 : 0.97);
   } else if (kind === "plexo") {
     // Franjas cor-de-rosa, cheias de capilares, soltas no líquor.
     layer("Líquor", () => -9, () => 1.6, "#cfe9f2", { alpha: 0.14, soft: 1, rough: 0.05, gloss: 0.9 }).depthWrite = false;

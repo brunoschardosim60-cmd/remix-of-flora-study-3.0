@@ -11,7 +11,7 @@ const specs: Record<Lining, Spec> = {
   ciliada: { h: 4.0, w: 0.8, top: "cilios", name: "Célula ciliada", cup: 0.17, mixed: true, tone: "#e79a96" },
   vesicula: { h: 3.0, w: 0.72, top: "escova", name: "Célula da vesícula", tone: "#d9ab72" },
   ducto: { h: 2.0, w: 0.86, top: "liso", name: "Célula do ducto", cup: 0.07, tone: "#e3b27e" },
-  estereo: { h: 3.6, w: 0.8, top: "estereo", name: "Célula principal", mixed: true, tone: "#dc9a9f" },
+  estereo: { h: 3.6, w: 0.8, top: "estereo", name: "Célula com franja", mixed: true, tone: "#dc9a9f" },
   ependima: { h: 1.15, w: 1.0, top: "cilios", name: "Célula ependimária", tone: "#c39ac2" },
   plexo: { h: 1.3, w: 1.15, top: "escova", name: "Célula do plexo", tone: "#cf98b4", dense: true },
   mesotelio: { h: 0.16, w: 2.6, top: "liso", name: "Célula do mesotélio", tone: "#eab3a4" },
@@ -27,17 +27,20 @@ export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
 /** Mitocôndrias no corte. */
 export const mitos = (kit: Kit, items: Item[]) => kit.crowd("Mitocôndria", (fine) => new T.CapsuleGeometry(0.5, 1.4, fine ? 4 : 1, fine ? 9 : 5).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
 /** Chão do epitélio: membrana basal, tecido frouxo e um capilar com sangue passando. */
-export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 14, flesh = "#e9b5a8", at = -1.35, wave = (_y: number): number => 0 } = {}) {
-  kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, 0.03, u), y, z + wave(y) - 0.09 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
-  kit.add("Tecido conjuntivo", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, -0.1, u), y, mix(z - depth, z + wave(y) - 0.09, w)]; }, 1, 90, 1), kit.matter(flesh, { grain: 1.6, tone: 0.16, bump: 0.3, soft: 0.5, lines: ["y", 0.4, 0.22] }));
-  wool(kit, "Colágeno", 130, () => { const y = kit.between(-W, W); return [y, z + wave(y) - 0.5 - kit.rnd() * 7]; }, { long: 1.7, thin: 0.11, color: "#f6d3c6", swirl: 1.5, x: 0.05 });
+export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 14, flesh = "#e9b5a8", at = -1.35, wave = (_y: number): number => 0, brain = false } = {}) {
+  // No cérebro o que fica embaixo é tecido nervoso: sem membrana basal nem colágeno, só os braços dos astrócitos.
+  const top = brain ? 0 : 0.09;
+  if (!brain) kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, 0.03, u), y, z + wave(y) - 0.09 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
+  kit.add(brain ? "Tecido do cérebro" : "Tecido conjuntivo", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, -0.1, u), y, mix(z - depth, z + wave(y) - top, w)]; }, 1, 90, 1), kit.matter(flesh, { grain: 1.6, tone: 0.16, bump: 0.3, soft: 0.5, lines: ["y", 0.4, 0.22] }));
+  wool(kit, brain ? "Braço do astrócito" : "Colágeno", 130, () => { const y = kit.between(-W, W); return [y, z + wave(y) - 0.5 - kit.rnd() * 7]; }, { long: 1.7, thin: brain ? 0.09 : 0.11, color: brain ? "#a9c4d8" : "#f6d3c6", swirl: 1.5, x: 0.05 });
   const lane = curve([[0.1, -W - 2, z + at - 0.5], [0.3, -4.5, z + at - 0.15], [0.32, -1, z + at], [0.34, 3, z + at - 0.12], [0.2, W, z + at - 0.7], [0, W + 4, z + at - 1.4]], 70);
   kit.add("Capilar", tube(lane, 0.46, 14, { cap: 0 }), kit.matter("#f0a093", { alpha: 0.4, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
   kit.stream("Hemácia", redCell(0.37, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 34, 0.03, { spread: 0.05 });
   // Fibroblasto: a célula que fabrica o colágeno.
-  kit.joined("Fibroblasto", [{ g: tube(curve([[0.1, 3.2, z + at - 2.2], [0.2, 4.6, z + at - 1.9], [0.1, 6.2, z + at - 2.3]], 18), (k) => 0.05 + 0.26 * Math.sin(k * Math.PI) ** 2, 9) }], kit.matter("#c78fa6", { soft: 0.6, grain: 3 }));
+  if (!brain) kit.joined("Fibroblasto", [{ g: tube(curve([[0.1, 3.2, z + at - 2.2], [0.2, 4.6, z + at - 1.9], [0.1, 6.2, z + at - 2.3]], 18), (k) => 0.05 + 0.26 * Math.sin(k * Math.PI) ** 2, 9) }], kit.matter("#c78fa6", { soft: 0.6, grain: 3 }));
   kit.mark("Capilar", 0.75, 2.2, z + at);
-  kit.mark("Membrana basal", 0.04, 1.35, z - 0.05);
+  if (!brain) kit.mark("Membrana basal", 0.04, 1.35, z - 0.05);
+  else kit.mark("Tecido do cérebro", 0, 0.4, z - 3.2);
 }
 
 /** Tufo de cílios de uma célula, de altura 1 (o balanço vem do material). */
@@ -115,13 +118,13 @@ export function epitelio(kind: Lining = "absortiva") {
     }
   }
   if (!flat) {
-    // Aparelho de Golgi acima do núcleo da célula da chegada.
+    // Complexo de Golgi acima do núcleo da célula da chegada.
     const c: P2 = [(edge[home] + edge[home + 1]) / 2, -h * (s.mixed ? 0.3 : 0.4)];
-    if (h > 1.9) { kit.joined("Aparelho de Golgi", Array.from({ length: 5 }, (_, i) => ({ g: tube(curve([[0.012, c[0] - 0.15, c[1] + i * 0.036 - 0.03], [0.022, c[0], c[1] + i * 0.036 + 0.03], [0.012, c[0] + 0.15, c[1] + i * 0.036 - 0.02]], 10), 0.013, 6) })), kit.matter("#f0c94f", { soft: 0.6 })); kit.mark("Aparelho de Golgi", 0.03, c[0], c[1] + 0.07); }
+    if (h > 1.9) { kit.joined("Complexo de Golgi", Array.from({ length: 5 }, (_, i) => ({ g: tube(curve([[0.012, c[0] - 0.15, c[1] + i * 0.036 - 0.03], [0.022, c[0], c[1] + i * 0.036 + 0.03], [0.012, c[0] + 0.15, c[1] + i * 0.036 - 0.02]], 10), 0.013, 6) })), kit.matter("#f0c94f", { soft: 0.6 })); kit.mark("Complexo de Golgi", 0.03, c[0], c[1] + 0.07); }
     kit.mark("Junção entre células", 0.02, wall(edge[home + 1], -0.2), -0.2);
     kit.mark("Mitocôndria", 0.05, power[Math.floor(power.length / 2)].p[1], power[Math.floor(power.length / 2)].p[2]);
   }
-  ground(kit, -h - 0.02, W, X0, { flesh: kind === "ependima" ? "#c9a9b4" : undefined });
+  ground(kit, -h - 0.02, W, X0, kind === "ependima" ? { flesh: "#c9a9b4", brain: true } : {});
   kit.mark(s.name, 0.02, (edge[home] + edge[home + 1]) / 2 - 0.1, flat ? -0.05 : -h * 0.52);
   const core = cores.reduce((a, b) => (Math.abs(b.p[1] - 1.6) < Math.abs(a.p[1] - 1.6) ? b : a));
   kit.mark("Núcleo da célula", 0.2, core.p[1], core.p[2]);

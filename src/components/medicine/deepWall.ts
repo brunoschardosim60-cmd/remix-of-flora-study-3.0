@@ -54,7 +54,7 @@ export function parede(kind: Wall = "estomago") {
   const near = Math.min(1, Math.max(0.4, (amp + total + spec.thin + spec.sub + spec.coats.reduce((a, c) => a + c[1], 0) + (spec.plates || spec.bone ? 1.4 : 0)) / 4.6));
   const lid = new T.Group();
   kit.root.add(lid);
-  const layer = layers(kit, lid, W, -13, 13, amp ? 200 : 110), inner = spec.sub ? "Submucosa" : "Lâmina própria";
+  const layer = layers(kit, lid, W, -13, 13, amp ? 200 : 110), inner = spec.sub ? "Submucosa" : "Lâmina própria", fine = kind === "bronquio" ? "Músculo liso" : "Muscular da mucosa";
 
   // ---- mucosa: a linha da luz no corte, com vilosidades, criptas ou dobras
   const rim: P2[] = [], arms: { y: number; h: number; w: number; z: number }[] = [];
@@ -134,7 +134,7 @@ export function parede(kind: Wall = "estomago") {
   }
 
   // ---- camadas de fora
-  if (spec.thin) layer("Muscular da mucosa", thin, under, "#b5554f", { grain: 9, tone: 0.12, soft: 0.35, lines: ["y", 0.03, 0.35] });
+  if (spec.thin) layer(fine, thin, under, "#b5554f", { grain: 9, tone: 0.12, soft: 0.35, lines: ["y", 0.03, 0.35] });
   if (spec.sub || amp) layer(inner, deep, thin, "#f2d3c4", { grain: 5, tone: 0.1, bump: 0.25, soft: 0.45, lines: ["y", 0.06, 0.16] });
   const at = (f: number, y: number): P2 => [y, mix(deep(0, y), thin(0, y), f)];
   wool(kit, "Colágeno", 420, () => { const y = kit.between(-6, 6), f = rnd(), p = at(0.06 + f * 0.88, y); return [-0.16, 0, 0.16].every((q) => p[1] < under(0, y + q) - 0.05) ? p : null; }, { long: 0.24, thin: 0.008, color: "#fbe6da", swirl: 1.1 });
@@ -205,7 +205,7 @@ export function parede(kind: Wall = "estomago") {
   }
   kit.mark("Epitélio", 0.01, -0.02, -spec.skin * 0.4);
   kit.mark("Lâmina própria", 0.01, 0.62 * near, under(0, 0.62 * near) + spec.mucosa * 0.25);
-  if (spec.thin) kit.mark("Muscular da mucosa", 0.01, -0.9 * near, under(0, -0.9 * near) - spec.thin / 2);
+  if (spec.thin) kit.mark(fine, 0.01, -0.9 * near, under(0, -0.9 * near) - spec.thin / 2);
   if (spec.sub) kit.mark("Submucosa", 0.01, 0.95 * near, mix(deep(0, 0.95 * near), thin(0, 0.95 * near), 0.6));
   if (spec.pits) kit.mark(kind === "estomago" ? "Glândula do estômago" : "Cripta", 0.01, spec.pits[0] * 0.5, top(0, 0) - spec.pits[2] * 0.55);
   retreat(kit, lid);

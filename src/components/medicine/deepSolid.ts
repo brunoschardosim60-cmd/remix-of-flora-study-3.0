@@ -6,7 +6,7 @@ import { band, glands, layers, offset, round, sheet, vessels, wool, type Depth }
 /** Órgãos maciços em corte: cápsula por fora (+Z) e o miolo de cada um. Unidade: 1 mm. */
 export type Solid = "figado" | "pancreas" | "salivar" | "lacrimal" | "tireoide" | "paratireoide" | "suprarrenal" | "hipofise" | "neuroHipofise" | "pineal" | "baco" | "timo" | "testiculo" | "epididimo" | "prostata" | "seminal" | "rim" | "pulmao" | "eretil" | "omento";
 const looks: Record<Solid, { cap: number; shell: string; skin: string; flesh: string; look: Look; back?: string }> = {
-  figado: { cap: 0.09, shell: "Cápsula do fígado", skin: "#a4503f", flesh: "#a3523f", look: { grain: 5, tone: 0.14, bump: 0.2, pebble: [0.03, 0.5, 0.25] } },
+  figado: { cap: 0.09, shell: "Cápsula", skin: "#a4503f", flesh: "#a3523f", look: { grain: 5, tone: 0.14, bump: 0.2, pebble: [0.03, 0.5, 0.25] } },
   pancreas: { cap: 0.06, shell: "Tecido conjuntivo", skin: "#ecc692", flesh: "#e6b98b", look: { grain: 5, tone: 0.1, pebble: [0.05, 0.9, 0.35] } },
   salivar: { cap: 0.12, shell: "Cápsula", skin: "#ecc3a0", flesh: "#dba6a4", look: { grain: 5, tone: 0.1, pebble: [0.05, 0.9, 0.35] } },
   lacrimal: { cap: 0.08, shell: "Cápsula", skin: "#edc7b2", flesh: "#dda3a0", look: { grain: 5, tone: 0.1, pebble: [0.055, 0.9, 0.35] } },
@@ -20,7 +20,7 @@ const looks: Record<Solid, { cap: number; shell: string; skin: string; flesh: st
   timo: { cap: 0.06, shell: "Cápsula", skin: "#e7bfa6", flesh: "#8f6fb0", look: { grain: 8, tone: 0.12, pebble: [0.016, 0.8, 0.3] } },
   testiculo: { cap: 0.55, shell: "Túnica albugínea", skin: "#efe2d6", flesh: "#e8b9a6", look: { grain: 4, tone: 0.12, bump: 0.2 } },
   epididimo: { cap: 0.12, shell: "Cápsula", skin: "#ecccb8", flesh: "#eac4b2", look: { grain: 4, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.2] } },
-  prostata: { cap: 0.25, shell: "Cápsula da próstata", skin: "#dba394", flesh: "#c98278", look: { grain: 5, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.35] } },
+  prostata: { cap: 0.25, shell: "Cápsula", skin: "#dba394", flesh: "#c98278", look: { grain: 5, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.35] } },
   seminal: { cap: 0.2, shell: "Adventícia", skin: "#ecc6b2", flesh: "#c98278", look: { grain: 5, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.35] } },
   rim: { cap: 0.13, shell: "Cápsula do rim", skin: "#a8503f", flesh: "#c37463", look: { grain: 6, tone: 0.12, pebble: [0.05, 0.9, 0.35] } },
   pulmao: { cap: 0.05, shell: "Pleura", skin: "#eaa79c", flesh: "#d9938b", look: { grain: 5, tone: 0.12 }, back: "#140c0e" },
@@ -230,7 +230,8 @@ export function miolo(kind: Solid = "figado") {
     vessels(kit, seeds.filter((p, i) => i % 9 === 4 && inside(p, 0.3) && !near(p, 0.6)).map((p, i) => ({ at: [p[0] + R * 1.12, p[1] + R * 0.6] as P2, r: 0.026 + 0.01 * (i % 2), vein: i % 2 > 0 })));
     kit.mark(label, 0.01, 0.0, -0.004);
     if (tails.length) kit.mark("Espermatozoide", 0.015, 0.0, -R + 0.03);
-    kit.mark(sem ? "Músculo liso" : "Tecido conjuntivo", 0.0, seeds[8][0] + R * 1.1, seeds[8][1] + R * 0.7);
+    const beside = seeds.reduce((a, b) => (Math.hypot(b[0] + 0.5, b[1] + 0.45) < Math.hypot(a[0] + 0.5, a[1] + 0.45) ? b : a));
+    kit.mark(sem ? "Músculo liso" : "Tecido conjuntivo", 0.0, beside[0] + R * 1.1, beside[1] + R * 0.7);
   } else if (kind === "rim") {
     body("Túbulos do rim");
     // Glomérulos: os novelos de capilar que filtram o sangue, no meio dos túbulos enrolados.
@@ -273,7 +274,7 @@ export function miolo(kind: Solid = "figado") {
       if (!lung) for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, r = rnd() ** 0.5 * step * 0.32; blood.push({ p: [-deep * 0.7 + rnd() * deep * 0.4, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.008, 0.02, 0.02] }); }
       void air;
     }
-    flat(lung ? "Alvéolo" : "Seio cavernoso", bowls, lung ? "#f0b0a6" : "#c9423c", { grain: 5, tone: 0.06, bump: 0.08, rough: 0.34, gloss: 0.45, soft: 0.55 });
+    flat(lung ? "Alvéolo" : "Espaço cavernoso", bowls, lung ? "#f0b0a6" : "#c9423c", { grain: 5, tone: 0.06, bump: 0.08, rough: 0.34, gloss: 0.45, soft: 0.55 });
     flat(lung ? "Parede do alvéolo" : "Trabécula", rims, lung ? "#dc8a84" : "#e3b2a2", { lines: ["y", 0.02, 0.2] });
     if (nets.length) kit.joined("Capilar", nets, kit.matter("#d8413c", { gloss: 0.4, soft: 0.5 }));
     if (blood.length) dots("Hemácia", blood, "#d02a2c", { gloss: 0.4 });
@@ -290,7 +291,7 @@ export function miolo(kind: Solid = "figado") {
     } else {
       vessels(kit, [{ at: [0.95, -1.1], r: 0.14 }], 0.03);
       const m = way.sort((p, q) => Math.hypot(p[0] + 0.6, p[1]) - Math.hypot(q[0] + 0.6, q[1]))[0];
-      kit.mark("Seio cavernoso", -0.1, m[0], m[1]); kit.mark("Trabécula", 0.024, 0.0, 0.0); kit.mark("Artéria", 0.05, 0.95, -1.1);
+      kit.mark("Espaço cavernoso", -0.1, m[0], m[1]); kit.mark("Trabécula", 0.024, 0.0, 0.0); kit.mark("Artéria", 0.05, 0.95, -1.1);
     }
   } else {
     body("Gordura");

@@ -76,6 +76,19 @@ export const recipes: Record<Kind, Recipe> = {
       ],
     };
   },
+  // No boneco este nervo são fiapos de menos de 1 mm: a cena mostra um deles.
+  olfato: () => {
+    const r = 0.4e-3;
+    return {
+      tissue: "Nervo do olfato", grain: true, marks: [11 * r, 7e-6, 0.75e-6, 50e-9, 2.5e-9, 0.6e-9, 0.05e-9], track: tubes,
+      steps: [
+        step("Nervo do olfato aberto", "Este é um dos cerca de 20 ramos. Cada fio dele sai de uma célula que sente cheiro, lá no alto do nariz.", "Os ramos passam por furinhos do osso etmoide e chegam ao bulbo olfatório, já no cérebro.", "elsevierOlfactory", async () => (await nerve()).nervo(r, true), 0.3),
+        step("Fios do olfato", "São finíssimos: cada um tem 0,2 milésimo de milímetro. E não têm a capa de mielina dos outros nervos.", "As células do olfato são trocadas de tempos em tempos. Os fios novos crescem seguindo os antigos.", "elsevierOlfactory", async () => (await nerve()).fiosFinos()),
+        step("O sinal no fio sem capa", "O sódio entra em cada pedacinho da membrana, um depois do outro. O sinal corre sem pular, e mais devagar.", "Nos nervos com mielina é diferente: o sinal pula de um intervalo da capa para o outro.", "openstaxActionPotential", async () => (await nerve()).fiosFinos(true)),
+        ...signal.slice(1),
+      ],
+    };
+  },
   cortex: grey("Córtex do cérebro", "cortex", "A camada de fora, cinzenta, tem os corpos dos neurônios. Embaixo está a branca, feita dos fios deles.", "As dobras fazem caber muito mais córtex dentro do crânio.", "openstaxCns"),
   cerebelo: grey("Córtex do cerebelo", "cerebelo", "Folhas finas de substância cinzenta por fora e branca por dentro. Ajuda a acertar os movimentos.", "As células maiores, em fila, são as de Purkinje.", "openstaxCns"),
   nucleo: grey("Núcleo do cérebro", "nucleo", "Um grupo de corpos de neurônios dentro do cérebro ou da medula, cercado de fios.", "É cinzento como o córtex: onde há corpos de neurônios, a cor é essa.", "openstaxNervousTissue"),

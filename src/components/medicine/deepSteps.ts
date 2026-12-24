@@ -61,7 +61,7 @@ export const signal: DeepStep[] = [
 export const talk: DeepStep[] = [
   step("Sinapse", "O contato entre dois neurônios. O sinal chega, as bolsinhas se abrem e soltam o neurotransmissor.", "Entre os dois há um espaço vazio: o recado atravessa como substância química.", "openstaxSynapse", async () => (await brain()).sinapse()),
   step("Receptor de glutamato", "O glutamato encaixa, a porta abre e o sódio entra. O segundo neurônio fica mais perto de disparar.", "Chave e fechadura: só abre com o neurotransmissor certo.", "openstaxSynapse", async () => (await brain()).fenda()),
-  step("Glutamato", "O neurotransmissor que mais excita os neurônios. É também um dos aminoácidos das proteínas.", "Repare na ponta com dois oxigênios: é o grupo ácido.", "openstaxSynapse", async () => (await mol()).glutamato()),
+  step("Glutamato", "O neurotransmissor que mais excita os neurônios. É também um dos aminoácidos das proteínas.", "A ponta com dois oxigênios é o grupo ácido.", "openstaxSynapse", async () => (await mol()).glutamato()),
   atom("N"),
 ];
 export const dead: DeepStep[] = [
@@ -147,7 +147,7 @@ export const smoothMuscle: DeepStep[] = [
 ];
 /** Cílio: do fio que varre ao átomo. */
 export const sweep: DeepStep[] = [
-  scene(1.15e-6, "Cílio por dentro", "Nove pares de tubos em volta de dois no meio. Um par escorrega no outro, e o cílio dobra.", "Os bracinhos entre os pares são a dineína, o motor.", "cshCilia", async () => (await edge()).cilio()),
+  scene(1.15e-6, "Cílio por dentro", "Nove pares de tubos em volta de dois no meio. Os bracinhos entre os pares fazem força, e o cílio dobra de um lado para o outro.", "Os bracinhos são a dineína, o motor do cílio.", "medlineCilia", async () => (await edge()).cilio()),
   scene(64e-9, "Tubo do cílio", "Feito de duas proteínas que se repetem: a tubulina alfa e a beta.", "A dineína anda no tubo gastando ATP, a energia pronta da célula.", "pdbMicrotubule", async () => (await edge()).microtubulo()),
   { ...helix, size: 2.4e-9 }, atom("C"),
 ];

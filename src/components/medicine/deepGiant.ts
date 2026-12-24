@@ -174,8 +174,8 @@ export function fendaRim() {
   kit.joined("Cauda de gordura", wall, kit.matter("#f3dfa0", { soft: 0.5, lines: ["z", 0.4, 0.3] }));
   // Nefrina: fios que saem de cada pé e se encontram no meio, como um zíper.
   for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const x = -i * 2.7 - (s > 0 ? 1.3 : 0) - 0.6, w: P3[] = Array.from({ length: 14 }, (_, k) => { const f = k / 13; return [x + 0.9 * Math.sin(f * 5 + i), s * mix(half, -1.6, f), 0.7 * Math.sin(f * 7 + i * 2) + 1.1]; }); lace.push({ g: tube(w, 0.3, 7), c: vary("#ffffff", 0.14, rnd) }); w.forEach((p, k) => k % 2 === 0 && knots.push({ p, s: [0.62, 0.95, 0.62], x: [0, 1, 0], c: vary("#ffffff", 0.14, rnd) })); }
-  kit.joined("Nefrina", lace, kit.matter("#d9a53c", { soft: 0.6 }));
-  kit.many("Nefrina", new T.SphereGeometry(1, 12, 9), kit.matter("#f0c65a", { soft: 0.65, gloss: 0.3, grain: 1 }), knots);
+  kit.joined("Membrana da fenda", lace, kit.matter("#d9a53c", { soft: 0.6 }));
+  kit.many("Membrana da fenda", new T.SphereGeometry(1, 12, 9), kit.matter("#f0c65a", { soft: 0.65, gloss: 0.3, grain: 1 }), knots);
   // Embaixo, a membrana basal.
   for (let i = 0; i < 150; i++) { const a = rnd() * 6.28, b = (rnd() - 0.5) * 1.1, c: P3 = [-rnd() * 26, kit.between(-24, 24), -13 - rnd() * 12], l = 7; mesh.push({ g: tube(curve([[c[0] - Math.sin(b) * l, c[1] - Math.cos(a) * l, c[2] - Math.sin(a) * l * 0.5], [c[0], c[1] + rnd(), c[2] + rnd()], [c[0] + Math.sin(b) * l, c[1] + Math.cos(a) * l, c[2] + Math.sin(a) * l * 0.5]].map((p) => [Math.min(0.4, p[0]), p[1], p[2]] as P3), 12), 0.55, 6), c: vary("#ffffff", 0.18, rnd) }); }
   kit.joined("Colágeno", mesh, kit.matter("#d9bd7c", { soft: 0.6, grain: 1 }));
@@ -185,7 +185,7 @@ export function fendaRim() {
   kit.many("Ureia", urea, kit.matter("#ffffff", { soft: 0.7, gloss: 0.4, tone: 0 }), [{ p: [0.7, 0, 0], x: [0.4, 1, 0.2] }]);
   drift(kit, "Albumina", blob([3.4, 3.9, 1.8], 0.2, 5, 26, 18), "#e8894c", [[-3, -7, -29], [-6, 9, -31], [-14, 0, -30], [-16, -16, -29], [-14, 18, -32]].map((p) => ({ p: p as P3, x: [rnd() - 0.5, 1, rnd() - 0.5] as P3 })), 0.6, { grain: 0.8, bump: 0.4 });
   for (const o of kit.root.children) o.position.x -= 0.7;
-  kit.mark("Ureia", 0.1, 0.05, 0); kit.mark("Nefrina", -0.6, -3.2, 1.2); kit.mark("Pé do podócito", -0.7, half + 9, 6); kit.mark("Colágeno", -0.4, -4, -14.5); kit.mark("Albumina", -3, -7, -29);
+  kit.mark("Ureia", 0.1, 0.05, 0); kit.mark("Membrana da fenda", -0.6, -3.2, 1.2); kit.mark("Pé do podócito", -0.7, half + 9, 6); kit.mark("Colágeno", -0.4, -4, -14.5); kit.mark("Albumina", -3, -7, -29);
   kit.follow("Água", flow, 0, 4, 5); void u;
   return kit;
 }
@@ -285,6 +285,33 @@ export function hialuronato() {
   water(kit, 1500, (p) => Math.hypot(p[0], p[2]) > 0.8);
   kit.mark("Açúcar da cadeia", 0.25, 0, 0); kit.mark("Carga negativa", minus[34].p[0], minus[34].p[1], minus[34].p[2]);
   const m = minus.slice(0, 70).reduce((a, b) => (Math.hypot(b.p[0], b.p[1] - 2, b.p[2]) < Math.hypot(a.p[0], a.p[1] - 2, a.p[2]) ? b : a)); kit.marks[kit.marks.length - 1].p = [...m.p];
+  return kit;
+}
+
+/** Fibrilina: proteínas compridas, de pedaços em fila, lado a lado num fiozinho que corre em Z. */
+export function fibrilina() {
+  const kit = start(991, "#0c1419", 62), rnd = kit.rnd, step = 2.7, own: Item[] = [], ca: Item[] = [], far: Item[] = [];
+  const wire = (cx: number, cy: number, home: boolean) => {
+    for (let c = 0; c < 8; c++) for (let k = -14; k <= 13; k++) {
+      const z = k * step + (c % 4) * 0.68 * (home && !c ? 0 : 1), a = (c / 8) * turn + 0.035 * z, r = 4.35 + 0.18 * Math.sin(k * 2.1 + c), p: P3 = [cx + Math.cos(a) * r, cy + Math.sin(a) * r, z], big = (k + c * 3 + 40) % 7 === 0;
+      if (home) {
+        own.push({ p, s: big ? 1.16 : 1, x: [0.2 * Math.sin(k * 1.7), 0.2 * Math.cos(k * 2.3 + c), 1], spin: k * 1.9, c: big ? "#d99f7e" : vary("#efd9a8", 0.1, rnd) });
+        // O cálcio fica preso no encontro de dois pedaços.
+        if (!big && Math.cos(a) > -0.2) ca.push({ p: [cx + Math.cos(a) * (r + 1.02), cy + Math.sin(a) * (r + 1.02), z + step / 2], s: 0.34 });
+      } else far.push({ p, s: big ? 1.16 : 1, x: [0, 0.2 * Math.cos(k * 2.3 + c), 1], c: big ? "#d99f7e" : vary("#efd9a8", 0.1, rnd) });
+    }
+  };
+  wire(-5.55, 0, true);
+  for (const [x, y] of [[-8, 13], [-7, -13.2], [-19, 5], [-18, -8], [-21, 18], [-20, -20], [-31, -2], [-30, 11]]) wire(x, y, false);
+  // Peça de um pedaço: 2,7 nm de comprimento, deitada na direção do fio.
+  const skin = kit.matter("#ffffff", { soft: 0.75, gloss: 0.35, rough: 0.35, grain: 1.1, tone: 0.1, bump: 0.35, pebble: [0.62, 0.5, 0.2] });
+  kit.crowd("Fibrilina", (fine) => blob([1.52, 1.14, 1.14], 0.18, 5, fine ? 26 : 14, fine ? 18 : 10), skin, own, 14);
+  kit.many("Fibrilina", blob([1.52, 1.14, 1.14], 0.16, 5, 9, 7), skin, far);
+  kit.many("Cálcio preso na proteína", new T.SphereGeometry(1, 14, 10), kit.matter("#7df06d", { glow: 0.35, tone: 0 }), ca);
+  water(kit, 900, (p) => Math.hypot(p[0] + 5.55, p[1]) > 6.4, [-16, 16], [-14, 8]);
+  kit.mark("Fibrilina", 0, 0, 0);
+  const c = ca.reduce((a, b) => (Math.hypot(b.p[0], b.p[1] - 1, b.p[2] - 4) < Math.hypot(a.p[0], a.p[1] - 1, a.p[2] - 4) ? b : a));
+  kit.mark("Cálcio preso na proteína", ...c.p);
   return kit;
 }
 

@@ -44,7 +44,7 @@ const giantVilli = scene(105e-6, "Células com franja", "As franjas parecem cíl
 const fibroblast = (title: string, text: string, look: string, source: string, kind: "tendao" | "folha" = "folha") => scene(95e-6, title, text, look, source, async () => (await organs()).tenocito(kind));
 const pinch = scene(105e-6, "Glândula do estômago", "Um tubo fundo, forrado de células. As parietais fazem o ácido, e as principais, o pepsinogênio.", "O ácido transforma o pepsinogênio em pepsina, que começa a digerir as proteínas.", "openstaxStomach", async () => (await organs()).gastrica());
 const acid: DeepStep[] = [
-  scene(3.8e-6, "Célula que faz o ácido", "A membrana entra na célula e forma canais cheios de dobras. É por ali que o ácido sai.", "Repare quantas mitocôndrias: fazer ácido gasta muita energia.", "histParietal", async () => (await edge()).borda("acida")),
+  scene(3.8e-6, "Célula que faz o ácido", "A membrana entra na célula e forma canais cheios de dobras. É por ali que o ácido sai.", "São muitas mitocôndrias: fazer ácido gasta muita energia.", "histParietal", async () => (await edge()).borda("acida")),
   scene(30e-9, "Bomba de ácido", "Ela joga hidrogênio para fora e traz potássio para dentro. Para isso, gasta ATP.", "É o hidrogênio solto que deixa o estômago ácido.", "pdbSodiumPump", async () => (await nerve()).canal("bomba")),
   scene(1.6e-9, "Ácido clorídrico", "Na água, o HCl se separa: um hidrogênio com carga positiva e um cloreto com carga negativa.", "É um ácido forte: solta todo o hidrogênio que tem. Ajuda a digerir e mata micróbios.", "openstaxInorganic", async () => (await mol()).acido()),
   atom("CL"),
@@ -108,7 +108,7 @@ export const organRecipes = {
     /sublingual/i.test(o.name) ? quilt("Células da saliva", "Aqui a maioria das células faz muco. É a saliva mais grossa de todas.", "As de muco são mais claras, porque estão cheias dele.", "openstaxEsophagus", "sublingual")
       : /submandibular/i.test(o.name) ? quilt("Células da saliva", "Há dois tipos: umas fazem um líquido fino, com enzimas, e outras fazem muco.", "As de muco são mais claras, porque estão cheias dele.", "openstaxEsophagus", "salivar")
       : quilt("Células da saliva", "Na parótida elas fazem um líquido fino, com a enzima que começa a digerir o amido.", "Os grãos perto do canal são enzimas prontas, guardadas em bolsinhas.", "openstaxEsophagus", "parotida"),
-    ...factory("enzima"),
+    ...factory(/sublingual/i.test(o.name) ? "muco" : "enzima"),
   ])(o),
   lacrimal: lump("Glândula lacrimal", "lacrimal", ["Glândula lacrimal em corte", "Faz a lágrima, que corre sobre o olho e leva embora a sujeira.", "Depois de lavar o olho, a lágrima escorre para dentro do nariz.", "openstaxSenses"], [
     quilt("Células da lágrima", "Ficam em roda e soltam o líquido no canal do meio, que segue para o ducto.", "Os grãos perto do canal estão prontos para sair.", "siuGlands", "lacrimal"), ...factory("enzima"),
@@ -193,7 +193,7 @@ export const organRecipes = {
     scene(105e-6, "Células do baço", "Linfócitos por toda parte e, entre eles, macrófagos que engolem as hemácias velhas.", "Uma hemácia vive até 120 dias. Depois é desmontada, e o ferro dela é usado de novo.", "openstaxErythrocytes", async () => (await organs()).linfoide("baco")),
     ...dna(),
   ]),
-  timo: lump("Timo", "timo", ["Timo em corte", "Uma glândula no peito, na frente do coração. É aqui que os linfócitos T amadurecem.", "A casca é mais escura porque tem muito mais células. O miolo é mais claro.", "openstaxImmune"], [
+  timo: lump("Timo", "timo", ["Timo em corte", "Uma glândula logo atrás do osso do meio do peito, o esterno. É aqui que os linfócitos T amadurecem.", "A casca é mais escura porque tem muito mais células. O miolo é mais claro.", "openstaxImmune"], [
     scene(105e-6, "Linfócitos em treino", "Os linfócitos T nascem na medula óssea e vêm para cá terminar de amadurecer.", "As células maiores, com braços, são de apoio.", "openstaxImmune", async () => (await organs()).linfoide("timo")),
     ...dna(),
   ]),
@@ -205,7 +205,7 @@ export const organRecipes = {
   ]),
   epididimo: lump("Epidídimo", "epididimo", ["Epidídimo em corte", "Um tubo só, de uns 6 metros, todo enrolado. Por isso o corte mostra muitos anéis.", "Os espermatozoides levam cerca de 12 dias para atravessar e terminam de amadurecer no caminho.", "openstaxTestis"], [giantVilli, brush(), ...membrane]),
   deferente: tube("Ducto deferente", "deferente", ["Parede do ducto deferente", "O tubo que leva os espermatozoides. Tem três camadas de músculo liso: parede grossa, canal fino.", "O músculo aperta em ondas e empurra os espermatozoides para a frente.", "histDeferens"], [giantVilli, brush(), ...membrane]),
-  seminal: lump("Vesícula seminal", "seminal", ["Vesícula seminal em corte", "Um tubo enrolado com parede de músculo. Faz a maior parte do líquido do sêmen.", "Repare nas muitas dobras da mucosa: o líquido fica guardado entre elas.", "siuSeminal"], [
+  seminal: lump("Vesícula seminal", "seminal", ["Vesícula seminal em corte", "Um tubo enrolado com parede de músculo. Faz a maior parte do líquido do sêmen.", "A mucosa tem muitas dobras. O líquido fica guardado entre elas.", "siuSeminal"], [
     scene(95e-6, "Células que fazem o líquido", "O líquido leva muita frutose, o açúcar que dá energia ao espermatozoide.", "Ele sai pela parte de cima das células e enche o espaço entre as dobras.", "openstaxTestis", async () => (await cells()).epitelio("secretora")),
     ...factory("muco"),
   ]),
@@ -221,7 +221,9 @@ export const organRecipes = {
     /(extensor|flexor|fibular) retinaculum/i.test(name)
       ? step("Faixa que segura os tendões", "Uma faixa grossa de colágeno. Ela mantém os tendões no lugar quando a mão ou o pé se mexe.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxAppendicularMuscles", async () => (await muscle()).fasciculo("tendao"))
       : step("Feixes de colágeno", "Cordas de colágeno, todas na mesma direção. O tendão prende o músculo no osso; o ligamento prende osso com osso.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxConnective", async () => (await muscle()).fasciculo("tendao")),
-    fibroblast("Célula do tendão", "O fibroblasto fica espremido entre as cordas. É ele que fabrica o colágeno.", "Repare: quase tudo é corda, e há poucas células.", "openstaxConnective", "tendao"),
+    /tendon\b/i.test(name) && !/ligament|retinaculum/i.test(name)
+      ? fibroblast("Célula do tendão", "O fibroblasto fica espremido entre as cordas. É ele que fabrica o colágeno.", "Quase tudo é corda, e há poucas células.", "openstaxConnective", "tendao")
+      : scene(95e-6, "Célula entre as cordas", "O fibroblasto fica espremido entre as cordas. É ele que fabrica o colágeno.", "Quase tudo é corda, e há poucas células.", "openstaxConnective", async () => (await organs()).tenocito("tendao", "Fibroblasto")),
     ...ropes(),
   ], { grain: true }),
   folha: ({ name }) => {
@@ -231,7 +233,7 @@ export const organRecipes = {
     if (/falx|tentorium|dura/i.test(name)) return leaf("Dura-máter", "dura", ["Dura-máter em corte", "A capa mais de fora do cérebro e da medula. É grossa e forte: o nome quer dizer mãe dura.", "É quase toda de colágeno, e os vasos passam por dentro dela.", "openstaxCnsCirculation"], [
       fibroblast("Célula da dura-máter", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "As fibras mudam de direção de uma folha para a outra: assim ela aguenta puxões de vários lados.", "openstaxConnective"), ...ropes(),
     ]);
-    if (/tarsus/i.test(name)) return leaf("Tarso da pálpebra", "fascia", ["Tarso da pálpebra", "Uma placa firme de colágeno que reforça a pálpebra. As glândulas dela soltam uma gordura, e assim a lágrima demora mais a secar.", "Repare: quase tudo são fibras, e as células são poucas.", "siuEye"], [
+    if (/tarsus/i.test(name)) return leaf("Tarso da pálpebra", "fascia", ["Tarso da pálpebra", "Uma placa firme de colágeno que reforça a pálpebra. As glândulas dela soltam uma gordura, e assim a lágrima demora mais a secar.", "Quase tudo são fibras, e as células são poucas.", "siuEye"], [
       fibroblast("Célula entre as fibras", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "As fibras cruzadas aguentam puxões de vários lados.", "openstaxConnective"), ...ropes(),
     ]);
     return leaf("Fáscia ou aponeurose", "fascia", ["Folhas de colágeno", "A fáscia embrulha e separa os músculos. A aponeurose é um tendão em forma de folha.", "As fibras de cada folha correm num sentido; na seguinte, em outro.", "openstaxMuscle"], [
@@ -255,7 +257,7 @@ export const organRecipes = {
   ]),
   branca: ({ name }) => leaf("Substância branca", "branca", /optic nerve/i.test(name) ? ["Nervo óptico em corte", "Leva para o cérebro o que o olho vê. É uma extensão do próprio cérebro, e por isso é feito como ele.", "Cada fio vem de um neurônio da retina.", "siuEye"] : ["Substância branca em corte", "Feixes de fios que levam recados de uma parte a outra do cérebro e da medula. É branca por causa da mielina, que é gordura.", "Aqui não há corpos de neurônios, só os fios deles e as células de apoio.", "openstaxNervousTissue"], [
     scene(110e-6, "Fios com mielina", "No cérebro e na medula, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "Veja o sinal pular de um intervalo para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
-    ...sized(signal, [3.4e-6, 42e-9, 1.5e-9]),
+    ...sized([{ ...signal[0], build: async () => (await nerve()).no(true) }, ...signal.slice(1)], [3.4e-6, 42e-9, 1.5e-9]),
   ]),
   ependima: () => leaf("Parede do ventrículo", "ependima", ["Parede do ventrículo", "Os ventrículos e os canais que os ligam são espaços dentro do cérebro e da medula, cheios de líquor.", "Uma fila de células separa o líquor do tecido nervoso.", "openstaxCnsCirculation"], [
     scene(95e-6, "Células do epêndima", "Uma camada só de células, com cílios que ajudam o líquor a andar.", "Elas ficam bem juntas, quase sem espaço entre uma e outra.", "openstaxNervousTissue", async () => (await cells()).epitelio("ependima")),
@@ -274,7 +276,15 @@ export const organRecipes = {
     fibroblast("Célula da esclera", "O fibroblasto fica espremido entre as fibras. É ele que fabrica o colágeno.", "Na córnea as fibras são bem arrumadas. Aqui a arrumação é menos regular, e a parede fica branca.", "siuEye"), ...ropes(),
   ]),
   iris: () => leaf("Íris", "iris", ["Íris em corte", "A parte colorida do olho. O músculo dela fecha a pupila na luz forte e abre no escuro.", "A pupila é só o buraco no meio, por onde a luz entra.", "openstaxSenses"], smoothMuscle, { first: 9e-3, at: 0.42 }),
-  cristalino: ({ name }) => leaf("Cristalino", "cristalino", /zonular/i.test(name) ? ["A lente e os fios que a seguram", "Fios finos prendem a lente ao músculo em volta dela. Quando a tensão deles muda, a lente muda de forma.", "É assim que o olho foca de perto e de longe.", "siuEye"] : ["Cristalino em corte", "A lente do olho. Ela muda de forma para focar de perto e de longe.", "Na frente há uma fila de células; o resto são células muito compridas, as fibras.", "siuEye"], [
+  // Os fios correm de lado na tela em todas as escalas, do músculo (à esquerda) até a lente (à direita).
+  zonula: () => leaf("Fios do cristalino", "zonula", ["Fios que seguram a lente", "Muitos fios finos prendem a beirada da lente ao músculo que fica em volta dela.", "Músculo solto: os fios esticam a lente, para ver longe. Músculo apertado: os fios afrouxam, para ver perto.", "siuEye"], [
+    scene(62e-6, "Um fio é um feixe", "Cada fio junta muitos fiozinhos, todos na mesma direção.", "Quem faz a força é o músculo. O fio só leva o puxão até a lente.", "medlineFibrillin", async () => (await special()).fibraZonular()),
+    scene(0.66e-6, "Fiozinhos de fibrilina", "Cada um tem de 10 a 12 milionésimos de milímetro de largura. É feito de uma proteína, a fibrilina.", "Na síndrome de Marfan a fibrilina vem com defeito, e a lente costuma sair do lugar.", "uniprotFibrillin", async () => (await inner()).microfibrilas()),
+    scene(36e-9, "Fibrilina", "Uma proteína comprida, feita de dezenas de pedaços parecidos, em fila, como contas.", "Muitos desses pedaços seguram um cálcio.", "uniprotFibrillin", async () => (await giant()).fibrilina()),
+    scene(2.4e-9, "Ponte de enxofre", "Dois enxofres se ligam e amarram um trecho da cadeia no outro. É o que mantém cada conta dobrada.", "É uma ligação forte: os dois átomos dividem elétrons.", "openstaxOrganic", async () => (await mol()).dissulfeto("fita")),
+    atom("S"),
+  ], { at: 0.4, track: [[0, 0, 0.12], [0.32, 0.95, 0.24], [1, 1.12, 0.26], [6, 1.12, 0.3]] }),
+  cristalino: () => leaf("Cristalino", "cristalino", ["Cristalino em corte", "A lente do olho. Ela muda de forma para focar de perto e de longe.", "Na frente há uma fila de células; o resto são células muito compridas, as fibras.", "siuEye"], [
     scene(85e-6, "Fibras do cristalino", "São células esticadas como fitas, cheias de proteína e muito bem arrumadas.", "Quanto menos bagunça, menos a luz se espalha: por isso a lente é transparente.", "siuEye", async () => (await special()).fibrasCristalino()),
     scene(2.5e-6, "Dentro da fibra", "Quase só proteína, bem apertada e por igual, como um vidro.", "A linha escura é o encontro de duas fibras vizinhas.", "pdbCrystallin", async () => (await inner()).cristalinoDentro()),
     scene(26e-9, "Cristalina", "A proteína do cristalino. Ela precisa durar a vida toda.", "Com a idade ela se estraga e forma grumos, que deixam a lente turva: é a catarata.", "pdbCrystallin", async () => (await giant()).cristalina()),
@@ -307,7 +317,7 @@ export const organRecipes = {
     scene(46e-9, "Pontas dos cristais", "De perto, cada cristal é feito de átomos em fileiras que se repetem.", "É essa arrumação certinha que faz dele um cristal.", "elsevierEnamel", async () => (await giant()).rede()),
     scene(2.3e-9, "Hidroxiapatita", "Cálcio, fosfato e hidroxila. É o mesmo mineral que endurece o osso.", "O ácido das bactérias desgasta esse cristal: é assim que a cárie começa.", "openstaxEsophagus", async () => (await mol()).apatita()),
     atom("CA"),
-  ], { first: 16e-3, at: 0.2 }),
+  ], { first: 16e-3, at: 0.3 }),
   pelo: () => measured("Pelo", 5e-3, open, [
     step("Fio de pelo", "A parte que se vê é célula morta, cheia de queratina. A parte viva fica no fundo da pele.", "O pelo da cabeça cresce cerca de um terço de milímetro por dia.", "openstaxSkinAccessories", async () => (await sheets()).pelos(), 0.62),
     scene(105e-6, "Fio por dentro", "Três camadas: a medula no meio, o córtex em volta e, por fora, a cutícula, de células bem duras.", "Nem todo fio tem medula. A cor vem da melanina, os grãos escuros.", "openstaxSkinAccessories", async () => (await special()).cabelo()),

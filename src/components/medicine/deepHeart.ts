@@ -239,7 +239,7 @@ export function fiosLisos() {
   const flasks: Item[] = Array.from({ length: 13 }, (_, i) => { const y = -20 + i * 3.4 + (rnd() - 0.5) * 1.2; return { p: [edge(y) - 0.1, y, roof(edge(y), y) - 0.62] as P3, s: 0.42 }; });
   kit.many("Cavéola", new T.SphereGeometry(1, 18, 14), kit.matter("#d97f74", { soft: 0.7, gloss: 0.4 }), flasks);
   kit.joined("Retículo sarcoplasmático", Array.from({ length: 9 }, (_, i) => { const y = -18 + i * 4.4; return { g: tube(curve([[-14, y, 4.3], [-17, y + 1.5, 4.7], [-21, y + 0.4, 4.2], [-26, y + 2, 4.6]], 18), 0.36, 8) }; }), kit.matter("#e9c46a", { soft: 0.7, gloss: 0.3 }));
-  const ions = kit.many("Cálcio (Ca²⁺)", new T.SphereGeometry(0.085, 8, 6), kit.matter("#7df06d", { glow: 0.5, tone: 0 }), Array.from({ length: 150 }, () => ({ p: [0, 0, 0] as P3 }))), seat = Array.from({ length: ions.count }, () => [kit.between(-13, 3), kit.between(-13, 13), rnd(), 3 + rnd() * 9]), mat = new T.Matrix4();
+  const ions = kit.many("Cálcio que entra", new T.SphereGeometry(0.085, 8, 6), kit.matter("#7df06d", { glow: 0.5, tone: 0 }), Array.from({ length: 150 }, () => ({ p: [0, 0, 0] as P3 }))), seat = Array.from({ length: ions.count }, () => [kit.between(-13, 3), kit.between(-13, 13), rnd(), 3 + rnd() * 9]), mat = new T.Matrix4();
   kit.ticks.push((t) => {
     // O cálcio entra primeiro; depois os fios deslizam e os corpos densos se aproximam.
     const s = squeeze(t * 0.8), k = -0.17 * s;
@@ -252,6 +252,6 @@ export function fiosLisos() {
   kit.pin("Corpo denso", grip!, -P / 2, -2.1, 0.55);
   kit.mark("Membrana da célula", -17, 4, 6.7);
   kit.mark("Cavéola", flasks[6].p[0] + 0.4, flasks[6].p[1], flasks[6].p[2]);
-  kit.follow("Cálcio (Ca²⁺)", ions, -4, 5, 2);
+  kit.follow("Cálcio que entra", ions, -4, 5, 2);
   return kit;
 }

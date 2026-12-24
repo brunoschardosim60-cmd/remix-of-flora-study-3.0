@@ -660,6 +660,19 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const { id, raw, title, layer } = part;
       return { part: { id, raw, title, layer }, point: hit.point.clone(), normal, along: grainOf(part.mesh, hit.point) };
     },
+    /** A peça aparece de onde a câmera olha, ou outra a esconde (como o olho esconde a retina)? */
+    shows(id: string) {
+      const mesh = records.get(id)?.mesh, pos = mesh?.geometry.attributes.position;
+      if (!mesh?.visible || !pos) return false;
+      const from = camera.position.clone().sub(orbit.target).normalize();
+      let seen = 0;
+      for (let i = 0; i < 36; i++) {
+        const spot = new Vector3().fromBufferAttribute(pos,Math.floor((i+.5)/36*pos.count)).applyMatrix4(mesh.matrixWorld);
+        ray.set(spot.addScaledVector(from,1.2),from.clone().negate());
+        if (firstHit()?.object === mesh) seen++;
+      }
+      return seen >= 7;
+    },
     /** Um ponto da peça com caminho livre até ela, para chegar sem apontar. Olha de vários lados e fica com o mais aberto. */
     reach(id: string) {
       const record = records.get(id);

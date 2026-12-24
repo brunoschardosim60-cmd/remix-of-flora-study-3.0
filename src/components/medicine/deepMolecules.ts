@@ -163,8 +163,9 @@ export function fosfolipidio() {
     const spin = rnd() * 6.283, x = i * step + (k % 2) * step * 0.5 + rnd() * 0.8, z = k * step + rnd() * 0.8, one = moved(own, [0, 0, 0], [0, spin, 0]);
     bed.push(...one.map((a): Atom3 => ({ e: a.e, p: [x + a.p[0], side > 0 ? a.p[1] + (rnd() - 0.5) * 0.02 : 2 * deep - 1.5 - a.p[1], z + a.p[2]] })).filter((a) => a.e !== "H" || k > -2));
   }
-  const front = bed.filter((a) => a.p[2] > -9 && a.p[1] > deep);
-  molecule(kit, front, { detail: 1 });
+  const front = bed.filter((a) => a.p[2] > -9 && a.p[1] > deep), close = front.filter((a) => a.p[2] > -5 && Math.abs(a.p[0]) < 13);
+  molecule(kit, close, { detail: 1 });
+  molecule(kit, front.filter((a) => !close.includes(a)), { detail: 0 });
   molecule(kit, bed.filter((a) => !front.includes(a) && a.e !== "H"), { stick: 0.2, detail: 0 });
   const top = waters([...own, ...bed.filter((a) => a.p[1] > -9)], [[-26, 2, -24], [26, 17, 9]], 260, 6), foot = waters(bed.filter((a) => a.p[1] < deep), [[-26, 2 * deep - 17, -24], [26, 2 * deep - 3, 9]], 120, 9), clear: Atom3[] = [];
   for (let i = 0; i < top.length; i += 3) if (!(top[i].p[2] > 0.5 && Math.hypot(top[i].p[0], top[i].p[1]) < 4 + top[i].p[2])) clear.push(...top.slice(i, i + 3));
@@ -315,11 +316,27 @@ export function retinal() {
   return kit;
 }
 
-/** Ponte de enxofre: prende uma hélice de queratina na outra. Unidade: 1 Å. */
-export async function dissulfeto() {
-  const kit = base(71, "#141010", 30), all = (await crystal("2DN2")).filter((a) => a.chain === "B" && a.number >= 124 && a.number <= 143 && a.element !== "FE");
+const degrees = T.MathUtils.degToRad;
+/** Põe um átomo a partir de três: distância, ângulo e torção. */
+const place = (a: T.Vector3, b: T.Vector3, c: T.Vector3, r: number, ang: number, tor: number) => { const bc = c.clone().sub(b).normalize(), n = b.clone().sub(a).cross(bc).normalize(), m = n.clone().cross(bc), t = degrees(ang), p = degrees(tor); return c.clone().addScaledVector(bc, -r * Math.cos(t)).addScaledVector(m, r * Math.sin(t) * Math.cos(p)).addScaledVector(n, r * Math.sin(t) * Math.sin(p)); };
+/** Trecho esticado de uma proteína (fita), com distâncias e ângulos usuais. */
+function fita(from: number, to: number) {
+  const out: { number: number; name: string; element: string; x: number; y: number; z: number }[] = [], put = (number: number, name: string, element: string, v: T.Vector3) => { out.push({ number, name, element, x: v.x, y: v.y, z: v.z }); return v; };
+  let N = new T.Vector3(0, 0, 0), CA = new T.Vector3(1.458, 0, 0), C = place(new T.Vector3(0, 1, 0), N, CA, 1.525, 111, -120);
+  for (let i = from; i <= to; i++) {
+    if (i > from) { const n = place(N, CA, C, 1.329, 117.2, 135), ca = place(CA, C, n, 1.458, 121.7, 180), c = place(C, n, ca, 1.525, 111, -120); N = n; CA = ca; C = c; }
+    put(i, "N", "N", N); put(i, "CA", "C", CA); put(i, "C", "C", C); put(i, "O", "O", place(N, CA, C, 1.231, 120.1, -45));
+    // Carbono do lado, na mão dos aminoácidos do corpo (L).
+    const b = CA.clone().sub(N), c = C.clone().sub(CA), a = b.clone().cross(c);
+    put(i, "CB", "C", CA.clone().addScaledVector(a, -0.58273431).addScaledVector(b, 0.56802827).addScaledVector(c, -0.54067466));
+  }
+  return out;
+}
+
+/** Ponte de enxofre: prende uma hélice de queratina na outra ou, em `fita`, dois trechos esticados de uma proteína. Unidade: 1 Å. */
+export async function dissulfeto(kind: "helice" | "fita" = "helice") {
+  const kit = base(71, "#141010", 30), all = kind === "fita" ? fita(127, 141) : (await crystal("2DN2")).filter((a) => a.chain === "B" && a.number >= 124 && a.number <= 143 && a.element !== "FE");
   const cas = all.filter((a) => a.name === "CA"), n0 = 134, get = (name: string) => point(all.find((a) => a.number === n0 && a.name === name)!), axis = point(cas[cas.length - 1]).sub(point(cas[0])).normalize(), N = get("N"), CA = get("CA"), CB = get("CB");
-  const place = (a: T.Vector3, b: T.Vector3, c: T.Vector3, r: number, ang: number, tor: number) => { const bc = c.clone().sub(b).normalize(), n = b.clone().sub(a).cross(bc).normalize(), m = n.clone().cross(bc), t = T.MathUtils.degToRad(ang), p = T.MathUtils.degToRad(tor); return c.clone().addScaledVector(bc, -r * Math.cos(t)).addScaledVector(m, r * Math.sin(t) * Math.cos(p)).addScaledVector(n, r * Math.sin(t) * Math.sin(p)); };
   // Entre as formas possíveis da cisteína, fica a que mais afasta as duas hélices.
   let best = { far: -1, S: new T.Vector3(), M: new T.Vector3(), u: new T.Vector3() };
   const mid = cas.reduce((v, a) => v.add(point(a)), new T.Vector3()).divideScalar(cas.length), core = mid.clone().addScaledVector(axis, CB.clone().sub(mid).dot(axis));
@@ -344,7 +361,7 @@ export async function dissulfeto() {
   sea(kit, clear);
   kit.mark("Enxofre", 0, 0, 0);
   kit.mark("Ponte de enxofre", S2[0] / 2, S2[1] / 2, S2[2] / 2);
-  kit.mark("Hélice de queratina", ...a[Math.floor(a.length * 0.25)].p);
+  kit.mark(kind === "fita" ? "Cadeia da proteína" : "Hélice de queratina", ...a[Math.floor(a.length * 0.25)].p);
   return kit;
 }
 

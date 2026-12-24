@@ -5,7 +5,7 @@ export type Kind =
   | "musculo" | "liso" | "coracao" | "tendao" | "folha" | "valva" | "sinovia"
   | "osso" | "esmalte" | "hialina" | "elastica" | "seio"
   | "arteria" | "aorta" | "veia" | "arteriaPulmonar" | "veiaPulmonar" | "seioVenoso"
-  | "nervo" | "ganglio" | "branca" | "cortex" | "cerebelo" | "nucleo" | "medula" | "ependima" | "plexo"
+  | "nervo" | "olfato" | "ganglio" | "branca" | "cortex" | "cerebelo" | "nucleo" | "medula" | "ependima" | "plexo"
   | "pele" | "peleGrossa" | "couro" | "pelo" | "unha"
   | "pulmao" | "traqueia" | "bronquio" | "nasal" | "pleura"
   | "esofago" | "boca" | "estomago" | "mucosaEstomago" | "delgado" | "grosso" | "vesicula" | "ducto" | "omento"
@@ -14,7 +14,7 @@ export type Kind =
   | "rim" | "ureter" | "bexiga" | "uretra"
   | "baco" | "timo"
   | "testiculo" | "epididimo" | "deferente" | "seminal" | "prostata" | "eretil"
-  | "cornea" | "esclera" | "iris" | "cristalino" | "retina" | "vitreo" | "humor";
+  | "cornea" | "esclera" | "iris" | "cristalino" | "zonula" | "retina" | "vitreo" | "humor";
 
 type Rule = [RegExp, Kind];
 
@@ -91,11 +91,11 @@ const organs: Rule[] = [
   [/corpus cavernosum|corpus spongiosum|glans penis/i, "eretil"],
 ];
 const nervous: Rule[] = [
-  [/^cornea/i, "cornea"], [/^iris/i, "iris"], [/^lens|zonular/i, "cristalino"], [/^retina/i, "retina"], [/^vitreous/i, "vitreo"],
+  [/^cornea/i, "cornea"], [/^iris/i, "iris"], [/^lens/i, "cristalino"], [/zonular/i, "zonula"], [/^retina/i, "retina"], [/^vitreous/i, "vitreo"],
   [/chamber of eyeball/i, "humor"], [/^sclera|segment of eyeball/i, "esclera"], [/suspensory ligament/i, "tendao"],
   [/lacrimal gland/i, "lacrimal"], [/lacrimal (sac|canaliculus)|nasolacrimal/i, "ducto"], [/auditory tube/i, "nasal"], [/tympanic membrane/i, "folha"],
   [/falx|tentorium|\bdura\b/i, "folha"],
-  [/^optic nerve/i, "branca"],
+  [/^optic nerve/i, "branca"], [/^olfactory nerve/i, "olfato"],
   [/choroid plexus/i, "plexo"], [/ventricle|aqueduct|central canal/i, "ependima"],
   [/ganglion|ganglia/i, "ganglio"],
   [/nucle(us|i)\b|horn of spinal cord/i, "nucleo"],

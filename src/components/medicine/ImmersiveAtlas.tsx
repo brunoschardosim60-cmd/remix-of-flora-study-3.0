@@ -219,7 +219,8 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     if (!match) return;
     setWanted(null);
     if (wanted.level) enterDeep({id:match.id,level:wanted.level});
-    else if (wanted.solo) isolate(match);
+    // Peça escondida por outra (a retina dentro do olho) aparece sozinha.
+    else if (wanted.solo || !api.current?.shows(match.id)) isolate(match);
     else { setPart(match); api.current?.fit(match.id); if (window.innerWidth<=820) setPanel(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[wanted,atlasParts]);
@@ -337,8 +338,8 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     <div className="ia-scene">
       <canvas ref={canvas} aria-label="Modelo tridimensional. Arraste para girar, use a roda ou pinça para ampliar." />
       {system && motion.overlays}
-      {!system && <div className="ia-regions">{regions.map(r=><button key={r} aria-pressed={region===r && !solo && !organView} onClick={()=>{setSpread(0);focus(r);}}>{r}</button>)}</div>}
-      {!system && !solo && !organView && region!=="Corpo" && <div className="ia-region-tools">
+      {!system && <div className="ia-regions">{regions.map(r=><button key={r} aria-pressed={region===r && !part && !organView} onClick={()=>{setSpread(0);focus(r);}}>{r}</button>)}</div>}
+      {!system && !part && !organView && region!=="Corpo" && <div className="ia-region-tools">
         <button aria-pressed={only} onClick={()=>{setOnly(!only);if(only)setSpread(0);}}>{only?"Mostrar o corpo todo":"Ver só "+regionPhrase[region]}</button>
         <label>Separar peças<input type="range" min={0} max={1} step={0.01} value={spread} aria-label={"Separar as peças: "+region} onChange={e=>{setOnly(true);setSpread(Number(e.target.value));}}/></label>
       </div>}

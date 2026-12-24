@@ -29,11 +29,13 @@ export function cinzenta(kind: Grey = "cortex") {
   kit.back = "#17121a";
   // O córtex dobra em sulcos; no cerebelo as folhas são finas; os núcleos ficam no fundo, sem superfície.
   const wave = (x: number, y: number) => (folia ? 0.34 * Math.abs(Math.sin(y * 1.9 + 0.2 * Math.sin(x))) ** 0.6 - 0.05 : deep || cord ? 0.05 * Math.sin(y * 0.7 + x) : 0.14 * Math.sin(y * 0.5 + 0.5) + 0.05 * Math.sin(x * 0.9 + y * 1.4));
-  const depth = folia ? 0.95 : 2.6, top = (x: number, y: number) => 0.62 + wave(x, y), W = 9, low = -6.5;
+  // No tronco e na medula a branca fica por fora: a cinzenta só começa mais fundo.
+  const depth = folia ? 0.95 : 2.6, top = (x: number, y: number) => (cord ? 1.35 : 0.62) + wave(x, y), W = 9, low = -6.5, rind = (x: number, y: number) => (cord ? 0.3 + 0.13 * Math.sin(y * 1.5 + 0.9) + 0.04 * Math.sin(y * 4.1 + x) : top(x, y));
   const grey = kit.matter("#c6a5a2", { grain: 6, tone: 0.1, bump: 0.12, rough: 0.42, soft: 0.6, gloss: 0.35 }), white = kit.matter("#ecdfc6", { grain: 5, tone: 0.06, bump: 0.12, rough: 0.42, soft: 0.6, gloss: 0.25, lines: ["z", 0.035, 0.16] });
   const seam = (x: number, y: number) => top(x, y) - depth - (folia ? 0 : 0.12 * Math.sin(y * 1.1));
   const block = (x0: number, x1: number, parent?: T.Object3D) => {
-    kit.add("Substância cinzenta", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(deep || cord ? low : seam(x, y), top(x, y), w)]; }, 16, folia ? 170 : 90, 1), grey, parent);
+    kit.add("Substância cinzenta", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(deep || cord ? low : seam(x, y), rind(x, y), w)]; }, 16, folia ? 170 : 90, 1), grey, parent);
+    if (cord) kit.add("Substância branca", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(rind(x, y), top(x, y), w)]; }, 16, 90, 1), kit.matter("#ecdfc6", { grain: 5, tone: 0.06, bump: 0.2, rough: 0.42, soft: 0.6, gloss: 0.25, pebble: [0.028, 0.8, 0.3] }), parent);
     if (!deep && !cord) kit.add("Substância branca", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(low, seam(x, y), w)]; }, 16, folia ? 170 : 90, 1), white, parent);
   };
   block(-10, -0.03);
@@ -46,7 +48,7 @@ export function cinzenta(kind: Grey = "cortex") {
     const y0 = -7 + i * 2.6 + o, path = Array.from({ length: 40 }, (_, k): P3 => { const x = mix(x0, x1, k / 39), y = y0 + 0.6 * Math.sin(x * 0.6 + i) + 0.2 * Math.sin(x * 1.7); return [x, y, top(x, y) + r * 0.7]; });
     return [{ g: tube(path, r, 8) }, ...[8, 17, 26, 35].map((k, q) => { const p = path[k], s = (q + i) % 2 ? 1 : -1, z = (dx: number, dy: number): P3 => [p[0] + dx, p[1] + dy, top(p[0] + dx, p[1] + dy) + r * 0.5]; return { g: tube(curve([p, z(0.25, s * 0.5), z(0.6, s * 1.0)], 14), (f) => r * (0.55 - 0.3 * f), 6) }; })];
   }).flat(), kit.matter(c, { gloss: 0.6, soft: 0.4 }), parent); };
-  if (!deep && !cord) { film(-10, -0.03); film(0, 11, lid); web(-10, -0.1); web(-0.1, 11, lid); }
+  if (!deep) { film(-10, -0.03); film(0, 11, lid); web(-10, -0.1); web(-0.1, 11, lid); }
   retreat(kit, lid);
   // Neurônios em camadas: pequenos em cima, piramidais grandes na camada 5.
   const near: { g: T.BufferGeometry; c?: T.Color }[] = [], dots: Item[] = [], glia: Item[] = [];
@@ -56,7 +58,7 @@ export function cinzenta(kind: Grey = "cortex") {
     : [[0.02, 0.2, 40, "redondo", 0.007], [0.24, 0.85, 620, "piramide", 0.010], [0.9, 1.2, 760, "redondo", 0.007], [1.25, 1.75, 330, "piramide", 0.019], [1.8, 2.5, 420, "redondo", 0.011]];
   const color = kit.matter("#7c5fb6", { soft: 0.6, gloss: 0.2, tone: 0.05, grain: 20 });
   for (const [a, b, n, form, r] of rows) for (let i = 0; i < n; i++) {
-    const y = form === "purkinje" ? -4.4 + (i / n) * 8.8 : kit.between(-4.4, 4.4), z = top(0, y) - kit.between(a, b), d = Math.hypot(y, z);
+    const y = form === "purkinje" ? -4.4 + (i / n) * 8.8 : kit.between(-4.4, 4.4), z = rind(0, y) - kit.between(a, b), d = Math.hypot(y, z);
     if (d < 0.05) continue;
     if (d < 0.95 || form === "purkinje") { const s = r * (0.8 + rnd() * 0.4); near.push(...shape(form, rnd).map(({ g }) => ({ g: g.rotateZ(rnd() * 0.6 - 0.3).scale(s, s, s).translate(-0.012 - rnd() * 0.02, y, z) }))); }
     else dots.push({ p: [-0.028, y, z], s: [r * 0.7, r * 0.6, r * (form === "piramide" ? 0.9 : 0.6)], c: vary("#ffffff", 0.3, rnd) });
@@ -79,6 +81,7 @@ export function cinzenta(kind: Grey = "cortex") {
     kit.mark("Pia-máter", -0.05, 0.4, top(0, 0.4));
     kit.mark("Substância branca", 0, 0.5, seam(0, 0) - 0.9);
   }
+  if (cord) { kit.mark("Pia-máter", -0.05, 0.4, top(0, 0.4)); kit.mark("Substância branca", 0, 0.45, 0.85); }
   kit.mark("Neurônio", 0, -0.012, 0.005);
   kit.mark("Substância cinzenta", 0, -0.9, -0.5);
   kit.mark("Capilar", 0, 0.5, -0.3);

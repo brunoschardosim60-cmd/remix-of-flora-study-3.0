@@ -23,11 +23,29 @@ export function fibrasCristalino() {
   const glass = kit.matter("#e6f0dd", { alpha: 0.86, soft: 1, gloss: 0.9, rough: 0.12, grain: 0.8, tone: 0.05, bump: 0.05 });
   kit.joined("Fibra do cristalino", fibres, glass);
   kit.joined("Membrana da célula", rims, kit.matter("#c98fa6", { both: true, soft: 0.7 }));
-  dots(kit, "Encaixe entre as fibras", knobs, "#d8a3b6");
-  kit.mark("Fibra do cristalino", 0.02, 0.15, -0.1); kit.mark("Encaixe entre as fibras", 0.04, knobs[0].p[1], knobs[0].p[2]);
-  const k = knobs.reduce((a, b) => (Math.hypot(b.p[1] - 0.6, b.p[2]) < Math.hypot(a.p[1] - 0.6, a.p[2]) ? b : a));
-  kit.marks[1].p = [0.05, k.p[1], k.p[2]];
+  dots(kit, "Membrana da célula", knobs, "#d8a3b6");
+  kit.mark("Fibra do cristalino", 0.02, 0.15, -0.1);
   kit.mark("Membrana da célula", 0.01, -0.45, B * 0.5 - B * 0.45);
+  return kit;
+}
+
+/** Um dos fios que seguram o cristalino: um feixe de fiozinhos. Corre em Z, do músculo (+Z) até a lente (−Z). */
+export function fibraZonular() {
+  const kit = start(977, "#0c1419"), rnd = kit.rnd, inside: Part[] = [], rope = (dx: number, dy: number, end: number, r: number, sides: number) => tube(Array.from({ length: 18 }, (_, k): P3 => {
+    const z = mix(-36, end, k / 17), a = 0.05 * z;
+    return [-1 + Math.cos(a) * dx - Math.sin(a) * dy, Math.sin(a) * dx + Math.cos(a) * dy, z];
+  }), r, sides, { cap: 0.35 });
+  for (const [dx, dy] of honeycomb(1, 1, 0.215, 0.18, rnd)) {
+    if (Math.hypot(dx, dy) > 0.9 || Math.hypot(dx - 0.89, dy) < 0.2) continue;
+    inside.push({ g: rope(dx, dy, kit.between(0.9, 2.3), 0.108, 10), c: vary("#ffffff", 0.14, rnd) });
+  }
+  inside.push({ g: rope(0.89, 0, 11, 0.108, 22) });
+  kit.joined("Feixe de microfibrilas", inside, kit.matter("#dfe9ee", { soft: 0.75, gloss: 0.4, rough: 0.3, grain: 3, tone: 0.06, lines: ["z", 0.022, 0.2] }));
+  // Os fios vizinhos, inteiros.
+  const others: Part[] = [];
+  for (let i = 0; i < 15; i++) { const x = -3.6 - rnd() * 11, y = (i % 2 ? 1 : -1) * (0.6 + rnd() * 8.5), s = kit.between(-0.09, 0.09), q = kit.between(-0.07, 0.07); others.push({ g: tube([[x - 52 * s, y - 52 * q, -52], [x, y, 0], [x + 24 * s, y + 24 * q, 24]], kit.between(0.55, 1.2), 22, { cap: 0 }), c: vary("#ffffff", 0.08, rnd) }); }
+  kit.joined("Fibra zonular", others, kit.matter("#cfdde4", { soft: 0.75, gloss: 0.35, rough: 0.35, grain: 2, tone: 0.07, bump: 0.2, lines: ["z", 0.12, 0.28] }));
+  kit.mark("Feixe de microfibrilas", 0, 0, 0); kit.mark("Fibra zonular", -0.42, 0.8, -1.5);
   return kit;
 }
 
