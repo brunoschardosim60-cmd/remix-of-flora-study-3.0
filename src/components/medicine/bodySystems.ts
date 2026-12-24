@@ -39,7 +39,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Faringe",
-        pattern: "pharynx.j",
+        pattern: "^(naso|oro|laryngo)pharynx",
         info: "É a garganta. Por ela passam o alimento e o ar. Quando você engole, os músculos fecham o caminho do ar.",
       },
       {
@@ -252,6 +252,11 @@ export const programs: BodyProgram[] = [
         info: "Limpa, aquece e umedece o ar que entra.",
       },
       {
+        name: "Faringe",
+        pattern: "^(naso|oro|laryngo)pharynx",
+        info: "É a garganta. Liga o nariz e a boca à laringe. O alimento também passa por ela.",
+      },
+      {
         name: "Epiglote",
         pattern: "^epiglottis",
         info: "Tampa de cartilagem que cobre a entrada da laringe quando você engole.",
@@ -333,7 +338,7 @@ export const programs: BodyProgram[] = [
       {
         name: "Rim esquerdo",
         pattern: "^kidney.l",
-        info: "Por fora fica o córtex, onde o sangue é filtrado. Por dentro fica a medula, onde a urina é concentrada.",
+        info: "Por fora fica o córtex, onde o sangue é filtrado. Por dentro fica a medula do rim, onde a urina é concentrada.",
         lab: "left",
       },
       {
@@ -369,7 +374,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Alça e túbulo distal",
-        info: "Na alça, o trecho que desce deixa sair água e o que sobe só deixa sair sal. Isso deixa a medula salgada, e o rim usa esse sal para guardar água.",
+        info: "Na alça, o trecho que desce deixa sair água e o que sobe só deixa sair sal. Isso deixa a medula do rim salgada, e ele usa esse sal para guardar água.",
       },
       {
         name: "Coleta",
@@ -404,7 +409,7 @@ export const programs: BodyProgram[] = [
     title: "Nervoso",
     layer: "nervous",
     phys: "Como o impulso viaja",
-    emb: "Como o cérebro e a medula se formam",
+    emb: "Como o cérebro e a medula espinal se formam",
     chapter: "12-4-the-action-potential",
     origin: "https://www.ncbi.nlm.nih.gov/books/NBK526024/",
     dial: "Ritmo dos impulsos",
@@ -466,11 +471,11 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Tubo neural",
-        info: "As bordas se encontram e fecham um tubo, que vira o encéfalo e a medula. Células da beirada, a crista neural, vão formar parte dos nervos do corpo.",
+        info: "As bordas se encontram e fecham um tubo, que vira o encéfalo e a medula espinal. Células da beirada, a crista neural, vão formar parte dos nervos do corpo.",
       },
       {
         name: "Vesículas",
-        info: "A ponta da cabeça incha em bolsas, as vesículas, que viram as partes do encéfalo. O resto do tubo vira a medula.",
+        info: "A ponta da cabeça incha em bolsas, as vesículas, que viram as partes do encéfalo. O resto do tubo vira a medula espinal.",
       },
     ],
     question: "Onde o impulso é renovado no axônio com mielina?",
@@ -589,7 +594,7 @@ export const programs: BodyProgram[] = [
       {
         name: "Suprarrenais",
         pattern: "suprarenal gland",
-        info: "Ficam em cima dos rins. A parte de fora, o córtex, faz cortisol. A de dentro, a medula, solta adrenalina.",
+        info: "Ficam em cima dos rins. A parte de fora, o córtex, faz cortisol. A de dentro, a medula da suprarrenal, solta adrenalina.",
       },
       {
         name: "Pineal",
@@ -737,7 +742,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Flexores dos dedos",
-        pattern: "flexor digitorum",
+        pattern: "flexor digitorum (superficialis|profundus)",
         info: "Ficam no antebraço. Dobram os dedos puxando tendões compridos.",
       },
       {
@@ -752,7 +757,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Gastrocnêmio",
-        pattern: "gastrocnemius",
+        pattern: "^(lateral|medial) head of gastrocnemius",
         info: "É a batata da perna. Levanta o calcanhar, como quando você fica na ponta do pé.",
       },
     ],
@@ -777,7 +782,7 @@ export const programs: BodyProgram[] = [
     growth: [
       {
         name: "Somitos",
-        info: "Ao lado da futura medula surgem blocos de células: os somitos.",
+        info: "Ao lado da futura medula espinal surgem blocos de células: os somitos.",
       },
       {
         name: "A viagem",
@@ -808,10 +813,57 @@ export const programs: BodyProgram[] = [
     dial: "Osso retirado",
     parts: [
       {
+        name: "Crânio",
+        pattern: "^(frontal|parietal|occipital|temporal|sphenoid|ethmoid|nasal|lacrimal|zygomatic|palatine) bone|^(maxilla|vomer|inferior nasal concha bone)",
+        info: "É a caixa de ossos que protege o cérebro. Os ossos da frente formam o rosto.",
+        lab: "skull",
+      },
+      {
         name: "Mandíbula",
         pattern: "^mandible",
         info: "É o osso de baixo da boca, o único osso do crânio que se move.",
         lab: "skull",
+      },
+      {
+        name: "Dentes",
+        pattern: "incisor|canine|premolar|molar",
+        info: "Cortam e trituram o alimento. O modelo mostra 28. O adulto pode ter até 32, contando os sisos.",
+      },
+      {
+        name: "Vértebras cervicais",
+        pattern: "^(atlas|axis) \\(c\\d\\)|^vertebra c\\d",
+        info: "São as 7 vértebras do pescoço. A primeira, o atlas, segura o crânio. A segunda, o áxis, deixa a cabeça girar.",
+      },
+      {
+        name: "Vértebras torácicas",
+        pattern: "^vertebra t\\d",
+        info: "São as 12 vértebras do peito. Em cada uma se prende um par de costelas.",
+      },
+      {
+        name: "Vértebras lombares",
+        pattern: "^vertebra l\\d",
+        info: "São as 5 vértebras da parte de baixo das costas. São as maiores, porque sustentam mais peso.",
+      },
+      {
+        name: "Sacro e cóccix",
+        pattern: "^(sacrum|coccyx)$",
+        info: "É o fim da coluna. O sacro são 5 vértebras unidas num osso só. O cóccix é a pontinha.",
+      },
+      {
+        name: "Costelas",
+        pattern: "^\\w+ rib([.]|$)|^costal cartilage",
+        info: "São 12 pares. Protegem o coração e os pulmões. Na frente, cartilagens ligam quase todas ao esterno.",
+        lab: "chest",
+      },
+      {
+        name: "Clavícula",
+        pattern: "^clavicle",
+        info: "É o osso comprido entre o esterno e o ombro.",
+      },
+      {
+        name: "Escápula",
+        pattern: "^scapula",
+        info: "É o osso chato do alto das costas. Nela se encaixa a cabeça do úmero.",
       },
       {
         name: "Úmero",
@@ -824,10 +876,25 @@ export const programs: BodyProgram[] = [
         info: "É o osso do antebraço que fica do lado do polegar.",
       },
       {
+        name: "Ulna",
+        pattern: "^ulna([.]|$)",
+        info: "É o osso do antebraço que fica do lado do dedo mínimo. A ponta de cima forma o cotovelo.",
+      },
+      {
+        name: "Ossos da mão",
+        pattern: "^(scaphoid|lunate|triquetrum|pisiform|trapezium|trapezoid|capitate|hamate) bone|metacarpal bone|phalanx of .* of hand",
+        info: "São 27 em cada mão: 8 no punho, 5 na palma e 14 nos dedos.",
+      },
+      {
         name: "Esterno",
-        pattern: "sternum",
+        pattern: "sternum|^xiphoid process",
         info: "É o osso do meio do peito. As costelas de cima se prendem a ele por cartilagens.",
         lab: "chest",
+      },
+      {
+        name: "Osso do quadril",
+        pattern: "^hip bone",
+        info: "É um de cada lado. Com o sacro e o cóccix, forma a pelve. Nele se encaixa a cabeça do fêmur.",
       },
       {
         name: "Fêmur",
@@ -845,9 +912,20 @@ export const programs: BodyProgram[] = [
         info: "É o osso da canela. É ela que sustenta o peso na perna.",
       },
       {
+        name: "Fíbula",
+        pattern: "^fibula",
+        info: "É o osso fino do lado de fora da perna. A ponta de baixo é a bolinha do lado de fora do tornozelo.",
+      },
+      {
         name: "Calcâneo",
         pattern: "^calcaneus",
         info: "É o osso do calcanhar, o maior do pé.",
+        lab: "foot",
+      },
+      {
+        name: "Outros ossos do pé",
+        pattern: "^(talus|navicular bone|cuboid bone|\\w+ cuneiform bone)|metatarsal bone|phalanx of .* of foot|^sesamoid bones of foot",
+        info: "Com o calcâneo, são 26 em cada pé: 7 no tornozelo, 5 no meio e 14 nos dedos.",
         lab: "foot",
       },
     ],

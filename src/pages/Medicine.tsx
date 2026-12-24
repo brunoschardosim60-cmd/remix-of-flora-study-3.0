@@ -71,9 +71,9 @@ type MedicalNotebookContext = {
 
 const NAV: Array<{ id: MedicineSection; label: string; Icon: typeof Activity }> = [
   { id:"desk", label:"Mesa de estudo", Icon: NotebookPen },
-  { id:"osce", label:"Estação OSCE", Icon: Timer },
+  { id:"osce", label:"Prova prática (OSCE)", Icon: Timer },
   { id:"exam", label:"Simulado cronometrado", Icon: ClipboardCheck },
-  { id:"cards", label:"Flashcards", Icon: Layers },
+  { id:"cards", label:"Cartões", Icon: Layers },
   { id:"library", label:"Biblioteca médica", Icon: BookOpen },
   { id: "home", label: "Agenda e desempenho", Icon: Activity },
   { id: "atlas", label: "Órgãos e camadas", Icon: Search },
@@ -110,7 +110,7 @@ const SECTION_PATHS: Record<MedicineSection, string> = {
   instruments: "/medicina/procedimentos/instrumentos",
   surgery: "/medicina/procedimentos/cirurgia",
   plan: "/medicina/plano",
-  notebook: "/notebooks",
+  notebook: "/notebooks?origem=medicina",
   sources: "/medicina/fontes",
 };
 
@@ -159,16 +159,19 @@ function warmMedicineSection(section: MedicineSection) {
   const images = preloadMedicalImages(SECTION_IMAGE_WARMUPS[section] ?? [], "high");
   const module = section === "atlas3d" ? import("@/components/medicine/Anatomy3DStudio")
     : section === "instruments" ? import("@/components/medicine/InstrumentsStudio")
-      : Promise.resolve();
+      : section === "cards" ? import("@/components/medicine/MedicalCards")
+        : section === "exam" || section === "osce" ? import("@/components/medicine/PracticeLab")
+          : section === "library" ? import("@/components/medicine/MedicalLibrary")
+            : Promise.resolve();
   return Promise.allSettled([images, module]);
 }
 
-const NAV_GROUPS: Array<{ id: string; label: string; Icon: typeof Activity; defaultSection: MedicineSection; items: MedicineSection[] }> = [
-  { id: "overview", label: "Meu semestre", Icon: Activity, defaultSection: "home", items: ["home", "plan"] },
-  { id: "anatomy", label: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "systems"] },
-  { id: "practice", label: "Prática e revisão", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
-  { id: "instruments", label: "Instrumentos", Icon: Wrench, defaultSection: "instruments", items: ["instruments"] },
-  { id: "sources", label: "Biblioteca médica", Icon: BookOpen, defaultSection: "library", items: ["library","sources"] },
+const NAV_GROUPS: Array<{ id: string; label: string; shortLabel: string; Icon: typeof Activity; defaultSection: MedicineSection; items: MedicineSection[] }> = [
+  { id: "overview", label: "Meu semestre", shortLabel: "Início", Icon: Activity, defaultSection: "home", items: ["home", "plan"] },
+  { id: "anatomy", label: "Anatomia", shortLabel: "Anatomia", Icon: Layers, defaultSection: "atlas", items: ["atlas", "atlas3d", "systems"] },
+  { id: "practice", label: "Prática e revisão", shortLabel: "Praticar", Icon: Target, defaultSection: "cards", items: ["cards", "exam", "practice", "questions", "review"] },
+  { id: "instruments", label: "Instrumentos", shortLabel: "Instrumentos", Icon: Wrench, defaultSection: "instruments", items: ["instruments"] },
+  { id: "sources", label: "Biblioteca médica", shortLabel: "Biblioteca", Icon: BookOpen, defaultSection: "library", items: ["library","sources"] },
 ];
 
 /** Área do menu de uma seção. A estação OSCE é um modo do simulado, dentro de Prática e revisão. */
@@ -218,7 +221,7 @@ export default function Medicine() {
     document.title = "Flora Medicina";
     return () => { document.title = previous; };
   }, []);
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   return user ? <MedicineWorkspace key={user.id} userId={user.id} /> : null;
 }
 
@@ -239,7 +242,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   const location = useLocation();
   const reviewId = typeof location.state?.reviewId==="string" ? String(location.state.reviewId) : "";
   const [reviewKind,reviewTarget]=reviewId.split(":");
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const [section, setSection] = useState<MedicineSection>(() => { const first = sectionForPath(location.pathname); return RETIRED[first] ? "home" : first; });
   const [mobileNav, setMobileNav] = useState(false);
   const {resolvedTheme,setTheme}=useTheme();
@@ -490,17 +493,18 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     setWrongIds(nextWrong); saveMedicineState("wrong", nextWrong);
     recordLearning({ id: `question:${currentQuestion.id}`, label: currentQuestion.prompt, category: "questoes", competency: currentQuestion.type==="Caso clínico"?"raciocinio-clinico":"fisiologia", sourceSection: "questions", correct });
   };
+  const hasSyncError = cloudSyncError && Boolean(session);
   return (
-    <div className={`med-app ${focusMode ? "med-focus" : ""}`}>
+    <div className={`med-app ${focusMode ? "med-focus" : ""} ${section !== "atlas3d" ? "med-with-bar" : ""}`}>
       <header className="med-header">
         <button className="med-back" onClick={() => navigate("/")} aria-label="Voltar ao Flora Study"><ArrowLeft /></button>
         <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Área médica</small></div></button>
         <div className="med-header-context"><span>Ambiente educacional</span><strong>{NAV.find((item) => item.id === section)?.label}</strong></div>
         <div className="med-header-actions">
           <button className={`med-focus-toggle ${focusMode ? "active" : ""}`} onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Sair do modo foco" : "Entrar no modo foco"}><PanelLeftClose /></button>
-          <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora</span></button>
+          <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora IA</span></button>
           <div className="med-level-chip" title={levelProfile.focus}><span>Nível</span><select aria-label="Nível de estudo" value={level} onChange={(event) => updateLevel(event.target.value as MedicineLevel)}>{levelOrder.map((item) => <option key={item}>{item}</option>)}</select></div>
-          <button className={`med-source-status ${cloudSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={cloudSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {cloudSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
+          <button className={`med-source-status ${hasSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={hasSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {!session ? "Salvo neste aparelho" : hasSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
           <button className="med-menu-button" onClick={() => setMobileNav((value) => !value)} aria-label={mobileNav ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileNav} aria-controls="medicine-navigation">{mobileNav ? <X /> : <Menu />}</button>
         </div>
       </header>
@@ -518,12 +522,13 @@ function MedicineWorkspace({ userId }: { userId: string }) {
                 </button>
               </div>;
             })}
+            <div className="med-nav-group"><button className="med-nav-hub" onClick={() => go("notebook")}><NotebookPen /><span>Caderno</span></button></div>
           </nav>
           <div className="med-safety-mini"><ShieldCheck /><div><strong>Uso educacional</strong><span>Não substitui supervisão, avaliação ou atendimento profissional.</span></div></div>
         </aside>
 
         <main className="med-main">
-        <nav className="room-tabs" aria-label="Ferramentas desta área">
+        {(groupFor(section)?.id === "anatomy" || (groupFor(section)?.items.length ?? 0) > 1) && <nav className="room-tabs" aria-label="Ferramentas desta área">
          {groupFor(section)?.id==="anatomy"
           ? ANATOMY_SCREENS.map(screen=><button key={screen.id} aria-current={screen.sections.includes(section)?"page":undefined} onClick={()=>go(screen.sections[0])}>{screen.label}</button>)
           : groupFor(section)?.items.map(id=>{
@@ -531,15 +536,26 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           const current=section===id||(id==="exam"&&section==="osce");
           return <button key={id} aria-current={current?"page":undefined} onClick={()=>go(id)}>{entry.label}{id==="review"&&pendingReviews.length>0&&<b className="room-count">{pendingReviews.length}</b>}</button>
          })}
-        </nav>
+        </nav>}
         {BODY_MODES.some(mode=>mode.id===section) && <nav className="med-body-modes" aria-label="Modos da tela Corpo">
           {BODY_MODES.map(mode=><button key={mode.id} aria-pressed={section===mode.id} onClick={()=>go(mode.id)}>{mode.label}</button>)}
         </nav>}
           {!sectionMediaReady && <div className="med-media-loading" role="status" aria-live="polite"><span><Sparkles /></span><div><strong>Preparando imagens em alta definição</strong><small>Os arquivos originais estão sendo carregados sem compressão nem redução de qualidade.</small></div></div>}
-          <Suspense fallback={<div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
+          <Suspense fallback={section === "cards" ? (
+            <div className="academic med-study med-cards-loading" role="status" aria-live="polite">
+              <header className="ac-heading">
+                <div><span className="ac-caption">Revisão espaçada · cada cartão volta no dia certo</span><h1>Cartões</h1></div>
+              </header>
+              <section className="ac-sheet ms-form">
+                <span className="ac-caption">Carregando baralho</span>
+                <h2>Preparando seus cartões de revisão…</h2>
+                <p>Os cartões de anatomia, patologia, instrumentos e erros de simulados aparecem já já.</p>
+              </section>
+            </div>
+          ) : <div className="med-3d-route-loading"><Sparkles /><strong>Preparando o módulo…</strong><span>Carregando apenas os recursos necessários para esta atividade.</span></div>}>
           {section === "home" && <AcademicHome userId={userId} level={level} hours={studyHours} competencies={competencyProgress}
             pending={pendingReviews.length} go={go} open3D={openScene} resume={last ? { label: last.label, open: () => go(last.id) } : undefined}
-            tutor={openFlora} ready={cloudReady && !cloudSyncError} />}
+            tutor={openFlora} syncFailed={hasSyncError} />}
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={open3D} />{selectedStructure && <div className="med-atlas-actions">{hasPlace(selectedStructure.id) && <button onClick={() => open3D(selectedStructure.id)}><Rotate3D /> Ver no boneco 3D</button>}<button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button>{sickOrgan[selectedStructure.id] && <button onClick={() => openScene(`${SECTION_PATHS.atlas3d}?patologia=${sickOrgan[selectedStructure.id]}`)}><Microscope /> Saudável e doente</button>}<button onClick={() => go("questions")}><ListChecks /> Fazer questões</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}${selectedStructure.relations ? `; relações: ${selectedStructure.relations}` : ""}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
           {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading dark"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio /></Suspense>}
           {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} />}
@@ -571,7 +587,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           {section === "sources" && <SourcesSection />}
           {section === "library" && <MedicalLibrary openExam={id=>{const first=medicalQuestions.find(q=>q.id==="laudo-"+id+"-0");if(!first)return;go("questions");setPinned(first);setAnswer(null);}} key={userId} userId={userId} tutor={openFlora} atlas={a=>{setActiveLayer(a.layer);setSelectedStructure(a);go("atlas");}}/>}
           {section === "cards" && <MedicalCards userId={userId}/>}
-          {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} mode={(station)=>go(station?"osce":"exam")} review={()=>go("review")}
+          {(section === "exam" || section === "osce") && <PracticeLab key={section+userId} level={level} tutor={openFlora} cards={()=>navigate("/medicina/praticar/cartoes?deck=erros")} userId={userId} station={section==="osce"} mode={(station)=>go(station?"osce":"exam")} review={()=>go("review")}
             record={(id,label,correct)=>{
               if(section==="exam"){
                 const questionId=id.slice("question:".length);
@@ -584,6 +600,21 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           </Suspense>
         </main>
       </div>
+      {section !== "atlas3d" && (
+        <nav className="med-bottom-nav" aria-label="Navegação principal de Medicina">
+          {NAV_GROUPS.map((group) => {
+            const active = groupFor(section) === group;
+            return (
+              <button key={group.id} aria-current={active ? "page" : undefined} onClick={() => go(group.defaultSection)}>
+                <group.Icon />
+                <span>{group.shortLabel}</span>
+                {group.id === "practice" && pendingReviews.length > 0 && <b>{pendingReviews.length}</b>}
+              </button>
+            );
+          })}
+          <button className="med-bottom-wide" onClick={() => go("notebook")}><NotebookPen /><span>Caderno</span></button>
+        </nav>
+      )}
       {floraMounted && <Suspense fallback={null}><FloraChatPanel isOpen={floraOpen} onClose={() => setFloraOpen(false)} initialMessage={floraPrompt} variant="medicine" contextLabel={NAV.find((item) => item.id === section)?.label ?? "Medicina"} /></Suspense>}
     </div>
   );
@@ -913,7 +944,7 @@ function PracticeSection({ level, structure, input, result, onInput, onSubmit, o
 
 function QuestionsSection({ level, question, index, total, answer, wrongCount, reviewOnly, onToggleReview, onAnswer, onNext }: { level: MedicineLevel; question: typeof medicalQuestions[number]; index: number; total: number; answer: number | null; wrongCount: number; reviewOnly: boolean; onToggleReview: () => void; onAnswer: (value: number) => void; onNext: () => void }) {
   return <div className="med-page"><PageHeading eyebrow={`Banco médico · ${level}`} title="Questões com explicação e fonte" description={medicineLevelProfiles[level].questionDescription} />
-    <div className="med-question-layout"><aside><div><strong>{wrongCount}</strong><span>para revisar</span></div><div><strong>{index + 1}/{total}</strong><span>sessão atual</span></div><button className={reviewOnly ? "active" : ""} onClick={onToggleReview}>{reviewOnly ? "Ver sessão normal" : "Revisar meus erros"}</button></aside><article className="med-question-card"><div className="med-question-meta"><span>{question.level}</span><span>{question.system}</span><span>{question.type}</span><span>Acervo Flora · autoria não verificada</span></div><h2>{question.prompt}</h2><div className="med-options">{question.options.map((option, optionIndex) => { const state = answer === null ? "" : optionIndex === question.answer ? "correct" : optionIndex === answer ? "wrong" : "muted"; return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>; })}</div>{answer !== null && <div className="med-explanation"><Sparkles/><div><strong>Explicação</strong><p>{question.explanation}</p><a href={medicalSources[question.sourceId].url} target="_blank" rel="noreferrer">Fonte usada <ExternalLink /></a></div></div>}<footer><span>Questão {index + 1}</span><button disabled={answer === null} onClick={onNext}>Próxima <ArrowRight /></button></footer></article></div>
+    <div className="med-question-layout"><aside><div><strong>{wrongCount}</strong><span>para revisar</span></div><div><strong>{index + 1}/{total}</strong><span>sessão atual</span></div><button className={reviewOnly ? "active" : ""} disabled={!reviewOnly && wrongCount === 0} onClick={onToggleReview}>{reviewOnly ? "Ver sessão normal" : wrongCount > 0 ? "Revisar meus erros" : "Sem erros para revisar"}</button></aside><article className="med-question-card"><div className="med-question-meta"><span>{question.level}</span><span>{question.system}</span><span>{question.type}</span><span>Questão Flora · fonte na explicação</span></div><h2>{question.prompt}</h2><div className="med-options">{question.options.map((option, optionIndex) => { const state = answer === null ? "" : optionIndex === question.answer ? "correct" : optionIndex === answer ? "wrong" : "muted"; return <button key={option} className={state} onClick={() => answer === null && onAnswer(optionIndex)}><b>{String.fromCharCode(65 + optionIndex)}</b><span>{option}</span>{state === "correct" && <Check />}{state === "wrong" && <X />}</button>; })}</div>{answer !== null && <div className="med-explanation"><Sparkles/><div><strong>Explicação</strong><p>{question.explanation}</p><a href={medicalSources[question.sourceId].url} target="_blank" rel="noreferrer">Fonte usada <ExternalLink /></a></div></div>}<footer><span>Questão {index + 1}</span><button disabled={answer === null} onClick={onNext}>Próxima <ArrowRight /></button></footer></article></div>
   </div>;
 }
 
@@ -925,7 +956,7 @@ function StudyPlanSection({ level, hours, goal, onHours, onGoal, onStart }: { le
 }
 
 function SourcesSection() {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const [report, setReport] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submitReport = async () => {

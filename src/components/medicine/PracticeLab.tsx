@@ -89,6 +89,7 @@ const systems = [...new Set(medicalQuestions.map((q) => q.system))];
 export function PracticeLab({
   userId,
   station,
+  level,
   record,
   review,
   tutor,
@@ -97,7 +98,8 @@ export function PracticeLab({
 }: {
   userId: string;
   station: boolean;
-  /** Troca entre a prova de questões e a estação OSCE, as duas com relógio. */
+  level?: string;
+  /** Troca entre a prova de questões e a prova prática (OSCE), as duas com relógio. */
   mode?: (station: boolean) => void;
   record: (id: string, label: string, correct: boolean) => void;
   review: () => void;
@@ -232,7 +234,7 @@ export function PracticeLab({
     if (active && left === 0) finish();
   });
   const item = run?.items[run.index];
-  const heading = station ? "Estação OSCE" : "Simulado cronometrado";
+  const heading = station ? "Prova prática (OSCE)" : "Simulado cronometrado";
   return (
     <div className="academic med-study">
       <header className="ac-heading">
@@ -241,6 +243,11 @@ export function PracticeLab({
             {station ? "Caso clínico fictício · etapas com tempo" : "Banco de questões · prova com tempo"}
           </span>
           <h1>{heading}</h1>
+          {station && !run && (
+            <p className="ac-lead">
+              OSCE é uma simulação de prova prática: você recebe um caso fictício em etapas curtas com tempo marcado.
+            </p>
+          )}
         </div>
         {active && (
           <strong className="ms-clock">
@@ -256,7 +263,7 @@ export function PracticeLab({
             <small>Escolha o sistema, o número de questões e o tempo</small>
           </button>
           <button aria-pressed={station} onClick={() => !station && mode(true)}>
-            <b>Estação OSCE</b>
+            <b>Prova prática (OSCE)</b>
             <small>Um caso fictício em etapas, como numa prova prática</small>
           </button>
         </nav>
@@ -283,6 +290,11 @@ export function PracticeLab({
                 <p>
                   {patient.setting} · {patient.difficulty}
                 </p>
+                {level && level !== patient.difficulty && (
+                  <p className="ms-level-note">
+                    Este caso é voltado para {patient.difficulty} (seu nível atual é {level}). Você pode praticar mesmo assim para conhecer o formato.
+                  </p>
+                )}
                 <p>{patient.focus}</p>
               </>
             ) : (

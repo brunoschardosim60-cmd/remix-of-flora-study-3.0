@@ -23,9 +23,30 @@
 .dz-lines line {stroke:#f4fffa;stroke-width:1.2;opacity:0;filter:drop-shadow(0 0 1.5px #051215)}
 .dz-lines circle {fill:#f4fffa;stroke:#06181b;stroke-width:1.4;opacity:0}
 .ia-lab .dz-name {position:absolute;left:0;top:0;min-height:26px;padding:3px 10px;border-radius:8px;background:#0b1c20d9;color:#f2fbf8;font:600 12.5px/1.25 system-ui,sans-serif;white-space:nowrap;opacity:0;box-shadow:0 2px 8px #03101466;transition:background .14s,color .14s}
+/* Área de toque de 44 px em volta da etiqueta, sem ela crescer na tela. */
+.dz-name::after {content:"";position:absolute;inset:-9px -5px}
+.ia-lab .dz-name small {margin-left:3px;color:#b9d3cd;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none}
+.ia-lab .dz-name[data-aim]:not([aria-pressed=true]) {background:#0f3a35;box-shadow:0 0 0 1.5px var(--mint),0 4px 14px #03101499;color:#fff}
+.ia-lab .dz-name[aria-pressed=true] small {color:#1d4a43}
+/* Por onde se vai entrar. */
+.dz-ring {position:absolute;left:0;top:0;width:0;height:0}
+.dz-ring::before {content:"";position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;border:1.6px solid #f4fffacc;box-shadow:0 0 0 1px #05121580,inset 0 0 0 1px #05121559}
+.dz-ring[data-sure]::before {width:34px;height:34px;margin:-17px;border:2.4px solid var(--mint);animation:dzPulse 1.6s ease-in-out infinite}
+@keyframes dzPulse {50%{transform:scale(1.14);opacity:.65}}
+@media(prefers-reduced-motion:reduce) {.dz-ring[data-sure]::before {animation:none}}
+.dz-ahead {position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:baseline;gap:8px;max-width:min(60%,460px);padding:8px 16px;border-radius:18px;background:var(--plate);border:1px solid var(--line);color:#f2fbf8;font-size:14px}
+.dz-ahead[hidden],.dz-trail[hidden] {display:none}
+.ia-lab .dz-ahead small {color:var(--mint);font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;white-space:nowrap}
+.dz-ahead b {font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Caminho: cada nome volta àquele ponto. */
+.dz-trail {position:absolute;left:14px;top:12px;max-width:calc(100% - 372px);display:flex;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x;border-radius:14px;background:var(--plate);border:1px solid var(--line)}
+.ia-lab .dz-trail button {flex-shrink:0;min-height:44px;padding:0 11px;border-radius:0;color:var(--ice);font-size:13px;font-weight:500}
+.dz-trail button span {max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dz-trail button + button::before {content:"›";margin:0 11px 0 -8px;color:var(--mint);font-size:16px}
+.ia-lab .dz-trail button[aria-current] {color:#fff;font-weight:650}
 .ia-lab .dz-name:disabled {opacity:0}
 .ia-lab .dz-name:not(:disabled):hover {background:#1b3a3d;color:#fff}
-.ia-lab .dz-name[aria-pressed=true] {background:var(--mint);color:#0a2626}
+.ia-lab .dz-name[aria-pressed=true]:not(:disabled) {background:var(--mint);color:#0a2626}
 .dz-tip {position:absolute;left:0;top:0;max-width:220px;padding:5px 10px;border-radius:8px;background:#0b1c20e6;color:#f2fbf8;font:600 12.5px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px #03101466}
 .dz-card {position:absolute;top:18px;right:18px;width:min(322px,calc(100% - 36px));max-height:calc(100% - 96px);overflow:auto;padding:14px 16px;border-radius:14px;background:var(--plate);border:1px solid var(--line);box-shadow:0 12px 28px #04141840;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#526b6c transparent}
 .ia-lab .dz-card small {display:block;color:var(--mint);font-size:11px;letter-spacing:.05em}
@@ -35,8 +56,8 @@
 .dz-card .dz-look b {color:var(--mint);font-weight:600}
 .dz-card a {display:block;color:var(--sub);font-size:11.5px;text-decoration:underline;text-underline-offset:2px}
 .dz-line {display:flex;align-items:center;justify-content:space-between}
-.ia-lab .dz-line button {min-height:28px;padding:0 6px;margin:-4px -6px -4px 0}
-.ia-lab .dz-go {width:100%;background:var(--mint);color:#0d2925;font-weight:650;justify-content:space-between}
+.ia-lab .dz-line button {min-width:44px;min-height:44px;padding:0;margin:-12px -12px -12px 0}
+.ia-lab .dz-go {width:100%;min-height:44px;background:var(--mint);color:#0d2925;font-weight:650;justify-content:space-between}
 .ia-lab .dz-go:not(:disabled):hover {background:#b9f6e2;color:#0d2925}
 .dz-picks {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .ia-lab .dz-picks button {min-height:30px;padding:0 10px;border:1px solid var(--line);color:var(--ice);font-size:12.5px;border-radius:16px}
@@ -53,7 +74,7 @@
 .dz-status svg {animation:iaSpin 1s linear infinite;color:var(--mint)}
 .ia-lab .dz-status button {color:var(--mint)}
 .ia-lab .dz-bar {gap:10px;padding-inline:max(14px,calc((100vw - 1240px)/2))}
-.ia-lab .dz-step {width:42px;height:42px;padding:0;border-radius:50%;border:1px solid var(--line);color:var(--ice);flex-shrink:0}
+.ia-lab .dz-step {width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line);color:var(--ice);flex-shrink:0}
 .dz-rail {--at:0%;position:relative;flex:1;min-width:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:start}
 .dz-rail > :is(i,b) {position:absolute;top:9px;left:0;height:3px;border-radius:2px;pointer-events:none}
 .dz-rail > i {right:0;background:linear-gradient(to right,var(--mint) var(--at),#3a5359 var(--at))}
@@ -62,13 +83,20 @@
 .dz-rail button::before {content:"";position:absolute;top:7px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#86a5a3}
 .ia-lab .dz-rail button[aria-current] {color:var(--mint)}
 .ia-lab .dz-rail small {font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--sub)}
-.ia-lab .dz-play {background:var(--mint);color:#0d2925;font-weight:650;min-width:118px;min-height:40px}
+.ia-lab .dz-play {background:var(--mint);color:#0d2925;font-weight:650;min-width:118px;min-height:44px}
 .ia-lab .dz-play:not(:disabled):hover {background:#b9f6e2;color:#0d2925}
-.ia-lab .dz-tags {width:40px;height:40px;padding:0;border:1px solid var(--line)}
-.ia-lab .dz-exit {border:1px solid var(--line);color:var(--ice);min-height:40px}
+.ia-lab .dz-tags {width:44px;height:44px;padding:0;border:1px solid var(--line)}
+.ia-lab .dz-exit {border:1px solid var(--line);color:var(--ice);min-height:44px}
 @media(max-width:1180px) {
   .ia-lab .dz-exit span {display:none}
-  .ia-lab .dz-exit {width:40px;padding:0}
+  .ia-lab .dz-exit {width:44px;padding:0}
+}
+/* Tablet em pé: a régua ocupa o canto de baixo, e o próximo passo vai para baixo do caminho, longe da peça. */
+@media(max-width:1023px) {
+  .dz-ahead {left:14px;top:66px;bottom:auto;transform:none;max-width:calc(100% - 372px)}
+  .dz-status {bottom:76px}
+  .ia-lab .dz-rail button {font-size:11.5px}
+  .ia-lab .dz-rail small {font-size:10.5px}
 }
 @media(max-width:759px) {
   .med-app .ia-lab[data-deep] {grid-template-rows:54px minmax(0,1fr) 116px}
@@ -78,18 +106,22 @@
   .dz-picks {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px -13px 0;padding:0 13px 2px}
   .ia-lab .dz-picks button {flex-shrink:0;min-height:34px}
   .dz-ruler {left:12px;top:10px;bottom:auto}
+  .dz-trail {left:8px;top:8px;max-width:calc(100% - 16px)}
+  .dz-trail:not([hidden]) ~ .dz-ruler {top:62px;max-width:calc(48% - 26px)}
+  .dz-ahead {left:auto;right:8px;top:60px;bottom:auto;transform:none;max-width:52%;padding:6px 12px;flex-direction:column;gap:0;border-radius:12px;font-size:13px}
+  .ia-lab .dz-name small {display:none}
   .dz-near {top:54px;flex-direction:column;gap:1px;padding:6px 16px;text-align:center;border-radius:16px}
   .ia-coach {left:10px;transform:none;max-width:calc(100% - 66px);padding:7px 13px;gap:7px;font-size:12.5px}
   .dz-near b {font-size:16px}
   .dz-near span {font-size:12px}
-  .dz-status {top:58px;bottom:auto;width:max-content}
+  .dz-status {top:112px;bottom:auto;width:max-content}
   .ia-lab .dz-name {font-size:12px;padding:3px 8px}
   .ia-lab .dz-bar {flex-wrap:wrap;gap:4px 8px;padding:6px 10px;justify-content:space-between;align-content:center}
   .dz-rail {flex:0 0 100%;order:-1}
   .ia-lab .dz-rail button {min-height:50px;font-size:10.5px;padding-top:21px}
   .ia-lab .dz-rail small {font-size:9.5px}
-  .ia-lab .dz-step,.ia-lab .dz-tags,.ia-lab .dz-exit {height:38px;width:44px;min-height:38px;border-radius:10px}
-  .ia-lab .dz-play {flex:1;min-height:38px}
+  .ia-lab .dz-step,.ia-lab .dz-tags,.ia-lab .dz-exit {height:44px;width:44px;min-height:44px;border-radius:10px}
+  .ia-lab .dz-play {flex:1;min-height:44px}
 }
 @media(max-height:540px) and (orientation:landscape) {
   .med-app .ia-lab[data-deep] {grid-template-rows:44px minmax(0,1fr) 62px}
@@ -97,7 +129,16 @@
   .dz-rail {order:0;flex:1}
   .dz-rail small {display:none}
   .ia-lab .dz-rail button {min-height:42px}
+  .ia-lab .dz-play {flex:0 0 auto}
   .dz-card {top:8px;bottom:auto;right:8px;width:min(290px,42%);max-height:calc(100% - 16px)}
+  .dz-trail {max-width:calc(100% - min(290px,42%) - 28px)}
+  .dz-ahead {left:50%;right:auto;top:auto;bottom:8px;transform:translateX(-50%);max-width:38%;padding:5px 12px;flex-direction:row;gap:8px;font-size:13px}
+  .dz-ruler,.dz-trail:not([hidden]) ~ .dz-ruler {left:12px;top:auto;bottom:8px;max-width:calc(31% - 24px)}
+}
+/* Celular pequeno deitado: na régua só cabe o nome da escala atual. */
+@media(max-width:759px) and (max-height:540px) and (orientation:landscape) {
+  .dz-rail button:not([aria-current]) span {visibility:hidden}
+  .dz-rail button span {white-space:nowrap}
 }
 .dz-rail {touch-action:none}
 .dz-rail::before {content:"";position:absolute;inset:0 0 auto;height:22px;z-index:1;cursor:ew-resize}

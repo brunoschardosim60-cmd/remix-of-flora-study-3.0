@@ -283,7 +283,7 @@ export const medicalNotebookTemplates: MedicalNotebookTemplate[] = [
         `,
       },
       {
-        title: "Semanas 3 a 8",
+        title: "Semanas 3 a 8 após a fecundação",
         purpose: "Compreender a organogênese",
         html: `
           <h1>Período embrionário</h1>
