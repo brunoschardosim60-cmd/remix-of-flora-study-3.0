@@ -51,8 +51,8 @@ export function walk(path: P2[], step: number, see: (p: P2, n: P2, s: number) =>
 export type Depth = (x: number, y: number) => number;
 /** Camadas de um bloco: a parte de trás fica; a da frente é a tampa que se abre. */
 export function layers(kit: Kit, lid: T.Object3D, W = 9, X0 = -13, X1 = 13, ny = 150, face = 0) {
-  return (name: string, lo: Depth, hi: Depth, color: string, look: Look, only?: "tampa" | "bloco") => {
-    const m = kit.matter(color, look), make = (x0: number, x1: number, parent: T.Object3D) => kit.add(name, slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(lo(x, y), hi(x, y), w)]; }, parent === kit.root && only === "bloco" ? 24 : 8, only === "bloco" || !parent ? ny : Math.round(ny * 0.6), 1), m, parent);
+  return (name: string, lo: Depth, hi: Depth, color: string, look: Look, only?: "tampa" | "bloco", fine = false) => {
+    const m = kit.matter(color, look), make = (x0: number, x1: number, parent: T.Object3D) => kit.add(name, slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(lo(x, y), hi(x, y), w)]; }, (parent === kit.root && only === "bloco") || fine ? 24 : 8, only === "bloco" || fine ? ny : Math.round(ny * 0.6), 1), m, parent);
     if (only !== "tampa") make(X0, face, kit.root);
     if (only !== "bloco") make(0.001, X1, lid);
     return m;

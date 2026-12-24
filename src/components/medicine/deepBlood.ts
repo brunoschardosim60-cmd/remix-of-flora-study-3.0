@@ -275,8 +275,8 @@ export function hemacia(kind: Vessel = "arteria") {
     for (let l = 0; l < (d < 0.7 ? 4 : 2); l++) (d < 0.42 ? beads : plain).push({ p: [-0.012 - l * 0.058 + (rnd() - 0.5) * 0.02 - (d < 0.02 ? 0 : 0.012), y + (l % 2) * step * 0.5, z + (l % 2) * step * 0.29], spin: rnd() * 6, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], c: vary("#ffffff", 0.35, rnd) });
   });
   const clump = kit.matter(vein ? "#a02a40" : "#dd3a36", { grain: 30, tone: 0.1, soft: 0.5 });
-  kit.many("Hemoglobina", lobes(0.0125, (x, y, z) => blob([0.0192, 0.0184, 0.0188], 0.12, x + 2 * y + z, 10, 7)), clump, beads);
-  kit.many("Hemoglobina", new T.SphereGeometry(0.031, 8, 6), clump, plain);
+  kit.crowd("Hemoglobina", (fine) => lobes(0.0125, (x, y, z) => blob([0.0192, 0.0184, 0.0188], 0.12, x + 2 * y + z, fine ? 10 : 6, fine ? 7 : 4)), clump, beads, 0.22);
+  kit.many("Hemoglobina", new T.SphereGeometry(0.031, 6, 5), clump, plain);
   // Membrana de verdade: duas camadas de gordura, com proteínas e a rede que dá elasticidade.
   const heads: Item[] = [], tails: Item[] = [], top = (y: number) => 0.66 - 0.0043 * y * y;
   for (let y = -2.4; y <= 2.4; y += 0.0085) for (let j = 0; j < 4; j++) {
@@ -284,7 +284,7 @@ export function hemacia(kind: Vessel = "arteria") {
     heads.push({ p: [x, y, z] }, { p: [x, y, z - 0.044] });
     if (j < 2) tails.push({ p: [x, y, z - 0.012], x: [0, 0, 1] }, { p: [x, y, z - 0.032], x: [0, 0, 1] });
   }
-  kit.many("Fosfolipídio", new T.SphereGeometry(0.0046, 7, 5), kit.matter("#f3c76a", { soft: 0.5, tone: 0 }), heads);
+  kit.crowd("Fosfolipídio", (fine) => new T.SphereGeometry(0.0046, fine ? 7 : 5, fine ? 5 : 3), kit.matter("#f3c76a", { soft: 0.5, tone: 0 }), heads, 0.9);
   kit.many("Cauda de gordura", new T.CylinderGeometry(0.0016, 0.0016, 0.017, 4).rotateZ(Math.PI / 2), kit.matter("#e9dcc0", { soft: 0.4, tone: 0 }), tails);
   kit.many("Proteína da membrana", blob([0.04, 0.034, 0.046], 0.2, 4, 14, 10), kit.matter("#8fb4e8", { grain: 40, bump: 0.3, soft: 0.5 }), [-2.05, -1.25, -0.62, 0.34, 0.92, 1.7].map((y) => ({ p: [-0.02, y, top(y) - 0.022] })));
   kit.joined("Espectrina", Array.from({ length: 13 }, (_, i) => {
@@ -333,7 +333,7 @@ export async function hemoglobina(kind: Vessel = "arteria") {
     const p: P3 = [mid[0] + a + (layer % 2) * 3.3, mid[1] + b + (layer % 2) * 1.9, mid[2] + 1.5 - layer * 5.6 - 0.02 * a + (rnd() - 0.5) * 1.4], d = Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]);
     if (d > 6.1 && !(layer === 0 && p[0] > mid[0] - 1 && p[0] < mid[0] + 16 && Math.abs(b) < 9)) around.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], c: vary("#ffffff", 0.2, rnd) });
   }
-  kit.many("Hemoglobina", lobes(1.2, (x, y, z) => blob([1.88, 1.78, 1.83], 0.12, x + 2 * y + z, 9, 6)), kit.matter(vein ? "#93304a" : "#d5443f", { pebble: [0.42, 0.7, 0.35], soft: 0.45, grain: 1, tone: 0.1 }), around);
+  kit.crowd("Hemoglobina", (fine) => lobes(1.2, (x, y, z) => blob([1.88, 1.78, 1.83], 0.12, x + 2 * y + z, fine ? 9 : 6, fine ? 6 : 4)), kit.matter(vein ? "#93304a" : "#d5443f", { pebble: [0.42, 0.7, 0.35], soft: 0.45, grain: 1, tone: 0.1 }), around, 17);
   // Oxigênio passeando: dois átomos por molécula.
   const o2 = new T.CapsuleGeometry(0.15, 0.12, 6, 12).rotateZ(Math.PI / 2);
   const gas = kit.many("Oxigênio (O₂)", o2, kit.matter("#ff5b4a", { glow: 0.35, tone: 0, gloss: 0.5 }), Array.from({ length: vein ? 10 : 34 }, () => ({ p: [0, 0, 0] as P3 })));

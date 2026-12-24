@@ -10,7 +10,7 @@ type Coat = [way: "l" | "c" | "o", thick: number, name?: string];
 type Spec = {
   /** Espessuras: epitélio, resto da mucosa, músculo fino da mucosa e submucosa. */
   skin: number; mucosa: number; thin: number; sub: number;
-  coats: Coat[]; coat: "Serosa" | "Adventícia";
+  coats: Coat[]; coat: "Serosa" | "Adventícia" | "Periósteo" | "Tecido conjuntivo";
   /** Dobras: altura e distância entre elas. */
   fold?: P2;
   villi?: [height: number, width: number, gap: number]; pits?: [step: number, width: number, depth: number];
@@ -25,14 +25,14 @@ const specs: Record<Wall, Spec> = {
   grosso: { skin: 0.026, mucosa: 0.52, thin: 0.07, sub: 0.65, coats: [["c", 0.7], ["l", 0.42]], coat: "Serosa", fold: [0.7, 8], pits: [0.115, 0.026, 0.46], tone: "#eab0a0" },
   vesicula: { skin: 0.028, mucosa: 0.24, thin: 0, sub: 0, coats: [["o", 0.75]], coat: "Serosa", fold: [0.6, 1.1], tone: "#d9b06c" },
   esofago: { skin: 0.34, mucosa: 0.3, thin: 0.16, sub: 0.75, coats: [["l", 0.85, "Músculo circular"], ["c", 0.85, "Músculo longitudinal"]], coat: "Adventícia", fold: [1.3, 5.6], thick: true, glands: 3, tone: "#efb9b2" },
-  boca: { skin: 0.36, mucosa: 0.42, thin: 0, sub: 0.6, coats: [["l", 1.0, "Músculo estriado"], ["c", 1.0, "Músculo estriado"]], coat: "Adventícia", fold: [0.35, 1.5], thick: true, glands: 4, striated: true, tone: "#e58f8a" },
+  boca: { skin: 0.36, mucosa: 0.42, thin: 0, sub: 0.6, coats: [["l", 1.0, "Músculo estriado"], ["c", 1.0, "Músculo estriado"]], coat: "Tecido conjuntivo", fold: [0.35, 1.5], thick: true, glands: 4, striated: true, tone: "#e58f8a" },
   bexiga: { skin: 0.07, mucosa: 0.6, thin: 0, sub: 0, coats: [["l", 0.8], ["c", 1.0], ["o", 0.8]], coat: "Adventícia", fold: [1.5, 4.8], tone: "#edb3a2" },
   ureter: { skin: 0.07, mucosa: 0.36, thin: 0, sub: 0, coats: [["c", 0.42, "Músculo longitudinal"], ["l", 0.5, "Músculo circular"]], coat: "Adventícia", fold: [0.8, 1.9], tone: "#edb3a2" },
   uretra: { skin: 0.06, mucosa: 0.7, thin: 0, sub: 0, coats: [["c", 0.4, "Músculo longitudinal"], ["l", 0.45, "Músculo circular"]], coat: "Adventícia", fold: [0.7, 2.2], glands: 3, tone: "#eba99f" },
   traqueia: { skin: 0.05, mucosa: 0.28, thin: 0, sub: 0.6, coats: [], coat: "Adventícia", glands: 5, plates: "aneis", tone: "#eeb3a6" },
   bronquio: { skin: 0.045, mucosa: 0.24, thin: 0.16, sub: 0.6, coats: [], coat: "Adventícia", fold: [0.3, 1.7], glands: 5, plates: "placas", tone: "#eeb3a6" },
-  nasal: { skin: 0.06, mucosa: 0.75, thin: 0, sub: 0, coats: [], coat: "Adventícia", glands: 7, bone: true, vessels: 34, tone: "#e58a86" },
-  seio: { skin: 0.04, mucosa: 0.26, thin: 0, sub: 0, coats: [], coat: "Adventícia", glands: 3, bone: true, vessels: 8, tone: "#ecb0a4" },
+  nasal: { skin: 0.06, mucosa: 0.75, thin: 0, sub: 0, coats: [], coat: "Periósteo", glands: 7, bone: true, vessels: 34, tone: "#e58a86" },
+  seio: { skin: 0.04, mucosa: 0.26, thin: 0, sub: 0, coats: [], coat: "Periósteo", glands: 3, bone: true, vessels: 8, tone: "#ecb0a4" },
   ducto: { skin: 0.03, mucosa: 0.34, thin: 0, sub: 0, coats: [["l", 0.3, "Músculo liso"]], coat: "Adventícia", fold: [0.25, 1.4], glands: 2, tone: "#e7bd8e" },
   deferente: { skin: 0.045, mucosa: 0.2, thin: 0, sub: 0, coats: [["c", 0.3, "Músculo longitudinal"], ["l", 0.95, "Músculo circular"], ["c", 0.6, "Músculo longitudinal"]], coat: "Adventícia", fold: [0.4, 0.9], tone: "#e9b3a2" },
 };
@@ -84,8 +84,8 @@ export function parede(kind: Wall = "estomago") {
   // Por baixo do epitélio de muitas camadas há papilas; no simples a linha é paralela.
   const papilla = (y: number) => (spec.thick ? 0.5 + 0.5 * Math.cos((y / 0.24) * Math.PI * 2 + Math.sin(y * 2)) : 0), base = offset(rim, (p) => spec.skin * (1 - 0.42 * papilla(p[0])));
   const wet = spec.tone ?? "#e9a79c", flesh = "#f1c7ba", skin = spec.thick ? "#d98a92" : "#dc8f98";
-  layer(spec.villi || spec.pits ? "Mucosa" : "Epitélio", (x, y) => top(x, y) - spec.skin, top, wet, { grain: spec.thick ? 7 : 5, tone: 0.1, bump: 0.18, rough: 0.36, soft: 0.55, gloss: 0.45, pebble: spec.villi || spec.pits ? undefined : [0.02, 0.35, 0.18], holes: spec.pits ? [spec.pits[0], kind === "estomago" ? 0.24 : 0.17, 0.62] : spec.villi ? [0.13, 0.17, 0.5] : undefined }, "bloco");
-  layer("Lâmina própria", under, (x, y) => top(x, y) - spec.skin, flesh, { grain: 7, tone: 0.1, bump: 0.2, soft: 0.5, lines: ["y", 0.05, 0.14] });
+  layer(spec.villi || spec.pits ? "Mucosa" : "Epitélio", (x, y) => top(x, y) - spec.skin, top, wet, { grain: spec.thick ? 7 : 5, tone: 0.1, bump: 0.18, rough: 0.36, soft: 0.55, gloss: 0.45, pebble: spec.villi || spec.pits ? undefined : [0.02, 0.35, 0.18], holes: spec.pits ? [spec.pits[0], kind === "estomago" ? 0.24 : 0.17, 0.62] : spec.villi ? [0.13, 0.17, 0.5] : undefined }, undefined, true);
+  layer("Lâmina própria", under, (x, y) => top(x, y) - spec.skin, flesh, { grain: 7, tone: 0.1, bump: 0.2, soft: 0.5, lines: ["y", 0.05, 0.14] }, undefined, true);
   if (spec.villi || spec.pits) kit.add("Luz da cripta", sheet([...Array.from({ length: 121 }, (_, i): P2 => { const y = mix(-W, W, i / 120); return [y, top(0, y)]; }), ...Array.from({ length: 121 }, (_, i): P2 => { const y = mix(W, -W, i / 120); return [y, under(0, y)]; })], 0.002), kit.matter("#5a262c", { both: true, soft: 0.2 }));
   const low = Array.from({ length: 121 }, (_, i): P2 => { const y = mix(W, -W, i / 120); return [y, under(0, y)]; });
   kit.add("Lâmina própria", sheet([...base, ...low], 0.004), kit.matter(flesh, { both: true, grain: 8, tone: 0.12, bump: 0.2, soft: 0.45, lines: ["y", 0.04, 0.16] }));
@@ -100,8 +100,8 @@ export function parede(kind: Wall = "estomago") {
     else if (rnd() < cup) cups.push({ p: [0.0075, p[0] + n[0] * spec.skin * 0.36, p[1] + n[1] * spec.skin * 0.36], x: [0, n[0], n[1]], s: [spec.skin * 0.34, 0.0036, 0.0036] });
     else put(spec.skin * (0.6 + rnd() * 0.18), [0.0046, 0.0024, 0.0024]);
   });
-  kit.many("Núcleo da célula", new T.SphereGeometry(1, 9, 7), kit.matter("#6a4aa6", { soft: 0.5, grain: 60 }), cores);
-  if (cups.length) kit.many("Célula caliciforme", new T.SphereGeometry(1, 10, 8), kit.matter("#cfe3ee", { soft: 0.7, gloss: 0.3 }), cups);
+  kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 9 : 6, fine ? 7 : 4), kit.matter("#6a4aa6", { soft: 0.5, grain: 60 }), cores, 0.2);
+  if (cups.length) kit.crowd("Célula caliciforme", (fine) => new T.SphereGeometry(1, fine ? 10 : 6, fine ? 8 : 5), kit.matter("#cfe3ee", { soft: 0.7, gloss: 0.3 }), cups, 0.2);
 
   if (spec.villi) {
     // Vilosidades inteiras atrás do corte.
@@ -109,7 +109,7 @@ export function parede(kind: Wall = "estomago") {
     const near: Item[] = [], far: Item[] = [];
     for (const [y, x] of honeycomb(W, 12.8, 0.235, 0.45, rnd)) { if (x > -0.09) continue; const close = x > -1.3 && Math.abs(y) < 2.4; (close ? near : far).push({ p: [x, y, top(x, y) - 0.03], spin: 0, s: [B * (0.85 + rnd() * 0.35), B * (0.85 + rnd() * 0.35), H * (0.75 + rnd() * 0.45)], c: vary("#ffffff", 0.14, rnd) }); }
     const coat = kit.matter("#e79a93", { both: true, grain: 9, tone: 0.1, bump: 0.12, rough: 0.34, soft: 0.65, gloss: 0.45, pebble: [0.016, 0.3, 0.16] });
-    kit.many("Vilosidade", body(12, 14), coat, near);
+    kit.many("Vilosidade", body(10, 11), coat, near);
     kit.many("Vilosidade", body(6, 7), coat, far);
     kit.joined("Vilosidade", arms.map(({ y, h, w, z }) => ({ g: surface(14, 10, (u, v) => { const [f, q] = finger(u), a = v * Math.PI; return [-Math.sin(a) * q * w * 0.9, y + Math.cos(a) * q * w, z + f * h]; }) })), coat);
     // Dentro de cada uma: capilares e, no meio, o vaso que recolhe a gordura.
@@ -137,12 +137,14 @@ export function parede(kind: Wall = "estomago") {
   const at = (f: number, y: number): P2 => [y, mix(deep(0, y), thin(0, y), f)];
   wool(kit, "Colágeno", 420, () => { const y = kit.between(-6, 6), f = rnd(), p = at(0.06 + f * 0.88, y); return p[1] < under(0, y) - 0.02 ? p : null; }, { long: 0.24, thin: 0.008, color: "#fbe6da", swirl: 1.1 });
   let z = 0;
-  const under2 = (d: number): Depth => (x, y) => deep(x, y) - d + 0.03 * Math.sin(y * 1.1 + d * 3);
+  // As pregas são da mucosa: quanto mais para fora, mais lisa a parede.
+  const whole = spec.coats.reduce((a, c) => a + c[1] + 0.025, 0) + (spec.bone ? 1.5 : 0) + 0.16;
+  const under2 = (d: number): Depth => (x, y) => mix(deep(x, y), floor + 0.1 * amp, 0.94 * smooth(d / whole)) - d + 0.03 * Math.sin(y * 1.1 + d * 3);
   const names = { l: "Músculo longitudinal", c: "Músculo circular", o: "Músculo cruzado" };
   spec.coats.forEach(([way, thick, name], i) => {
     const color = new T.Color(spec.striated ? "#a8423c" : "#c4665f").multiplyScalar(1 - i * 0.08).getStyle(), a = z, look = { grain: 7, tone: 0.12, bump: 0.16, rough: 0.6, soft: 0.35, ...(way === "c" ? { dots: [spec.striated ? 0.05 : 0.03, 0.42] as P2, lines: ["x", 0.06, 0.2] as ["x", number, number] } : { lines: [way === "l" ? "y" : "z", 0.045, 0.4] as ["y" | "z", number, number] }) };
     layer(name ?? names[way], under2(a + thick), a ? under2(a) : deep, color, look);
-    kit.mark(name ?? names[way], 0.02, 1.5 - i * 0.9, deep(0, 1.5 - i * 0.9) - a - thick / 2);
+    kit.mark(name ?? names[way], 0.02, 1.5 - i * 0.9, under2(a + thick / 2)(0, 1.5 - i * 0.9));
     z += thick + 0.025;
   });
   if (spec.plates) {
@@ -157,7 +159,7 @@ export function parede(kind: Wall = "estomago") {
     const gel = { grain: 2.4, tone: 0.05, bump: 0.06, rough: 0.34, soft: 0.6, gloss: 0.35 };
     kit.joined("Cartilagem hialina", list, kit.matter("#c9dbe3", gel));
     kit.joined("Cartilagem hialina", front, kit.matter("#c9dbe3", gel), lid);
-    kit.many("Condrócito", new T.SphereGeometry(1, 9, 7), kit.matter("#6f7fb0", { soft: 0.5 }), seat);
+    kit.many("Condrócito", new T.SphereGeometry(1, 6, 4), kit.matter("#6f7fb0", { soft: 0.5 }), seat);
     kit.mark("Cartilagem hialina", 0.02, -0.7, deep(0, -0.7) + mid);
     z = th * 2 + 0.25;
     layer(rings ? "Tecido conjuntivo" : "Tecido conjuntivo", under2(z), deep, "#efc9ba", { grain: 4, tone: 0.12, bump: 0.25, soft: 0.45, lines: ["y", 0.07, 0.2] });
@@ -169,7 +171,7 @@ export function parede(kind: Wall = "estomago") {
   }
   const out = 0.16;
   layer(spec.coat, under2(z + out), under2(z), spec.coat === "Serosa" ? "#f0cdbf" : "#efd3b8", { grain: 3, tone: 0.1, bump: 0.12, rough: 0.28, soft: 0.55, gloss: spec.coat === "Serosa" ? 0.7 : 0.25, lines: ["y", 0.05, 0.12] });
-  kit.mark(spec.coat, 0.02, 0.4, deep(0, 0.4) - z - out / 2);
+  kit.mark(spec.coat, 0.02, 0.4, under2(z + out / 2)(0, 0.4));
 
   // Vasos: os maiores correm por fora e na submucosa e mandam ramos para dentro.
   const pipe = (y: number, r: number, color: string, name: string) => {
@@ -193,9 +195,10 @@ export function parede(kind: Wall = "estomago") {
   if (spec.sub && spec.coats.length) {
     const first = spec.coats.length > 2 ? spec.coats[0][1] + spec.coats[1][1] + 0.04 : spec.coats[0][1] + 0.012, knots: Item[] = [], cells: Item[] = [];
     for (let i = -7; i <= 7; i++) { const y = i * 0.83 + 0.3 * Math.sin(i * 2.1), zz = under2(first)(0, y); knots.push({ p: [0, y, zz], s: [0.03, 0.15 + 0.05 * Math.sin(i), 0.045] }); for (let k = 0; k < 5; k++) cells.push({ p: [0.028, y + (k - 2) * 0.045, zz + 0.012 * Math.sin(k * 3 + i)], s: [0.008, 0.014, 0.014] }); }
-    kit.many("Plexo nervoso", blob([1, 1, 1], 0.1, 3, 14, 10), kit.matter("#f0cf62", { soft: 0.6, grain: 9 }), knots);
-    kit.many("Neurônio", new T.SphereGeometry(1, 8, 6), kit.matter("#8a5fb8", { soft: 0.5 }), cells);
-    kit.mark("Plexo nervoso", 0.04, knots[6].p[1], knots[6].p[2]);
+    const nerves = kind === "boca" ? "Nervo" : "Plexo nervoso";
+    kit.many(nerves, blob([1, 1, 1], 0.1, 3, 14, 10), kit.matter("#f0cf62", { soft: 0.6, grain: 9 }), knots);
+    if (kind !== "boca") kit.many("Neurônio", new T.SphereGeometry(1, 8, 6), kit.matter("#8a5fb8", { soft: 0.5 }), cells);
+    kit.mark(nerves, 0.04, knots[6].p[1], knots[6].p[2]);
   }
   kit.mark("Epitélio", 0.01, -0.02, -spec.skin * 0.4);
   kit.mark("Lâmina própria", 0.01, 0.62, under(0, 0.62) + spec.mucosa * 0.25);

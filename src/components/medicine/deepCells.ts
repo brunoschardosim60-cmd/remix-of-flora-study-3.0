@@ -21,11 +21,11 @@ const specs: Record<Lining, Spec> = {
 
 /** Núcleo com nucléolo, no corte. */
 export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
-  kit.many("Núcleo da célula", new T.SphereGeometry(1, 18, 14), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
-  kit.many("Nucléolo", new T.SphereGeometry(1, 9, 7), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
+  kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 18 : 10, fine ? 14 : 7), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
+  kit.crowd("Nucléolo", (fine) => new T.SphereGeometry(1, fine ? 9 : 5, fine ? 7 : 4), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
 }
 /** Mitocôndrias no corte. */
-export const mitos = (kit: Kit, items: Item[]) => kit.many("Mitocôndria", new T.CapsuleGeometry(0.5, 1.4, 4, 9).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
+export const mitos = (kit: Kit, items: Item[]) => kit.crowd("Mitocôndria", (fine) => new T.CapsuleGeometry(0.5, 1.4, fine ? 4 : 1, fine ? 9 : 5).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
 /** Chão do epitélio: membrana basal, tecido frouxo e um capilar com sangue passando. */
 export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 14, flesh = "#e9b5a8", at = -1.35, wave = (_y: number): number => 0 } = {}) {
   kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, 0.03, u), y, z + wave(y) - 0.09 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
@@ -104,8 +104,8 @@ export function epitelio(kind: Lining = "absortiva") {
   } else if (s.top !== "liso") {
     const still = s.top === "estereo", len = still ? 1.35 : 0.62, near: Item[] = [], far: Item[] = [], coat = (sway: number) => kit.matter(still ? "#efc0ae" : "#f6d8c4", { soft: 0.8, gloss: 0.3, tone: 0.04, grain: 4, sway: still ? undefined : [sway, 7.5, 0.9] });
     for (let i = 0; i + 1 < edge.length; i++) if (kinds[i] !== "cup") for (const x of [-0.24, -0.62]) near.push({ p: [x, (edge[i] + edge[i + 1]) / 2, 0.02], s: [1, 1, len] });
-    for (const q of heads) (q.x > -4.5 && Math.abs(q.y) < 7 ? near : far).push({ p: [q.x, q.y, 0.04], spin: 0, s: [1, 1, len] });
-    kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, still ? 34 : 30, w * 0.42, still ? 0.02 : 0.0135, 5, 5, still ? 0.34 : 0.05), coat(0.62), near);
+    for (const q of heads) (q.x > -2.4 && Math.abs(q.y) < 4.2 ? near : far).push({ p: [q.x, q.y, 0.04], spin: 0, s: [1, 1, len] });
+    kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, still ? 32 : 28, w * 0.42, still ? 0.02 : 0.0135, 4, 5, still ? 0.34 : 0.05), coat(0.62), near);
     kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, 14, w * 0.42, still ? 0.03 : 0.022, 3, 3, still ? 0.34 : 0.05), coat(0.62), far);
     kit.mark(still ? "Estereocílio" : "Cílio", -0.2, (edge[home + 1] + edge[home]) / 2 + 0.1, len * 0.7);
     if (kind === "ciliada") {

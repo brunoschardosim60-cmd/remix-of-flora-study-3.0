@@ -57,8 +57,8 @@ export function osso() {
   }
   kit.joined("Ósteon", rods, face);
   kit.many("Canal central", new T.CylinderGeometry(1, 1, 2, 14, 1, true).rotateZ(Math.PI / 2), kit.matter("#4a2a20", { both: true, grain: 20 }), canals);
-  kit.many("Osteócito na lacuna", new T.SphereGeometry(1, 10, 8), kit.matter("#5c3d4e", { soft: 0.5, tone: 0.1, grain: 60 }), holes);
-  kit.many("Canalículo", new T.CylinderGeometry(1, 1, 1, 4).rotateZ(Math.PI / 2), kit.matter("#8a6a52", { tone: 0 }), rays);
+  kit.crowd("Osteócito na lacuna", (fine) => new T.SphereGeometry(1, fine ? 10 : 5, fine ? 8 : 4), kit.matter("#5c3d4e", { soft: 0.5, tone: 0.1, grain: 60 }), holes, 0.3);
+  kit.many("Canalículo", new T.CylinderGeometry(1, 1, 1, 4, 1, true).rotateZ(Math.PI / 2), kit.matter("#8a6a52", { tone: 0 }), rays);
   // Bloco de osso atrás do corte, mais as lamelas que dão a volta por fora.
   const wave = (y: number, x: number) => 0.05 * Math.sin(y * 0.8 + x * 0.3) + 0.02 * Math.sin(y * 2.3 - x);
   const solid = kit.matter("#dcc9a5", { grain: 6, tone: 0.16, bump: 0.2, rough: 0.66, soft: 0.25, lines: ["x", 0.05, 0.2] });
@@ -486,7 +486,7 @@ export function agrecano() {
   const shift = end.map((v) => -v) as P3, lead = own.map((p, i): P3 => { const k = smooth(i / 18); return [p[0] + shift[0] * k, p[1] + shift[1] * k, p[2] + shift[2] * k]; });
   chain(lead, true);
   kit.joined("Sulfato de condroitina", hair, kit.matter("#8fdde8", { soft: 0.7 }));
-  kit.many("Açúcar da cadeia", new T.SphereGeometry(1, 10, 8), kit.matter("#ffffff", { soft: 0.6, tone: 0, gloss: 0.3 }), beads);
+  kit.crowd("Açúcar da cadeia", (fine) => new T.SphereGeometry(1, fine ? 10 : 7, fine ? 8 : 5), kit.matter("#ffffff", { soft: 0.6, tone: 0, gloss: 0.3 }), beads, 8);
   kit.many("Sulfato (carga negativa)", new T.SphereGeometry(1, 10, 8), kit.matter("#ffd84a", { soft: 0.6, tone: 0, glow: 0.2 }), minus);
   // Moléculas de água: um oxigênio e dois hidrogênios.
   const spots: Item[] = [];

@@ -8,7 +8,7 @@ import { band, round, sheet, wool } from "./deepSlice";
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const start = (seed: number, back = "#170f14") => { const kit = new Kit(seed); kit.unit = 1e-5; kit.haze = 17; kit.back = back; return kit; };
 const wet = { grain: 2.6, tone: 0.1, bump: 0.18, rough: 0.4, soft: 0.6, gloss: 0.25 };
-const dots = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [9, 7]) => (items.length ? kit.many(name, new T.SphereGeometry(1, ...detail), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06, ...look }), items) : undefined);
+const dots = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [9, 7]) => (items.length ? kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : Math.max(5, Math.round(detail[0] * 0.6)), fine ? detail[1] : Math.max(4, Math.round(detail[1] * 0.6))), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06, ...look }), items) : undefined);
 
 /** Cristalino: fibras de seis lados, transparentes, sem núcleo. */
 export function fibrasCristalino() {

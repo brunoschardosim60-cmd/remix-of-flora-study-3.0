@@ -14,7 +14,7 @@ export function vesselLane(kit: Kit, path: P3[], r = 0.46, { count = 30, speed =
   kit.stream("Hemácia", redCell(0.37, 14, 7), kit.matter(dark ? "#9c2036" : "#cb2530", { soft: 0.5, gloss: 0.35 }), lane, count, speed, { spread: Math.max(0.04, r - 0.4) });
   return lane;
 }
-const dots = (kit: Kit, name: string, items: Item[], color: string, detail: [number, number] = [9, 7]) => { if (items.length) kit.many(name, new T.SphereGeometry(1, ...detail), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06 }), items); };
+const dots = (kit: Kit, name: string, items: Item[], color: string, detail: [number, number] = [9, 7]) => { if (items.length) kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : Math.max(5, Math.round(detail[0] * 0.6)), fine ? detail[1] : Math.max(4, Math.round(detail[1] * 0.6))), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06 }), items); };
 
 /** Fígado: placas de hepatócitos com o sangue passando entre elas. */
 export function hepatocitos() {
@@ -143,8 +143,9 @@ export function cordoes(kind: Cord = "hipofise") {
     const home = Math.hypot(o.at[0] - h[0], o.at[1] - h[1]) < 0.3, k = home ? 0 : Math.floor(rnd() * lists.length), cut = home ? 0 : kit.between(-0.22, 0.06), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
     lists[k].push({ g: strand(o, -1.6, cut, { dome: 0.08 }), c: vary("#ffffff", 0.13, rnd) });
     cores.push({ p: [cut + 0.08, o.at[0] - (home ? spec.w * 0.06 : 0), o.at[1] - (home ? spec.w * 0.06 : 0)], s: Math.min(0.34, spec.w * 0.27), c: vary("#ffffff", 0.18, rnd) });
-    if (spec.grain) for (let q = 0; q < spec.n!; q++) { const a = rnd() * 6.28, r = Math.sqrt(0.18 + rnd() * 0.8) * mean * 0.86; if (kind !== "hipofise" || k < 2) grains.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], s: spec.r![0] + rnd() * spec.r![1], c: kind === "hipofise" ? (k ? "#cdbcff" : "#ffd9b0") : vary("#ffffff", 0.1, rnd) }); }
-    for (let q = 0; q < (kind === "pineal" ? 9 : 5); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.3 + rnd() * 0.65) * mean * 0.85; power.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], x: [0, rnd() - 0.5, rnd() - 0.5], s: 0.06 }); }
+    const calm = Math.hypot(...o.at) > 6.5;
+    if (spec.grain) for (let q = 0; q < spec.n! * (calm ? 0.6 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.18 + rnd() * 0.8) * mean * 0.86; if (kind !== "hipofise" || k < 2) grains.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], s: spec.r![0] + rnd() * spec.r![1], c: kind === "hipofise" ? (k ? "#cdbcff" : "#ffd9b0") : vary("#ffffff", 0.1, rnd) }); }
+    for (let q = 0; q < (kind === "pineal" ? 9 : 5) * (calm ? 0.5 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.3 + rnd() * 0.65) * mean * 0.85; power.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], x: [0, rnd() - 0.5, rnd() - 0.5], s: 0.06 }); }
     // Pinealócitos têm braços compridos que chegam ao capilar.
     if (kind === "pineal" && i % 2 === 0) { const l = lanes.reduce((a, b) => (Math.abs(b.at(o.at[1]) - o.at[0]) < Math.abs(a.at(o.at[1]) - o.at[0]) ? b : a)), to = l.at(o.at[1] + 0.8); if (Math.abs(to - o.at[0]) < 3.6) arms.push({ g: tube(curve([[cut + 0.05, o.at[0], o.at[1]], [0.2, mix(o.at[0], to, 0.5), o.at[1] + 0.7], [0.1, to - Math.sign(to - o.at[0]) * 0.5, o.at[1] + 0.8]], 14), (k2) => 0.15 * (1 - 0.6 * k2) + 0.12 * smooth((k2 - 0.85) / 0.15), 7) }); }
   });
@@ -178,7 +179,7 @@ export function terminais() {
   }
   kit.joined("Terminal do axônio", knobs, kit.matter("#e2a65a", wet));
   kit.joined("Axônio", wires, kit.matter("#d99b35", { soft: 0.6, grain: 5 }));
-  dots(kit, "Grão de hormônio", grains, "#fff0c0", [10, 8]);
+  dots(kit, "Grão de hormônio", grains, "#fff0c0", [8, 6]);
   const cell: Item[] = [[-3.4, 1.9], [4.2, 2.6], [1.6, -5.4]].map(([y, z]) => ({ p: [0.05, y, z] as P3, s: [0.42, 0.62, 0.42] as P3 }));
   kit.many("Pituícito", blob([1.3, 1.3, 1.3], 0.2, 5, 22, 16), kit.matter("#8fc4a0", { soft: 0.7, grain: 3 }), cell);
   nuclei(kit, cell.map((c) => ({ p: [0.45, c.p[1], c.p[2]], s: 0.28 })));

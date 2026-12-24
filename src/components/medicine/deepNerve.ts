@@ -198,9 +198,9 @@ export function canal(kind: Gate = "sodio") {
     }
   }
   const headColor = kit.matter("#f0a257", { soft: 0.6, grain: 2, tone: 0.06, gloss: 0.25 });
-  kit.many("Fosfolipídio", new T.SphereGeometry(0.42, 12, 9), headColor, heads);
+  kit.crowd("Fosfolipídio", (fine) => new T.SphereGeometry(0.42, fine ? 12 : 7, fine ? 9 : 5), headColor, heads, 7);
   kit.many("Fosfolipídio", new T.SphereGeometry(0.44, 6, 5), headColor, far);
-  kit.many("Cauda de gordura", new T.CapsuleGeometry(0.115, 1, 3, 6).rotateZ(Math.PI / 2), kit.matter("#f3dfa0", { soft: 0.5, tone: 0 }), tails);
+  kit.crowd("Cauda de gordura", (fine) => new T.CapsuleGeometry(0.115, 1, fine ? 3 : 1, fine ? 6 : 4).rotateZ(Math.PI / 2), kit.matter("#f3dfa0", { soft: 0.5, tone: 0 }), tails, 7);
   // Proteína: hélices que atravessam a membrana em volta de uma passagem. A frente fica aberta.
   const tints = ["#5fa8e8", "#7bc8d8", "#6f86df", "#8fb4f2"], domains: T.Group[] = [];
   if (!plain) for (let q = 0; q < 4; q++) {
@@ -243,7 +243,7 @@ export function canal(kind: Gate = "sodio") {
     wander("ATP", "#ffd84f", 0.4, 40, -20, -4.5);
   } else if (wet || plain) {
     // Água: três átomos em V. Pela porta passa uma de cada vez, em fila.
-    const drop = join([{ g: new T.SphereGeometry(0.15, 14, 10), c: "#e8483d" }, { g: new T.SphereGeometry(0.1, 10, 8).translate(0.1, 0.08, 0), c: "#f2f5f7" }, { g: new T.SphereGeometry(0.1, 10, 8).translate(-0.1, 0.08, 0), c: "#f2f5f7" }]), coat = kit.matter("#ffffff", { soft: 0.6, gloss: 0.4, tone: 0 });
+    const drop = join([{ g: new T.SphereGeometry(0.15, 10, 7), c: "#e8483d" }, { g: new T.SphereGeometry(0.1, 7, 5).translate(0.1, 0.08, 0), c: "#f2f5f7" }, { g: new T.SphereGeometry(0.1, 7, 5).translate(-0.1, 0.08, 0), c: "#f2f5f7" }]), coat = kit.matter("#ffffff", { soft: 0.6, gloss: 0.4, tone: 0 });
     const cloud = [...Array.from({ length: 420 }, (): Item => ({ p: [kit.between(-20, 6), kit.between(-22, 22), kit.between(3.2, 14)], s: 1, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5] })), ...Array.from({ length: 160 }, (): Item => ({ p: [kit.between(-8, 6), kit.between(-16, 16), kit.between(-12, -3.4)], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5] }))], sea = kit.many("Água", drop, coat, cloud), mat = new T.Matrix4();
     kit.ticks.push((t) => { cloud.forEach((it, i) => sea.setMatrixAt(i, matrixOf({ ...it, p: [it.p[0] + 0.25 * Math.sin(t * 1.1 + i), it.p[1] + 0.25 * Math.cos(t * 0.9 + i * 2), it.p[2] + 0.2 * Math.sin(t * 1.3 + i * 3)], spin: t * 0.7 + i }, mat))); sea.instanceMatrix.needsUpdate = true; });
     stream = sea;

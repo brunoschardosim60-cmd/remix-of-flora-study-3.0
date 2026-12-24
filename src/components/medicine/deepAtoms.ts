@@ -112,6 +112,57 @@ export async function helice(focus = "CA") {
   return kit;
 }
 
+/** Põe um átomo a partir de três anteriores: distância, ângulo e giro. */
+const next = (a: T.Vector3, b: T.Vector3, c: T.Vector3, length: number, angle: number, turn: number) => {
+  const bc = c.clone().sub(b).normalize(), n = b.clone().sub(a).cross(bc).normalize(), m = n.clone().cross(bc), t = T.MathUtils.degToRad(180 - angle), w = T.MathUtils.degToRad(turn);
+  return c.clone().addScaledVector(bc, length * Math.cos(t)).addScaledVector(m, length * Math.sin(t) * Math.cos(w)).addScaledVector(n, length * Math.sin(t) * Math.sin(w));
+};
+/** Folha de proteína: fios esticados, lado a lado, em sentidos opostos. Modelo ideal, com as medidas médias das proteínas. Unidade: 1 Å. */
+export function folha() {
+  const kit = new Kit(19), size = 13, phi = -137, psi = 137;
+  kit.unit = 1e-10;
+  kit.haze = 28;
+  kit.back = "#0b1416";
+  // Um fio: N, C, C, N, C, C... com ângulos que o deixam plano.
+  const back: T.Vector3[] = [new T.Vector3(), new T.Vector3(1.458, 0, 0)];
+  back.push(next(new T.Vector3(0, 1, 0), back[0], back[1], 1.525, 111, 40));
+  for (let i = 1; i < size; i++) for (const [l, angle, turn] of [[1.329, 116.6, psi], [1.458, 121.7, 180], [1.525, 111, phi]] as P3[]) back.push(next(back[back.length - 3], back[back.length - 2], back[back.length - 1], l, angle, turn));
+  const mid = (size - 1) / 2, ca = (i: number) => back[i * 3 + 1], ax = ca(mid + 2).clone().sub(ca(mid - 2)).normalize();
+  const oxygen = (i: number) => { const c = back[i * 3 + 2], u = c.clone().sub(ca(i)).normalize().add(c.clone().sub(back[i * 3 + 3]).normalize()).normalize(); return c.clone().addScaledVector(u, 1.231); };
+  const side = oxygen(mid).sub(back[mid * 3 + 2]), ay = side.addScaledVector(ax, -side.dot(ax)).normalize(), az = ax.clone().cross(ay), zero = ca(mid).clone().add(ca(mid + 1)).multiplyScalar(0.5);
+  type Named = Atom3 & { name: string; i: number };
+  const strand: Named[] = [], put = (e: string, name: string, i: number, v: T.Vector3) => { const q = v.clone().sub(zero); strand.push({ e, name, i, p: [q.dot(ax), q.dot(ay), q.dot(az)] }); };
+  // Laterais variadas, como numa proteína de verdade.
+  const kinds = ["val", "ser", "ala", "cis", "val", "tre", "ala"];
+  for (let i = 1; i < size - 1; i++) {
+    const n = back[i * 3], a = ca(i), c = back[i * 3 + 2], b1 = a.clone().sub(n), c1 = c.clone().sub(a), cb = a.clone().addScaledVector(b1.clone().cross(c1), -0.58273431).addScaledVector(b1, 0.56802827).addScaledVector(c1, -0.54067466);
+    const p = back[i * 3 - 1], h = n.clone().addScaledVector(n.clone().sub(p).normalize().add(n.clone().sub(a).normalize()).normalize(), 1.01), kind = kinds[(i + 3) % kinds.length];
+    put("N", "N", i, n); put("C", "CA", i, a); put("C", "C", i, c); put("O", "O", i, oxygen(i)); put("H", "H", i, h); put("C", "CB", i, cb);
+    if (kind === "val") { put("C", "CG", i, next(n, a, cb, 1.53, 110.5, 180)); put("C", "CG", i, next(n, a, cb, 1.53, 110.5, -60)); }
+    if (kind === "tre") { put("O", "OG", i, next(n, a, cb, 1.43, 109.5, 60)); put("C", "CG", i, next(n, a, cb, 1.53, 110.5, -60)); }
+    if (kind === "ser") put("O", "OG", i, next(n, a, cb, 1.42, 110.8, -60));
+    if (kind === "cis") put("S", "SG", i, next(n, a, cb, 1.81, 114, -60));
+  }
+  // O fio vizinho é o mesmo, girado meia-volta: a distância é a que deixa a ponte com 2,9 Å.
+  const at = (i: number, name: string) => strand.find((q) => q.i === i && q.name === name)!.p, xa = at(mid, "CA")[0], xb = at(mid + 1, "CA")[0], N = at(mid, "N"), O = at(mid, "O");
+  const reach = (d: number) => Math.hypot(2 * xa - O[0] - N[0], d - O[1] - N[1], O[2] - N[2]);
+  let gap = 4;
+  while (reach(gap) < 2.9 && gap < 6) gap += 0.01;
+  const chain = (k: number): Named[] => { const two = Math.floor(k / 2), shift = 2 * (xa - xb) * two; return strand.map((q) => (k % 2 ? { ...q, p: [2 * xa - q.p[0] + shift, gap - q.p[1] + 2 * gap * two, q.p[2]] as P3 } : { ...q, p: [q.p[0] + shift, q.p[1] + 2 * gap * two, q.p[2]] as P3 })); };
+  const rows = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(chain), home = rows[4].find((q) => q.name === "CB" && q.p[2] > 0.5 && Math.abs(q.p[0]) < 4)!.p;
+  const all = rows.map((r) => r.map((q) => ({ ...q, p: [q.p[0] - home[0], q.p[1] - home[1], q.p[2] - home[2]] as P3 })));
+  all.forEach((r, k) => molecule(kit, r, { detail: Math.abs(k - 4) < 2 ? 2 : 1 }));
+  // Outra folha por baixo: na cristalina elas ficam empilhadas aos pares.
+  molecule(kit, all.flat().map((q) => ({ e: q.e, p: [q.p[0] + 1.2, q.p[1] + 1.5, q.p[2] - 10] as P3 })), { detail: 0 });
+  const pairs: [P3, P3][] = [], flat = all.flat(), hs = flat.filter((q) => q.name === "H");
+  for (const o of flat) if (o.name === "O") for (const h of hs) if (Math.hypot(o.p[0] - h.p[0], o.p[1] - h.p[1], o.p[2] - h.p[2]) < 2.3) pairs.push([h.p, o.p]);
+  dashes(kit, "Ponte de hidrogênio", pairs);
+  const close = (e: string, skip = 0.5) => flat.filter((q) => q.e === e && Math.hypot(...q.p) > skip).reduce((a, b) => (Math.hypot(...b.p) < Math.hypot(...a.p) ? b : a)).p, bridge = pairs.map(([a, b]): P3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]).reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a));
+  kit.mark("Carbono", 0, 0, 0); kit.mark("Nitrogênio", ...close("N")); kit.mark("Oxigênio", ...close("O")); kit.mark("Hidrogênio", ...close("H")); kit.mark("Ponte de hidrogênio", ...bridge);
+  kit.root.userData.gap = gap;
+  return kit;
+}
+
 /** Elétrons por camada e raio típico de cada uma, pela regra de Slater (em Å). */
 export function shells(protons: number) {
   const order: [n: number, l: number, max: number][] = [[1, 0, 2], [2, 0, 2], [2, 1, 6], [3, 0, 2], [3, 1, 6], [4, 0, 2], [3, 2, 10], [4, 1, 6], [5, 0, 2], [4, 2, 10], [5, 1, 6]];

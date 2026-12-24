@@ -37,7 +37,7 @@ export function pele(kind: Skin = "fina") {
   // Gordura: cada bolinha é uma célula de verdade, de perto de 0,1 mm.
   const drops: Item[] = [];
   for (const [y, z] of honeycomb(6, 2.6, 0.105, 0.35, rnd)) { const zz = z - 4.2; if (rnd() > (Math.abs(y) - 3) / 3 && zz < fat(y) - 0.05 && zz > low) { const lobe = Math.sin(y * 2.1 + 0.4) * Math.cos(zz * 2.4) ; if (Math.abs(lobe) > 0.13) drops.push({ p: [0.005 + rnd() * 0.02, y, zz], s: [0.045, 0.054 + rnd() * 0.006, 0.054 + rnd() * 0.006], c: vary("#ffffff", 0.16, rnd) }); } }
-  kit.many("Célula de gordura", new T.SphereGeometry(1, 9, 7), kit.matter("#f6cf6c", { soft: 0.7, gloss: 0.5, rough: 0.28, tone: 0.04 }), drops);
+  kit.many("Célula de gordura", new T.SphereGeometry(1, 7, 5), kit.matter("#f6cf6c", { soft: 0.7, gloss: 0.5, rough: 0.28, tone: 0.04 }), drops);
   // Feixes de colágeno trançados na derme.
   const wool: { g: T.BufferGeometry; c: T.Color }[] = [];
   for (let i = 0; i < 520; i++) {
@@ -79,7 +79,7 @@ export function pele(kind: Skin = "fina") {
     const loose: Record<string, { g: T.BufferGeometry }[]> = { a: [], b: [] };
     const follicle = (y: number, x: number, parent: T.Object3D, open: boolean) => {
       const at = (z: number): P3 => [x, y + (z + 2.7) * lean, z], top = s(x, y + 2.7 * lean) + 0.01, bend: P3[] = [at(-2.66), at(-1.4), at(top), [x + 0.05, y + (top + 3.7) * lean + 0.12, top + 0.95], [x + 0.12, y + (top + 4.4) * lean + 0.55, top + (scalp ? 2.8 : 1.7)]];
-      const parts = [{ g: tube(curve(bend, 40), (k) => 0.034 * (k > 0.75 ? 1 - (k - 0.75) * (scalp ? 0.2 : 2.6) : 1), 9) }];
+      const parts = [{ g: tube(curve(bend, open ? 40 : 18), (k) => 0.034 * (k > 0.75 ? 1 - (k - 0.75) * (scalp ? 0.2 : 2.6) : 1), open ? 9 : 6) }];
       loose[parent === lid ? "b" : "a"].push(...parts);
       if (!open) return;
       const sac = kit.joined("Folículo do pelo", [{ g: tube(curve([at(-2.72), at(-2.4), at(-1.4), at(-0.08)], 26), (k) => 0.105 * (k < 0.12 ? 1.2 : 1) - 0.02 * k, 14) }, { g: blob([0.15, 0.15, 0.19], 0.05, 2).translate(...at(-2.72)) }], sheath, parent);

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { retreat } from "./deepFibre";
-import { Kit, blob, circle, curve, honeycomb, matrixOf, mix, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, circle, curve, cutTube, honeycomb, matrixOf, mix, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 
 export type Grey = "cortex" | "cerebelo" | "nucleo" | "medula";
 
@@ -240,7 +240,7 @@ export function fenda() {
       if (i < 3) for (const q of [-0.16, 0.16]) tails.push({ p: [x, y + q, z + (z === top || z === roof + 3.9 ? -0.98 : 0.98)], x: [(rnd() - 0.5) * 0.22, (rnd() - 0.5) * 0.22, 1], s: [1.5, 1, 1] });
     }
   }
-  kit.many("Fosfolipídio", new T.SphereGeometry(0.43, 7, 5), kit.matter("#f0a257", { soft: 0.6, tone: 0.05 }), heads);
+  kit.crowd("Fosfolipídio", (fine) => new T.SphereGeometry(0.43, fine ? 9 : 5, fine ? 7 : 4), kit.matter("#f0a257", { soft: 0.6, tone: 0.05 }), heads, 9);
   kit.many("Cauda de gordura", new T.CapsuleGeometry(0.115, 1, 2, 5).rotateZ(Math.PI / 2), kit.matter("#f3dfa0", { soft: 0.5, tone: 0 }), tails);
   // Receptores: quatro partes, com as garras para cima e o canal no meio.
   const make = (own: boolean) => {
@@ -281,5 +281,78 @@ export function fenda() {
   kit.mark("Receptor", -1.2, -3.6, 1.6);
   kit.mark("Fosfolipídio", -0.4, 7, top);
   kit.mark("Fenda sináptica", -1, 9, 7);
+  return kit;
+}
+
+/** Dentro: a ponta de um axônio da hipófise solta hormônio ao lado de um capilar cheio de poros. Unidade: 100 nm. */
+export function liberacao() {
+  const kit = new Kit(149), rnd = kit.rnd, W = 34, X = -30, floor = (y: number) => 0.3 * Math.sin(y * 0.23) + 0.16 * Math.sin(y * 0.61), wall0 = -2.1, wall1 = -3.05;
+  kit.unit = 1e-7;
+  kit.haze = 40;
+  kit.back = "#1a0f12";
+  const pores = [-21.4, -17.2, -13.6, -9.3, -5.1, -1.6, 0.9, 4.6, 8.4, 12.1, 16.6, 21.3], hole = 0.34, low = (y: number) => 0.4 * Math.sin(y * 0.13);
+  kit.add("Citoplasma", slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X, 0, u), y, mix(floor(y), 40, q)]; }, 6, 90, 16), kit.matter("#e6ab74", { grain: 1.1, tone: 0.1, bump: 0.16, soft: 0.55, rough: 0.45 }));
+  // Membrana do axônio, com as duas camadas.
+  const wine = kit.matter("#7c2b42", { soft: 0.4 }), gate = 0.52, bit = (a: number, b: number) => [0, 0.075].map((d) => ({ g: tube(Array.from({ length: 90 }, (_, i): P3 => { const y = mix(a, b, i / 89); return [0.03, y, floor(y) + d]; }), 0.035, 5) }));
+  kit.joined("Membrana da célula", [...bit(-W, -gate), ...bit(gate, W)], wine);
+  const shut = kit.joined("Membrana da célula", bit(-gate, gate), wine);
+  kit.add("Membrana basal", slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X, -0.01, u), y, -1.35 + low(y) + mix(-0.28, 0.28, q)]; }, 5, 60, 1), kit.matter("#d8b27a", { grain: 1.6, tone: 0.2, bump: 0.4, soft: 0.5 }));
+  // Parede do capilar: folha fina com poros por onde o hormônio cai no sangue.
+  const pieces: { g: T.BufferGeometry }[] = [], ends = [-W, ...pores, W];
+  for (let i = 0; i + 1 < ends.length; i++) {
+    const a = ends[i] + (i ? hole : 0), b = ends[i + 1] - (i + 2 < ends.length ? hole : 0);
+    pieces.push({ g: slab((u, v, q) => { const y = mix(a, b, v), e = Math.min(1, Math.min(v, 1 - v) * (b - a) * 2.6); return [mix(X, 0, u), y, (wall0 + wall1) / 2 + low(y) + (q - 0.5) * (wall0 - wall1) * Math.sqrt(Math.max(0.08, e * (2 - e)))]; }, 4, 14, 6) });
+  }
+  kit.joined("Endotélio com poros", pieces, kit.matter("#e08a80", { grain: 1.4, tone: 0.1, bump: 0.18, soft: 0.6, gloss: 0.3 }));
+  kit.add("Plasma", slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X, -0.05, u), y, mix(-32, wall1 + 0.35 + low(y), q)]; }, 1, 40, 1), kit.matter("#e7c06a", { alpha: 0.2, soft: 1, gloss: 0.8, rough: 0.1 }));
+  kit.joined("Hemácia", [{ g: cutTube([[-26, -13, -22], [-0.4, -13, -22]], 11, 40).blood }, { g: blob([13, 15, 9.5], 0.03, 3, 40, 28).translate(-14, 17, -21) }], kit.matter("#b8242a", { soft: 0.5, gloss: 0.5, grain: 0.6, tone: 0.08 }));
+  // Grãos de hormônio, cada um na sua bolsa, e microtúbulos que os trouxeram do hipotálamo.
+  const bags: Item[] = [], cores: Item[] = [];
+  for (let i = 0; i < 2600 && bags.length < 150; i++) {
+    const r = 0.66 + rnd() * 0.32, p: P3 = [-0.1 - rnd() * 5, kit.between(-26, 26), kit.between(1.3, 27)];
+    if (p[2] - r < floor(p[1]) + 0.5 || (Math.abs(p[1]) < 1.6 && p[2] < 3) || Math.hypot(p[1] - 11, (p[2] - 12) * 1.7) < 8.6 || bags.some((b) => Math.hypot(b.p[1] - p[1], b.p[2] - p[2]) < r + (b.s as number) + 0.16)) continue;
+    bags.push({ p, s: r, c: vary("#ffffff", 0.1, rnd) });
+    cores.push({ p: [p[0] + 0.1 * r, p[1], p[2]], s: r * 0.8, c: vary("#ffffff", 0.2, rnd) });
+  }
+  // Cada bolsa foi cortada: a membrana em volta e o miolo escuro de hormônio.
+  kit.many("Vesícula", new T.CircleGeometry(1, 30).rotateY(Math.PI / 2), kit.matter("#f7e3bd", { soft: 0.8, tone: 0.04 }), bags.map((b) => ({ ...b, p: [0.012, b.p[1], b.p[2]] })));
+  kit.many("Vesícula", new T.TorusGeometry(1, 0.055, 6, 34).rotateY(Math.PI / 2), kit.matter("#a5643a", { soft: 0.5 }), bags.map((b) => ({ ...b, p: [0.02, b.p[1], b.p[2]] })));
+  kit.many("Grão de hormônio", blob([0.42, 1, 1], 0.05, 6, 22, 16), kit.matter("#6a3d8f", { soft: 0.5, grain: 1.2, tone: 0.16, bump: 0.3 }), cores.map((b) => ({ ...b, p: [0, b.p[1], b.p[2]], s: (b.s as number) * 0.92 })));
+  kit.joined("Microtúbulo", [[-7, 2], [-3.5, 5], [5.5, 1.5], [19, 3], [-15, 4]].map(([y, l]) => ({ g: tube(curve([[0.02, y, 36], [0.05, y + 1.2, 22], [0.04, y - 0.6, 8 + l]], 26), 0.13, 8) })), kit.matter("#5fb58a", { soft: 0.6 }));
+  const power = kit.add("Mitocôndria", blob([1.5, 6.4, 2.7], 0.05, 3, 36, 22), kit.matter("#d9683f", { soft: 0.5, gloss: 0.3, grain: 1.2, lines: ["y", 0.55, 0.45] }));
+  power.position.set(-0.5, 11, 12);
+  // Um grão encosta na membrana, abre e solta o hormônio, que atravessa um poro e cai no sangue.
+  const R = 0.92, port = pores[6], flat = (name: string, color: string) => { const m = kit.add(name, surface(48, 1, (u, v) => [0, u, v]), kit.matter(color, { both: true, soft: 0.8, tone: 0.04 })); m.frustumCulled = false; return m; }, sac = flat("Vesícula", "#f7e3bd"), rim = flat("Vesícula", "#a5643a");
+  const juice = kit.many("Hormônio", new T.SphereGeometry(0.055, 8, 6), kit.matter("#c07bf0", { glow: 0.45, tone: 0 }), Array.from({ length: 420 }, () => ({ p: [0, 0, 0] as P3 }))), mat = new T.Matrix4(), seat = Array.from({ length: juice.count }, () => { const u = rnd() * 2 - 1, a = rnd() * 6.283, w = Math.sqrt(1 - u * u), r = R * 0.84 * Math.cbrt(rnd()); return { p: [-Math.abs(Math.cos(a) * w * r), Math.sin(a) * w * r, u * r] as P3, h: rnd(), a: rnd() * 6.283, d: 1 + rnd() * 9 }; });
+  kit.ticks.push((t) => {
+    const f = (t / 9) % 1, down = smooth(f / 0.16), fuse = smooth((f - 0.2) / 0.12) * (1 - smooth((f - 0.86) / 0.1)), z0 = floor(0) + R + 0.1 + (1 - down) * 2.2 * (f < 0.5 ? 1 : 0);
+    // O corte da bolsa: um círculo que se abre embaixo e vira parte da membrana.
+    for (const [m, r0, r1, x] of [[sac, 0, 1, 0.05], [rim, 0.93, 1.03, 0.06]] as [T.Mesh, number, number, number][]) {
+      const pos = m.geometry.attributes.position as T.BufferAttribute;
+      for (let i = 0; i <= 48; i++) for (const j of [0, 1]) {
+        const turn = Math.PI * (i / 24 - 1), most = Math.PI * (1 - 0.19 * fuse), past = Math.max(0, (Math.abs(turn) - most) / Math.max(0.01, Math.PI - most)), a = Math.sign(turn) * Math.min(Math.abs(turn), most), r = R * (1 + 0.1 * fuse * Math.abs(Math.sin(a))) * (j || (past && r0) ? r1 : r0);
+        pos.setXYZ(i * 2 + j, x, Math.sin(a) * r * (1 - past), Math.max(floor(0) + 0.02, z0 + Math.cos(a) * r - fuse * 0.14));
+      }
+      pos.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+    }
+    shut.visible = fuse < 0.35;
+    seat.forEach(({ p, h, a, d }, i) => {
+      // Três trechos: sai da bolsa, atravessa o poro, espalha no sangue.
+      const g = smooth((f - 0.24 - h * 0.22) / 0.16), q = smooth((f - 0.36 - h * 0.24) / 0.14), e = smooth((f - 0.48 - h * 0.24) / 0.3), gone = smooth((f - 0.9) / 0.08), y1 = Math.cos(a) * 0.7, y2 = port + Math.cos(a) * hole * 0.6;
+      const y = mix(mix(mix(p[1], y1, g), y2, q), port + Math.cos(a) * d + 5 * e, e), z = mix(mix(mix(z0 + p[2], -0.55 - 0.3 * h, g), wall1 - 0.3, q), wall1 - 1 - Math.abs(Math.sin(a)) * d, e), k = Math.max(0.001, 1 - gone);
+      mat.makeScale(k, k, k).setPosition(mix(0.1 - p[0] * 0.25, 0.12 - 0.5 * q + 0.42 * e * h, g), y, z);
+      juice.setMatrixAt(i, mat);
+    });
+    juice.instanceMatrix.needsUpdate = true;
+  });
+  const seen = cores.filter((c) => c.p[0] > -1.6 && c.p[2] < 10 && c.p[1] < -3).sort((a, b) => a.p[2] - b.p[2])[1] ?? cores[0];
+  kit.mark("Grão de hormônio", 0.6, seen.p[1], seen.p[2]);
+  kit.mark("Membrana da célula", 0.05, -4.6, floor(-4.6));
+  kit.mark("Membrana basal", 0.02, 3.4, -1.35 + low(3.4));
+  kit.mark("Endotélio com poros", 0.02, -7.2, (wall0 + wall1) / 2 + low(-7.2));
+  kit.mark("Plasma", 0, 6.5, -7);
+  kit.mark("Mitocôndria", 1, 11, 12);
+  kit.follow("Hormônio", juice, 0, 0.4, -0.6);
   return kit;
 }

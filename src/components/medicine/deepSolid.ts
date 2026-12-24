@@ -46,7 +46,7 @@ export function miolo(kind: Solid = "figado") {
   const home = (list: P2[]) => { const h = list.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)); const [dy, dz] = h; for (const p of list) { p[0] -= dy; p[1] -= dz; } return h; };
   const flat = (name: string, parts: Part[], color: string, look: Look = {}) => parts.length && kit.joined(name, parts, kit.matter(color, { both: true, grain: 9, tone: 0.1, bump: 0.12, soft: 0.45, ...look }));
   const ring = (c: P2, r: number, t: number, x: number, seed: number, wob = 0.05, n = 26): Part => { const a = round(c, r, n, wob, seed); a.push(a[0]); return { g: band(a, offset([...a], 0).map((p) => [c[0] + (p[0] - c[0]) * (1 - t / r), c[1] + (p[1] - c[1]) * (1 - t / r)] as P2), x), c: vary("#ffffff", 0.12, rnd) }; };
-  const dots = (name: string, items: Item[], color: string, look: Look = {}) => items.length && kit.many(name, items.length > 2500 ? new T.SphereGeometry(1, 6, 5) : new T.SphereGeometry(1, 9, 7), kit.matter(color, { soft: 0.5, ...look }), items);
+  const dots = (name: string, items: Item[], color: string, look: Look = {}) => kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 3), kit.matter(color, { soft: 0.5, ...look }), items, 0.4);
   const near = (p: P2, r: number) => Math.hypot(...p) < r;
   /** Nada passa da cápsula. */
   const low2 = (p: P2): P2 => [p[0], Math.min(p[1], top(p[0]) + 0.004)];
@@ -156,7 +156,7 @@ export function miolo(kind: Solid = "figado") {
     home(pack);
     for (const p of pack) if (Math.hypot(p[0] / 0.68, p[1] / 0.52) < 0.72 + rnd() * 0.28 && inside(p, r)) cells.push({ p: [0.001, ...p], s: r, c: tints[Math.floor(rnd() ** (kind === "hipofise" ? 1.2 : 1) * tints.length)] });
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.35, soft: 0.5 }));
-    kit.many(name, new T.SphereGeometry(1, 7, 6), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells);
+    kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.35);
     if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 16, 12), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); kit.mark("Célula de gordura", 0.04, fat[8].p[1], fat[8].p[2]); }
     vessels(kit, [[-1.5, -0.5], [1.7, -0.9], [0.5, -2.4], [-2.9, -2.2], [3.2, -2.6]].map((at, i) => ({ at: at as P2, r: 0.05 + 0.02 * (i % 3), vein: i % 2 > 0 })));
     kit.mark(name, 0.01, 0.02, 0.0);
@@ -219,7 +219,7 @@ export function miolo(kind: Solid = "figado") {
       const inn = Array.from({ length: sem ? 90 : 30 }, (_, k): P2 => { const q = (k / (sem ? 90 : 30)) * Math.PI * 2, r = (R * s - wall) * (sem ? 0.72 + 0.17 * Math.sin(q * 7 + p[0] * 9) + 0.11 * Math.sin(q * 17 + p[1] * 7) : 1); return [p[0] + Math.cos(q) * r, p[1] + Math.sin(q) * r * stretch]; });
       hole.push({ g: sheet(inn, 0.008) });
       if (near(p, 1.0)) for (let k = 0; k < 150; k++) { const q = rnd() * 6.283, r = R * s - wall * (testis ? 0.05 + rnd() * 0.85 : 0.35 + rnd() * 0.25); nests.push({ p: [0.0085, p[0] + Math.cos(q) * r, p[1] + Math.sin(q) * r * stretch], s: 0.0034, c: vary("#ffffff", 0.3, rnd) }); }
-      if (!sem && near(p, 2.4)) for (let k = 0; k < (testis ? 34 : 60); k++) { const q = rnd() * 6.283, r0 = testis ? (R * s - wall) * (0.98 - rnd() * 0.25) : rnd() * (R * s - wall) * 0.7, l = testis ? 0.012 + rnd() * 0.022 : 0.05; tails.push({ g: tube([[0.012, p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0 * stretch], [0.012, p[0] + Math.cos(q + 0.25) * (r0 - l * 0.5), p[1] + Math.sin(q + 0.25) * (r0 - l * 0.5) * stretch], [0.012, p[0] + Math.cos(q) * (r0 - l), p[1] + Math.sin(q) * (r0 - l) * stretch]], (k2) => (k2 < 0.12 ? 0.0028 : 0.0009), 4) }); }
+      if (!sem && near(p, 2.4)) for (let k = 0; k < (testis ? 34 : 60); k++) { const q = rnd() * 6.283, r0 = testis ? (R * s - wall) * (0.98 - rnd() * 0.25) : rnd() * (R * s - wall) * 0.7, l = testis ? 0.012 + rnd() * 0.022 : 0.05; tails.push({ g: tube([[0.012, p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0 * stretch], [0.012, p[0] + Math.cos(q + 0.25) * (r0 - l * 0.5), p[1] + Math.sin(q + 0.25) * (r0 - l * 0.5) * stretch], [0.012, p[0] + Math.cos(q) * (r0 - l), p[1] + Math.sin(q) * (r0 - l) * stretch]], (k2) => (k2 < 0.12 ? 0.0028 : 0.0009), near(p, 0.6) ? 4 : 3, { cap: near(p, 0.6) ? 0.6 : 0 }) }); }
     }
     const label = testis ? "Túbulo seminífero" : pro ? "Glândula da próstata" : sem ? "Bolsa da vesícula seminal" : "Tubo do epidídimo";
     flat(label, outer, testis ? "#dba0a8" : "#dc9a9a", { pebble: [0.011, 0.6, 0.25] });
@@ -298,8 +298,8 @@ export function miolo(kind: Solid = "figado") {
     const drops: Item[] = field(0.098, 0.35, 0.05, 5, -4.4).map((p) => ({ p: [-0.01, ...p] as P3, s: [0.044, 0.05 + rnd() * 0.006, 0.05 + rnd() * 0.006], c: vary("#ffffff", 0.14, rnd) })), pts = drops.map((d) => [d.p[1], d.p[2]] as P2), h = pts.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a));
     for (const d of drops) { d.p[1] -= h[0]; d.p[2] -= h[1] + 0.052; }
     const oil = kit.matter("#f6cf6c", { soft: 0.7, gloss: 0.5, rough: 0.28, tone: 0.04 }), by = (d: Item) => Math.hypot(d.p[1], d.p[2]) < 1.1;
-    kit.many("Célula de gordura", new T.SphereGeometry(1, 20, 14), oil, drops.filter(by));
-    kit.many("Célula de gordura", new T.SphereGeometry(1, 9, 7), oil, drops.filter((d) => !by(d)));
+    kit.many("Célula de gordura", new T.SphereGeometry(1, 14, 10), oil, drops.filter(by));
+    kit.many("Célula de gordura", new T.SphereGeometry(1, 7, 5), oil, drops.filter((d) => !by(d)));
     const lanes: Part[] = [];
     for (let i = 0; i < 40; i++) { const y = kit.between(-4, 4), z = kit.between(-3.4, down - 0.4), a = rnd() * 6; lanes.push({ g: tube(curve([[0.03, y, z], [0.045, y + 0.2 * Math.cos(a), z + 0.2 * Math.sin(a)], [0.03, y + 0.42 * Math.cos(a + 0.4), z + 0.42 * Math.sin(a + 0.4)]], 12), 0.007, 5) }); }
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.4, soft: 0.5 }));

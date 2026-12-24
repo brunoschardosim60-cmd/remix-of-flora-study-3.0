@@ -284,8 +284,9 @@ export const groove = (from: number, to: number, y: number, z: number, turn: num
     return [x, y + Math.cos(a) * r, z + Math.sin(a) * r];
   });
 
-/** Molécula: a cabeça da miosina puxa a actina. Unidade: 1 nm. */
-export function actinaMiosina() {
+/** Molécula: a cabeça da miosina puxa a actina. Unidade: 1 nm.
+ *  No músculo liso não há troponina: o cálcio liga na calmodulina, e é ela que manda armar a miosina. */
+export function actinaMiosina(smoothMuscle = false) {
   const kit = new Kit(41);
   kit.unit = 1e-9;
   kit.haze = 60;
@@ -305,8 +306,23 @@ export function actinaMiosina() {
     tn.push({ p: g });
     ca.push({ p: [g[0] + 1.6, g[1] + 0.9, g[2] + 1.9] });
   }
-  kit.many("Troponina", blob([3.1, 1.7, 1.8], 0.2, 8), kit.matter("#f2d060", { grain: 0.9, soft: 0.5, bump: 0.35 }), tn, rope);
-  kit.many("Cálcio", new T.SphereGeometry(0.62, 16, 12), kit.matter("#7df06d", { glow: 0.35, soft: 0.6 }), ca, rope);
+  const lime = kit.matter("#7df06d", { glow: 0.35, soft: 0.6 }), ion = new T.SphereGeometry(0.62, 16, 12), bells: T.Group[] = [];
+  if (!smoothMuscle) {
+    kit.many("Troponina", blob([3.1, 1.7, 1.8], 0.2, 8), kit.matter("#f2d060", { grain: 0.9, soft: 0.5, bump: 0.35 }), tn, rope);
+    kit.many("Cálcio", ion, lime, ca, rope);
+  } else {
+    // Calmodulina: dois lobos ligados por uma ponte, cada lobo com dois cálcios.
+    const yolk = kit.matter("#f2d060", { grain: 0.9, soft: 0.5, bump: 0.3 });
+    for (const [x, y, z, a] of [[-7.5, -9.5, 7.5, 0.5], [26, -7, 6.5, -0.4], [-36, -11, 7, 0.9], [44, -12, -5, 0.2], [-22, 13, -6, 1.2]]) {
+      const g = new T.Group();
+      g.position.set(x, y, z);
+      g.rotation.z = a;
+      kit.root.add(g);
+      kit.joined("Calmodulina", [{ g: blob([1.35, 1.15, 1.1], 0.16, 4, 20, 14).translate(-2.1, 0, 0) }, { g: blob([1.35, 1.15, 1.1], 0.16, 7, 20, 14).translate(2.1, 0, 0) }, { g: tube([[-1.4, 0, 0], [0, 0.18, 0], [1.4, 0, 0]], 0.42, 8) }], yolk, g);
+      kit.many("Cálcio", ion, lime, ([[-2.9, 0.6, 0.8], [-1.5, -0.7, 0.95], [1.5, 0.7, 0.95], [2.9, -0.6, 0.8]] as P3[]).map((p) => ({ p, s: 0.72 })), g);
+      bells.push(g);
+    }
+  }
   // Filamento grosso: feixe de caudas enroladas.
   const purple = kit.matter("#7a4cb3", { grain: 0.6, tone: 0.2, bump: 0.35, soft: 0.5 });
   const tails: { g: T.BufferGeometry }[] = [];
@@ -331,6 +347,8 @@ export function actinaMiosina() {
     const m = kit.add("Cabeça da miosina", motor, lilac, head);
     m.position.set(2.4, 2.6, 0);
     m.rotation.z = 0.5;
+    // O fosfato colado na cabeça é o que a deixa pronta para puxar.
+    if (smoothMuscle) kit.many("Fosfato", new T.SphereGeometry(0.6, 14, 10), kit.matter("#ff8f3a", { glow: 0.3 }), [{ p: [-0.4, 0.2, 1.5] }, { p: [0.25, 0.75, 1.55], s: 0.6 }, { p: [-1, 0.75, 1.5], s: 0.6 }], head);
     const fuel = new T.Group();
     kit.many("ATP", new T.SphereGeometry(0.42, 10, 8), atp, [[0, 0, 0], [0.62, 0.18, 0], [1.2, -0.05, 0.1], [-0.75, 0.2, 0], [-1.3, -0.1, 0.1]].map((p) => ({ p: p as P3 })), fuel);
     head.add(fuel);
@@ -350,6 +368,7 @@ export function actinaMiosina() {
       fuel.position.set(mix(9, 1.2, near), mix(-6, 2.8, near), 2.6);
     }
     rope.position.x = -((t * 0.9) % 38.5) + 19;
+    bells.forEach((g, i) => { g.rotation.y = 0.5 * Math.sin(t * 0.7 + i); g.position.z += 0.004 * Math.sin(t * 1.1 + i * 2); });
   });
   // O fio fino anda: os nomes dele vão junto. Dos dois sulcos, aponta para o que está na frente.
   const front = (x: number, r?: number) => [0, Math.PI].map((s) => groove(x, x + 1, 2.4, 0, 0.35 + s, r)[0]).sort((a, b) => b[2] - a[2])[0];
@@ -358,9 +377,11 @@ export function actinaMiosina() {
   kit.pin("Actina", rope, bead[0], bead[1] + 0.6, bead[2] + 2.4);
   kit.pin("Cabeça da miosina", list[4].head, 2.4, 3.4, 2.1);
   kit.pin("Tropomiosina", rope, thread[0], thread[1], thread[2] + 0.8);
-  kit.pin("Troponina", rope, guard[0] - 1.6, guard[1], guard[2] + 1.6);
+  if (smoothMuscle) kit.pin("Calmodulina", bells[0], -2.1, 0.6, 0.8);
+  else kit.pin("Troponina", rope, guard[0] - 1.6, guard[1], guard[2] + 1.6);
   kit.mark("Miosina", -24, -21, 5);
   kit.pin("ATP", list[4].fuel, 0.6, 0.2, 0.4);
-  kit.pin("Cálcio", rope, guard[0] + 1.6, guard[1] + 0.9, guard[2] + 2.5);
+  if (smoothMuscle) { kit.pin("Cálcio", bells[0], 2.9, -0.6, 1.1); kit.pin("Fosfato", list[4].head, -0.4, 0.2, 2); }
+  else kit.pin("Cálcio", rope, guard[0] + 1.6, guard[1] + 0.9, guard[2] + 2.5);
   return kit;
 }

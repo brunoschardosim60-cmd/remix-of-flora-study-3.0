@@ -4,7 +4,7 @@ import { Kit, blob, curve, honeycomb, matrixOf, mix, packed, redCell, slab, smoo
 import { band, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 
 /** Folhas, olho, dente, pelo, unha e fibras do cérebro em corte. A superfície fica em +Z. Unidade: 1 mm. */
-export type Sheet = "fascia" | "dura" | "valva" | "esclera" | "cornea" | "pleura" | "sinovia" | "iris" | "cristalino" | "retina" | "vitreo" | "humor" | "dente" | "unha" | "branca" | "ganglio" | "ependima" | "plexo" | "liso";
+export type Sheet = "fascia" | "dura" | "valva" | "esclera" | "cornea" | "pleura" | "sinovia" | "iris" | "cristalino" | "retina" | "vitreo" | "humor" | "dente" | "unha" | "branca" | "ganglio" | "ependima" | "plexo" | "liso" | "timpano";
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.32, soft: 0.5, gloss: 0.45 };
 /** Fibras deitadas (ao longo do corte) ou cortadas de topo. */
@@ -24,12 +24,20 @@ export function lamina(kind: Sheet = "fascia") {
     return at;
   };
   const flat = (name: string, parts: Part[], color: string, look: Look = {}) => { if (parts.length) kit.joined(name, parts, kit.matter(color, { both: true, grain: 9, tone: 0.1, bump: 0.12, soft: 0.45, ...look })); };
-  const dots = (name: string, items: Item[], color: string, look: Look = {}, detail: [number, number] = [8, 6]) => { if (items.length) kit.many(name, new T.SphereGeometry(1, ...detail), kit.matter(color, { soft: 0.5, ...look }), items); };
+  const dots = (name: string, items: Item[], color: string, look: Look = {}, detail: [number, number] = [8, 6]) => { if (items.length) kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : 5, fine ? detail[1] : 4), kit.matter(color, { soft: 0.5, ...look }), items, 0.22); };
   /** Núcleos achatados entre as folhas: as células que fabricaram o colágeno. */
   const seeds = (name: string, lo: number, hi: number, count: number, reach = 1.2, size = 0.012) => dots(name, Array.from({ length: count }, () => { const y = kit.between(-reach, reach); return { p: [0.003, y, kit.between(lo, hi) + bow(y, 0)] as P3, x: [0, 1, 0.1 * (rnd() - 0.5)] as P3, s: [size, size * 0.3, size * 0.3] as P3 }; }), "#6a4aa6");
   const name = (n: string, y: number, z: number, x = 0.02) => kit.mark(n, x, y, z + bow(y, 0));
 
-  if (kind === "fascia" || kind === "dura" || kind === "esclera" || kind === "valva") {
+  if (kind === "timpano") {
+    // Uma película de um décimo de milímetro, com ar dos dois lados.
+    const at = pile(0.052, [["Pele do tímpano", 0.034, "#ecd3c0", { ...wet, pebble: [0.012, 0.5, 0.2] }], ["Fibras em raio", 0.022, "#e9e0d0", along], ["Fibras em círculo", 0.022, "#d9cdb9", across], ["Mucosa do ouvido médio", 0.012, "#eeb1a0", wet]], 2.6), wave = (y: number, x: number) => bow(y, x, 2.6), z = (i: number) => (at[i][0] + at[i][1]) / 2;
+    dots("Núcleo da célula", Array.from({ length: 150 }, () => { const y = kit.between(-1.5, 1.5); return { p: [0.002, y, kit.between(at[0][0] + 0.004, at[0][1] - 0.006) + wave(y, 0)] as P3, s: [0.004, 0.005, 0.003] as P3 }; }), "#6a4aa6");
+    const lanes = Array.from({ length: 9 }, (_, i): Parameters<typeof vessels>[1][number] => { const y = -3.7 + i * 0.93; const z0 = at[0][0] + 0.006; return { at: [y, z0 + wave(y, 0)], r: 0.007, vein: i % 2 > 0, back: [-0.6, -0.4, -0.2].map((x): P3 => [x, y, z0 + wave(y, x)]) }; });
+    vessels(kit, lanes);
+    ([["Pele do tímpano", 0.09], ["Fibras em raio", -0.05], ["Fibras em círculo", 0.03], ["Mucosa do ouvido médio", -0.12]] as [string, number][]).forEach(([n, y], i) => kit.mark(n, 0.004, y, z(i) + wave(y, 0)));
+    kit.mark("Artéria", 0.012, ...lanes[4].at);
+  } else if (kind === "fascia" || kind === "dura" || kind === "esclera" || kind === "valva") {
     // Folhas de colágeno empilhadas, cada uma puxando para um lado.
     const spec = { fascia: { t: 0.8, n: 5, tone: "#efe2cf", top: "Tecido frouxo", low: "Tecido frouxo" }, dura: { t: 0.95, n: 6, tone: "#e6d6c4", top: "", low: "" }, esclera: { t: 0.8, n: 7, tone: "#f3ece0", top: "Camada de fora, com vasos", low: "Coroide" }, valva: { t: 0.5, n: 3, tone: "#efe3d2", top: "", low: "" } }[kind];
     const list: Parameters<typeof pile>[1] = [], label = kind === "dura" ? "Dura-máter" : kind === "valva" ? "Miolo da valva" : kind === "esclera" ? "Esclera" : "Folha de colágeno";

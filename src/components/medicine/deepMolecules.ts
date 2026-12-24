@@ -135,17 +135,17 @@ export function sodio() {
 /** Ácido do estômago: H₃O⁺ e Cl⁻ na água. O próton pula de uma água para a outra. Unidade: 1 Å. */
 export function acido() {
   const kit = base(41, "#17100c"), pyramid = (c: P3, turn: P3): Atom3[] => moved([{ e: "O", p: [0, 0, 0] }, ...[0, 1, 2].map((i): Atom3 => ({ e: "H", p: [0.92 * Math.cos(i * 2.094), 0.92 * Math.sin(i * 2.094), -0.33] }))], c, turn);
-  const mine = pyramid([0, 0, 0], [0.5, 0.2, 0]), more = [pyramid([-9, 6, -6], [1, 2, 0]), pyramid([10, -5, -8], [2, 1, 1]), pyramid([6, 9, -14], [0, 1, 3]), pyramid([-12, -7, -12], [1, 0, 2])].flat();
+  const mine = pyramid([-4.4, -2.2, 0.6], [0.5, 0.2, 0]), more = [pyramid([-9, 6, -6], [1, 2, 0]), pyramid([10, -5, -8], [2, 1, 1]), pyramid([6, 9, -14], [0, 1, 3]), pyramid([-12, -7, -12], [1, 0, 2])].flat();
   molecule(kit, mine);
   molecule(kit, more);
-  const salts: P3[] = [[4.6, 2.6, -1.4], [-6, -3.4, -3], [-3, 9, -9], [13, 3, -12], [-15, 2, -14], [8, -9, -13]];
+  const salts: P3[] = [[0, 0, 0], [6.4, -6.2, -5], [-3, 9, -9], [13, 3, -12], [-15, 2, -14], [8, -9, -13]];
   kit.many("Cloreto (Cl⁻)", new T.SphereGeometry(1.35, 36, 24), kit.matter(elements.CL.color, { soft: 0.7, gloss: 0.6, tone: 0, bump: 0 }), salts.map((p) => ({ p })));
   const wet = waters([...mine, ...more, ...salts.map((p): Atom3 => ({ e: "CL", p }))], [[-20, -14, -22], [20, 14, 8]], 210, 12), clear: Atom3[] = [];
   for (let i = 0; i < wet.length; i += 3) if (!(wet[i].p[2] > 0.5 && Math.hypot(wet[i].p[0], wet[i].p[1]) < 4 + wet[i].p[2]) && !salts.some((s) => near(s, wet[i].p) < 3.1)) clear.push(...wet.slice(i, i + 3));
   sea(kit, clear);
   kit.mark("Hidrogênio (H⁺)", ...mine[1].p);
-  kit.mark("Oxigênio", 0, 0, 0);
-  kit.mark("Cloreto (Cl⁻)", ...salts[0]);
+  kit.mark("Oxigênio", ...mine[0].p);
+  kit.mark("Cloreto (Cl⁻)", 0, 0, 0);
   return kit;
 }
 

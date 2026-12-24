@@ -7,7 +7,7 @@ import { band, offset, round, sheet, wool } from "./deepSlice";
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const start = (seed: number, back = "#190f15") => { const kit = new Kit(seed); kit.unit = 1e-7; kit.haze = 44; kit.back = back; return kit; };
 const W = 34, X0 = -24;
-const dots = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [8, 6]) => (items.length ? kit.many(name, new T.SphereGeometry(1, ...detail), kit.matter(color, { soft: 0.6, gloss: 0.2, tone: 0.05, ...look }), items) : undefined);
+const dots = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [8, 6]) => (items.length ? kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : Math.max(5, Math.round(detail[0] * 0.6)), fine ? detail[1] : Math.max(4, Math.round(detail[1] * 0.6))), kit.matter(color, { soft: 0.6, gloss: 0.2, tone: 0.05, ...look }), items, 6) : undefined);
 /** O miolo da célula: um fundo granulado, cortado reto em x = 0. */
 const flesh = (kit: Kit, color: string, top = 30, low = -34) => kit.add("Citoplasma", slab((u, v, q) => [mix(X0, 0, u), mix(-W, W, v), mix(low, top, q)]), kit.matter(color, { grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5, rough: 0.5 }));
 /** Poeira fina de proteínas soltas no citoplasma. */
@@ -85,7 +85,7 @@ export function cromatina() {
   const own: P3[] = Array.from({ length: 90 }, (_, k): P3 => { const f = (k - 45) * 0.2; return [0.14 - 0.05 * Math.cos(f), f + 0.12 * Math.sin(f * 3.3), 0.7 * Math.sin(f * 0.8) + 0.16 * Math.sin(f * 2.7)]; });
   own.forEach((p, k) => k % 1 === 0 && beads.push({ p, x: [0.3, 1, 0.2 * Math.sin(k)], s: [0.036, 0.056, 0.056] }));
   thread.push({ g: tube(own, 0.013, 5) });
-  kit.many("Nucleossomo", new T.SphereGeometry(1, 6, 4), kit.matter("#b9a4ec", { soft: 0.7, tone: 0.05, gloss: 0.3 }), beads);
+  kit.crowd("Nucleossomo", (fine) => new T.SphereGeometry(1, fine ? 9 : 5, fine ? 7 : 3), kit.matter("#b9a4ec", { soft: 0.7, tone: 0.05, gloss: 0.3 }), beads, 3);
   kit.joined("Fio de DNA", thread, kit.matter("#f2a24c", { soft: 0.7, glow: 0.12 }));
   kit.add("Nucléolo", blob([3, 5.2, 4.4], 0.12, 9, 40, 28).translate(-2.2, 15.5, -8.5), kit.matter("#3a2878", { grain: 1.3, tone: 0.3, bump: 0.5, soft: 0.35 }));
   kit.mark("Nucleossomo", 0.2, own[45][1], own[45][2]); kit.mark("Fio de DNA", 0.18, own[52][1], own[52][2] + 0.03); kit.mark("Cromatina apertada", 0.15, -2.4, arc(-2.4) - 2.0); kit.mark("Poro do núcleo", 0.2, holes[1], arc(holes[1]) + 0.2); kit.mark("Capa do núcleo", 0.08, 1.2, arc(1.2) + 0.2); kit.mark("Nucléolo", 0.8, 15.5, -7); kit.mark("Citoplasma", 0, 3, 16);
@@ -254,12 +254,12 @@ export function cristais() {
 /** Dentro da fibra do cristalino: sem núcleo nem organelas, só proteína transparente. */
 export function cristalinoDentro() {
   const kit = start(877, "#0d1518"), rnd = kit.rnd, seam = (z: number) => 7.4 + 0.6 * Math.sin(z * 0.5) + 1.5 * Math.exp(-(((z - 5) / 1.3) ** 2)) - 1.4 * Math.exp(-(((z + 6) / 1.2) ** 2)), balls: Item[] = [];
-  for (const s of [0, 1]) kit.add("Citoplasma", slab((u, v, q) => { const z = mix(-30, 30, q), y = s ? mix(seam(z) + 0.12, W, v) : mix(-W, seam(z) - 0.12, v); return [mix(X0, 0, u), y, z]; }, 1, 1, 80), kit.matter("#dfe9d2", { grain: 0.8, tone: 0.06, bump: 0.1, soft: 0.8, gloss: 0.6, rough: 0.2 }));
+  for (const s of [0, 1]) kit.add("Citoplasma", slab((u, v, q) => { const z = mix(-30, 30, q), y = s ? mix(seam(z) + 0.12, W, v) : mix(-W, seam(z) - 0.12, v); return [mix(X0, 0, u), y, z]; }, 1, 1, 80), kit.matter("#b2d2ae", { grain: 0.8, tone: 0.06, bump: 0.1, soft: 0.8, gloss: 0.5, rough: 0.24, dots: [0.205, 0.22] }));
   const skin: Part[] = []; for (const s of [-1, 1]) skin.push(...skinLine(Array.from({ length: 120 }, (_, i): P3 => { const z = mix(-24, 24, i / 119); return [0.04, seam(z) + s * 0.11, z]; }), 0.045));
   kit.joined("Membrana da célula", skin, kit.matter("#8a4a68", { soft: 0.4 }));
-  for (const [y, z] of honeycomb(19, 14, 0.205, 0.3, rnd)) if (Math.abs(y - seam(z)) > 0.26) balls.push({ p: [0.0, y, z], s: 0.082 + rnd() * 0.014, c: vary("#ffffff", 0.14, rnd) });
+  for (const [y, z] of honeycomb(19, 14, 0.205, 0.3, rnd)) if (Math.abs(y - seam(z)) > 0.26 && rnd() > smooth((Math.hypot(y / 19, z / 14) - 0.4) / 0.55)) balls.push({ p: [0.0, y, z], s: 0.082 + rnd() * 0.014, c: vary("#ffffff", 0.14, rnd) });
   const h = balls.reduce((a, b) => (Math.hypot(b.p[1], b.p[2]) < Math.hypot(a.p[1], a.p[2]) ? b : a)); h.p = [0, 0, 0];
-  const close = (b: Item) => Math.hypot(b.p[1], b.p[2]) < 3; for (const near of [true, false]) dots(kit, "Cristalina", balls.filter((b) => close(b) === near), "#bfe3c0", { gloss: 0.6, soft: 0.8 }, near ? [12, 9] : [5, 4]);
+  kit.crowd("Cristalina", (fine) => new T.SphereGeometry(1, fine ? 12 : 5, fine ? 9 : 4), kit.matter("#bfe3c0", { gloss: 0.6, soft: 0.8, tone: 0.05 }), balls, 3);
   kit.mark("Cristalina", 0.09, 0.02, 0.02); kit.mark("Membrana da célula", 0.08, seam(1.6), 1.6); kit.mark("Encaixe entre as fibras", 0.08, seam(5), 5);
   return kit;
 }
