@@ -397,6 +397,19 @@ export default function NotebookEditor() {
     typeof window === "undefined" ? false : window.localStorage.getItem(GHOST_ENABLED_KEY) === "1"
   );
   const [floraOpen, setFloraOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [studyMenuOpen, setStudyMenuOpen] = useState(false);
+  const studyMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!studyMenuOpen) return;
+    const close = (event: Event) => {
+      const target = event.target as HTMLElement;
+      // Os menus de dentro abrem fora do painel; tocar neles não fecha.
+      if (!studyMenuRef.current?.contains(target) && !target.closest?.("[data-radix-popper-content-wrapper]")) setStudyMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close, true);
+    return () => document.removeEventListener("pointerdown", close, true);
+  }, [studyMenuOpen]);
   const [selectionBounds, setSelectionBounds] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [penColor, setPenColor] = useState(() => loadStringStorage(NOTEBOOK_PEN_COLOR_STORAGE_KEY) || "#18221f");
   const [penWidth, setPenWidth] = useState(() => {
@@ -2311,37 +2324,7 @@ export default function NotebookEditor() {
               {saveStatus === "offline" && <><CloudOff /><span>{navigator.onLine === false ? "Sem internet: guardado aqui" : "Guardado aqui, falta enviar"}</span></>}
             </div>
 
-            <form className="nb-editor-search" onSubmit={(event) => { event.preventDefault(); searchAndJumpToPage(); }}>
-              <Search /><Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar neste caderno…" aria-label="Buscar texto ou etiqueta no caderno" />
-            </form>
-
-            <div className="nb-editor-actions">
-              <button type="button" onClick={() => setShareDialogOpen(true)} title="Compartilhar caderno" aria-label="Compartilhar caderno"><Share2 /></button>
-              <button type="button" onClick={() => setFocusModeActive((active) => !active)} title="Modo foco" aria-label="Alternar modo foco"><Eye /></button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><button type="button" title="Mais opções" aria-label="Mais opções do caderno"><MoreHorizontal /></button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72">
-                  <DropdownMenuLabel>Papel e visual</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => setHandwritingMode((value) => !value)}><span className="mr-2 text-base font-bold" style={{ fontFamily: "Caveat, cursive" }}>Aa</span>{handwritingMode ? "Usar tipografia digital" : "Usar caligrafia manuscrita"}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setPaperMargin((value) => !value)}><span className="mr-3 block h-4 w-0.5 rounded bg-red-400" />{paperMargin ? "Esconder margem" : "Mostrar margem"}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setPageOrientation((value) => value === "portrait" ? "landscape" : "portrait")}><LayoutTemplate className="mr-2 h-4 w-4" />{pageOrientation === "portrait" ? "Usar folha horizontal" : "Usar folha vertical"}</DropdownMenuItem>
-                  <DropdownMenuLabel className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Modelo da página</DropdownMenuLabel>
-                  <div className="grid grid-cols-2 gap-1 px-1 pb-1">{PAGE_TEMPLATES.map((value) => <Button key={value} type="button" variant={pageTemplate === value ? "secondary" : "ghost"} size="sm" className="h-8 justify-start text-xs" onClick={() => changePageTemplate(value)}><LayoutTemplate className="mr-1.5 h-3.5 w-3.5" />{PAGE_TEMPLATE_LABELS[value]}</Button>)}</div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setExpandedEditor((value) => !value)}>{expandedEditor ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}{expandedEditor ? "Sair da tela cheia" : "Abrir tela cheia"}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setExportDialogOpen(true)}><Download className="mr-2 h-4 w-4" />Exportar / abrir em outro app</DropdownMenuItem>
-                  <DropdownMenuItem disabled={pdfImporting} onClick={() => pdfInputRef.current?.click()}>{pdfImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}{pdfImporting ? "Importando PDF…" : "Importar PDF para anotar"}</DropdownMenuItem>
-                  <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importPdfAsPages(file); }} />
-                  <DropdownMenuItem onClick={restorePreviousVersion}><History className="mr-2 h-4 w-4" />Restaurar versão anterior</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => void handleExplainDrawing()}><Wand2 className="mr-2 h-4 w-4" />Explicar desenho com a Flora</DropdownMenuItem>
-                  <DropdownMenuItem onClick={toggleGhostCompletion}><Sparkles className="mr-2 h-4 w-4" />{ghostEnabled ? "Desativar autocomplete" : "Ativar autocomplete"}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          <div className="nb-editor-subline">
+            <div className="nb-editor-nav">
             <div className="nb-page-switcher">
               <button type="button" aria-label="Página anterior" onClick={() => setCurrentPage((pageIndex) => Math.max(0, pageIndex - 1))} disabled={currentPage === 0}><ChevronLeft /></button>
               <span><b>{currentPage + 1}</b> de {pages.length}</span>
@@ -2351,7 +2334,7 @@ export default function NotebookEditor() {
 
             <div className="nb-zoom-controls" aria-label="Zoom da folha">
               <button type="button" onClick={() => setManualZoom((value) => value - 0.1)} aria-label="Diminuir zoom" title="Diminuir zoom"><ZoomOut /></button>
-              <DropdownMenu>
+            <DropdownMenu>
                 <DropdownMenuTrigger asChild><button type="button" className="value" aria-label="Opções de zoom" title="Ajustar zoom"><span>{zoomMode === "width" ? "Largura" : zoomMode === "page" ? "Página" : `${Math.round(zoom * 100)}%`}</span></button></DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="w-48">
                   <DropdownMenuLabel>Ajuste da folha</DropdownMenuLabel>
@@ -2363,7 +2346,17 @@ export default function NotebookEditor() {
               </DropdownMenu>
               <button type="button" onClick={() => setManualZoom((value) => value + 0.1)} aria-label="Aumentar zoom" title="Aumentar zoom"><ZoomIn /></button>
             </div>
+            </div>
 
+            <button type="button" className="nb-header-icon" aria-label="Buscar no caderno" title="Buscar" aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}><Search /></button>
+            {searchOpen && <form className="nb-editor-search" onSubmit={(event) => { event.preventDefault(); searchAndJumpToPage(); }}>
+              <Search /><Input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar neste caderno…" aria-label="Buscar texto ou etiqueta no caderno" />
+            </form>}
+
+            <div className="nb-study-menu" ref={studyMenuRef}>
+              <button type="button" className="nb-header-icon" aria-label="Estudo, atlas e áudio" title="Estudo, atlas e áudio" aria-expanded={studyMenuOpen} onClick={() => setStudyMenuOpen((open) => !open)}>{isMedicalNotebook ? <Stethoscope /> : <Brain />}<span>{isMedicalNotebook ? "Medicina" : "Estudar"}</span></button>
+              {/* Fica sempre montado: uma gravação em andamento não pode parar ao fechar o painel. */}
+              <div className="nb-study-panel" hidden={!studyMenuOpen}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className="nb-paper-style-button"><LayoutTemplate /><span>{PAGE_TEMPLATE_LABELS[pageTemplate]}</span></button></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
@@ -2408,7 +2401,36 @@ export default function NotebookEditor() {
               memos={drawingState.voiceMemos ?? []}
               onChange={(voiceMemos) => updateDrawingState({ ...drawingStateRef.current, voiceMemos })}
             />}
+              </div>
+            </div>
+
+            <div className="nb-editor-actions">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><button type="button" title="Mais opções" aria-label="Mais opções do caderno"><MoreHorizontal /></button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuItem onClick={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />Compartilhar caderno</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setFocusModeActive((active) => !active)}><Eye className="mr-2 h-4 w-4" />Modo foco</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Papel e visual</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => setHandwritingMode((value) => !value)}><span className="mr-2 text-base font-bold" style={{ fontFamily: "Caveat, cursive" }}>Aa</span>{handwritingMode ? "Usar tipografia digital" : "Usar caligrafia manuscrita"}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setPaperMargin((value) => !value)}><span className="mr-3 block h-4 w-0.5 rounded bg-red-400" />{paperMargin ? "Esconder margem" : "Mostrar margem"}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setPageOrientation((value) => value === "portrait" ? "landscape" : "portrait")}><LayoutTemplate className="mr-2 h-4 w-4" />{pageOrientation === "portrait" ? "Usar folha horizontal" : "Usar folha vertical"}</DropdownMenuItem>
+                  <DropdownMenuLabel className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Modelo da página</DropdownMenuLabel>
+                  <div className="grid grid-cols-2 gap-1 px-1 pb-1">{PAGE_TEMPLATES.map((value) => <Button key={value} type="button" variant={pageTemplate === value ? "secondary" : "ghost"} size="sm" className="h-8 justify-start text-xs" onClick={() => changePageTemplate(value)}><LayoutTemplate className="mr-1.5 h-3.5 w-3.5" />{PAGE_TEMPLATE_LABELS[value]}</Button>)}</div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setExpandedEditor((value) => !value)}>{expandedEditor ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}{expandedEditor ? "Sair da tela cheia" : "Abrir tela cheia"}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setExportDialogOpen(true)}><Download className="mr-2 h-4 w-4" />Exportar / abrir em outro app</DropdownMenuItem>
+                  <DropdownMenuItem disabled={pdfImporting} onClick={() => pdfInputRef.current?.click()}>{pdfImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}{pdfImporting ? "Importando PDF…" : "Importar PDF para anotar"}</DropdownMenuItem>
+                  <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importPdfAsPages(file); }} />
+                  <DropdownMenuItem onClick={restorePreviousVersion}><History className="mr-2 h-4 w-4" />Restaurar versão anterior</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => void handleExplainDrawing()}><Wand2 className="mr-2 h-4 w-4" />Explicar desenho com a Flora</DropdownMenuItem>
+                  <DropdownMenuItem onClick={toggleGhostCompletion}><Sparkles className="mr-2 h-4 w-4" />{ghostEnabled ? "Desativar autocomplete" : "Ativar autocomplete"}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
+
         </header>
       </div>
 

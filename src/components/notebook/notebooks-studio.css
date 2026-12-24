@@ -253,3 +253,12 @@
   .notebook-card-actions button { width: 44px; height: 44px; opacity: 1; }
   .notebook-card-actions svg { width: 18px; }
 }
+
+/* Tablet: cartões grandes, usando a largura (2 colunas em pé, 3 deitado) */
+@media (min-width: 681px) and (max-width: 1366px) {
+  .notebooks-grid:not(.is-list) { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+  .notebooks-grid:not(.is-list) .notebook-paper-preview { min-height: 340px; }
+  .notebooks-grid:not(.is-list) .notebook-preview-content { height: 270px; }
+  .notebooks-grid:not(.is-list) .notebook-preview-content h3 { font-size: 22px; }
+  .notebooks-grid:not(.is-list) .notebook-preview-content p { font-size: 14px; -webkit-line-clamp: 8; }
+}

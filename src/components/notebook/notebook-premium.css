@@ -1591,3 +1591,58 @@
   .nb-editor-container .nb-page-sidebar.is-collapsed .nb-pages-expand { position: absolute; bottom: 12px; left: 8px; z-index: 36; border-radius: 12px; background: white; box-shadow: 0 6px 18px rgba(31,59,51,.25); }
   .nb-editor-container .nb-paper-viewport { padding-right: 4px !important; padding-left: 4px !important; }
 }
+
+/* Cabeçalho numa linha só (duas no celular); a barra de desenho é a segunda. */
+.nb-editor-container .nb-editor-topline { position: relative; display: flex; min-height: 56px; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 8px; }
+.nb-editor-container .nb-editor-identity { min-width: 0; max-width: none; flex: 1 1 0; }
+.nb-editor-container .nb-editor-identity > div { min-width: 0; flex: 1; }
+.nb-editor-container .nb-editor-identity small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-editor-container .nb-editor-title-input { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.nb-editor-container .nb-save-state { flex: 0 0 auto; min-width: 0; max-width: 130px; line-height: 1.2; white-space: normal; }
+.nb-editor-container .nb-save-state svg { flex: 0 0 auto; }
+.nb-editor-nav { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.nb-editor-container .nb-editor-actions { flex: 0 0 auto; margin-left: 0; }
+.nb-editor-container .nb-editor-actions > button:first-child { display: grid; }
+.nb-header-icon { display: inline-flex; min-width: 44px; height: 44px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; border-radius: 11px; color: #3f5f56; font-size: 13px; font-weight: 700; }
+.nb-header-icon[aria-expanded="true"] { background: #dcede6; }
+.nb-header-icon svg { width: 20px; height: 20px; }
+.nb-editor-container .nb-editor-search { position: absolute; top: calc(100% + 4px); right: 8px; left: 8px; z-index: 60; width: auto; max-width: 420px; margin: 0 0 0 auto; border-radius: 12px; background: white; box-shadow: 0 14px 34px rgba(31,59,51,.2); }
+.nb-study-menu { position: relative; flex: 0 0 auto; }
+.nb-study-panel { position: absolute; top: calc(100% + 8px); right: -52px; z-index: 60; display: flex; width: min(280px, calc(100vw - 24px)); flex-direction: column; align-items: stretch; gap: 6px; padding: 10px; border: 1px solid rgba(35,66,57,.12); border-radius: 14px; background: white; box-shadow: 0 18px 45px rgba(28,57,49,.2); }
+.nb-study-panel[hidden] { display: none; }
+.nb-study-panel button { min-height: 44px; }
+.nb-study-panel > button, .nb-study-panel > div > button { width: 100%; justify-content: flex-start !important; gap: 8px; padding: 0 10px !important; font-size: 13px; }
+.nb-study-panel button span { display: inline !important; }
+@media (max-width: 999px) { .nb-header-icon > span { display: none; } }
+@media (max-width: 599px) {
+  .nb-editor-container .nb-editor-topline { flex-wrap: wrap; row-gap: 4px; gap: 2px; padding: 4px; }
+  .nb-editor-container .nb-editor-nav { order: 10; flex-basis: 100%; justify-content: center; }
+  .nb-editor-container .nb-save-state { max-width: 76px; padding: 4px 6px; font-size: 12px; }
+}
+
+/* Botões de texto e das miniaturas no tamanho do dedo */
+.nb-page-thumb-actions button { width: 44px; height: 44px; }
+.nb-page-thumb-actions { right: 4px; gap: 0; }
+@media (pointer: coarse), (max-width: 1180px) {
+  .nb-format-btn { display: inline-flex; min-width: 44px; min-height: 44px; flex: 0 0 auto; align-items: center; justify-content: center; font-size: 13px; }
+  .nb-format-btn svg { width: 18px; height: 18px; }
+  .nb-page-thumb-actions { opacity: 1; transform: none; }
+}
+.nb-editor-container .ProseMirror > * { scroll-margin-bottom: 28px; }
+/* Miniaturas ao lado dos botões de 44 px, sem um tampar o outro */
+@media (pointer: coarse), (max-width: 1180px) {
+  .nb-editor-container .nb-page-sidebar:not(.is-collapsed) { width: 180px; }
+  .nb-editor-container .nb-page-sidebar:not(.is-collapsed) > .relative { padding: 0 6px 0 12px !important; }
+  .nb-editor-container .nb-page-sidebar .nb-page-thumb { width: 104px; height: 139px; margin-left: 0; margin-right: auto; }
+  .nb-editor-container .nb-page-thumb-actions { right: 6px; }
+}
+/* No celular, "Salvo" vira só o ícone para o nome do caderno caber; os avisos continuam escritos. */
+@media (max-width: 599px) {
+  .nb-editor-container .nb-save-state.saved span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nb-editor-container .nb-editor-title-input { font-size: 16px; }
+}
+/* Quatro botões de 44 px em duas colunas, para não invadir a página de baixo */
+@media (pointer: coarse), (max-width: 1180px) {
+  .nb-editor-container .nb-page-sidebar:not(.is-collapsed) { width: 212px; }
+  .nb-editor-container .nb-page-thumb-actions { display: grid; grid-template-columns: repeat(2, 44px); right: 4px; }
+}

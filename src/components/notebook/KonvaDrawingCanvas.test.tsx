@@ -4,7 +4,7 @@ import { KonvaDrawingCanvas, renderStrokesToDataUrl } from "./KonvaDrawingCanvas
 import type { Stroke } from "./drawingTypes";
 
 beforeAll(() => {
-  globalThis.Path2D = class { moveTo() {} quadraticCurveTo() {} closePath() {} } as unknown as typeof Path2D;
+  globalThis.Path2D = class { moveTo() {} quadraticCurveTo() {} lineTo() {} closePath() {} } as unknown as typeof Path2D;
   globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
   const ctx = new Proxy({}, { get: (target: Record<string, unknown>, key: string) => target[key] ?? (() => {}) });
   HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as typeof HTMLCanvasElement.prototype.getContext;

@@ -121,15 +121,16 @@ function pointsForFreehand(pts: Stroke["points"]): [number, number, number][] {
   return pts.map((p) => [p.x, p.y, p.pressure ?? 0.5]);
 }
 
-function pathFromStrokeOutline(outline: number[][]): Path2D | null {
+function pathFromStrokeOutline(outline: number[][], smooth = false): Path2D | null {
   if (outline.length < 2) return null;
   const path = new Path2D();
   path.moveTo(outline[0][0], outline[0][1]);
-  // Curvas passando pelo meio de cada par: sem "quinas" no contorno.
+  // Traço novo de caneta: curvas passando pelo meio de cada par, sem "quinas". Os antigos ficam como eram.
   for (let i = 1; i < outline.length; i++) {
     const [x, y] = outline[i];
     const [nx, ny] = outline[(i + 1) % outline.length];
-    path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+    if (smooth) path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+    else path.lineTo(x, y);
   }
   path.closePath();
   return path;
@@ -171,7 +172,7 @@ function drawRichStroke(ctx: CanvasRenderingContext2D, stroke: Stroke) {
     ? { ...base, simulatePressure: false, easing: (t: number) => t, start: { cap: true }, end: { cap: true } }
     : base;
   const outline = getStroke(pointsForFreehand(pts), opts);
-  const path = pathFromStrokeOutline(outline as number[][]);
+  const path = pathFromStrokeOutline(outline as number[][], stroke.pressureReal);
   if (!path) {
     ctx.restore();
     return;
