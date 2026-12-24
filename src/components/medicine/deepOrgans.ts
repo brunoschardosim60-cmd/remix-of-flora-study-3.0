@@ -53,15 +53,15 @@ export function hepatocitos() {
   return kit;
 }
 
-export type Gland = "pancreas" | "salivar" | "lacrimal";
+export type Gland = "pancreas" | "parotida" | "salivar" | "sublingual" | "lacrimal";
 /** Ácino: células em roda, com os grãos prontos virados para o furo do meio. */
 export function acino(kind: Gland = "pancreas") {
-  const kit = start(443 + kind.length), rnd = kit.rnd, serous: Part[] = [], mucous: Part[] = [], cores: Item[] = [], grains: Item[] = [], beads: Item[] = [], rough: Part[] = [], backs: Item[] = [], R = 2.3, tone = { pancreas: "#d79aa0", salivar: "#cf8f9c", lacrimal: "#d79c98" }[kind];
+  const kit = start(443 + kind.length), rnd = kit.rnd, serous: Part[] = [], mucous: Part[] = [], cores: Item[] = [], grains: Item[] = [], beads: Item[] = [], rough: Part[] = [], backs: Item[] = [], R = 2.3, spit = kind === "salivar" || kind === "parotida" || kind === "sublingual", tone = { pancreas: "#d79aa0", parotida: "#cf8f9c", salivar: "#cf8f9c", sublingual: "#cf8f9c", lacrimal: "#d79c98" }[kind];
   // O ácino da chegada tem o centro acima; a origem cai no citoplasma da base de uma célula.
   const seats = honeycomb(13, 12, R * 2.08, 0.16, rnd), h = seats.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)).slice() as P2, ducts: P2[] = [];
   for (const p of seats) { p[0] -= h[0]; p[1] += 1.62 - h[1]; }
   seats.forEach(([cy, cz], n) => {
-    const home = Math.hypot(cy, cz - 1.62) < 0.01, slimy = kind === "salivar" && !home && n % 3 === 0, N = 8 + (n % 3), a0 = home ? -Math.PI / 2 - Math.PI / N : rnd() * 6, hole = kind === "lacrimal" ? 0.55 : 0.3, x = home ? 0 : kit.between(-0.5, 0.05);
+    const home = Math.hypot(cy, cz - 1.62) < 0.01, slimy = !home && (kind === "sublingual" ? n % 4 !== 1 : kind === "salivar" && n % 3 === 0), N = 8 + (n % 3), a0 = home ? -Math.PI / 2 - Math.PI / N : rnd() * 6, hole = kind === "lacrimal" ? 0.55 : 0.3, x = home ? 0 : kit.between(-0.5, 0.05);
     ducts.push([cy, cz]);
     for (let i = 0; i < N; i++) {
       const a = a0 + (i / N) * Math.PI * 2, b = a0 + ((i + 1) / N) * Math.PI * 2, mid = (a + b) / 2, g = slab((u, v, q) => { const t = mix(a + 0.012, b - 0.012, v), out = R * (0.95 + 0.05 * (1 - (2 * v - 1) ** 2) + 0.03 * Math.sin(i * 2 + n)), r = mix(hole * (1 + 0.1 * Math.sin(v * Math.PI)), out, q), depth = -1.5 * Math.sqrt(Math.max(0, 1 - (r / (R * 1.06)) ** 2)) - 0.12; return [x + mix(depth, 0, u), cy + Math.cos(t) * r, cz + Math.sin(t) * r]; }, 2, 5, 7), at = (r: number, off = 0): P3 => [x + 0.025, cy + Math.cos(mid + off) * r, cz + Math.sin(mid + off) * r];
@@ -78,7 +78,7 @@ export function acino(kind: Gland = "pancreas") {
   kit.joined("Célula do ácino", serous, kit.matter(tone, wet));
   if (mucous.length) { kit.joined("Célula de muco", mucous, kit.matter("#c9d2ea", wet)); dots(kit, "Muco", beads, "#dcecf8"); kit.mark("Célula de muco", 0.05, seats[0][0], seats[0][1] + 1.2); }
   nuclei(kit, cores);
-  dots(kit, "Grão de enzima", grains, kind === "pancreas" ? "#e8645e" : kind === "salivar" ? "#a95fae" : "#7fb4d8");
+  dots(kit, "Grão de enzima", grains, kind === "pancreas" ? "#e8645e" : spit ? "#a95fae" : "#7fb4d8");
   kit.joined("Retículo rugoso", rough, kit.matter("#7a5fb0", { soft: 0.6 }));
   kit.many("Célula do ácino", new T.SphereGeometry(1, 16, 12), kit.matter(tone, { pebble: [1.3, 0.8, 0.35], soft: 0.5, grain: 2 }), backs);
   // Entre os ácinos: tecido frouxo, capilares e o começo do ducto.

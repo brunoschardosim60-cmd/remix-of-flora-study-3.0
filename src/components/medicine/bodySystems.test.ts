@@ -32,11 +32,7 @@ function readParts(file: string): Part[] {
 }
 describe("Corpo em ação", () => {
   const catalog = [...new Set(layers.map((layer) => "zanatomy-" + layer.file + "-hd-v2"))].flatMap(readParts);
-  catalog.push(
-    ...readParts("vayu-human-internal-systems-v1").filter((p) =>
-      /^(Kidney[.][lr]|Spleen|(Left|Right) lobe of thymus)$/i.test(p.raw),
-    ),
-  );
+  catalog.push(...readParts("zanatomy-organs-extra-v1"));
   for (const female of [true, false]) {
     const parts = catalog.concat(
       ...["extras", "renal", "spine", "placenta", "pelvic"].map((file) => readParts("flora-hra-" + file)),

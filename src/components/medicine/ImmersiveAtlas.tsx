@@ -2,14 +2,15 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, HeartPulse, MoveHorizontal, Play } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
-import { challenges, emptyStack, layers, matches, peel, regionPhrase, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
+import { challenges, emptyStack, layers, peel, regionPhrase, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 import { ScaleExplorer, type Destination } from "./ScaleExplorer";
 import { ZoomLadder } from "./ZoomLadder";
 import { inOrgan, isOrganKey, organForPart, organKeys, organLayer, zoomHref, zoomLevels, zoomOrgans, type OrganKey, type ZoomLevel } from "./zoomPath";
 import type { PathologyOrganId } from "@/lib/medicalPathology";
 import { listedIds, lumenForPart, lumenHref, lumenRoutes } from "./lumenRoutes";
-import { atlasCoverageByLayer, medicalSources } from "@/lib/medicineData";
+import { anatomyStructures, atlasCoverageByLayer, medicalSources } from "@/lib/medicineData";
 import { motionTitle, useBodyMotion } from "./bodyMotion";
+import type { Entry } from "./atlasFocus";
 import type { DeepTarget } from "./DeepZoom";
 import "./immersive-atlas.css";
 import "./deep-zoom.css";
@@ -33,12 +34,15 @@ function deepFrom(params: URLSearchParams): DeepTarget | null {
 
 const pathologyFor: Record<OrganKey, PathologyOrganId> = { heart:"heart", lungs:"lungs", brain:"brain", liver:"liver", kidneys:"kidney" };
 const organOfPathology: Record<PathologyOrganId, OrganKey> = { heart:"heart", lungs:"lungs", brain:"brain", liver:"liver", kidney:"kidneys" };
-const organByName: Record<string, OrganKey> = { "Coração":"heart", "Pulmões":"lungs", "Encéfalo":"brain", "Cérebro":"brain", "Fígado":"liver", "Rins":"kidneys" };
 // Órgão em estudo → sistema que abre no modo em movimento.
 const systemFor: Record<OrganKey, string> = { heart:"heart", lungs:"lung", kidneys:"kidney", liver:"liver", brain:"nerve" };
-const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Nome inglês da peça no modelo, sem as marcas de lado e de arquivo. */
+const english = (raw: string) => raw.replace(/[.](l|r|j)$/i,"").replace(/[*]/g,"").replace(/^[(](.*)[)]$/,"$1").replace(/\s+/g," ").trim();
+const examples = ["batata da perna","3ª costela","nervo ciático","céu da boca"];
+/** Na lista da busca cabem as primeiras; escrevendo mais, ela afina. */
+const shown = 120;
 
-export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Translate; focus?: string }) {
+export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const organParam = params.get("orgao");
@@ -65,6 +69,10 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
   const [spread,setSpread] = useState(0);
   const [panel,setPanel] = useState<"layers"|"search"|"organs"|null>(()=>window.innerWidth>820 ? "layers" : null);
   const [query,setQuery] = useState("");
+  // Lista de todas as peças do boneco, para a busca achar também o que ainda não foi baixado.
+  const [index,setIndex] = useState<{entries:Entry[]; finder:(query:string)=>(part:Entry)=>boolean}|null>(null);
+  // Peça pedida pela busca ou pelo atlas 2D: a camada liga sozinha e a peça abre quando o modelo chega.
+  const [wanted,setWanted] = useState<{layer:LayerId; raw:string; level?:number; solo?:boolean}|null>(null);
   const [full,setFull] = useState(false);
   const [quiz,setQuiz] = useState<number|null>(null);
   const [guess,setGuess] = useState<Part|null>(null);
@@ -187,26 +195,47 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
   // Patologia: o órgão sadio fica isolado no atlas e a cópia doente aparece ao lado dele.
   useEffect(()=>{ if (pathology && organView!==organOfPathology[pathology]) showOrgan(organOfPathology[pathology]); },[pathology]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ if (!system) api.current?.pathology(pathology && organView===organOfPathology[pathology] && organIds?.length ? pathology : null); },[system,pathology,organView,organIds]);
-  // Vindo do laboratório (`?orgao=`) ou do atlas 2D (`focus`), o atlas abre já no órgão ou na estrutura.
+  // Vindo do laboratório (`?orgao=`) ou do atlas 2D (`?estrutura=`), o atlas abre já no órgão ou na estrutura.
   const arrived = useRef(false);
   useEffect(()=>{
     if (arrived.current || system) return;
     if (trip) { arrived.current = true; return; }
-    const key = isOrganKey(organParam) ? organParam : focusName ? organByName[focusName] : undefined;
-    if (key) { arrived.current = true; showOrgan(key); return; }
-    if (!focusName || !atlasParts.length) return;
-    const wanted = plain(focusName);
-    const match = atlasParts.find(p=>plain(p.title)===wanted) ?? atlasParts.find(p=>plain(p.title).startsWith(wanted));
+    if (isOrganKey(organParam)) { arrived.current = true; showOrgan(organParam); return; }
+    const structure = params.has("estrutura") ? anatomyStructures.find(s=>s.id===params.get("estrutura")) : undefined;
+    if (!structure) return;
     arrived.current = true;
-    if (match) { setStack(s=>({...s,[match.layer]:1})); setPart(match); api.current?.fit(match.id); }
-    else { setQuery(focusName); setPanel("search"); }
+    void import("./atlasFocus").then(async m=>{
+      const place = m.placeFor(structure, await m.atlasEntries());
+      if (!place) { setQuery(structure.name); setPanel("search"); }
+      else if ("href" in place) navigate(place.href,{replace:true});
+      else if ("organ" in place) showOrgan(place.organ);
+      // Só a camada da peça, para ela não ficar escondida por baixo das outras.
+      else { setDepth(null); setStack({...emptyStack,[place.layer]:1}); setWanted(place); }
+    }).catch(()=>setPanel("search"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[atlasParts,organParam,focusName,system,trip]);
+  },[organParam,params,system,trip]);
+  useEffect(()=>{
+    const match = wanted && atlasParts.find(p=>p.layer===wanted.layer && p.raw===wanted.raw);
+    if (!match) return;
+    setWanted(null);
+    if (wanted.level) enterDeep({id:match.id,level:wanted.level});
+    else if (wanted.solo) isolate(match);
+    else { setPart(match); api.current?.fit(match.id); if (window.innerWidth<=820) setPanel(null); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[wanted,atlasParts]);
+  useEffect(()=>{
+    if (panel!=="search" || index) return;
+    let alive = true;
+    void import("./atlasFocus").then(async m=>{
+      const entries = [...await m.atlasEntries()].sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"));
+      if (alive) setIndex({entries,finder:m.finder});
+    }).catch(()=>{});
+    return ()=>{ alive = false; };
+  },[panel,index]);
   function showOrgan(key:OrganKey) {
     if (!organView) beforeOrgan.current = {stack,depth};
     setOrganView(key); setPart(null); setSolo(false); setSpin(false); setHidden([]);
     setStack(s=>({...s,[organLayer[key]]:1}));
-    if (key==="kidneys") api.current?.need("supplement");
     if (window.innerWidth<=820) setPanel(null);
   }
   function closeOrgan() {
@@ -244,6 +273,13 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     setPart(p); setSolo(true); setSpin(false); api.current?.fit(p.id);
     setPanel(null);
   }
+  /** Abre uma peça achada na busca, mesmo que a camada dela esteja desligada ou ainda não tenha sido baixada. */
+  function openEntry({layer,raw}:Entry) {
+    if (diving) { setDeep({layer,raw}); if (window.innerWidth<=820) setPanel(null); return; }
+    if (organView) setOrganView(null);
+    if (!stack[layer]) { setDepth(null); setStack({...stack,[layer]:1}); }
+    setHidden([]); setPanel(null); setWanted({layer,raw,solo:true});
+  }
   // Último sistema visto no modo em movimento, para voltar a ele pelo botão do topo.
   const lastMotion = useRef("");
   useEffect(()=>{ if (system) lastMotion.current = params.toString(); },[system,params]);
@@ -267,9 +303,9 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     if (!Object.values(next).some(Boolean)) return;
     compose(next);
   }
-  const found = useMemo(()=>atlasParts.filter(p=>matches(p,query)).sort((a,b)=>a.title.localeCompare(b.title,"pt-BR")),[atlasParts,query]);
+  const found = useMemo(()=>index ? index.entries.filter(index.finder(query)) : [],[index,query]);
   // Peças do modelo por camada: o lado direito e o esquerdo são peças diferentes, mas o mesmo nome.
-  const tally = useMemo(()=>layers.map(l=>{const parts=atlasParts.filter(p=>p.layer===l.id);return {layer:l,pieces:parts.length,names:new Set(parts.map(p=>p.raw.replace(/[.](l|r)$/i,"").trim())).size}}).filter(t=>t.pieces>0),[atlasParts]);
+  const tally = useMemo(()=>index ? layers.map(l=>{const parts=index.entries.filter(p=>p.layer===l.id);return {layer:l,pieces:parts.length,names:new Set(parts.map(p=>p.raw.replace(/[.](l|r)$/i,"").trim())).size}}) : [],[index]);
   const count = layers.filter(l=>stack[l.id]>0).length;
   const active = depth===null ? (count===1 ? label(layers.find(l=>stack[l.id])!.id) : "Combinação manual") : Number.isInteger(depth) ? presets[depth] :
     presets[Math.floor(depth)] + " → " + presets[Math.ceil(depth)];
@@ -321,7 +357,8 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
         </>}
         {panel==="search" && <>
           <input autoFocus type="search" placeholder="Nome em português ou inglês" aria-label="Nome da estrutura" value={query} onChange={e=>setQuery(e.target.value)}/>
-          <p>{found.length} {query.trim()?"resultados":"peças do modelo 3D"} nas camadas carregadas. Ative outras para ampliar a busca.</p>
+          {!query.trim() && <div className="ia-examples"><small>Experimente</small>{examples.map(e=><button key={e} onClick={()=>setQuery(e)}>{e}</button>)}</div>}
+          <p role="status">{!index ? "Abrindo a lista de peças…" : query.trim() ? (found.length ? `${found.length} ${found.length===1?"peça encontrada":"peças encontradas"}, no corpo todo.` : "Nenhuma peça com esse nome. Tente outra palavra ou o nome em inglês.") : `${found.length.toLocaleString("pt-BR")} peças no corpo todo.`}</p>
           {!query.trim() && <details className="ia-tally"><summary>O que esse número significa</summary>
             <p>É a quantidade de peças do modelo, não de estruturas do corpo. Os lados direito e esquerdo contam separados, e uma estrutura pode vir em mais de uma peça.</p>
             {tally.map(t=>{const ref=atlasCoverageByLayer[t.layer.id];return <div key={t.layer.id}>
@@ -330,7 +367,8 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
               {t.layer.id==="skeletal"&&<span>No modelo, o esqueleto inclui 28 dentes e 31 cartilagens (como as costais e as da laringe), que não são ossos.</span>}
             </div>})}
           </details>}
-          <div className="ia-results">{found.map(p=><button key={p.id} onClick={()=>isolate(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
+          <div className="ia-results">{found.slice(0,shown).map(p=><button key={p.layer+p.raw} onClick={()=>openEntry(p)}>{p.title}<small>{label(p.layer)}</small></button>)}</div>
+          {found.length>shown && <p>E mais {(found.length-shown).toLocaleString("pt-BR")}. Escreva o nome para achar.</p>}
         </>}
         {panel==="organs" && <>
           <p>Toque num órgão para vê-lo sozinho, aqui mesmo. Gire, selecione as partes e depois veja o sistema dele em movimento.</p>
@@ -370,7 +408,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
       </aside>}
       {!system && !task && part && <aside className="ia-info">
         <div className="ia-line"><small>{label(part.layer)} · {solo?"Isolado":"Seleção"}</small><button aria-label="Limpar seleção" onClick={clearSelection}><X/></button></div>
-        <h2>{part.title}</h2><p>{part.raw}</p>
+        <h2>{part.title}</h2><p>Em inglês: <span lang="en">{english(part.raw)}</span></p>
         <button className="ia-enter ia-inside" onClick={()=>enterDeep({id:part.id})}><Microscope/>Ver de perto, até o átomo <ChevronRight/></button>
         {organInfo && <div className="ia-organ-info">
           <small>Parte de: {organInfo.name}</small>
@@ -399,7 +437,7 @@ export function ImmersiveAtlas({ translate, focus: focusName }: { translate: Tra
     </div>
     {travelling ? <ScaleExplorer atlas={api.current!} destination={trip} onStep={setStep} onExit={exitScale}/> :
     diving ? <Suspense fallback={<div className="ia-bottom"/>}><DeepZoom key={engineId} atlas={api.current!} canvas={canvas.current!} parts={atlasParts} target={deep} stack={stack}
-      show={(id)=>{ if (!stack[id] || Object.values(stack).filter(Boolean).length>1) setLayer(id,true); }} toggle={id=>setLayer(id,true)} onLevel={setDeepLevel} onExit={exitDeep}/></Suspense> : system ? motion.bottom : task ? <div className="ia-bottom ia-test" aria-live="polite">
+      show={(id)=>{ if (!stack[id] || Object.values(stack).filter(Boolean).length>1) setLayer(id,true); }} uncover={()=>setCoverings(true)} toggle={id=>setLayer(id,true)} onLevel={setDeepLevel} onExit={exitDeep}/></Suspense> : system ? motion.bottom : task ? <div className="ia-bottom ia-test" aria-live="polite">
       <div><small>Identificação · {quiz!+1}/{challenges.length}</small><strong>Encontre no modelo: {task.name}</strong></div>
       <div>{guess && (correct ? <span><Check/> Acertou!</span> : <span>{guess.title} · Tente novamente</span>)}<small>Primeira tentativa · {score}/{attempts}</small></div>
       <button onClick={()=>quiz!+1===challenges.length ? reset() : startQuiz(quiz!+1)}>{quiz!+1===challenges.length?"Concluir":correct?"Próxima":"Pular"}<ChevronRight/></button>

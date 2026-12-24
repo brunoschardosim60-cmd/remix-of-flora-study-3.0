@@ -29,6 +29,8 @@ export const superficialVessel =
   /^(cephalic vein|basilic vein|median cubital vein|median antebrachial vein|dorsal venous network of hand|dorsal digital veins of (hand|foot)|dorsal venous arch of foot|dorsal metatarsal veins|great saphenous vein|small saphenous vein|perforating veins|external jugular vein|anterior jugular vein|facial (vein|artery)|angular (vein|artery)|transverse facial artery|superficial temporal (veins|artery)|frontal branch of superficial temporal artery|posterior auricular vein|occipital (vein|artery)|(superior|inferior) labial (veins?|artery)|supra-orbital artery|supratrochlear artery|superficial epigastric (vein|artery)|superficial external pudendal artery|external pudendal veins|superficial dorsal veins of penis)\b/i;
 export const isSuperficialVessel = (raw: string) => superficialVessel.test(raw.replace(/[.](l|r)$/i, "").trim());
 
+/** Folhas que cobrem o resto: ficam escondidas até a pessoa pedir. */
+export const isCover = (raw: string) => /\bfascia\b|aponeuros|rectus sheath|^pleura$|omentum/i.test(raw);
 export const views = {
   Tronco: [0,1.256,.698,.58],
   Corpo: [0,.853,1.36,.8],
@@ -72,7 +74,3 @@ export const challenges = [
   { name:"Mandíbula", pattern:/^mandible\b/i, region:"Cabeça" },
   { name:"Tíbia", pattern:/^tibia\./i, region:"Perna" },
 ] as const;
-export function matches(part: Part, query: string) {
-  const clean = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return clean(part.title + " " + part.raw).includes(clean(query.trim()));
-}

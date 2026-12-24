@@ -263,7 +263,7 @@ export function miolo(kind: Solid = "figado") {
     const step = lung ? 0.235 : 0.5, seeds = field(step, 0.6, step * 0.45, 4.6, -4.6), cells = packed(seeds, step * 0.72, { n: 16, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [], air: Item[] = [];
     const way: P2[] = [];
     for (const o of cells) {
-      const c: P2 = [o.at[0] - sh[0], o.at[1] - sh[1]], big = lung && Math.hypot(c[0] - 1.25, c[1] + 0.75) < 0.42;
+      const c: P2 = [o.at[0] - sh[0], o.at[1] - sh[1]], big = lung && Math.hypot(c[0] - 0.72, c[1] + 0.95) < 0.42;
       if (!inside(c, step * 0.42) || big) continue;
       way.push(c);
       const rim = o.r.map((r, k): P2 => { const a = (k / o.r.length) * Math.PI * 2; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }), deep = step * (lung ? 0.42 : 0.5);
@@ -279,11 +279,11 @@ export function miolo(kind: Solid = "figado") {
     if (blood.length) dots("Hemácia", blood, "#d02a2c", { gloss: 0.4 });
     if (lung) {
       // Bronquíolo: o último tubo antes dos alvéolos, com artéria ao lado.
-      const c: P2 = [1.25, -0.75], a = round(c, 0.36, 40, 0.02, 2), b = Array.from({ length: 40 }, (_, k): P2 => { const q = (k / 40) * Math.PI * 2, r = 0.25 + 0.022 * Math.sin(q * 9); return [c[0] + Math.cos(q) * r, c[1] + Math.sin(q) * r]; });
+      const c: P2 = [0.72, -0.95], a = round(c, 0.36, 40, 0.02, 2), b = Array.from({ length: 40 }, (_, k): P2 => { const q = (k / 40) * Math.PI * 2, r = 0.25 + 0.022 * Math.sin(q * 9); return [c[0] + Math.cos(q) * r, c[1] + Math.sin(q) * r]; });
       flat("Bronquíolo", [{ g: band([...a, a[0]], [...b, b[0]], 0.024) }], "#c4665f", { lines: ["y", 0.03, 0.35] });
       kit.add("Bronquíolo", tube([[-3, c[0], c[1]], [0.02, c[0], c[1]]], 0.25, 30, { cap: 0 }), kit.matter("#e9a79c", { both: true, soft: 0.5, gloss: 0.4 }));
-      vessels(kit, [{ at: [1.78, -0.6], r: 0.15, vein: true }, { at: [-2.6, -1.6], r: 0.12 }], 0.03, ["Veia pulmonar", "Artéria pulmonar"]);
-      kit.mark("Bronquíolo", 0.03, 1.25, -0.44); kit.mark("Artéria pulmonar", 0.05, 1.78, -0.6); kit.mark("Veia pulmonar", 0.05, -2.6, -1.6); kit.mark("Capilar", -0.05, -0.16, 0.05);
+      vessels(kit, [{ at: [1.24, -0.8], r: 0.15, vein: true }, { at: [-0.95, -1.3], r: 0.12 }], 0.03, ["Veia pulmonar", "Artéria pulmonar"]);
+      kit.mark("Bronquíolo", 0.03, 0.72, -0.64); kit.mark("Artéria pulmonar", 0.05, 1.24, -0.8); kit.mark("Veia pulmonar", 0.05, -0.95, -1.3); kit.mark("Capilar", -0.05, -0.16, 0.05);
       const m = way.filter((p) => Math.hypot(...p) > 0.3).sort((p, q) => Math.hypot(p[0] + 0.5, p[1] - 0.2) - Math.hypot(q[0] + 0.5, q[1] - 0.2))[0];
       if (m) kit.mark("Alvéolo", -0.05, m[0], m[1]);
       kit.mark("Parede do alvéolo", 0.024, 0.0, 0.0);

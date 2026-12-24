@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Loader2, Minus, Pause, Play, Plus, Tags, X } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
-import { layers, type LayerId, type Part, type Stack } from "./atlasLayers";
+import { isCover, layers, type LayerId, type Part, type Stack } from "./atlasLayers";
 import type { createAtlas } from "./atlasRenderer";
 import { deepFlight, type DeepFlight, type DeepReport } from "./deepFlight";
 import { enlarged, railAt, railTo, roughSize, rulerFor } from "./deepScale";
@@ -26,7 +26,7 @@ export const examples: { label: string; layer: LayerId; raw: string }[] = [
 ];
 const nothing: DeepReport = { level: 0, waiting: false, failed: false, playing: false, empty: false, end: false, start: true };
 
-export function DeepZoom({ atlas, canvas, parts, target, stack, show, toggle, onLevel, onExit }: {
+export function DeepZoom({ atlas, canvas, parts, target, stack, show, uncover, toggle, onLevel, onExit }: {
   atlas: ReturnType<typeof createAtlas>;
   canvas: HTMLCanvasElement;
   parts: Part[];
@@ -34,6 +34,8 @@ export function DeepZoom({ atlas, canvas, parts, target, stack, show, toggle, on
   stack: Stack;
   /** Deixa à vista a camada da peça escolhida. */
   show: (layer: LayerId) => void;
+  /** Mostra fáscias, pleura e omentos, que começam escondidos. */
+  uncover: () => void;
   /** Troca o que está à vista: só esta camada. */
   toggle: (layer: LayerId) => void;
   onLevel: (level: number, part?: Part) => void;
@@ -99,6 +101,7 @@ export function DeepZoom({ atlas, canvas, parts, target, stack, show, toggle, on
     setFinding(label ?? "peça");
     const attempt = () => {
       const part = to.id ? known.current.find((p) => p.id === to.id) : known.current.find((p) => p.raw === to.raw && (!to.layer || p.layer === to.layer));
+      if (part && isCover(part.raw)) uncover();
       if (part && flight.current?.fly(part.id, to.level)) { setFinding(undefined); if (to.play) flight.current.play(); return; }
       if (tries++ < 240) timer = window.setTimeout(attempt, 80); else setFinding(undefined);
     };

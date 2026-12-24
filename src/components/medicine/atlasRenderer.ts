@@ -18,7 +18,7 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { cutPosition, emptyStack, inRegion, isSuperficialVessel, layers, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
+import { cutPosition, emptyStack, inRegion, isCover, isSuperficialVessel, layers, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 
 type NativePart = Part & { mesh: Mesh; base: MeshStandardMaterial; tint: string; kind: number };
 type Callbacks = {
@@ -508,7 +508,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       // Peças do Human Reference Atlas (corpo feminino, placenta) só aparecem no modo em movimento.
       if(id.startsWith("hra-")){part.mesh.visible=false;continue;}
       const amount = group ? 1 : stack[part.layer];
-      const cover = /\bfascia\b|aponeuros|rectus sheath|^pleura$|omentum/i.test(part.raw);
+      const cover = isCover(part.raw);
       part.mesh.visible = isolated ? current===id : group ? group.has(id) && !hidden.includes(id) : amount>0 && !hidden.includes(id) && (!cover || coverings);
       const ghost=!!subset && part.layer==="surface" && !subset.has(id);
       if (subset && !isolated) part.mesh.visible=ghost||subset.has(id);
@@ -548,9 +548,10 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     pending.add(file);
     status();
     try {
+      // Rins, baço e timo: ficaram fora do arquivo das vísceras e vêm num recorte pequeno.
       const supplement=file==="supplement";
       const hra=file.startsWith("hra-");
-      const { scene:root } = await loader.loadAsync(hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/vayu-human-internal-systems-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
+      const { scene:root } = await loader.loadAsync(hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
       if(hra)root.position.set(.009,.846,.060);
       root.traverse(object => {
         if (!(object instanceof Mesh)) return;
@@ -558,7 +559,6 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         mesh.material.dispose();
         if (disposed) { mesh.geometry.dispose(); return; }
         const raw = repairAnatomyName(String(mesh.userData.anatomyName || mesh.userData.structureId || mesh.name));
-        if(supplement && !/^(Kidney[.][lr]|Spleen|(Left|Right) lobe of thymus)$/i.test(raw)){ mesh.visible=false;mesh.geometry.dispose();return;}
         if(hra&&!mesh.geometry.attributes.normal)mesh.geometry.computeVertexNormals();
         const layer: LayerId = hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
         if (!layers.some(l => l.id===layer)) { mesh.visible=false; return; }
@@ -569,25 +569,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const key = layer+color;
         if (!materials.has(key)) materials.set(key,tissue(layer,color));
         const base = materials.get(key)!;
-        const term = raw.replace(/\.[lr]$/i,"").replace(/[()]/g,"");
-        const names:Record<string,string> = {
-          "Pectoral fascia":"Fáscia peitoral","Deltoid fascia":"Fáscia deltoidea",
-          "Sternocostal head of pectoralis major muscle":"Peitoral maior · cabeça esternocostal",
-          "Clavicular head of pectoralis major muscle":"Peitoral maior · cabeça clavicular",
-          "Abdominal part of pectoralis major muscle":"Peitoral maior · parte abdominal",
-          "Acromial part of deltoid muscle":"Deltoide · parte acromial",
-          "Clavicular part of deltoid muscle":"Deltoide · parte clavicular",
-          "Rectus abdominis muscle":"Reto do abdome","Pectoralis minor muscle":"Peitoral menor",
-          "External abdominal oblique muscle":"Oblíquo externo do abdome",
-          "Superior lobe of left lung":"Lobo superior do pulmão esquerdo",
-          "Superior lobe of right lung":"Lobo superior do pulmão direito",
-          "Middle lobe of right lung":"Lobo médio do pulmão direito",
-          "Inferior lobe of left lung":"Lobo inferior do pulmão esquerdo",
-          "Inferior lobe of right lung":"Lobo inferior do pulmão direito",
-          "Body of sternum":"Corpo do esterno","Manubrium of sternum":"Manúbrio do esterno",
-        };
-        const title = hra?raw:cardiac ? cardiac.name : names[term] ? names[term]+(raw.endsWith(".r")?" · lado direito":raw.endsWith(".l")?" · lado esquerdo":"") :
-          callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
+        const title = hra?raw:cardiac?.name ?? callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.atlasId = id;
         mesh.material = base;
@@ -782,6 +764,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       coverings=membranes;
       stack=next; current=id; isolated=solo; hidden=removed;
       for (const l of layers) if (next[l.id]>0) void load(l.file);
+      if (next.organs>0) void load("supplement");
       paint();
     },
     /** Mostra só as malhas de um órgão, no lugar do corpo; `null` volta ao corpo. */
@@ -816,7 +799,6 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       draw();
       updatePins();
     },
-    need(file: string) { void load(file); },
     retry() { for (const file of [...failed]) {failed.delete(file); void load(file);} },
     rotate(value:boolean) {orbit.autoRotate=value; draw();},
     zoom(factor:number) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Box, ChevronLeft, ChevronRight, ExternalLink, Info, Maximize2, Move, Rotate3D, RotateCcw, Search, Volume2, X, ZoomIn, ZoomOut } from "lucide-react";
-import { organ3DStructureForAtlasId } from "@/lib/anatomy3DModel";
+import { hasPlace } from "./atlasPlaces";
 import { atlasCoordinateAtReticle, findAtlasSnapTarget, preserveAtlasSnapPan } from "@/lib/anatomyAtlasNavigation";
 import { preloadMedicalImages } from "@/lib/medicineMedia";
 import {
@@ -349,7 +349,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const focusedLayer = focused ? bodyLayers.find((layer) => layer.id === focused.structure.layer) : null;
   const otherDetailView: AtlasView | null = focused ? (focused.view === "anterior" ? "posterior" : "anterior") : null;
   const canChangeDetailView = Boolean(focused && otherDetailView && anatomyPositionFor(focused.structure, otherDetailView));
-  const focused3DStructureId = focused ? organ3DStructureForAtlasId(focused.structure.id) : null;
+  const focused3DStructureId = focused && hasPlace(focused.structure.id) ? focused.structure.id : null;
 
   const isDetailArtworkAt = (point: { x: number; y: number }) => {
     const image = detailImageRef.current;
@@ -701,7 +701,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
                 {focused3DStructureId && onOpen3D && <button className="med-anatomy-open-3d" onClick={() => {
                   setFocused(null);
                   onOpen3D(focused3DStructureId);
-                }}><Rotate3D /> Isolar órgão em 3D</button>}
+                }}><Rotate3D /> Ver no boneco 3D</button>}
                 <button onClick={() => speakStructure(focused.structure.name)}><Volume2 /> Ouvir nome</button>
                 <a href={medicalSourceUrl(focused.structure.sourceId)} target="_blank" rel="noreferrer">Conferir fonte <ExternalLink /></a>
               </div>

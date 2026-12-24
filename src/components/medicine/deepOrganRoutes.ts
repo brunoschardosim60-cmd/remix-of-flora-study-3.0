@@ -6,6 +6,7 @@ import {
 } from "./deepSteps";
 import type { Look } from "./deepStage";
 import type { Sheet } from "./deepMembrane";
+import type { Gland } from "./deepOrgans";
 import type { Solid } from "./deepSolid";
 import type { Wall } from "./deepWall";
 
@@ -26,9 +27,9 @@ const lining = (tissue: string, kind: Wall, say: Say, rest: DeepStep[]): Recipe 
   return measured(tissue, 14e-3, open, [step(title, text, look, source, async () => (await wall()).parede(kind), 0.3), ...rest]);
 };
 /** Órgãos cheios: a cápsula abre e o corte mostra o miolo. */
-const lump = (tissue: string, kind: Solid, say: Say, rest: DeepStep[], first = 12e-3): Recipe => ({ name }) => {
+const lump = (tissue: string, kind: Solid, say: Say, rest: DeepStep[], at = 0.36): Recipe => ({ name }) => {
   const [title, text, look, source] = words(say, name);
-  return measured(tissue, first, open, [step(title, text, look, source, async () => (await solid()).miolo(kind), 0.36), ...rest]);
+  return measured(tissue, 12e-3, open, [step(title, text, look, source, async () => (await solid()).miolo(kind), at), ...rest]);
 };
 /** Folhas finas: membranas, partes do olho, dente, unha. */
 const leaf = (tissue: string, kind: Sheet, [title, text, look, source]: Words, rest: DeepStep[], { first = 12e-3, at = 0.42, track = open }: { first?: number; at?: number; track?: Look } = {}): ReturnType<Recipe> =>
@@ -54,7 +55,7 @@ const lipids: DeepStep[] = [
   scene(3.2e-9, "Triglicerídeo", "Um glicerol segurando três caudas de gordura, os ácidos graxos.", "As caudas são quase só carbono e hidrogênio. É por isso que fogem da água.", "openstaxOrganic", async () => (await mol()).triglicerideo()),
   atom("O"),
 ];
-const quilt = (title: string, text: string, look: string, source = "siuGlands", kind: "pancreas" | "salivar" | "lacrimal" = "pancreas") => scene(105e-6, title, text, look, source, async () => (await organs()).acino(kind));
+const quilt = (title: string, text: string, look: string, source = "siuGlands", kind: Gland = "pancreas") => scene(105e-6, title, text, look, source, async () => (await organs()).acino(kind));
 const cords = (kind: "suprarrenal" | "hipofise" | "paratireoide" | "pineal", title: string, text: string, look: string, source: string) => scene(105e-6, title, text, look, source, async () => (await organs()).cordoes(kind));
 const nailed: DeepStep[] = [step("Células mortas", "O fio e a unha são feitos de células mortas, achatadas e cheias de queratina.", "Elas ficam empilhadas e bem coladas umas nas outras.", "openstaxSkinAccessories", async () => (await skin()).corneocito()), ...dead.slice(1)];
 const sized = (steps: DeepStep[], sizes: number[]) => steps.map((s, i) => ({ ...s, size: s.size ?? sizes[i] }));
@@ -103,9 +104,12 @@ export const organRecipes = {
   pancreas: lump("Pâncreas", "pancreas", ["Pâncreas em corte", "Cachos de células, os ácinos, fazem as enzimas da digestão. Os ductos levam esse suco ao intestino.", "As ilhas mais claras, no meio dos cachos, fazem a insulina e o glucagon, que vão para o sangue.", "openstaxLiver"], [
     quilt("Cacho de células", "As células ficam em roda e soltam as enzimas no canal do meio.", "Os grãos perto do canal são enzimas prontas, guardadas em bolsinhas."), ...factory("enzima"),
   ]),
-  salivar: lump("Glândula salivar", "salivar", ["Glândula salivar em corte", "Cachos de células fazem a saliva, e os ductos a levam até a boca.", "A saliva é quase toda água, com uma enzima que começa a digerir o amido.", "openstaxEsophagus"], [
-    quilt("Células da saliva", "Há dois tipos: umas fazem um líquido fino, com enzimas, e outras fazem muco.", "As de muco são mais claras, porque estão cheias dele.", "siuGlands", "salivar"), ...factory("enzima"),
-  ]),
+  salivar: (o) => lump("Glândula salivar", "salivar", ["Glândula salivar em corte", "Cachos de células fazem a saliva, e os ductos a levam até a boca.", "A saliva é quase toda água, com uma enzima que começa a digerir o amido.", "openstaxEsophagus"], [
+    /sublingual/i.test(o.name) ? quilt("Células da saliva", "Aqui a maioria das células faz muco. É a saliva mais grossa de todas.", "As de muco são mais claras, porque estão cheias dele.", "openstaxEsophagus", "sublingual")
+      : /submandibular/i.test(o.name) ? quilt("Células da saliva", "Há dois tipos: umas fazem um líquido fino, com enzimas, e outras fazem muco.", "As de muco são mais claras, porque estão cheias dele.", "openstaxEsophagus", "salivar")
+      : quilt("Células da saliva", "Na parótida elas fazem um líquido fino, com a enzima que começa a digerir o amido.", "Os grãos perto do canal são enzimas prontas, guardadas em bolsinhas.", "openstaxEsophagus", "parotida"),
+    ...factory("enzima"),
+  ])(o),
   lacrimal: lump("Glândula lacrimal", "lacrimal", ["Glândula lacrimal em corte", "Faz a lágrima, que corre sobre o olho e leva embora a sujeira.", "Depois de lavar o olho, a lágrima escorre para dentro do nariz.", "openstaxSenses"], [
     quilt("Células da lágrima", "Ficam em roda e soltam o líquido no canal do meio, que segue para o ducto.", "Os grãos perto do canal estão prontos para sair.", "siuGlands", "lacrimal"), ...factory("enzima"),
   ]),
@@ -115,7 +119,7 @@ export const organRecipes = {
     scene(105e-6, "Alvéolo", "Uma bolsa de ar cercada de capilares. Aqui o oxigênio entra no sangue e o gás carbônico sai.", "As células gordinhas soltam o surfactante, que não deixa as paredes grudarem.", "openstaxLungs", async () => (await organs()).alveolo()),
     scene(2.2e-6, "Entre o ar e o sangue", "A parede tem meio milésimo de milímetro. O gás atravessa a célula do alvéolo e a do capilar.", "Nada empurra os gases: eles vão de onde há mais para onde há menos.", "openstaxLungs", async () => (await inner()).barreira()),
     ...sized(bright.slice(2), [46e-9, 2.3e-9]),
-  ]),
+  ], 0.3),
   traqueia: tube("Traqueia", "traqueia", ["Parede da traqueia", "Anéis de cartilagem em forma de C seguram o tubo aberto para o ar passar.", "Por dentro, uma mucosa úmida, com cílios e muco, prende a poeira.", "openstaxRespiratoryAnatomy"], [
     airway(broom, "As células cheias e claras, sem cílios, são as caliciformes: fazem o muco.", "openstaxRespiratoryAnatomy"), ...sweep,
   ]),

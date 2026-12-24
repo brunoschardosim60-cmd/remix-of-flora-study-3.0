@@ -177,6 +177,9 @@
 .ia-pathology .path-pair {color:var(--ice)}
 .ia-pathology .study-actions button {border:1px solid var(--line)}
 .ia-panel .ia-trip {color:var(--mint);font-weight:600}
+.ia-examples {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center}
+.ia-examples small {color:var(--mint);font-size:11px;width:100%}
+.ia-examples button {min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--ice)}
 .ia-tally {font-size:12px;color:var(--ice);margin:0 0 8px}
 .ia-tally summary {cursor:pointer;color:var(--mint);font-weight:600;margin-bottom:6px}
 .ia-tally p {margin:0 0 6px;line-height:1.45}

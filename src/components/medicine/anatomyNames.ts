@@ -1,4 +1,5 @@
 import { repairAnatomyName } from "./anatomyNameRepair";
+import { anatomyTerm, withSide } from "./anatomyTerms";
 
 /**
  * Tradução dos nomes das malhas 3D (Z-Anatomy, Vayu, HRA) para o português.
@@ -395,8 +396,14 @@ export function translateAnatomyName(rawName: string, layer: DenseAnatomyLayer |
   const compactCandidateWords = compactCandidateBase.replace(/[()'"-]/g, " ").trim().split(/\s+/).map((word) => word.toLocaleLowerCase("en-US"));
   const compactCandidateLastWord = compactCandidateWords.at(-1) ?? "";
   const compactSide = compactCandidate && (anatomyHeadNouns[compactCandidateLastWord] || anatomyNameDictionary[compactCandidateBase.toLocaleLowerCase("en-US")]) ? compactCandidate[1] : undefined;
-  const sideCode = explicitSide ?? compactSide;
+  // "Right testicular artery.r" já diz o lado no nome: ele não entra duas vezes.
+  const sideCode = /^(left|right)\b/i.test(cleaned) ? undefined : explicitSide ?? compactSide;
   const withoutSide = compactSide ? cleaned.slice(0, -1) : cleaned;
+  const known = anatomyTerm(withoutSide, sideCode);
+  if (known) return known;
+  // Pares cranianos (VI) e brônquios (BVIII): o número fica no fim, entre parênteses.
+  const numbered = withoutSide.match(/^(.*\S)\s*\((B?[IVX]+(?:\+B?[IVX]+)*)\)$/);
+  if (numbered) return `${translateAnatomyName(numbered[1] + (sideCode ? "." + sideCode : ""), layer, index)} (${numbered[2].startsWith("B") ? "B " + numbered[2].replace(/B/g, "") : numbered[2]})`;
   const indexedRenalPyramid = withoutSide.match(/^renal pyramid ([lr])(?: ([a-z]))?$/i);
   if (indexedRenalPyramid) {
     const sideName = indexedRenalPyramid[1].toLocaleLowerCase("en-US") === "l" ? "esquerda" : "direita";
@@ -419,7 +426,8 @@ export function translateAnatomyName(rawName: string, layer: DenseAnatomyLayer |
   if (segment) {
     const translatedBase = translateCompoundAnatomyPhrase(segment[1]);
     const capitalizedBase = `${translatedBase.charAt(0).toLocaleUpperCase("pt-BR")}${translatedBase.slice(1)}`;
-    return `${capitalizedBase} — segmento ${segment[2].toLocaleUpperCase("pt-BR")}${side}`;
+    const feminine = /^(art[ée]ria|veia)/i.test(capitalizedBase);
+    return withSide(`${capitalizedBase} (segmento ${segment[2].toLocaleUpperCase("pt-BR")})`, feminine ? side.replace(/o(s?)$/, "a$1") : side);
   }
   if (/^mesh(?:\.\d+)?$/i.test(withoutSide)) return layer === "organs" ? `Estrutura visceral ${index + 1}` : `Estrutura anatômica ${index + 1}`;
   const translated = translateCompoundAnatomyPhrase(withoutSide);

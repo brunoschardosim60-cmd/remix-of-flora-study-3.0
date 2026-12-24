@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { repairAnatomyName } from "./anatomyNameRepair";
 import { translateAnatomyName } from "./anatomyNames";
+import { layers } from "./atlasLayers";
 
 describe("translateAnatomyName", () => {
   it.each([
@@ -15,8 +18,10 @@ describe("translateAnatomyName", () => {
     ["Cingulate_gyrus_(Posteroventral_part*)l.", "Parte posteroventral do giro do cíngulo esquerda"],
     ["Superficial_palmar_archl", "Arco palmar superficial esquerdo"],
     ["Posterior_cord_of_brachial_plexus.r", "Cordão posterior do plexo braquial direito"],
-    ["Middle_cerebral_artery_M1-segment.r", "Artéria cerebral média — segmento M1 direito"],
-    ["Middle_cerebral_artery_(M1-segment)r.", "Artéria cerebral média — segmento M1 direito"],
+    ["Middle_cerebral_artery_M1-segment.r", "Artéria cerebral média direita (segmento M1)"],
+    ["Middle_cerebral_artery_(M1-segment)r.", "Artéria cerebral média direita (segmento M1)"],
+    ["Middle_cerebral_artery_(M3-segment).l", "Artéria cerebral média esquerda (segmento M3)"],
+    ["Pons.r", "Metade direita da ponte (tronco encefálico)"],
     ["Olfactory_bulb_L", "Bulbo olfatório esquerdo"],
     ["Piriform_region_R", "Região piriforme direita"],
     ["VH_F_porta_hepatis", "Porta do fígado"],
@@ -35,5 +40,34 @@ describe("translateAnatomyName", () => {
     ["Deltoid Muscle", "Músculo deltoide"],
   ])("traduz %s com ordem e concordância anatômicas", (rawName, expected) => {
     expect(translateAnatomyName(rawName, "organs", 0)).toBe(expected);
+  });
+
+  it.each([
+    ["Distal phalanx of second finger of hand.r", "Falange distal do dedo indicador da mão direita"],
+    ["Splenius capitis muscle.l", "Músculo esplênio da cabeça esquerdo"],
+    ["Costal cartilage of fifth rib.r", "Cartilagem costal da quinta costela direita"],
+    ["Calcaneal tendon.l", "Tendão do calcâneo esquerdo (tendão de Aquiles)"],
+    ["Optic nerve (II).l", "Nervo óptico esquerdo (II)"],
+    ["Apicoposterior segmental bronchus of left lung (BI+BII)", "Brônquio segmentar apicoposterior do pulmão esquerdo (B I+II)"],
+    ["Right testicular artery.r", "Artéria testicular direita"],
+    ["Vertebra T5", "5ª vértebra torácica (T5)"],
+    ["Left lobe of thymus", "Lobo esquerdo do timo"],
+  ])("dá a %s o nome da Terminologia Anatômica", (raw, expected) => {
+    expect(translateAnatomyName(raw, "organs", 0)).toBe(expected);
+  });
+
+  it("nenhuma peça do corpo 3D fica com nome em inglês", () => {
+    const english = /\b(of|the|and|with|to|bone|bones|muscle|muscles|region|head|part|parts|sheath|bursa|bursae|tendon|ligament|cartilage|phalanx|finger|digit|digits|foot|hand|arm|leg|knee|elbow|wrist|ankle|neck|thigh|forearm|tooth|incisor|canine|rib|border|layer|surface|surfaces|groove|fold|triangle|hairs|nail|lip|mouth|process|cells|plane|leaflet|thymus|brachii|femoris|capitis|colli|thoracis|lumborum|pollicis|hallucis|digitorum|carpi|major|brevis|longus|oculi|oris|artery|vein|nerve|branch|gland|lobe)\b/i;
+    const files = [...new Set(layers.map((layer) => "zanatomy-" + layer.file + "-hd-v2")), "zanatomy-organs-extra-v1"];
+    const wrong: string[] = [];
+    for (const file of files) {
+      const data = readFileSync("public/medicine/models/" + file + ".glb");
+      const { nodes } = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12))) as { nodes: { name: string; extras?: { anatomyName?: string } }[] };
+      nodes.forEach((node, i) => {
+        const raw = repairAnatomyName(String(node.extras?.anatomyName || node.name)), title = translateAnatomyName(raw, "organs", i);
+        if (english.test(title) || /((?:direit|esquerd)(?:o|a|os|as)) \1/.test(title) || /Estrutura (visceral|anatômica) \d/.test(title)) wrong.push(raw + " => " + title);
+      });
+    }
+    expect(wrong).toEqual([]);
   });
 });

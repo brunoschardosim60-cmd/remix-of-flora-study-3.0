@@ -35,6 +35,10 @@ O arquivo zanatomy-thorax-v1.glb é uma seleção de 59 peças de zanatomy-muscu
 
 Seleção de 41 peças de `zanatomy-cardiovascular-hd-v2.glb` do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D/DBCLS). Adaptação sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). O script `scripts/buildVascularHeart.mjs` reindexa os nós, malhas e buffers e preserva as transformações e os dados Draco das peças originais. As cores e os nomes em português são aplicados em tempo de execução.
 
+## `zanatomy-organs-extra-v1.glb`
+
+Recorte de cinco peças do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D/DBCLS) que vêm no pacote `vayu-human-internal-systems-v1.glb`: os dois rins, o baço e os dois lobos do timo. Adaptação sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). O script `scripts/buildExtraOrgans.mjs` copia os dados Draco e as posições originais, sem os materiais. As cores e os nomes em português são aplicados em tempo de execução.
+
 ## Imagens do mapa "Por dentro" (`public/medicine/mapa/*.webp`)
 
 Doze imagens feitas pela página `scripts/mapa-por-dentro` com as peças de `zanatomy-*-hd-v2.glb` (Z-Anatomy, CC BY-SA 4.0) e de `flora-hra-*.glb` (Human Reference Atlas, CC BY 4.0). Adaptação: cores, transparência e enquadramento próprios. As imagens são distribuídas sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

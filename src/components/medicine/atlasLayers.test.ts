@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { challenges, cutPosition, layers, matches, peel } from "./atlasLayers";
+import { challenges, cutPosition, layers, peel } from "./atlasLayers";
+import { finder } from "./atlasFocus";
 
 describe("atlas imersivo",()=>{
   it("remove as coberturas de fora para dentro, mantendo as vísceras no mesmo referencial",()=>{
@@ -14,8 +15,14 @@ describe("atlas imersivo",()=>{
   });
   it("encontra estruturas por grafia sem acentos e nome de origem",()=>{
     const part={id:"1",raw:"Humerus.l",title:"Úmero esquerdo",layer:"skeletal" as const};
-    expect(matches(part,"umero")).toBe(true);
-    expect(matches(part,"humerus")).toBe(true);
+    expect(finder("umero")(part)).toBe(true);
+    expect(finder("humerus")(part)).toBe(true);
+  });
+  it("rins, baço e timo vêm no recorte pequeno das vísceras",()=>{
+    const buffer=readFileSync("public/medicine/models/zanatomy-organs-extra-v1.glb");
+    const {nodes}=JSON.parse(buffer.toString("utf8",20,20+buffer.readUInt32LE(12)));
+    expect(nodes.map((node:{name:string})=>node.name).sort()).toEqual(["Kidney.l","Kidney.r","Left lobe of thymus","Right lobe of thymus","Spleen"]);
+    expect(buffer.length).toBeLessThan(120_000);
   });
   it("cada alvo de identificação existe nos GLBs locais e tem uma identidade única",()=>{
     const bones:string[]=[];

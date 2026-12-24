@@ -12,9 +12,9 @@ import { translateAnatomyName } from "./anatomyNames";
  * Explorar 3D. O atlas do corpo inteiro é a tela principal e tem dois modos no mesmo corpo:
  * Explorar e Em movimento (`?sistema=`). Pela URL ele abre ainda a viagem do sangue e a gestação
  * (`?sistema=viagem|gestacao`), o percurso por dentro dos órgãos (`?lumen=`) e o laboratório (`?lab=`).
- * `focus` é o nome em português de uma estrutura vinda do atlas 2D, que o atlas 3D seleciona.
+ * `?estrutura=` é uma estrutura vinda do atlas 2D, que o atlas 3D acha e seleciona.
  */
-export function Anatomy3DStudio({ focus }: { focus?: string }) {
+export function Anatomy3DStudio() {
   const [params, setParams] = useSearchParams();
   const system = params.get("sistema");
   if (system === "viagem") return <BloodJourney />;
@@ -41,5 +41,5 @@ export function Anatomy3DStudio({ focus }: { focus?: string }) {
         change={(next) => setParams(next ? { lab: next, ...keep } : keep, { replace: true })}
       />
     );
-  return <ImmersiveAtlas translate={translateAnatomyName} focus={focus} />;
+  return <ImmersiveAtlas translate={translateAnatomyName} />;
 }
