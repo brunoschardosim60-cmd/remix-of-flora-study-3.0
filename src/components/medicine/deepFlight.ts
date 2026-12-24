@@ -1,18 +1,20 @@
 import * as T from "three";
 import type { Part } from "./atlasLayers";
 import type { createAtlas } from "./atlasRenderer";
-import { deepComposite, type View } from "./deepComposite";
-import { smooth, type Mark } from "./deepKit";
+import { deepComposite, type Porthole, type View } from "./deepComposite";
+import { fromBody, graft, toBody, turned as turnedTo, type Graft } from "./deepGraft";
+import { mix, smooth, type Mark } from "./deepKit";
 import { deepLabels, type Area, type Spot } from "./deepLabels";
 import { routeFor, type DeepRoute, type DeepStep } from "./deepRoutes";
 import { deepWords } from "./deepWords";
 import { bodyHeight, haltsOf, last, nearAt, plainFirst, rule, trunkAt } from "./deepStops";
-import { heightAt, lookAt, seam, shown, stage, type Stage } from "./deepStage";
+import { distanceFor, fov, heightAt, lookAt, nest, seam, stage, usual, type Pose, type Stage } from "./deepStage";
 
 type Atlas = ReturnType<typeof createAtlas>;
 type Space = ReturnType<Atlas["takeCamera"]>;
 type Hold = NonNullable<ReturnType<Atlas["probe"]>> & { route: DeepRoute };
-type Slot = { step: DeepStep; stage?: Stage; ready: boolean; failed: boolean; used: number };
+/** `shown`: de 0 a 1, para a cena que fica pronta tarde surgir aos poucos. */
+type Slot = { step: DeepStep; stage?: Stage; ready: boolean; failed: boolean; used: number; shown: number };
 
 export type DeepReport = {
   /** 0 = corpo; 1 a 6 = tecido, célula, estrutura, molécula, átomos e átomo. */
@@ -50,7 +52,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   tip.hidden = true;
   host.append(tip);
   let space: Space | undefined, inside = false, mixer: ReturnType<typeof deepComposite> | undefined;
-  let hold: Hold | undefined, p = 0, goal = 0, speed = 0, lean = 0, raf = 0, before = 0, clock = 0, beat = 0, over = false, building = false;
+  let hold: Hold | undefined, p = 0, goal = 0, speed = 0, raf = 0, before = 0, clock = 0, beat = 0, over = false, building = false;
   let gliding: { goal: number } | undefined, empty = false, chosen: string | undefined, names = true;
   /** Salto direto entre duas escalas distantes, sem montar as do meio. */
   let leap: { from: number; to: number; k: number } | undefined, want: number | undefined;
@@ -59,6 +61,11 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   let area: Area = { left: 8, top: 8, right: 9e3, bottom: 9e3 }, covers: { x: number; y: number; w: number; h: number }[] = [];
   const open = new Map<string, number>();
   let asked = 0, seenLevel = -1, close: 0 | 1 | 2 = 0, after: (() => void) | undefined;
+  /** Medidas de cada cena, tiradas quando ela fica pronta: até onde preenche a tela (em marcas) e a face da frente (em metros). */
+  const sizes = new WeakMap<DeepStep, { reach: number; front: number }>();
+  const none = new T.Vector3(), bodyCam = new T.PerspectiveCamera();
+  /** Como o tecido se encaixa na superfície da peça, e o que faltava girar ao entrar nela. */
+  let bond: Graft | undefined, skew: { q: T.Quaternion; aim: T.Vector3; k: number } | undefined, veiled = false, restful = 0;
 
   atlas.deep(true, calm);
   const first = () => hold?.route.marks[0] ?? plainFirst;
@@ -87,7 +94,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const old = slots.get(s);
     if (old?.ready || old?.failed) return;
     building = true;
-    const made: Slot = { step: s, ready: false, failed: false, used: performance.now() };
+    const made: Slot = { step: s, ready: false, failed: false, used: performance.now(), shown: 0 };
     slots.set(s, made);
     try {
       // A tela mostra o aviso antes do trabalho pesado.
@@ -99,9 +106,15 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       made.stage = stage(kit);
       const was = inside;
       if (!was) { space = atlas.takeCamera(/^$/, new T.Vector3()); mixer ??= deepComposite(space.renderer, space.software); space.release(); }
+      for (const lid of kit.lids) lid(0);
       for (const tick of kit.ticks) tick(0, 0);
-      const camera = space!.camera;
-      await mixer!.warm(made.stage.view(heightAt(route.marks, Math.max(0.05, n - 0.9)), 0, 0.1, 0, { aspect: camera.aspect, view: camera.view }));
+      // Vista da entrada, com o dobro da altura da marca: aquece a placa de vídeo e mede a cena.
+      const [yaw, pitch] = lookAt(route.track, Math.max(0, n - 1.1)), height = route.marks[n - 1] * 2.2, far = distanceFor(height, fov);
+      const view = made.stage.view({ q: turnedTo(yaw, pitch, 0), aim: n === 1 ? made.stage.middle : none, far, height, fov, aspect: 1, view: null });
+      await mixer!.warm(view);
+      const { reach, front } = await mixer!.measure(view);
+      sizes.set(s, { reach: reach < 0.14 ? usual : clamp(reach * 2.2, 0.42, 0.78), front: front * far });
+      if (over) return;
       made.ready = true;
     } catch (error) {
       console.warn("Cena do zoom não montou", s.title, error);
@@ -116,9 +129,9 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   }
   /** Fica com a cena atual e as vizinhas; as outras saem da memória. */
   function prune() {
-    const now = Math.max(1, Math.ceil(p)), keep = new Set([now - 1, now, now + 1, sceneAt(want ?? p)].map((n) => hold?.route.steps[n - 1]));
+    const now = Math.max(1, Math.ceil(p)), keep = new Set([now - 1, now, now + 1, now + 2, sceneAt(want ?? p)].map((n) => hold?.route.steps[n - 1]));
     const spare = [...slots.values()].filter((s) => s.ready && !keep.has(s.step)).sort((a, b) => a.used - b.used);
-    while (spare.length > (space?.software ? 0 : 2)) {
+    while (spare.length > (space?.software ? 0 : 1)) {
       const s = spare.shift()!;
       s.stage?.dispose();
       slots.delete(s.step);
@@ -143,7 +156,11 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (goal > ceiling() + 0.01) { const n = Math.max(0, Math.floor(p + seam + 0.0101)); for (let i = n; i < last; i++) if (!ready(i + 1)) { void build(i + 1); return; } }
     if (goal < bottom() - 0.01) { for (let n = Math.min(last - 1, Math.floor(p - seam + 0.001)); n > 0; n--) if (!ready(n)) { void build(n); return; } }
     const steady = Math.abs(speed) < 0.04;
-    if (p <= 0 ? p > near() - 0.12 && steady : steady) { if (now < last && !ready(now + 1)) void build(now + 1); }
+    if (p <= 0 ? p > near() - 0.12 && steady : steady) {
+      if (now < last && !ready(now + 1)) void build(now + 1);
+      // Parado numa escala: a seguinte à próxima também fica pronta, e o zoom não precisa esperar no caminho.
+      else if (restful > 0.9 && !space?.software && now + 2 <= last && !ready(now + 2)) void build(now + 2);
+    }
   }
 
   // ---- A peça do corpo onde o zoom entra ----
@@ -159,6 +176,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     routes.set(made.key, route);
     if (hold?.part.id !== hit.part.id) { chosen = undefined; on.name(); }
     hold = { ...hit, route };
+    bond = undefined;
     empty = false;
     const now = Math.min(-0.002, rule(atlas.height(hit.point), route.marks[0]));
     goal = clamp(now + (goal - p), floor(), last);
@@ -288,30 +306,105 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       if (!ready(m)) return;
       let clear = true;
       for (let i = Math.min(n, m); i <= Math.max(n, m); i++) if (!ready(i)) clear = false;
-      if (clear) { want = undefined; goal = to; } else { if (p <= 0) lean = leanNow(); leap = { from: p, to, k: 0 }; enter(); return; }
+      if (clear) { want = undefined; goal = to; } else { skew = undefined; leap = { from: p, to, k: 0 }; enter(); return; }
     }
     const to = clamp(goal, bottom(), Math.max(bottom(), ceiling()));
     if (Math.abs(to - p) < 1e-4 && Math.abs(speed) < 1e-3) { speed = 0; return; }
     const next = ease(dt, to, tour ? 0.5 : p < 0 ? 1.3 : 1.15);
+    // Entrou sem ter terminado de virar para a peça: o que falta se desfaz nos primeiros passos, sem tranco.
+    if (p <= 0 && next > 0 && hold && ready(1)) {
+      const was = bodyPose(), first = turnedTo(...hold.route.track[0].slice(1) as [number, number], bond!.lean);
+      skew = { q: first.invert().multiply(was.q), aim: was.aim.sub(bond!.skin), k: 1 };
+    }
     if (p <= 0 || next < 0.3) moveBody(next);
     on.zoom?.(next > 0 ? 0 : bodyHeight(next, first()));
     const moved = Math.abs(next - p);
     // O giro feito com a mão se desfaz enquanto se viaja: cada chegada é vista do melhor ângulo.
     if (next > 0) { const k = Math.min(1, moved * 3.2); spin.yaw *= 1 - k; spin.pitch *= 1 - k; }
+    if (skew && (skew.k -= moved / 0.22) <= 0) skew = undefined;
     p = next;
   }
-  const leanNow = () => (hold?.route.grain && hold.along.clear > 0.5 ? atlas.slant(hold.along.axis) : 0);
 
   // ---- Desenho ----
-  function viewOf(n: number, at: number): View {
-    if (n === 0) return { scene: space!.scene, camera: space!.camera, focus: 0 };
-    const s = slot(n)!, { kit } = s.stage!, route = hold!.route, k = at - (n - 1), body = space!.camera;
+  /** Encaixe do tecido na peça. Com a superfície quase deitada, ele depende de que lado se olha, e é refeito. */
+  function join() {
+    const { route, along, point, normal } = hold!, [, yaw, pitch] = route.track[0], s = route.steps[0];
+    const skin = (slot(1)?.stage?.middle ?? none).clone().add(new T.Vector3(0, 0, sizes.get(s)?.front ?? 0).applyQuaternion(turnedTo(yaw, pitch, 0)));
+    return bond = graft({ point, normal, axis: route.grain && along.clear > 0.5 ? along.axis : undefined }, space!.camera.quaternion, [yaw, pitch], skin);
+  }
+  /** Antes da superfície, quem manda é a câmera do corpo. */
+  const bodyPose = () => fromBody(join(), space!.camera);
+  /** Dentro da peça, a câmera segue o caminho: giro, altura e para onde olha. Vale para todas as cenas. */
+  function poseOf(at: number): Pose {
+    const route = hold!.route, camera = space!.camera, [yaw, pitch] = lookAt(route.track, at), free = smooth(at / 0.15), stop = route.steps[0].at ?? 0.5;
+    const near = bond ?? join(), q = turnedTo(yaw + spin.yaw * free, pitch + spin.pitch * free, near.lean * (1 - smooth(at / 0.9)));
+    const aim = (slot(1)?.stage?.middle ?? none).clone().multiplyScalar(1 - smooth((at - stop - 0.03) / 0.42)), edge = 1 - smooth(at / 0.3);
+    if (edge > 0) aim.addScaledVector(new T.Vector3(0, 0, 1).applyQuaternion(turnedTo(route.track[0][1], route.track[0][2], 0)), (sizes.get(route.steps[0])?.front ?? 0) * edge);
+    if (skew) { const k = smooth(skew.k); q.multiply(new T.Quaternion().slerp(skew.q, k)); aim.addScaledVector(skew.aim, k); }
+    const height = heightAt(route.marks, at), angle = mix(camera.fov, fov, smooth(at / 0.5));
+    return { q, aim, far: distanceFor(height, angle), height, fov: angle, aspect: camera.aspect, view: camera.view };
+  }
+  /** Uma cena vista de uma pose: 0 é o corpo. */
+  function viewOf(n: number, at: number, pose: Pose): View {
+    if (n === 0) return { scene: space!.scene, camera: at > 0 ? toBody(bond ?? join(), pose, bodyCam) : space!.camera, focus: pose.far, height: pose.height };
+    const s = slot(n)!, { kit } = s.stage!, route = hold!.route, k = at - (n - 1);
     s.used = performance.now();
-    const stop = route.steps[0].at ?? 0.5, from = Math.min(0.1, stop - 0.18), cut = n === 1 ? smooth((at - from) / clamp(stop - from, 0.16, 0.24)) : smooth((k + seam) / 0.41);
+    const stop = route.steps[0].at ?? 0.5, from = Math.min(0.1, stop - 0.18), cut = n === 1 ? smooth((at - from) / clamp(stop - from, 0.16, 0.24)) : smooth((k + 0.16) / 0.41);
     for (const lid of kit.lids) lid(cut);
     for (const tick of kit.ticks) tick(clock, clamp(k, 0, 1));
-    const [yaw, pitch] = lookAt(route.track, at);
-    return s.stage!.view(heightAt(route.marks, at), yaw + spin.yaw, pitch + spin.pitch, lean * (1 - smooth(at / 0.9)), { aspect: body.aspect, view: body.view }, n === 1 ? 1 - smooth((at - stop - 0.03) / 0.42) : 0);
+    return s.stage!.view(pose);
+  }
+  const reach = (n: number) => sizes.get(hold!.route.steps[n - 1])?.reach ?? usual, here = new T.Vector2(), mark3 = new T.Vector3();
+  /** Onde fica na tela (0 a 1) o alvo por onde a cena `n` cresce: no corpo, o ponto tocado; lá dentro, a chegada. */
+  function centreOf(n: number, inner: View) {
+    if (n === 1) mark3.copy((bond ?? join()).skin).divideScalar(slot(1)!.stage!.kit.unit); else mark3.set(0, 0, 0);
+    mark3.project(inner.camera);
+    return here.set(mark3.x / 2 + 0.5, mark3.y / 2 + 0.5);
+  }
+  /** Põe na tela a posição `at`: a cena de fora e, no alvo dela, a de dentro crescendo. Devolve quem está em destaque. */
+  function paint(at: number, pose: Pose, dt: number): { main: number; view: View; inner: boolean; done: number } {
+    const route = hold!.route, now = nest(at, pose.height, route.marks, halts(), reach), n = now.inner, late = n ? slot(n)?.shown ?? 0 : 0;
+    for (const s of slots.values()) s.shown = s.ready ? Math.min(1, s.shown + dt / 0.45) : 0;
+    mixer!.frame(now.outer ? 1 : smooth(at / 0.3));
+    if (!n || !ready(n) || late <= 0) {
+      const only = ready(now.outer) ? now.outer : n ?? now.outer, view = viewOf(only, at, pose);
+      mixer!.render(view);
+      return { main: only, view, inner: false, done: 1 };
+    }
+    // Voltando de um salto, a cena de fora pode ainda não estar pronta: ela surge aos poucos em volta.
+    const around = now.outer ? slot(now.outer)?.shown ?? 0 : 1, inner = viewOf(n, at, pose);
+    if (!ready(now.outer) || around <= 0) { mixer!.render(inner); return { main: n, view: inner, inner: false, done: 1 }; }
+    // Passada a marca, a de fora está grande demais para mostrar algo novo: a última imagem dela só continua crescendo.
+    const still = now.outer > 0 && at > now.outer, held = still ? poseOf(now.outer) : pose, outer = viewOf(now.outer, still ? now.outer : at, held);
+    // Superfície virada para longe de quem olha: o tecido não aparece por trás do corpo.
+    const facing = at > 0 ? 1 : smooth((hold!.normal.dot(space!.camera.position.clone().sub(hold!.point).normalize()) - 0.12) / 0.3), gone = 1 - smooth(around);
+    const hole: Porthole = {
+      at: centreOf(n, inner), radius: now.radius, birth: now.birth * smooth(late) * facing, back: Math.max(now.back, gone), full: Math.max(now.full, gone), match: now.match, soften: now.soften,
+      stretch: pose.height / held.height, keep: [still ? 3 : now.radius > 0.3 ? 1 : 0, now.radius < 0.1 ? 3 : now.radius < 0.2 ? 1 : 0],
+    };
+    mixer!.render(outer, inner, hole);
+    const done = Math.max(now.done, gone) * hole.birth;
+    return { main: done > 0.5 ? n : now.outer, view: done > 0.5 ? inner : outer, inner: done > 0.5, done: Math.abs(done * 2 - 1) };
+  }
+  /** Salto entre escalas distantes: as duas continuam andando no mesmo sentido enquanto uma cresce dentro da outra. */
+  function jump({ from, to, k }: { from: number; to: number; k: number }) {
+    const low = Math.min(from, to), high = Math.max(from, to), e = to > from ? smooth(k) : 1 - smooth(k), a = sceneAt(low), b = sceneAt(high);
+    const go = reduced ? 0 : 1, outAt = low <= 0 ? low : low + 0.3 * e * go, inAt = Math.max(0.02, high - 0.4 * (1 - e) * go);
+    const outer = viewOf(a, outAt, low <= 0 ? bodyPose() : poseOf(outAt)), pose = poseOf(inAt), inner = viewOf(b, inAt, pose);
+    mixer!.frame(a ? 1 : e);
+    mixer!.render(outer, inner, { at: centreOf(b, inner), radius: go ? Math.exp(mix(-3, 0.9, e)) : 50, birth: go ? smooth(e / 0.14) : e, back: go ? smooth((e - 0.4) / 0.5) : e, full: go ? smooth((e - 0.7) / 0.3) : 1, match: go * (1 - smooth(e / 0.7)), soften: go * 0.03 * smooth(e / 0.6), stretch: 1, keep: [0, 0] });
+    return { main: e > 0.5 ? b : a, view: e > 0.5 ? inner : outer, inner: e > 0.5, done: Math.abs(e * 2 - 1) };
+  }
+  /** No corpo, de perto: o tecido já aparece no ponto tocado, pequenino, e cresce com ele. */
+  function veil() {
+    if (!hold || p > 0 || leap || !ready(1)) { space!.renderer.render(space!.scene, space!.camera); return; }
+    paint(Math.min(p, -1e-4), bodyPose(), 1 / 60);
+  }
+  function cover() {
+    const show = !!hold && !!mixer && ready(1) && p <= 0 && nest(p, atlas.height(hold.point), hold.route.marks, halts(), reach).birth > 0;
+    if (show !== veiled) { veiled = show; atlas.veil(show ? veil : undefined); }
+    // Parado, basta metade dos quadros para o tecido seguir vivo.
+    if (show && (Math.abs(goal - p) > 1e-3 || (slot(1)?.shown ?? 1) < 1 || Math.floor(beat * 30) !== Math.floor((beat - 1 / 60) * 30))) atlas.draw();
   }
   const point = new T.Vector3(), inst = new T.Matrix4();
   /** Ponto da cena para onde um nome aponta agora; nada, se a peça está escondida. */
@@ -352,6 +445,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const w = canvas.clientWidth, h = canvas.clientHeight, small = w < 700;
     if (p <= 0 && !leap) {
       leave();
+      cover();
       seenLevel = -1;
       const at = hold && !gliding ? atlas.place(hold.point) : null;
       labels.update(names && !calm && at && p > bodyStop() - 0.1 ? [{ name: hold!.part.title, x: at.x * w, y: at.y * h, open: 1 }] : [], area, 1, 1, dt, covers);
@@ -359,25 +453,10 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       return;
     }
     enter();
-    if (!leap && p < 0.3) lean = leanNow();
-    let outer: View, inner: View | undefined, blend = 0, main: number, mainView: View;
-    if (leap) {
-      const a = sceneAt(leap.from), b = sceneAt(leap.to);
-      outer = viewOf(a, leap.from);
-      inner = viewOf(b, leap.to);
-      blend = smooth(leap.k);
-      main = blend > 0.5 ? b : a;
-      mainView = blend > 0.5 ? inner : outer;
-    } else {
-      // O corpo tem de sumir por inteiro antes da primeira parada.
-      const s = shown(p, last, Math.min(0.3, (hold!.route.steps[0].at ?? 0.5) - 0.01));
-      outer = viewOf(s.outer, p);
-      if (s.inner && ready(s.inner)) { inner = viewOf(s.inner, p); blend = s.blend; }
-      main = inner && blend > 0.5 ? s.inner! : s.outer;
-      mainView = inner && blend > 0.5 ? inner : outer;
-    }
-    const alpha = inner ? (blend > 0.5 ? smooth((blend - 0.6) / 0.35) : 1 - smooth(blend / 0.35)) : 1;
-    mixer!.render(outer, inner, blend);
+    const { main, view: mainView, inner, done } = leap ? jump(leap) : paint(p, poseOf(p), dt);
+    // Os nomes de uma cena somem enquanto a outra toma o lugar dela.
+    // Com a tampa ainda fechada, o que está lá dentro não ganha nome.
+    const alpha = smooth((done - 0.2) / 0.6) * (main === 1 && !leap ? smooth((p - 0.12) / 0.1) : 1);
     if (main !== seenLevel) { seenLevel = main; open.clear(); labels.clear(); asked = 0; if (chosen) choose(); }
     if (main > 0) {
       const spots = spotsOf(main, mainView, w, h);
@@ -385,7 +464,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       if (names && beat - asked > 0.13 && alpha > 0.1) {
         asked = beat;
         const level = main, list = spots.slice(0, 24);
-        mixer!.seen(list.map((s) => [s.x / w, 1 - s.y / h, s.depth]), mainView === inner, (seen) => {
+        mixer!.seen(list.map((s) => [s.x / w, 1 - s.y / h, s.depth]), inner, (seen) => {
           if (level === seenLevel) list.forEach((s, i) => open.set(s.name, seen[i]));
         });
       }
@@ -420,6 +499,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     // `clock` move o que se mexe na cena; `beat` conta o tempo mesmo com movimento reduzido.
     if (!reduced) clock += dt;
     beat += dt;
+    restful = Math.abs(speed) < 0.02 && !leap ? restful + dt : 0;
     advance(dt);
     if (inside && gone < 0.5) mixer?.pace(gone);
     draw(dt);
@@ -431,6 +511,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       raf = 0;
       hold = undefined;
       aimed = undefined;
+      cover();
     }
   }
   raf = requestAnimationFrame((now) => { before = now; loop(now); });
@@ -510,6 +591,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       const [yaw, pitch] = lookAt(hold!.route.track, p), [lo, hi] = hold!.route.inside ? [yaw - 1.3, yaw + 0.55] : [-0.55, 1.3];
       spin.yaw = clamp(yaw + spin.yaw - (e.clientX - was.x) * 0.0062, lo, hi) - yaw;
       spin.pitch = clamp(pitch + spin.pitch + (e.clientY - was.y) * 0.0054, -0.3, 0.98) - pitch;
+      mixer?.refresh();
     }
   }
   function lift(e: PointerEvent) {
@@ -670,6 +752,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       host.removeEventListener("pointerdown", relay);
       host.removeEventListener("wheel", relayWheel);
       labels.dispose();
+      atlas.veil();
       if (p > 0 && hold) atlas.near(hold.point, bodyHeight(near(), first()), 1);
       leave();
       for (const s of slots.values()) s.stage?.dispose();
