@@ -65,7 +65,7 @@ export function EditorToolbar({ editor, userId, notebookId, darkMode, onToggleDa
       type="button"
       onClick={onClick}
       title={title}
-      className={`p-1.5 rounded-md transition-all ${
+      className={`nb-format-btn p-1.5 rounded-md transition-all ${
         active
           ? "bg-primary/20 text-primary"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -81,7 +81,7 @@ export function EditorToolbar({ editor, userId, notebookId, darkMode, onToggleDa
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+          className="nb-format-btn flex items-center gap-1.5 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
           title="Mostrar formatação"
         >
           <TypeIcon className="w-3.5 h-3.5" />

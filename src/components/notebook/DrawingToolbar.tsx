@@ -123,7 +123,7 @@ export function DrawingToolbar({
             className="sr-only"
           />
           <div
-            className="rounded-full border-2 border-dashed border-border/60 hover:border-primary transition-all flex items-center justify-center text-[8px] text-muted-foreground"
+            className="rounded-full border-2 border-dashed border-border/60 hover:border-primary transition-all flex items-center justify-center text-xs text-muted-foreground"
             style={{ width: 18, height: 18 }}
           >
             +

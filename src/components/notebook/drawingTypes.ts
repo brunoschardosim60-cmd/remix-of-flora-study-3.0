@@ -13,6 +13,8 @@ export interface Stroke {
   tool: "pen" | "marker" | "eraser";
   /** Brush variant para renderização realista (perfect-freehand). */
   brush?: BrushKind;
+  /** Feito com caneta que mede a força: a espessura usa essa força. Versões antigas ignoram o campo. */
+  pressureReal?: boolean;
 }
 
 export interface StrokeBounds {

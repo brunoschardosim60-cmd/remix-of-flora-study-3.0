@@ -347,9 +347,13 @@ export default function NotebookEditor() {
   });
   const [zoomMode, setZoomMode] = useState<ZoomMode>(() => {
     const stored = loadStringStorage(NOTEBOOK_ZOOM_MODE_STORAGE_KEY);
-    return stored === "width" || stored === "manual" ? stored : "page";
+    return stored === "manual" || stored === "page" ? stored : "width";
   });
-  const [pagesCollapsed, setPagesCollapsed] = useState(() => loadStringStorage(NOTEBOOK_PAGES_COLLAPSED_STORAGE_KEY) === "1");
+  const [pagesCollapsed, setPagesCollapsed] = useState(() => {
+    const stored = loadStringStorage(NOTEBOOK_PAGES_COLLAPSED_STORAGE_KEY);
+    // Em tela estreita o papel precisa do espaço: as páginas começam guardadas.
+    return stored ? stored === "1" : window.innerWidth < 1000;
+  });
   const [pageOrientation, setPageOrientation] = useState<"portrait" | "landscape">(() =>
     loadStringStorage(NOTEBOOK_ORIENTATION_STORAGE_KEY) === "landscape" ? "landscape" : "portrait"
   );
@@ -368,7 +372,7 @@ export default function NotebookEditor() {
   const handlePenDetected = () => {
     if (penPref) return;
     setPenOnly(true);
-    toast("Caneta detectada: agora só a caneta escreve e o dedo rola a página. Dá para trocar no botão \"Só caneta\".", { duration: 7000 });
+    toast("Caneta detectada: agora só a caneta escreve e o dedo rola a página. Para riscar com o dedo, toque em \"Desenhar com o dedo\".", { duration: 7000 });
   };
   // No modo texto, encostar a caneta na folha já começa a escrever à mão.
   const penOnPaper = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -393,6 +397,19 @@ export default function NotebookEditor() {
     typeof window === "undefined" ? false : window.localStorage.getItem(GHOST_ENABLED_KEY) === "1"
   );
   const [floraOpen, setFloraOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [studyMenuOpen, setStudyMenuOpen] = useState(false);
+  const studyMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!studyMenuOpen) return;
+    const close = (event: Event) => {
+      const target = event.target as HTMLElement;
+      // Os menus de dentro abrem fora do painel; tocar neles não fecha.
+      if (!studyMenuRef.current?.contains(target) && !target.closest?.("[data-radix-popper-content-wrapper]")) setStudyMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close, true);
+    return () => document.removeEventListener("pointerdown", close, true);
+  }, [studyMenuOpen]);
   const [selectionBounds, setSelectionBounds] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [penColor, setPenColor] = useState(() => loadStringStorage(NOTEBOOK_PEN_COLOR_STORAGE_KEY) || "#18221f");
   const [penWidth, setPenWidth] = useState(() => {
@@ -506,7 +523,9 @@ export default function NotebookEditor() {
     // Mede somente o trecho realmente visível. O container pode crescer com a
     // folha e, nesse caso, clientHeight sozinho faria "Página" parecer 100%.
     const visibleViewportHeight = window.innerHeight - containerTop - 94;
-    const availableWidth = Math.max(280, container.clientWidth - 56);
+    const style = window.getComputedStyle(container);
+    const side = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const availableWidth = Math.max(240, container.clientWidth - side - (container.clientWidth < 600 ? 16 : 40));
     const availableHeight = Math.max(300, Math.min(container.clientHeight - 48, visibleViewportHeight));
     const next = zoomMode === "width"
       ? availableWidth / pageWidth
@@ -526,7 +545,7 @@ export default function NotebookEditor() {
       observer.disconnect();
       window.removeEventListener("resize", updateFittedZoom);
     };
-  }, [expandedEditor, floraOpen, pagesCollapsed, updateFittedZoom, zoomMode]);
+  }, [expandedEditor, floraOpen, loading, pagesCollapsed, updateFittedZoom, zoomMode]);
 
   const setManualZoom = useCallback((next: number | ((value: number) => number)) => {
     setZoomMode("manual");
@@ -556,6 +575,25 @@ export default function NotebookEditor() {
     return () => {
       container.removeEventListener("wheel", handleWheel);
       container.removeEventListener("gesturestart", handleGestureStart);
+    };
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      // Só quando é o teclado; o zoom de dois dedos do navegador não conta.
+      if (viewport.scale > 1.02) return;
+      document.documentElement.style.setProperty("--nb-vh", `${Math.round(viewport.height)}px`);
+      const node = window.getSelection()?.anchorNode;
+      const line = node instanceof Element ? node : node?.parentElement;
+      if (line?.closest(".ProseMirror")) window.requestAnimationFrame(() => line.scrollIntoView({ block: "nearest" }));
+    };
+    viewport.addEventListener("resize", fit);
+    fit();
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      document.documentElement.style.removeProperty("--nb-vh");
     };
   }, []);
 
@@ -599,6 +637,21 @@ export default function NotebookEditor() {
   useEffect(() => {
     setRedoStrokes([]);
   }, [currentPage]);
+
+  const undoStroke = () => {
+    const current = drawingStateRef.current;
+    const last = current.strokes[current.strokes.length - 1];
+    if (!last) return;
+    setRedoStrokes((prev) => [...prev, last]);
+    updateDrawingState({ ...current, strokes: current.strokes.slice(0, -1) });
+  };
+  const redoStroke = () => {
+    const restored = redoStrokes[redoStrokes.length - 1];
+    if (!restored) return;
+    setRedoStrokes((prev) => prev.slice(0, -1));
+    const current = drawingStateRef.current;
+    updateDrawingState({ ...current, strokes: [...current.strokes, restored] });
+  };
 
   const handleStickyNotesChange = useCallback((stickyNotes: StickyNoteData[]) => {
     updateDrawingState({ ...drawingStateRef.current, stickyNotes });
@@ -2265,43 +2318,13 @@ export default function NotebookEditor() {
             </div>
 
             <div className={`nb-save-state ${saveStatus}`}>
-              {saveStatus === "saving" && <><RefreshCw className="animate-spin" /><span>Salvando</span></>}
+              {saveStatus === "saving" && <><RefreshCw className="animate-spin" /><span>Salvando…</span></>}
               {saveStatus === "saved" && <><Cloud /><span>Salvo</span></>}
               {saveStatus === "error" && <><CloudOff /><span>Erro ao salvar</span></>}
-              {saveStatus === "offline" && <><CloudOff /><span>Offline{pendingOffline > 0 ? ` · ${pendingOffline}` : ""}</span></>}
+              {saveStatus === "offline" && <><CloudOff /><span>{navigator.onLine === false ? "Sem internet: guardado aqui" : "Guardado aqui, falta enviar"}</span></>}
             </div>
 
-            <form className="nb-editor-search" onSubmit={(event) => { event.preventDefault(); searchAndJumpToPage(); }}>
-              <Search /><Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar neste caderno…" aria-label="Buscar texto ou etiqueta no caderno" />
-            </form>
-
-            <div className="nb-editor-actions">
-              <button type="button" onClick={() => setShareDialogOpen(true)} title="Compartilhar caderno" aria-label="Compartilhar caderno"><Share2 /></button>
-              <button type="button" onClick={() => setFocusModeActive((active) => !active)} title="Modo foco" aria-label="Alternar modo foco"><Eye /></button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><button type="button" title="Mais opções" aria-label="Mais opções do caderno"><MoreHorizontal /></button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72">
-                  <DropdownMenuLabel>Papel e visual</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => setHandwritingMode((value) => !value)}><span className="mr-2 text-base font-bold" style={{ fontFamily: "Caveat, cursive" }}>Aa</span>{handwritingMode ? "Usar tipografia digital" : "Usar caligrafia manuscrita"}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setPaperMargin((value) => !value)}><span className="mr-3 block h-4 w-0.5 rounded bg-red-400" />{paperMargin ? "Esconder margem" : "Mostrar margem"}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setPageOrientation((value) => value === "portrait" ? "landscape" : "portrait")}><LayoutTemplate className="mr-2 h-4 w-4" />{pageOrientation === "portrait" ? "Usar folha horizontal" : "Usar folha vertical"}</DropdownMenuItem>
-                  <DropdownMenuLabel className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">Modelo da página</DropdownMenuLabel>
-                  <div className="grid grid-cols-2 gap-1 px-1 pb-1">{PAGE_TEMPLATES.map((value) => <Button key={value} type="button" variant={pageTemplate === value ? "secondary" : "ghost"} size="sm" className="h-8 justify-start text-xs" onClick={() => changePageTemplate(value)}><LayoutTemplate className="mr-1.5 h-3.5 w-3.5" />{PAGE_TEMPLATE_LABELS[value]}</Button>)}</div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setExpandedEditor((value) => !value)}>{expandedEditor ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}{expandedEditor ? "Sair da tela cheia" : "Abrir tela cheia"}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setExportDialogOpen(true)}><Download className="mr-2 h-4 w-4" />Exportar / abrir em outro app</DropdownMenuItem>
-                  <DropdownMenuItem disabled={pdfImporting} onClick={() => pdfInputRef.current?.click()}>{pdfImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}{pdfImporting ? "Importando PDF…" : "Importar PDF para anotar"}</DropdownMenuItem>
-                  <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importPdfAsPages(file); }} />
-                  <DropdownMenuItem onClick={restorePreviousVersion}><History className="mr-2 h-4 w-4" />Restaurar versão anterior</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => void handleExplainDrawing()}><Wand2 className="mr-2 h-4 w-4" />Explicar desenho com a Flora</DropdownMenuItem>
-                  <DropdownMenuItem onClick={toggleGhostCompletion}><Sparkles className="mr-2 h-4 w-4" />{ghostEnabled ? "Desativar autocomplete" : "Ativar autocomplete"}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          <div className="nb-editor-subline">
+            <div className="nb-editor-nav">
             <div className="nb-page-switcher">
               <button type="button" aria-label="Página anterior" onClick={() => setCurrentPage((pageIndex) => Math.max(0, pageIndex - 1))} disabled={currentPage === 0}><ChevronLeft /></button>
               <span><b>{currentPage + 1}</b> de {pages.length}</span>
@@ -2311,7 +2334,7 @@ export default function NotebookEditor() {
 
             <div className="nb-zoom-controls" aria-label="Zoom da folha">
               <button type="button" onClick={() => setManualZoom((value) => value - 0.1)} aria-label="Diminuir zoom" title="Diminuir zoom"><ZoomOut /></button>
-              <DropdownMenu>
+            <DropdownMenu>
                 <DropdownMenuTrigger asChild><button type="button" className="value" aria-label="Opções de zoom" title="Ajustar zoom"><span>{zoomMode === "width" ? "Largura" : zoomMode === "page" ? "Página" : `${Math.round(zoom * 100)}%`}</span></button></DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="w-48">
                   <DropdownMenuLabel>Ajuste da folha</DropdownMenuLabel>
@@ -2323,7 +2346,17 @@ export default function NotebookEditor() {
               </DropdownMenu>
               <button type="button" onClick={() => setManualZoom((value) => value + 0.1)} aria-label="Aumentar zoom" title="Aumentar zoom"><ZoomIn /></button>
             </div>
+            </div>
 
+            <button type="button" className="nb-header-icon" aria-label="Buscar no caderno" title="Buscar" aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}><Search /></button>
+            {searchOpen && <form className="nb-editor-search" onSubmit={(event) => { event.preventDefault(); searchAndJumpToPage(); }}>
+              <Search /><Input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar neste caderno…" aria-label="Buscar texto ou etiqueta no caderno" />
+            </form>}
+
+            <div className="nb-study-menu" ref={studyMenuRef}>
+              <button type="button" className="nb-header-icon" aria-label="Estudo, atlas e áudio" title="Estudo, atlas e áudio" aria-expanded={studyMenuOpen} onClick={() => setStudyMenuOpen((open) => !open)}>{isMedicalNotebook ? <Stethoscope /> : <Brain />}<span>{isMedicalNotebook ? "Medicina" : "Estudar"}</span></button>
+              {/* Fica sempre montado: uma gravação em andamento não pode parar ao fechar o painel. */}
+              <div className="nb-study-panel" hidden={!studyMenuOpen}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className="nb-paper-style-button"><LayoutTemplate /><span>{PAGE_TEMPLATE_LABELS[pageTemplate]}</span></button></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
@@ -2368,7 +2401,36 @@ export default function NotebookEditor() {
               memos={drawingState.voiceMemos ?? []}
               onChange={(voiceMemos) => updateDrawingState({ ...drawingStateRef.current, voiceMemos })}
             />}
+              </div>
+            </div>
+
+            <div className="nb-editor-actions">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><button type="button" title="Mais opções" aria-label="Mais opções do caderno"><MoreHorizontal /></button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuItem onClick={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />Compartilhar caderno</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setFocusModeActive((active) => !active)}><Eye className="mr-2 h-4 w-4" />Modo foco</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Papel e visual</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => setHandwritingMode((value) => !value)}><span className="mr-2 text-base font-bold" style={{ fontFamily: "Caveat, cursive" }}>Aa</span>{handwritingMode ? "Usar tipografia digital" : "Usar caligrafia manuscrita"}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setPaperMargin((value) => !value)}><span className="mr-3 block h-4 w-0.5 rounded bg-red-400" />{paperMargin ? "Esconder margem" : "Mostrar margem"}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setPageOrientation((value) => value === "portrait" ? "landscape" : "portrait")}><LayoutTemplate className="mr-2 h-4 w-4" />{pageOrientation === "portrait" ? "Usar folha horizontal" : "Usar folha vertical"}</DropdownMenuItem>
+                  <DropdownMenuLabel className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">Modelo da página</DropdownMenuLabel>
+                  <div className="grid grid-cols-2 gap-1 px-1 pb-1">{PAGE_TEMPLATES.map((value) => <Button key={value} type="button" variant={pageTemplate === value ? "secondary" : "ghost"} size="sm" className="h-8 justify-start text-xs" onClick={() => changePageTemplate(value)}><LayoutTemplate className="mr-1.5 h-3.5 w-3.5" />{PAGE_TEMPLATE_LABELS[value]}</Button>)}</div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setExpandedEditor((value) => !value)}>{expandedEditor ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}{expandedEditor ? "Sair da tela cheia" : "Abrir tela cheia"}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setExportDialogOpen(true)}><Download className="mr-2 h-4 w-4" />Exportar / abrir em outro app</DropdownMenuItem>
+                  <DropdownMenuItem disabled={pdfImporting} onClick={() => pdfInputRef.current?.click()}>{pdfImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}{pdfImporting ? "Importando PDF…" : "Importar PDF para anotar"}</DropdownMenuItem>
+                  <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importPdfAsPages(file); }} />
+                  <DropdownMenuItem onClick={restorePreviousVersion}><History className="mr-2 h-4 w-4" />Restaurar versão anterior</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => void handleExplainDrawing()}><Wand2 className="mr-2 h-4 w-4" />Explicar desenho com a Flora</DropdownMenuItem>
+                  <DropdownMenuItem onClick={toggleGhostCompletion}><Sparkles className="mr-2 h-4 w-4" />{ghostEnabled ? "Desativar autocomplete" : "Ativar autocomplete"}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
+
         </header>
       </div>
 
@@ -2384,19 +2446,8 @@ export default function NotebookEditor() {
         penWidth={penWidth}
         onWidthChange={setPenWidth}
         onClear={() => updateDrawingState({ ...drawingState, strokes: [], stickyNotes: [], mathSuggestions: [] })}
-        onUndo={() => {
-          const lastStroke = drawingState.strokes[drawingState.strokes.length - 1];
-          if (lastStroke) {
-            setRedoStrokes((prev) => [...prev, lastStroke]);
-            updateDrawingState({ ...drawingState, strokes: drawingState.strokes.slice(0, -1) });
-          }
-        }}
-        onRedo={() => {
-          const restored = redoStrokes[redoStrokes.length - 1];
-          if (!restored) return;
-          setRedoStrokes((prev) => prev.slice(0, -1));
-          updateDrawingState({ ...drawingState, strokes: [...drawingState.strokes, restored] });
-        }}
+        onUndo={undoStroke}
+        onRedo={redoStroke}
         canUndo={drawingState.strokes.length > 0}
         canRedo={redoStrokes.length > 0}
         onAddSticky={(color) => handleStickyNotesChange([
@@ -2468,6 +2519,9 @@ export default function NotebookEditor() {
                     onSelectionChange={setSelectionBounds}
                     penOnly={penPref === "on"}
                     onPenDetected={handlePenDetected}
+                    onUndo={undoStroke}
+                    onRedo={redoStroke}
+                    onPinchZoom={(factor) => setManualZoom((value) => value * factor)}
                   />
                 }
               />
@@ -2491,7 +2545,7 @@ export default function NotebookEditor() {
             <PageSidebarGrid
               pages={pages}
               currentPage={currentPage}
-              onSelectPage={setCurrentPage}
+              onSelectPage={(index) => { setCurrentPage(index); if (window.innerWidth < 1000) setPagesCollapsed(true); }}
               onAddPage={addPage}
               onDeletePage={(idx) => { void deletePage(idx); }}
               onDuplicatePage={(idx) => { void duplicatePage(idx); }}
@@ -2540,6 +2594,9 @@ export default function NotebookEditor() {
                     onSelectionChange={setSelectionBounds}
                     penOnly={penPref === "on"}
                     onPenDetected={handlePenDetected}
+                    onUndo={undoStroke}
+                    onRedo={redoStroke}
+                    onPinchZoom={(factor) => setManualZoom((value) => value * factor)}
                   />
                 }
               />

@@ -20,13 +20,21 @@ describe("barra do caderno (estilo Samsung Notes)", () => {
     expect(screen.getByRole("button", { name: /Texto/ })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("mostra o botão de só caneta depois que uma caneta foi usada", () => {
+  it("oferece 'Desenhar com o dedo' depois que uma caneta foi usada", () => {
     const props = base();
     const onPenOnlyChange = vi.fn();
     const { rerender } = render(<NotebookStudioToolbar {...props} mode="draw" />);
-    expect(screen.queryByRole("button", { name: /Só caneta|Dedo risca/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Desenhar com o dedo/ })).not.toBeInTheDocument();
     rerender(<NotebookStudioToolbar {...props} mode="draw" penSeen penOnly onPenOnlyChange={onPenOnlyChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /Só caneta/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Desenhar com o dedo/ }));
     expect(onPenOnlyChange).toHaveBeenCalledWith(false);
+  });
+
+  it("guarda o resto em 'Mais' e deixa desfazer, cor e espessura à vista", () => {
+    render(<NotebookStudioToolbar {...base()} mode="draw" />);
+    for (const name of ["Desfazer", "Refazer", "Cor", "Espessura"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Retângulo/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Mais/ }));
+    expect(screen.getByRole("button", { name: /Retângulo/ })).toBeInTheDocument();
   });
 });

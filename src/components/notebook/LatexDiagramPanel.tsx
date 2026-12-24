@@ -177,7 +177,7 @@ export function LatexDiagramPanel({ editor, onClose }: LatexDiagramPanelProps) {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium truncate">{t.label}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono truncate">{t.code}</p>
+                    <p className="text-xs text-muted-foreground font-mono truncate">{t.code}</p>
                   </div>
                   <div className="flex gap-0.5 shrink-0">
                     <button
