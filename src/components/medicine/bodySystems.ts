@@ -39,7 +39,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Faringe",
-        pattern: "pharynx.j",
+        pattern: "^(naso|oro|laryngo)pharynx",
         info: "É a garganta. Por ela passam o alimento e o ar. Quando você engole, os músculos fecham o caminho do ar.",
       },
       {
@@ -250,6 +250,11 @@ export const programs: BodyProgram[] = [
         name: "Cavidade nasal",
         pattern: "mucosa of nasal cavity",
         info: "Limpa, aquece e umedece o ar que entra.",
+      },
+      {
+        name: "Faringe",
+        pattern: "^(naso|oro|laryngo)pharynx",
+        info: "É a garganta. Liga o nariz e a boca à laringe. O alimento também passa por ela.",
       },
       {
         name: "Epiglote",
@@ -737,7 +742,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Flexores dos dedos",
-        pattern: "flexor digitorum",
+        pattern: "flexor digitorum (superficialis|profundus)",
         info: "Ficam no antebraço. Dobram os dedos puxando tendões compridos.",
       },
       {
@@ -752,7 +757,7 @@ export const programs: BodyProgram[] = [
       },
       {
         name: "Gastrocnêmio",
-        pattern: "gastrocnemius",
+        pattern: "^(lateral|medial) head of gastrocnemius",
         info: "É a batata da perna. Levanta o calcanhar, como quando você fica na ponta do pé.",
       },
     ],
@@ -808,10 +813,57 @@ export const programs: BodyProgram[] = [
     dial: "Osso retirado",
     parts: [
       {
+        name: "Crânio",
+        pattern: "^(frontal|parietal|occipital|temporal|sphenoid|ethmoid|nasal|lacrimal|zygomatic|palatine) bone|^(maxilla|vomer|inferior nasal concha bone)",
+        info: "É a caixa de ossos que protege o cérebro. Os ossos da frente formam o rosto.",
+        lab: "skull",
+      },
+      {
         name: "Mandíbula",
         pattern: "^mandible",
         info: "É o osso de baixo da boca, o único osso do crânio que se move.",
         lab: "skull",
+      },
+      {
+        name: "Dentes",
+        pattern: "incisor|canine|premolar|molar",
+        info: "Cortam e trituram o alimento. O modelo mostra 28. O adulto pode ter até 32, contando os sisos.",
+      },
+      {
+        name: "Vértebras cervicais",
+        pattern: "^(atlas|axis) \\(c\\d\\)|^vertebra c\\d",
+        info: "São as 7 vértebras do pescoço. A primeira, o atlas, segura o crânio. A segunda, o áxis, deixa a cabeça girar.",
+      },
+      {
+        name: "Vértebras torácicas",
+        pattern: "^vertebra t\\d",
+        info: "São as 12 vértebras do peito. Em cada uma se prende um par de costelas.",
+      },
+      {
+        name: "Vértebras lombares",
+        pattern: "^vertebra l\\d",
+        info: "São as 5 vértebras da parte de baixo das costas. São as maiores, porque sustentam mais peso.",
+      },
+      {
+        name: "Sacro e cóccix",
+        pattern: "^(sacrum|coccyx)$",
+        info: "É o fim da coluna. O sacro são 5 vértebras unidas num osso só. O cóccix é a pontinha.",
+      },
+      {
+        name: "Costelas",
+        pattern: "^\\w+ rib([.]|$)|^costal cartilage",
+        info: "São 12 pares. Protegem o coração e os pulmões. Na frente, cartilagens ligam quase todas ao esterno.",
+        lab: "chest",
+      },
+      {
+        name: "Clavícula",
+        pattern: "^clavicle",
+        info: "É o osso comprido entre o esterno e o ombro.",
+      },
+      {
+        name: "Escápula",
+        pattern: "^scapula",
+        info: "É o osso chato do alto das costas. Nela se encaixa a cabeça do úmero.",
       },
       {
         name: "Úmero",
@@ -824,10 +876,25 @@ export const programs: BodyProgram[] = [
         info: "É o osso do antebraço que fica do lado do polegar.",
       },
       {
+        name: "Ulna",
+        pattern: "^ulna([.]|$)",
+        info: "É o osso do antebraço que fica do lado do dedo mínimo. A ponta de cima forma o cotovelo.",
+      },
+      {
+        name: "Ossos da mão",
+        pattern: "^(scaphoid|lunate|triquetrum|pisiform|trapezium|trapezoid|capitate|hamate) bone|metacarpal bone|phalanx of .* of hand",
+        info: "São 27 em cada mão: 8 no punho, 5 na palma e 14 nos dedos.",
+      },
+      {
         name: "Esterno",
-        pattern: "sternum",
+        pattern: "sternum|^xiphoid process",
         info: "É o osso do meio do peito. As costelas de cima se prendem a ele por cartilagens.",
         lab: "chest",
+      },
+      {
+        name: "Osso do quadril",
+        pattern: "^hip bone",
+        info: "É um de cada lado. Com o sacro e o cóccix, forma a pelve. Nele se encaixa a cabeça do fêmur.",
       },
       {
         name: "Fêmur",
@@ -845,9 +912,20 @@ export const programs: BodyProgram[] = [
         info: "É o osso da canela. É ela que sustenta o peso na perna.",
       },
       {
+        name: "Fíbula",
+        pattern: "^fibula",
+        info: "É o osso fino do lado de fora da perna. A ponta de baixo é a bolinha do lado de fora do tornozelo.",
+      },
+      {
         name: "Calcâneo",
         pattern: "^calcaneus",
         info: "É o osso do calcanhar, o maior do pé.",
+        lab: "foot",
+      },
+      {
+        name: "Outros ossos do pé",
+        pattern: "^(talus|navicular bone|cuboid bone|\\w+ cuneiform bone)|metatarsal bone|phalanx of .* of foot|^sesamoid bones of foot",
+        info: "Com o calcâneo, são 26 em cada pé: 7 no tornozelo, 5 no meio e 14 nos dedos.",
         lab: "foot",
       },
     ],
