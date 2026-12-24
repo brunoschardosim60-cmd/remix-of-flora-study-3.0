@@ -94,7 +94,7 @@ export const aboutName: Record<string, About> = {
   "Válvula ileocecal": a(bowel, "A mesma porta, vista do lado do intestino grosso.", "Fecha para o conteúdo não voltar ao intestino delgado."),
   "Óstio do apêndice": a(bowel, "A entrada do apêndice, um tubo fino de cerca de 7,6 cm que não tem saída.", "Tem tecido de defesa na parede.", "Quando entope e inflama, é a apendicite."),
   Haustro: a(bowel, "Cada uma das bolsas da parede do intestino grosso.", "Segura o conteúdo enquanto a água é absorvida e depois o passa para a bolsa seguinte."),
-  "Tênia do colo": a(bowel, "Uma das três faixas de músculo ao longo do intestino grosso.", "Fica sempre um pouco contraída e enruga a parede em haustros."),
+  "Tênia do cólon": a(bowel, "Uma das três faixas de músculo ao longo do intestino grosso.", "Fica sempre um pouco contraída e enruga a parede em haustros."),
   "Válvula retal": a(bowel, "Uma das três dobras atravessadas do reto.", "Ajuda a separar as fezes dos gases."),
   "Colunas anais": a(bowel, "Pregas em pé, com vasos dentro.", "Entre elas ficam os seios anais, que soltam muco para ajudar a passagem das fezes."),
   "Esfíncter anal interno": a(bowel, "O anel de dentro, de músculo liso.", "Fecha o ânus sozinho, sem você mandar.", "Interno: involuntário. Externo: você controla."),

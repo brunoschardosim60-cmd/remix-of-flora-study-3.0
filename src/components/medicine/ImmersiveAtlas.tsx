@@ -85,7 +85,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   const [panel,setPanel] = useState<"layers"|"search"|"organs"|"inside"|null>(()=>cramped() ? null : "layers");
   const [query,setQuery] = useState("");
   // Lista de todas as peças do boneco, para a busca achar também o que ainda não foi baixado.
-  const [index,setIndex] = useState<{entries:Entry[]; finder:(query:string)=>(part:Entry)=>boolean}|null>(null);
+  const [index,setIndex] = useState<{entries:Entry[]; search:(entries:Entry[],query:string)=>Entry[]}|null>(null);
   // Peça pedida pela busca ou pelo atlas 2D: a camada liga sozinha e a peça abre quando o modelo chega.
   const [wanted,setWanted] = useState<{layer:LayerId; raw:string; level?:number; solo?:boolean}|null>(null);
   const [full,setFull] = useState(false);
@@ -294,7 +294,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     let alive = true;
     void import("./atlasFocus").then(async m=>{
       const entries = [...await m.atlasEntries()].sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"));
-      if (alive) setIndex({entries,finder:m.finder});
+      if (alive) setIndex({entries,search:m.search});
     }).catch(()=>{});
     return ()=>{ alive = false; };
   },[panel,index]);
@@ -384,7 +384,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     if (!Object.values(next).some(Boolean)) return;
     compose(next);
   }
-  const found = useMemo(()=>index ? index.entries.filter(index.finder(query)) : [],[index,query]);
+  const found = useMemo(()=>index ? index.search(index.entries,query) : [],[index,query]);
   // Peças do modelo por camada: o lado direito e o esquerdo são peças diferentes, mas o mesmo nome.
   const tally = useMemo(()=>index ? layers.map(l=>{const parts=index.entries.filter(p=>p.layer===l.id);return {layer:l,pieces:parts.length,names:new Set(parts.map(p=>p.raw.replace(/[.](l|r)$/i,"").trim())).size}}) : [],[index]);
   const count = layers.filter(l=>stack[l.id]>0).length;

@@ -64,15 +64,29 @@ const spelled = (word: string) => {
   return number > 10 ? (number === 11 ? "decima primeira" : "decima segunda") : ordinals[number];
 };
 
+/** O que foi digitado, sem acento e com o nome que o modelo usa. */
+function understood(query: string) {
+  let text = plain(query).trim().replace(/\s+/g, " ");
+  for (const [said, means] of everyday) if (said.test(text)) text = text.replace(said, means);
+  return text;
+}
+
 /** Todas as palavras digitadas aparecem no nome, em qualquer ordem, sem acento, em português ou inglês. */
 export function finder(query: string) {
-  let text = plain(query).trim();
-  for (const [said, means] of everyday) if (said.test(text)) text = text.replace(said, means);
-  const words = text.split(/[\s,.;-]+/).filter((w) => w && !/^(d[aeo]s?|e|o|a|os|as|do|no|na)$/.test(w)).map(spelled);
+  const words = understood(query).split(/[\s,.;-]+/).filter((w) => w && !/^(d[aeo]s?|e|o|a|os|as|do|no|na)$/.test(w)).map(spelled);
   return (part: { title: string; raw: string }) => {
     const name = " " + plain(part.title + " " + part.raw).replace(/[().,]/g, " ");
     return words.every((word) => word.split("|").some((one) => name.includes(" " + one) || (one.length > 3 && name.includes(one))));
   };
+}
+
+/** As peças achadas, primeiro as de nome mais parecido: "reto" traz o reto antes do músculo reto femoral. */
+export function search<T extends { title: string; raw: string }>(entries: T[], query: string): T[] {
+  const found = entries.filter(finder(query)), wanted = understood(query).split("|");
+  const far = (name: string, one: string) =>
+    name === one ? 0 : name.replace(/ (direit|esquerd)[oa]s?$|\.[lr]$/, "") === one ? 1 : name.startsWith(one + " ") ? 2 : name.startsWith(one) ? 3 : (" " + name).includes(" " + one) ? 4 : 5;
+  const score = ({ title, raw }: T) => Math.min(...[plain(title), plain(raw)].flatMap((name) => wanted.map((one) => far(name, one))));
+  return wanted[0] ? found.map((part) => ({ part, at: score(part) })).sort((a, b) => a.at - b.at).map(({ part }) => part) : found;
 }
 
 type Structure = { id: string; name: string; layer: string };

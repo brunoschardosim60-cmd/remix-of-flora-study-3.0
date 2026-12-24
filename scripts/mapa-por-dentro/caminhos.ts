@@ -1,5 +1,6 @@
 import * as T from "three";
 import { middle } from "../../src/components/medicine/bodyPassage";
+import { smallBowel } from "../../src/components/medicine/gutPath";
 
 type P2 = [number, number];
 type Find = (raw: RegExp, file?: string) => T.Mesh;
@@ -13,16 +14,8 @@ export function caminhos(find: Find): Record<string, Record<string, P2[]>> {
   const lado = (...spots: P2[]): P2[] => spots.map(([z, y]) => [-z, y]);
   const estomago = (...spots: P2[]) => dentro(/^stomach$/i, spots, "organs");
   const duodeno = (...spots: P2[]) => dentro(/^duodenum$/i, spots, "organs");
-  const delgado = (...spots: P2[]) => dentro(/^jejunum$/i, spots, "organs");
-  const alcas = (from: number, to: number, rows: number, start: 0 | 1) => {
-    const line: P2[] = [];
-    for (let k = 0; k < rows; k++) {
-      const y = from + ((to - from) * k) / Math.max(1, rows - 1),
-        [a, b] = (k + start) % 2 ? [0.18, 0.82] : [0.82, 0.18];
-      line.push([a, y], [0.5, y - 0.02], [b, y - 0.04]);
-    }
-    return delgado(...line);
-  };
+  // As alças de verdade do modelo. O jejuno vai até o ponto 57 (o corte de gutParts.ts).
+  const alcas = (from: number, to?: number) => smallBowel.slice(from, to).map(([x, y]): P2 => [x, y]);
   const boca = {
     labios: lado([0.103, 1.529], [0.094, 1.53], [0.084, 1.532]),
     "cavidade-oral": lado([0.084, 1.532], [0.066, 1.542], [0.048, 1.545], [0.034, 1.543]),
@@ -82,17 +75,17 @@ export function caminhos(find: Find): Record<string, Record<string, P2[]>> {
       "canal-pilorico": estomago([0.3, 0.14], [0.17, 0.2], [0.07, 0.28]),
       bulbo: duodeno([0.36, 0.93], [0.2, 0.88]),
       duodeno: duodeno([0.2, 0.88], [0.1, 0.72], [0.1, 0.36], [0.3, 0.1], [0.64, 0.12], [0.92, 0.36]),
-      jejuno: alcas(0.92, 0.56, 3, 0),
-      ileo: alcas(0.44, 0.24, 2, 1),
-      "ileo-distal": [...delgado([0.18, 0.12], [0.1, 0.2]), [-0.066, 0.985]],
-      "valva-ileocecal": [[-0.066, 0.985], [-0.075, 0.993]],
-      ceco: [[-0.075, 0.993], [-0.088, 0.975], [-0.093, 0.995]],
-      ascendente: eixo(/^ascending colon$/i, "y", 1, 10, "organs").slice(4, 9),
+      jejuno: alcas(0, 58),
+      ileo: alcas(57, -9),
+      "ileo-distal": alcas(-10),
+      "valva-ileocecal": [[-0.08, 0.965], [-0.085, 0.966]],
+      ceco: [[-0.085, 0.966], [-0.087, 0.946], [-0.094, 0.952], [-0.093, 0.972]],
+      ascendente: eixo(/^ascending colon$/i, "y", 1, 10, "organs").slice(0, 9),
       transverso: eixo(/^transverse colon$/i, "x", 1, 12, "organs").slice(1, 11),
       descendente: eixo(/^descending colon$/i, "y", -1, 14, "organs").slice(1),
-      sigmoide: eixo(/^sigmoid colon$/i, "y", -1, 10, "organs").slice(0, 5),
-      reto: eixo(/^sigmoid colon$/i, "y", -1, 10, "organs").slice(4),
-      "canal-anal": [[0, 0.814], [0, 0.8]],
+      sigmoide: eixo(/^sigmoid colon$/i, "x", -1, 8, "organs"),
+      reto: eixo(/^rectum and anal canal$/i, "y", -1, 10, "organs").slice(0, 7),
+      "canal-anal": [...eixo(/^rectum and anal canal$/i, "y", -1, 10, "organs").slice(7), [0, 0.8]],
     },
     figado: {
       vilosidade: [[-0.022, 1.02], [-0.026, 1.032]],

@@ -85,7 +85,7 @@ const female: Entry[] = [
 const more: Record<string, Entry[]> = {
   gut: [
     ["Íleo", "^ileum$", "É a última parte do intestino delgado. O final dele absorve a vitamina B12 e os sais da bile."],
-    ["Valva ileocecal", "ileocecal_valve", "Passagem entre o intestino delgado e o grosso. Controla quanto conteúdo passa."],
+    ["Válvula ileocecal", "ileocecal_valve", "Passagem entre o intestino delgado e o grosso. Controla quanto conteúdo passa."],
     ["Ceco", "^caecum$", "É o começo do intestino grosso, em forma de bolsa."],
     ["Reto", "^rectum and anal canal$", "É o fim do intestino grosso, na frente do sacro. Guarda as fezes por pouco tempo. Os últimos centímetros são o canal anal, que termina no ânus."],
   ],

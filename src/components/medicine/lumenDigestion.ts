@@ -5,7 +5,7 @@ import { dress, piece, weld, type Piece } from "./lumenWeld";
 /**
  * Digestão num tubo só: dos lábios ao ânus, sem troca de cena.
  * Medidas em centímetros. O esôfago tem o comprimento real; os intestinos foram encurtados para caber na vista
- * e ficam no lugar deles no abdome: o colo emoldura o delgado, e o transverso passa na frente do estômago.
+ * e ficam no lugar deles no abdome: o cólon emoldura o delgado, e o transverso passa na frente do estômago.
  * Textos conferidos em OpenStax Anatomy and Physiology 2e (23.3, 23.4 e 23.5).
  */
 const esophagus = "#e8b9ad",
@@ -410,12 +410,12 @@ const largeBowel: Piece = {
         { kind: "mound", at: 0.62, width: 0.02, toward: { left: 1 }, height: -0.25, spread: 0.12 },
       ],
     },
-    { id: "ascendente", name: "Colo ascendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 4, depth: 0.24 }] },
+    { id: "ascendente", name: "Cólon ascendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 4, depth: 0.24 }] },
     { id: "flexura-direita", name: "Flexura cólica direita", color: colon, up: "anterior", features: [{ kind: "haustra", count: 2, depth: 0.22 }] },
-    { id: "transverso", name: "Colo transverso", color: colon, up: "anterior", features: [{ kind: "haustra", count: 6, depth: 0.28, taeniae: 0.16 }] },
+    { id: "transverso", name: "Cólon transverso", color: colon, up: "anterior", features: [{ kind: "haustra", count: 6, depth: 0.28, taeniae: 0.16 }] },
     { id: "flexura-esquerda", name: "Flexura cólica esquerda", color: colon, up: "anterior", features: [{ kind: "haustra", count: 2, depth: 0.22 }] },
-    { id: "descendente", name: "Colo descendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.24 }] },
-    { id: "sigmoide", name: "Colo sigmoide", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.22 }] },
+    { id: "descendente", name: "Cólon descendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.24 }] },
+    { id: "sigmoide", name: "Cólon sigmoide", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.22 }] },
     {
       id: "reto",
       name: "Reto",
@@ -474,13 +474,13 @@ const largeBowel: Piece = {
       at: ["ceco", 0.55],
       title: "Válvula ileocecal",
       text: "A válvula ileocecal fica na abertura do íleo para o intestino grosso e controla a passagem do quimo.",
-      observe: "Você acabou de passar por ela. O ceco é a bolsa que fica abaixo, e o colo sobe à frente.",
+      observe: "Você acabou de passar por ela. O ceco é a bolsa que fica abaixo, e o cólon sobe à frente.",
       sourceId: "openstaxIntestines",
     },
     {
       at: ["ascendente", 0.15],
       title: "Tênias e haustros",
-      text: "Três faixas de músculo liso, as tênias do colo, correm ao longo do intestino grosso. A contração tônica delas enruga a parede em bolsas, os haustros. Por fora, pequenos sacos de gordura, os apêndices omentais, ficam presos às tênias.",
+      text: "Três faixas de músculo liso, as tênias do cólon, correm ao longo do intestino grosso. A contração tônica delas enruga a parede em bolsas, os haustros. Por fora, pequenos sacos de gordura, os apêndices omentais, ficam presos às tênias.",
       observe: "As cristas em meia-lua entre as bolsas se interrompem onde passam as tênias.",
       sourceId: "openstaxIntestines",
     },
@@ -494,21 +494,21 @@ const largeBowel: Piece = {
     {
       at: ["flexura-direita", 0.3],
       title: "Flexura cólica direita",
-      text: "O colo ascendente sobe pelo lado direito e vira para a esquerda na flexura cólica direita, ou hepática, junto à face inferior do fígado.",
+      text: "O cólon ascendente sobe pelo lado direito e vira para a esquerda na flexura cólica direita, ou hepática, junto à face inferior do fígado.",
       observe: "A luz faz uma curva fechada para a frente e para a esquerda.",
       sourceId: "openstaxIntestines",
     },
     {
       at: ["transverso", 0.2],
-      title: "Colo transverso e movimentos de massa",
-      text: "As contrações dos haustros acontecem mais ou menos a cada 30 minutos e duram cerca de 1 minuto. Três ou quatro vezes por dia, em geral durante ou logo depois de comer, movimentos de massa começam no meio do colo transverso e empurram o conteúdo adiante.",
+      title: "Cólon transverso e movimentos de massa",
+      text: "As contrações dos haustros acontecem mais ou menos a cada 30 minutos e duram cerca de 1 minuto. Três ou quatro vezes por dia, em geral durante ou logo depois de comer, movimentos de massa começam no meio do cólon transverso e empurram o conteúdo adiante.",
       observe: "A luz fica quase triangular: as três tênias formam os cantos.",
       sourceId: "openstaxIntestines",
     },
     {
       at: ["flexura-esquerda", 0.3],
       title: "Flexura cólica esquerda",
-      text: "Na flexura cólica esquerda, ou esplênica, logo abaixo do baço, o colo vira para baixo e segue como colo descendente pelo lado esquerdo.",
+      text: "Na flexura cólica esquerda, ou esplênica, logo abaixo do baço, o cólon vira para baixo e segue como cólon descendente pelo lado esquerdo.",
       observe: "A luz faz outra curva fechada, agora para baixo.",
       sourceId: "openstaxIntestines",
     },
@@ -521,9 +521,9 @@ const largeBowel: Piece = {
     },
     {
       at: ["sigmoide", 0.3],
-      title: "Colo sigmoide e reflexo gastrocólico",
-      text: "O colo sigmoide leva ao reto. Quando o estômago se distende e a digestão avança no intestino delgado, o reflexo gastrocólico aumenta a motilidade do colo, incluindo os movimentos de massa.",
-      observe: "As fezes já estão formadas: o colo retirou quase toda a água.",
+      title: "Cólon sigmoide e reflexo gastrocólico",
+      text: "O cólon sigmoide leva ao reto. Quando o estômago se distende e a digestão avança no intestino delgado, o reflexo gastrocólico aumenta a motilidade do cólon, incluindo os movimentos de massa.",
+      observe: "As fezes já estão formadas: o cólon retirou quase toda a água.",
       sourceId: "openstaxIntestines",
     },
     {
@@ -552,7 +552,7 @@ const largeBowel: Piece = {
     { name: "Óstio do apêndice", at: ["ceco", 0.28], toward: { left: 1, posterior: 0.8 } },
     { name: "Válvula ileocecal", at: ["ceco", 0.62], toward: { left: 1 } },
     { name: "Haustro", at: ["ascendente", 0.45], toward: { left: 1, posterior: 0.5 } },
-    { name: "Tênia do colo", at: ["transverso", 0.45], toward: { anterior: 1 } },
+    { name: "Tênia do cólon", at: ["transverso", 0.45], toward: { anterior: 1 } },
     { name: "Válvula retal", at: ["reto", 0.25], toward: { left: 1 } },
     { name: "Válvula retal", at: ["reto", 0.5], toward: { right: 1 } },
     { name: "Válvula retal", at: ["reto", 0.74], toward: { left: 1, posterior: 0.3 } },

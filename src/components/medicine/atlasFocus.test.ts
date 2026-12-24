@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { anatomyStructures } from "@/lib/medicineData";
 import { pieceNames } from "./anatomyNameRepair";
-import { atlasEntries, finder, placeFor } from "./atlasFocus";
+import { atlasEntries, finder, placeFor, search } from "./atlasFocus";
 import { absent } from "./atlasPlaces";
 import { resolveRoute } from "./lumenRoutes";
 import { extensions, programs } from "./bodySystems";
@@ -62,5 +62,18 @@ describe("peças do boneco 3D", () => {
     expect(first("intestino delgado").sort()).toEqual(["Duodeno", "Jejuno", "Íleo"]);
     expect(first("intestino grosso")).toEqual(expect.arrayContaining(["Ceco", "Cólon ascendente", "Cólon sigmoide", "Reto e canal anal"]));
     expect(first("xyz")).toEqual([]);
+  });
+
+  it("a busca mostra primeiro o nome mais parecido", async () => {
+    const entries = [...(await atlasEntries())].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+    const top = (query: string) => search(entries, query)[0]?.title;
+    expect(top("reto")).toBe("Reto e canal anal");
+    expect(top("ileo")).toBe("Íleo");
+    expect(top("femur")).toBe("Fêmur direito");
+    expect(top("aorta")).toMatch(/^Aorta/);
+    expect(top("stomach")).toBe("Estômago");
+    expect(top("intestino grosso")).toMatch(/^(Ceco|Cólon|Reto)/);
+    expect(search(entries, "")).toHaveLength(entries.length);
+    for (const query of ["reto", "costela", "nervo", "veia cava"]) expect(search(entries, query).length).toBe(entries.filter(finder(query)).length);
   });
 });

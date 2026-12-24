@@ -79,7 +79,7 @@ const parts: [test: RegExp, name: string, kind?: Kind][] = [
   [/^descending colon/, "Cólon descendente", "grosso"],
   [/^sigmoid colon/, "Cólon sigmoide", "grosso"],
   [/^vermiform appendix/, "Apêndice", "grosso"],
-  [/^ileocecal valve/, "Valva ileocecal"],
+  [/^ileocecal valve/, "Válvula ileocecal"],
   [/^caecum/, "Ceco", "grosso"],
   [/^rectum/, "Reto", "grosso"],
   [/^duodenum superior/, "Duodeno, parte superior", "delgado"],

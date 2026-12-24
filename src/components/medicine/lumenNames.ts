@@ -51,7 +51,7 @@ export function partAt(P: PreparedRoute, i: number, theta: number): string | und
       if (near[1] < (near[0] === "Septo nasal" ? 1 : 0.45)) return near[0];
     } else if (f.kind === "haustra") {
       const front = angleOf(ring, vectorOf({ anterior: 1 }));
-      for (let k = 0; k < 3; k++) if (Math.abs(wrap(theta - front - (k * 2 * Math.PI) / 3)) < 0.24) return "Tênia do colo";
+      for (let k = 0; k < 3; k++) if (Math.abs(wrap(theta - front - (k * 2 * Math.PI) / 3)) < 0.24) return "Tênia do cólon";
       return "Haustro";
     } else if (f.kind === "rings" && region.id === "traqueia") return off({ posterior: 1 }) < 0.9 ? "Parede membranosa · músculo traqueal" : "Cartilagem traqueal";
     else if (f.kind === "rings") return "Placa de cartilagem";
