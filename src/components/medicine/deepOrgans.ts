@@ -399,15 +399,15 @@ export function tenocito(kind: "tendao" | "folha" = "tendao") {
     if (cross) return;
     cords2.push({ g: strand(o, -18, home ? 0 : kit.between(-1.6, 0.5), { dome: 0.05, steps: 14, sway: 0.09, seed: 1 }), c: vary("#ffffff", 0.1, rnd) });
   });
-  if (sheetLike) for (const s of [-1, 1]) for (let i = -9; i <= 9; i++) cords2.push({ g: strand({ at: [-1.2 + i * -1.35, s * 1.35], r: Array(14).fill(0.6) }, -12, 12, { dome: 0.05, steps: 16, sway: 0.07 }).applyMatrix4(new T.Matrix4().makeRotationZ(Math.PI / 2)), c: vary("#ffffff", 0.1, rnd) });
+  if (sheetLike) for (const s of [-1, 1]) for (let i = 0; i < 11; i++) cords2.push({ g: strand({ at: [0.62 + i * 1.3, s * 1.36], r: Array(14).fill(0.6) }, -12, 12, { dome: 0.05, steps: 16, sway: 0.07 }).applyMatrix4(new T.Matrix4().makeRotationZ(Math.PI / 2)), c: vary("#ffffff", 0.1, rnd) });
   kit.joined("Feixe de colágeno", cords2, kit.matter("#efe3cd", { grain: 4, tone: 0.08, bump: 0.25, rough: 0.4, soft: 0.5, gloss: 0.35, lines: ["x", 0.09, 0.3], dots: [0.055, 0.3] }));
   // As células ficam em fila, achatadas, com abas finas que abraçam as cordas.
-  for (const [y, z, x] of [[0.86, 0.5, -1.1], [-0.72, 0.72, -5.2], [0.84, 0.52, -8.6], [2.3, -0.72, -0.8], [-2.2, -0.7, -2.6], [0.02, -1.0, -3.4], [-3.0, 0.62, -0.9], [3.6, 0.7, -3.2]] as P3[]) {
+  for (const [y, z, x] of (sheetLike ? [[1.5, 0.7, -0.2], [-2.1, -0.7, -0.25], [-3.4, 0.7, -1.4], [4.4, -0.7, -0.3]] as P3[] : []).concat([[0.86, 0.5, -1.1], [-0.72, 0.72, -5.2], [0.84, 0.52, -8.6], [2.3, -0.72, -0.8], [-2.2, -0.7, -2.6], [0.02, -1.0, -3.4], [-3.0, 0.62, -0.9], [3.6, 0.7, -3.2]] as P3[])) {
     cells.push({ g: blob([1.9, 0.26, 0.3], 0.12, x + y, 24, 14).translate(x, y, z) }, ...[-1, 1].map((s) => ({ g: tube(curve([[x - 1.2, y, z], [x, y + s * 0.42, z + 0.18], [x + 1.3, y + s * 0.7, z + 0.05]], 14), (k: number) => 0.09 * (1 - 0.7 * k), 6) })));
     cores.push({ p: [x, y, z + 0.16], x: [1, 0, 0], s: [0.85, 0.17, 0.2] });
   }
   kit.joined(sheetLike ? "Fibroblasto" : "Tenócito", cells, kit.matter("#c98fae", { soft: 0.65, grain: 3 }));
   nuclei(kit, cores);
-  kit.mark("Feixe de colágeno", 0.04, 0.05, 0.1); kit.mark(sheetLike ? "Fibroblasto" : "Tenócito", 0.4, 0.86, 0.62); kit.mark("Núcleo da célula", -1.1, 0.86, 0.85);
+  kit.mark("Feixe de colágeno", 0.04, 0.05, 0.1); kit.mark(sheetLike ? "Fibroblasto" : "Tenócito", sheetLike ? 1.2 : 0.4, sheetLike ? 1.5 : 0.86, sheetLike ? 0.75 : 0.62); kit.mark("Núcleo da célula", sheetLike ? 0.1 : -1.1, sheetLike ? 1.5 : 0.86, 0.85);
   return kit;
 }
