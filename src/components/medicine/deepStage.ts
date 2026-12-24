@@ -38,15 +38,17 @@ export function stage(kit: Kit) {
   lamp("#ffc8b4", 0.7, 1.8, -2.6, 1.2);
   rig.add(new T.HemisphereLight("#fff6ee", "#7a5a5c", 0.95));
   scene.add(rig, kit.root);
-  const turn = new T.Euler(0, 0, 0, "YXZ"), q = new T.Quaternion(), roll = new T.Quaternion(), front = new T.Vector3(0, 0, 1);
+  const turn = new T.Euler(0, 0, 0, "YXZ"), q = new T.Quaternion(), roll = new T.Quaternion(), front = new T.Vector3(0, 0, 1), spot = new T.Vector3();
   return {
     kit, camera, scene,
-    /** `height`: altura real, em metros, do que cabe na tela. */
-    view(height: number, yaw: number, pitch: number, tilt: number, body: { aspect: number; view: T.PerspectiveCamera["view"] }): View {
+    /** `height`: altura real, em metros, do que cabe na tela. `whole`: 1 mira no meio da peça, 0 na chegada. */
+    view(height: number, yaw: number, pitch: number, tilt: number, body: { aspect: number; view: T.PerspectiveCamera["view"] }, whole = 0): View {
       const d = height / kit.unit / (2 * half);
       turn.set(-pitch, yaw, 0);
       q.setFromEuler(turn);
-      camera.position.set(0, 0, d).applyQuaternion(q);
+      if (kit.middle && whole) spot.set(...kit.middle).applyQuaternion(kit.root.quaternion).multiplyScalar(whole);
+      else spot.set(0, 0, 0);
+      camera.position.set(0, 0, d).applyQuaternion(q).add(spot);
       camera.quaternion.copy(q).multiply(roll.setFromAxisAngle(front, -tilt));
       rig.quaternion.copy(camera.quaternion);
       camera.aspect = body.aspect;

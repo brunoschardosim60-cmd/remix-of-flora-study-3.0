@@ -73,8 +73,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     space?.release();
   }
   async function build(n: number) {
-    const s = hold?.route.steps[n - 1];
-    if (!s || building || over) return;
+    const route = hold?.route, s = route?.steps[n - 1];
+    if (!route || !s || building || over) return;
     const old = slots.get(s);
     if (old?.ready || old?.failed) return;
     building = true;
@@ -85,12 +85,14 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       await rest();
       const kit = await s.build();
       if (over) { kit.dispose(); return; }
+      // Órgão oco: o lado de fora fica virado para quem chega e o de dentro, para o fim da viagem.
+      if (route.inside) kit.root.rotation.y = Math.PI;
       made.stage = stage(kit);
       const was = inside;
       if (!was) { space = atlas.takeCamera(/^$/, new T.Vector3()); mixer ??= deepComposite(space.renderer, space.software); space.release(); }
       for (const tick of kit.ticks) tick(0, 0);
-      const marks = hold?.route.marks ?? [], camera = space!.camera;
-      await mixer!.warm(made.stage.view(heightAt(marks.length ? marks : [1, 0.5], Math.max(0.05, n - 0.9)), 0, 0.1, 0, { aspect: camera.aspect, view: camera.view }));
+      const camera = space!.camera;
+      await mixer!.warm(made.stage.view(heightAt(route.marks, Math.max(0.05, n - 0.9)), 0, 0.1, 0, { aspect: camera.aspect, view: camera.view }));
       made.ready = true;
     } catch (error) {
       console.warn("Cena do zoom não montou", s.title, error);
@@ -253,11 +255,11 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (n === 0) return { scene: space!.scene, camera: space!.camera, focus: 0 };
     const s = slot(n)!, { kit } = s.stage!, route = hold!.route, k = at - (n - 1), body = space!.camera;
     s.used = performance.now();
-    const cut = n === 1 ? smooth((at - 0.1) / 0.24) : smooth((k + seam) / 0.41);
+    const stop = route.steps[0].at ?? 0.5, cut = n === 1 ? smooth((at - 0.1) / clamp(stop - 0.1, 0.16, 0.24)) : smooth((k + seam) / 0.41);
     for (const lid of kit.lids) lid(cut);
     for (const tick of kit.ticks) tick(clock, clamp(k, 0, 1));
     const [yaw, pitch] = lookAt(route.track, at);
-    return s.stage!.view(heightAt(route.marks, at), yaw + spin.yaw, pitch + spin.pitch, lean * (1 - smooth(at / 0.9)), { aspect: body.aspect, view: body.view });
+    return s.stage!.view(heightAt(route.marks, at), yaw + spin.yaw, pitch + spin.pitch, lean * (1 - smooth(at / 0.9)), { aspect: body.aspect, view: body.view }, n === 1 ? 1 - smooth((at - stop - 0.03) / 0.42) : 0);
   }
   const point = new T.Vector3(), inst = new T.Matrix4();
   /** Ponto da cena para onde um nome aponta agora; nada, se a peça está escondida. */
@@ -430,8 +432,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       return;
     }
     if (p > 0 && !leap) {
-      const [yaw, pitch] = lookAt(hold!.route.track, p);
-      spin.yaw = clamp(yaw + spin.yaw - (e.clientX - was.x) * 0.0062, -0.55, 1.3) - yaw;
+      const [yaw, pitch] = lookAt(hold!.route.track, p), [lo, hi] = hold!.route.inside ? [yaw - 1.3, yaw + 0.55] : [-0.55, 1.3];
+      spin.yaw = clamp(yaw + spin.yaw - (e.clientX - was.x) * 0.0062, lo, hi) - yaw;
       spin.pitch = clamp(pitch + spin.pitch + (e.clientY - was.y) * 0.0054, -0.3, 0.98) - pitch;
     }
   }

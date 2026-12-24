@@ -429,6 +429,8 @@ export class Kit {
   haze = 12;
   back: Paint = "#0d1517";
   root = new T.Group();
+  /** Onde a câmera mira na primeira parada, para a peça caber inteira. Depois ela vai para a chegada, na origem. */
+  middle?: P3;
   marks: Mark[] = [];
   /** Chamado a cada quadro: tempo em segundos e quanto já se entrou nesta escala (0 a 1). */
   ticks: ((t: number, k: number) => void)[] = [];

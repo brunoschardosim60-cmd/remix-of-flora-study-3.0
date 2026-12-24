@@ -1,87 +1,14 @@
 import type { LayerId } from "./atlasLayers";
 import { kindOf, plainName, type Kind } from "./deepKinds";
 import type { Kit } from "./deepKit";
-import type { Look } from "./deepStage";
+import { organRecipes } from "./deepOrganRoutes";
+import {
+  atom, blood, boneMarks, brain, brainMarks, bright, contract, dark, dead, fibre, gelMarks, heart, mol, muscle, muscleMarks, nerve, nerveMarks, open, side, signal, skin, skinMarks, step, talk, tubes, vesselMarks,
+  type DeepRoute, type DeepStep, type Recipe,
+} from "./deepSteps";
 
-/** Uma parada do zoom: o que se vê, em palavras simples, o que reparar e de onde veio. */
-export type DeepStep = { title: string; text: string; look: string; source: string; build: () => Kit | Promise<Kit>; /** Onde parar dentro desta escala (0 a 1). */ at?: number };
-/** Do tecido ao átomo: `marks` são as alturas reais (em metros) que cabem na tela em cada passagem. */
-export type DeepRoute = { key: string; kind: Kind; tissue: string; marks: number[]; track: Look; steps: DeepStep[]; /** A cena acompanha a direção da peça no corpo (fibras, vasos, nervos). */ grain?: boolean };
+export type { DeepRoute, DeepStep } from "./deepSteps";
 
-const muscle = () => import("./deepMuscle"), blood = () => import("./deepBlood"), fibre = () => import("./deepFibre"), skin = () => import("./deepSkin");
-const nerve = () => import("./deepNerve"), brain = () => import("./deepBrain"), heart = () => import("./deepHeart"), mol = () => import("./deepMolecules"), atoms = () => import("./deepAtoms");
-
-const step = (title: string, text: string, look: string, source: string, build: DeepStep["build"], at?: number): DeepStep => ({ title, text, look, source, build, at });
-const tale: Record<string, [name: string, text: string, source: string]> = {
-  H: ["hidrogênio", "O mais simples de todos: 1 próton no núcleo e 1 elétron em volta.", "openstaxAtoms"],
-  C: ["carbono", "6 prótons no núcleo e 6 elétrons em volta. Ele se liga a até 4 vizinhos e por isso monta moléculas grandes.", "openstaxOrganic"],
-  N: ["nitrogênio", "7 prótons. Está em todas as proteínas e no DNA.", "openstaxOrganic"],
-  O: ["oxigênio", "8 prótons. É o elemento mais abundante do corpo.", "openstaxAtoms"],
-  NA: ["sódio", "11 prótons. Perdeu 1 elétron e ficou com carga positiva: é essa carga que carrega o sinal.", "openstaxBonds"],
-  P: ["fósforo", "15 prótons. Com 4 oxigênios forma o fosfato, que está na membrana, no DNA e no ATP.", "openstaxOrganic"],
-  S: ["enxofre", "16 prótons. Dois enxofres vizinhos se ligam e amarram uma parte da proteína na outra.", "openstaxOrganic"],
-  CL: ["cloro", "17 prótons. Ganhou 1 elétron e ficou com carga negativa.", "openstaxBonds"],
-  CA: ["cálcio", "20 prótons. O corpo não fabrica: o cálcio do osso é o mesmo que veio da comida.", "openstaxAtoms"],
-  FE: ["ferro", "26 prótons. Cada ferro da hemoglobina segura uma molécula de oxigênio.", "openstaxErythrocytes"],
-  I: ["iodo", "53 prótons. Vem da comida, e sem ele a tireoide não fabrica os hormônios.", "openstaxThyroid"],
-};
-/** Fim da viagem. O núcleo é desenhado bem maior do que é, e o texto avisa. */
-const atom = (e: string) => step("Átomo de " + tale[e][0], tale[e][1], "Os pontos são lugares onde os elétrons podem estar. O núcleo está aumentado: de verdade é cerca de 100 mil vezes menor que o átomo.", tale[e][2], async () => (await atoms()).atomo(e));
-
-const helix = step("Hélice de proteína", "Proteína é uma fila de aminoácidos, que se dobra. Aqui a fila se enrola como uma mola.", "As linhas tracejadas são pontes de hidrogênio: fracas sozinhas, juntas seguram a mola. Este trecho foi medido na hemoglobina humana.", "openstaxOrganic", async () => (await atoms()).helice());
-const contract: DeepStep[] = [
-  step("Sarcômero", "É a peça que contrai. Os fios finos deslizam por entre os grossos e o músculo encurta.", "Os fios não encolhem. Só deslizam e aproximam os discos Z.", "openstaxMuscleContraction", async () => (await muscle()).sarcomero()),
-  step("Actina e miosina", "A cabeça da miosina prende na actina, puxa e solta. Cada volta gasta um ATP.", "O cálcio prende na troponina e o fio de tropomiosina sai da frente. Só aí a miosina consegue agarrar.", "openstaxMuscleContraction", async () => (await muscle()).actinaMiosina()),
-  helix, atom("C"),
-];
-const collagen = step("Corda de colágeno por dentro", "Três cadeias enroladas numa só. A cada três peças, uma é glicina, a única que cabe no meio.", "As pontes de hidrogênio amarram uma cadeia na outra.", "pdbCollagen", async () => (await mol()).triplaHelice());
-
-const bright: DeepStep[] = [
-  step("Sangue", "Quase metade do sangue são células, e quase todas são hemácias. O resto é plasma, um líquido claro.", "Procure os leucócitos, maiores e com núcleo, no meio das hemácias.", "openstaxBlood", async () => (await blood()).sangue("arteria")),
-  step("Dentro da hemácia", "Ela não tem núcleo. É um saco flexível cheio de hemoglobina.", "Embaixo da membrana há uma rede de espectrina, que deixa a célula dobrar e voltar à forma.", "openstaxErythrocytes", async () => (await blood()).hemacia("arteria"), 0.45),
-  step("Hemoglobina", "Quatro cadeias de proteína. Cada uma segura um heme, e cada heme leva um oxigênio.", "Um oxigênio (O₂) são dois átomos juntos. Cabem quatro em cada hemoglobina.", "openstaxErythrocytes", async () => (await blood()).hemoglobina("arteria"), 0.55),
-  step("Heme", "Um anel com um ferro no meio. O oxigênio prende no ferro no pulmão e solta onde está faltando.", "Com oxigênio, o heme fica vermelho-vivo.", "openstaxErythrocytes", async () => (await blood()).heme("arteria")),
-  atom("FE"),
-];
-const dark: DeepStep[] = [
-  step("Sangue", "Este sangue já entregou boa parte do oxigênio. Por isso é vermelho mais escuro, nunca azul.", "Procure os leucócitos, maiores e com núcleo, no meio das hemácias.", "openstaxErythrocytes", async () => (await blood()).sangue("veia")),
-  step("Dentro da hemácia", "Ela não tem núcleo. É um saco flexível cheio de hemoglobina.", "Embaixo da membrana há uma rede de espectrina, que deixa a célula dobrar e voltar à forma.", "openstaxErythrocytes", async () => (await blood()).hemacia("veia"), 0.45),
-  step("Hemoglobina", "Quatro cadeias de proteína, cada uma com um heme. Aqui há menos oxigênio preso.", "Sem oxigênio, a forma da molécula muda um pouco e a cor escurece.", "pdbHemoglobin", async () => (await blood()).hemoglobina("veia"), 0.55),
-  step("Heme", "Um anel com um ferro no meio. O oxigênio já saiu para o tecido.", "O ferro fica livre até o sangue passar de novo pelo pulmão.", "openstaxErythrocytes", async () => (await blood()).heme("veia")),
-  atom("FE"),
-];
-const signal: DeepStep[] = [
-  step("Intervalo da mielina", "É o nó de Ranvier: um trecho sem capa, cheio de portas para o sódio.", "O sinal pula de um intervalo para o outro, e por isso corre mais.", "openstaxActionPotential", async () => (await nerve()).no()),
-  step("Canal de sódio", "Uma porta na membrana. Abre com a mudança de voltagem e o sódio entra. Essa entrada é o sinal do nervo.", "A membrana tem duas camadas de fosfolipídios. O sódio só passa pela porta.", "pdbSodiumChannel", async () => (await nerve()).canal("sodio")),
-  step("Sódio na água", "O sódio anda cercado de água. O oxigênio da água, um pouco negativo, vira para ele.", "Isso é o que acontece quando o sal se dissolve.", "openstaxInorganic", async () => (await mol()).sodio()),
-  atom("NA"),
-];
-const talk: DeepStep[] = [
-  step("Sinapse", "O contato entre dois neurônios. O sinal chega, as bolsinhas se abrem e soltam o neurotransmissor.", "Entre os dois há um espaço vazio: o recado atravessa como substância química.", "openstaxSynapse", async () => (await brain()).sinapse()),
-  step("Receptor de glutamato", "O glutamato encaixa, a porta abre e o sódio entra. O segundo neurônio fica mais perto de disparar.", "Chave e fechadura: só abre com o neurotransmissor certo.", "openstaxSynapse", async () => (await brain()).fenda()),
-  step("Glutamato", "O neurotransmissor que mais excita os neurônios. É também um dos aminoácidos das proteínas.", "Repare na ponta com dois oxigênios: é o grupo ácido.", "openstaxSynapse", async () => (await mol()).glutamato()),
-  atom("N"),
-];
-const dead: DeepStep[] = [
-  step("Célula morta da pele", "Achatada, sem núcleo e cheia de queratina. Entre uma e outra há gordura, que barra a água.", "É como um muro: as células são os tijolos e a gordura é a massa.", "openstaxSkinLayers", async () => (await skin()).corneocito()),
-  step("Fios de queratina", "Cadeias de proteína enroladas umas nas outras, como uma corda. É o que deixa pele, pelo e unha resistentes.", "Cada corda é feita de hélices, e elas são presas por pontes de enxofre.", "openstaxSkinAccessories", async () => (await skin()).queratina()),
-  step("Ponte de enxofre", "Dois enxofres vizinhos se ligam e amarram uma cadeia na outra.", "É uma ligação forte: os dois átomos dividem elétrons.", "openstaxOrganic", async () => (await mol()).dissulfeto()),
-  atom("S"),
-];
-
-const side: Look = [[0, 0, 0.12], [0.55, 0.75, 0.35], [6, 0.75, 0.35]];
-const tubes: Look = [[0, 0, 0.1], [0.5, 0.52, 0.25], [1.4, 0.6, 0.3], [6, 0.7, 0.32]];
-/** O corte abre logo e a câmera vira para ele: para ver as camadas inteiras. */
-const open: Look = [[0, 0, 0.12], [0.32, 0.72, 0.3], [6, 0.75, 0.35]];
-const muscleMarks = [12e-3, 130e-6, 3.2e-6, 45e-9, 2.6e-9, 0.35e-9, 0.05e-9];
-const boneMarks = [12e-3, 90e-6, 6e-6, 90e-9, 3e-9, 0.5e-9, 0.06e-9];
-const gelMarks = [12e-3, 90e-6, 4e-6, 120e-9, 4e-9, 0.5e-9, 0.06e-9];
-const skinMarks = [12e-3, 150e-6, 5.5e-6, 90e-9, 3e-9, 0.5e-9, 0.05e-9];
-const brainMarks = [12e-3, 140e-6, 3e-6, 50e-9, 2.4e-9, 0.5e-9, 0.05e-9];
-const vesselMarks = (r: number) => [14 * r, 150e-6, 3.5e-6, 50e-9, 2.6e-9, 0.4e-9, 0.05e-9];
-const nerveMarks = (r: number) => [11 * r, 120e-6, 4e-6, 50e-9, 2.5e-9, 0.6e-9, 0.05e-9];
-
-type Recipe = (o: { radius: number; name: string }) => Omit<DeepRoute, "key" | "kind">;
 const vessel = (tissue: string, wall: string, look: string, rest: DeepStep[], build: (r: number) => Promise<Kit>): Recipe => ({ radius }) => {
   // O tamanho vem do próprio vaso do modelo, dentro do que existe no corpo.
   const r = Math.min(14e-3, Math.max(0.25e-3, radius));
@@ -98,7 +25,8 @@ const grey = (tissue: string, kind: "cortex" | "cerebelo" | "nucleo" | "medula",
 /** Veias dos membros e do pescoço têm valvas; as do cérebro, do pulmão e as cavas, não. */
 const valved = /femoral|saphenous|tibial|fibular|popliteal|brachial|basilic|cephalic|axillary|radial|ulnar|palmar|digital|metacarpal|metatarsal|dorsal venous|plantar|jugular|testicular|cubital|antebrachial|genicular|circumflex/i;
 
-export const recipes: Partial<Record<Kind, Recipe>> = {
+export const recipes: Record<Kind, Recipe> = {
+  ...organRecipes,
   musculo: () => ({
     tissue: "Músculo esquelético", grain: true, marks: muscleMarks, track: side,
     steps: [
@@ -126,7 +54,7 @@ export const recipes: Partial<Record<Kind, Recipe>> = {
       atom("CA"),
     ],
   }),
-  hialina: () => cartilage("Cartilagem hialina", "hialina", "Lisa e firme. Cobre as articulações e liga as costelas ao esterno."),
+  hialina: () => cartilage("Cartilagem hialina", "hialina", "Lisa e firme. Cobre as pontas dos ossos, liga as costelas ao esterno e dá forma ao nariz."),
   elastica: () => cartilage("Cartilagem elástica", "elastica", "Tem fibras elásticas: dobra e volta à forma, como na orelha."),
   arteria: vessel("Artéria", "Três camadas. A do meio, de músculo, é grossa: aguenta a pressão e muda a largura do vaso.", "O sangue vem em pulsos. A parede estica um pouco a cada batimento e volta.", bright, async (r) => (await blood()).vaso("arteria", r)),
   aorta: vessel("Artéria grande", "Perto do coração a parede é cheia de folhas elásticas. Ela estica quando o coração bate e volta, empurrando o sangue.", "O sangue vem em pulsos, com oxigênio e vermelho-vivo.", bright, async (r) => (await blood()).vaso("aorta", r)),
@@ -150,7 +78,7 @@ export const recipes: Partial<Record<Kind, Recipe>> = {
   },
   cortex: grey("Córtex do cérebro", "cortex", "A camada de fora, cinzenta, tem os corpos dos neurônios. Embaixo está a branca, feita dos fios deles.", "As dobras fazem caber muito mais córtex dentro do crânio.", "openstaxCns"),
   cerebelo: grey("Córtex do cerebelo", "cerebelo", "Folhas finas de substância cinzenta por fora e branca por dentro. Ajuda a acertar os movimentos.", "As células maiores, em fila, são as de Purkinje.", "openstaxCns"),
-  nucleo: grey("Núcleo do cérebro", "nucleo", "Um grupo de corpos de neurônios no fundo do cérebro, cercado de fios.", "É cinzento como o córtex: onde há corpos de neurônios, a cor é essa.", "openstaxNervousTissue"),
+  nucleo: grey("Núcleo do cérebro", "nucleo", "Um grupo de corpos de neurônios dentro do cérebro ou da medula, cercado de fios.", "É cinzento como o córtex: onde há corpos de neurônios, a cor é essa.", "openstaxNervousTissue"),
   medula: grey("Tronco e medula", "medula", "Aqui é o contrário do cérebro: os fios brancos ficam por fora e os corpos dos neurônios, por dentro.", "Os fios de fora sobem com as sensações e descem com as ordens.", "openstaxCns"),
   pele: () => skinRoute("Pele", "fina", "Três andares: epiderme em cima, derme no meio e gordura embaixo.", "Procure o pelo, a glândula de suor e os vasos. A epiderme não tem vasos."),
   peleGrossa: () => skinRoute("Pele grossa", "grossa", "Na palma e na sola não há pelo, e a camada morta é bem mais grossa, para aguentar o atrito.", "As ondas de cima são as cristas das digitais.", ),
@@ -161,7 +89,7 @@ function cartilage(tissue: string, kind: "hialina" | "elastica" | "fibrosa", tex
     tissue, marks: gelMarks, track: side,
     steps: [
       step(tissue, text + " Por dentro não há vasos.", "O sangue chega só até a capa de fora. Daí em diante os nutrientes passam devagar pelo gel.", "siuSkeleton", async () => (await fibre()).cartilagem(kind)),
-      step("Célula da cartilagem", "O condrócito fabrica o gel que o cerca. Mora numa câmara, sozinho ou em pequenos grupos.", "As células em grupo nasceram da mesma célula.", "openstaxConnective", async () => (await fibre()).condrocito(kind)),
+      step("Célula da cartilagem", "O condrócito fabrica o gel que o cerca. Mora numa câmara, sozinho ou em pequenos grupos.", "As células em grupo nasceram da mesma célula.", "siuSkeleton", async () => (await fibre()).condrocito(kind)),
       step("Gel da cartilagem", "Fibras curtas de colágeno seguram escovas de açúcar cheias de água. É essa água que amortece.", "Aperte uma esponja molhada: a cartilagem resiste de um jeito parecido.", "openstaxConnective", async () => (await fibre()).matriz()),
       step("Escova de açúcar", "Um miolo de proteína com muitos ramos de açúcar. Eles atraem e prendem a água.", "Os pontos marcam as cargas negativas, que puxam a água.", "openstaxConnective", async () => (await fibre()).agrecano()),
       step("Sulfato de condroitina", "Um dos ramos da escova: uma cadeia de açúcares com enxofre.", "Os átomos em volta são água e sódio, atraídos pela carga.", "openstaxConnective", async () => (await mol()).acucares("condroitina")),
@@ -182,9 +110,8 @@ function skinRoute(tissue: string, kind: "fina" | "grossa" | "cabeluda", text: s
 
 /** Caminho do zoom para uma peça do atlas. */
 export function routeFor(part: { raw: string; layer: LayerId }, radius = 1.5e-3): DeepRoute | undefined {
-  const kind = kindOf(part.raw, part.layer), recipe = kind && recipes[kind];
-  if (!kind || !recipe) return undefined;
-  const name = plainName(part.raw), route = recipe({ radius, name });
+  const kind = kindOf(part.raw, part.layer);
+  if (!kind) return undefined;
+  const name = plainName(part.raw), route = recipes[kind]({ radius, name });
   return { ...route, kind, key: kind + ":" + route.marks[0].toExponential(2) + ":" + route.steps[0].look };
 }
-void collagen;

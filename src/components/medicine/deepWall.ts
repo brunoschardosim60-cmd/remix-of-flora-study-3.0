@@ -172,6 +172,7 @@ export function parede(kind: Wall = "estomago") {
   const out = 0.16;
   layer(spec.coat, under2(z + out), under2(z), spec.coat === "Serosa" ? "#f0cdbf" : "#efd3b8", { grain: 3, tone: 0.1, bump: 0.12, rough: 0.28, soft: 0.55, gloss: spec.coat === "Serosa" ? 0.7 : 0.25, lines: ["y", 0.05, 0.12] });
   kit.mark(spec.coat, 0.02, 0.4, under2(z + out / 2)(0, 0.4));
+  kit.middle = [0, 0, under2(z + out)(0, 0) / 2];
 
   // Vasos: os maiores correm por fora e na submucosa e mandam ramos para dentro.
   const pipe = (y: number, r: number, color: string, name: string) => {
