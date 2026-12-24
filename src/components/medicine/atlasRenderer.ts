@@ -9,10 +9,11 @@ import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
 import {heartWall,lookColors,paleTrunk} from "./organLook";
 import { cardiacPart } from "./cardiacVessels";
+import { heartVessels } from "./heartVessels";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
-  MathUtils, Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene,
+  MathUtils, Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene, type Material,
   TOUCH, Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -21,6 +22,10 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { cutPosition, emptyStack, inRegion, isCover, isSuperficialVessel, layers, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
 
 type NativePart = Part & { mesh: Mesh; base: MeshStandardMaterial; tint: string; kind: number };
+/** Vista própria de um órgão: para cada peça, o material com que aparece, `ghost` para só insinuar a forma, ou nada para esconder. */
+export type Dress = (part: { id: string; raw: string; layer: LayerId }) => { mat?: Material; ghost?: boolean } | null;
+/** Para onde a câmera olha: o meio, o tamanho que precisa caber na parte livre da tela e de que lado. */
+export type Aim = { center: Vector3; height: number; width: number; dir: Vector3 };
 type Callbacks = {
   initialRegion?: Region;
   translate: (name: string, layer: Exclude<LayerId,"surface">, index: number) => string;
@@ -191,6 +196,10 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   let area: Region | null = null, spread = 0;
   // Órgão isolado no próprio atlas (todas as malhas do órgão).
   let group: Set<string> | undefined;
+  // Passeio por fora do órgão: quem monta a vista escolhe materiais, câmera e o que acontece a cada quadro.
+  let dress: Dress | undefined, aimed: Aim | undefined, hook: ((dt: number) => boolean) | undefined, before = 0;
+  let arc: { from: number; ms: number; a: Vector3; b: Vector3; yaw: [number, number]; pitch: [number, number]; far: [number, number] } | undefined;
+  const ghosts = new Set<string>(), lamp = { position: key.position.clone(), target: key.target.position.clone() };
   function buildTwin() {
     if (twin) { scene.remove(twin); disposeTwin(twin); twin = undefined; }
     if (!twinKind || !group) return;
@@ -222,16 +231,16 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const target = new Vector3(), destination = new Vector3();
   let region: Region = callbacks.initialRegion ?? "Tronco";
   // Espaço coberto por painéis à esquerda, à direita e embaixo (px): o enquadramento usa só a parte livre da cena.
-  let padLeft = 0, padRight = 0, padBottom = 0;
+  let padLeft = 0, padRight = 0, padBottom = 0, padTop = 0;
   function freeAspect() {
     const {clientWidth:w,clientHeight:h} = canvas;
-    return w && h ? Math.max(.3,(w-padLeft-padRight)/(h-padBottom)) : camera.aspect;
+    return w && h ? Math.max(.3,(w-padLeft-padRight)/(h-padBottom-padTop)) : camera.aspect;
   }
   /** Quanto a câmera recua para a peça caber acima da legenda. */
-  const headroom = () => canvas.clientHeight ? canvas.clientHeight/(canvas.clientHeight-padBottom) : 1;
+  const headroom = () => canvas.clientHeight ? canvas.clientHeight/(canvas.clientHeight-padBottom-padTop) : 1;
   function applyOffset() {
     const {clientWidth:w,clientHeight:h} = canvas;
-    if (w && h && (padLeft || padRight || padBottom)) camera.setViewOffset(w,h,(padRight-padLeft)/2,padBottom/2,w,h);
+    if (w && h && (padLeft || padRight || padBottom || padTop)) camera.setViewOffset(w,h,(padRight-padLeft)/2,(padBottom-padTop)/2,w,h);
     else camera.clearViewOffset();
   }
   function render() {
@@ -243,16 +252,56 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       orbit.target.lerp(target,factor);
       animating = camera.position.distanceTo(destination) + orbit.target.distanceTo(target) > .0005;
     }
+    if (arc) swing();
     orbit.update();
+    if (dress) carryLamp();
+    const now = performance.now(), again = hook?.(Math.min(.1,(now-before)/1000));
+    before = now;
     renderer.render(scene,camera);
-    if (animating || orbit.autoRotate) draw();
+    if (animating || arc || again || orbit.autoRotate) draw();
+  }
+  /** Um passo da volta em torno do órgão: a câmera anda num arco, sem atravessar a peça. */
+  function swing() {
+    const { from, ms, a, b, yaw, pitch, far } = arc!, u = Math.min(1,(performance.now()-from)/ms), e = u*u*u*(u*(6*u-15)+10);
+    const y = yaw[0]+(yaw[1]-yaw[0])*e, p = pitch[0]+(pitch[1]-pitch[0])*e, r = far[0]*(far[1]/far[0])**e;
+    orbit.target.lerpVectors(a,b,e);
+    camera.position.set(Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)).multiplyScalar(r).add(orbit.target);
+    if (u===1) arc = undefined;
+  }
+  function aimAt(next: Aim, seconds: number) {
+    aimed = next; animating = false;
+    const far = headroom()*Math.max(next.height,next.width/freeAspect())/2/Math.tan(MathUtils.degToRad(camera.fov/2));
+    const now = camera.position.clone().sub(orbit.target), to = next.dir.clone().normalize(), yaw = Math.atan2(now.x,now.z);
+    const turn = Math.atan2(to.x,to.z)-yaw, r = Math.max(.01,now.length());
+    arc = {
+      from: performance.now(), ms: software || first || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : seconds*1000,
+      a: orbit.target.clone(), b: next.center.clone(), far: [r,far],
+      yaw: [yaw,yaw+Math.atan2(Math.sin(turn),Math.cos(turn))], pitch: [Math.asin(MathUtils.clamp(now.y/r,-1,1)),MathUtils.clamp(Math.asin(to.y),-1.4,1.4)],
+    };
+    first = false;
+    draw();
+  }
+  /** No passeio por fora a luz anda com quem olha, para nenhum lado do órgão ficar no escuro. */
+  function carryLamp() {
+    const away = camera.position.clone().sub(orbit.target).normalize(), side = new Vector3(0,1,0).cross(away).normalize(), top = away.clone().cross(side);
+    const spot = orbit.target.clone().addScaledVector(away,.62).addScaledVector(side,-.42).addScaledVector(top,.5);
+    if (spot.distanceTo(key.position) < .002) return;
+    key.position.copy(spot); key.target.position.copy(orbit.target); key.target.updateMatrixWorld();
+    renderer.shadowMap.needsUpdate = true;
+  }
+  function lampReach(size: number) {
+    Object.assign(key.shadow.camera,{ left:-size,right:size,top:size*1.1,bottom:-size*1.1 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.normalBias = size < .5 ? .0004 : .0014;
+    renderer.shadowMap.needsUpdate = true;
   }
   function draw() {
     if (!scheduled && !disposed) scheduled = requestAnimationFrame(render);
   }
   orbit.addEventListener("change",draw);
-  orbit.addEventListener("start",()=>{animating=false;});
+  orbit.addEventListener("start",()=>{animating=false;arc=undefined;});
   function focus(center: Vector3, distance: number, direction: Vector3) {
+    arc = undefined;
     target.copy(center);
     destination.copy(center).addScaledVector(direction.normalize(), distance);
     if (first) {
@@ -286,7 +335,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     camera.aspect = w/h;
     camera.updateProjectionMatrix();
     applyOffset();
-    if(live)positionView();else if (isolated) fit(current); else if (group) fitGroup(); else frame(region);
+    if(live)positionView();else if (isolated) fit(current); else if (dress && aimed) aimAt(aimed,.001); else if (group) fitGroup(); else frame(region);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -507,6 +556,15 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(live){livingPaint(part);continue;}
       // Peças do Human Reference Atlas (corpo feminino, placenta) só aparecem no modo em movimento.
       if(id.startsWith("hra-")){part.mesh.visible=false;continue;}
+      part.mesh.castShadow = part.mesh.receiveShadow = true;
+      if (dress && group && !isolated && !twinKind) {
+        const own = hidden.includes(id) ? null : dress(part);
+        part.mesh.visible = !!own;
+        ghosts[own?.ghost ? "add" : "delete"](id);
+        if (own) part.mesh.material = own.mat ?? (own.ghost ? outline : part.base);
+        if (own?.ghost) part.mesh.castShadow = part.mesh.receiveShadow = false;
+        continue;
+      }
       const amount = group ? 1 : stack[part.layer];
       const cover = isCover(part.raw);
       part.mesh.visible = isolated ? current===id : group ? group.has(id) && !hidden.includes(id) : amount>0 && !hidden.includes(id) && (!cover || coverings);
@@ -553,6 +611,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const hra=file.startsWith("hra-");
       const { scene:root } = await loader.loadAsync(hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
       if(hra)root.position.set(.009,.846,.060);
+      // Vasos do coração que o modelo não traz.
+      if(file==="cardiovascular")for(const {raw,geometry} of heartVessels()){
+        const mesh=new Mesh(geometry,new MeshStandardMaterial());
+        mesh.name=raw;mesh.userData={anatomyName:raw,anatomyType:"vascular"};
+        root.add(mesh);
+      }
       root.traverse(object => {
         if (!(object instanceof Mesh)) return;
         const mesh = object;
@@ -599,7 +663,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     return firstHit();
   }
   function firstHit() {
-    const visible = [...records.values()].filter(p=>p.mesh.visible && (p.mesh.material!==outline||live?.key==="skin") && (!live||subset?.has(p.id))).map(p=>p.mesh);
+    const visible = [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id) && (p.mesh.material!==outline||live?.key==="skin") && (!live||subset?.has(p.id))).map(p=>p.mesh);
     return ray.intersectObjects(visible,false).find(item => {
       const material = (item.object as Mesh).material as MeshStandardMaterial;
       return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
@@ -650,6 +714,45 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         if (camera.position.distanceTo(orbit.target) < .025) camera.position.sub(orbit.target).setLength(.06).add(orbit.target);
       }
       draw();
+    },
+    /** Vista própria do órgão isolado; `null` devolve a aparência do atlas. `reach` é o tamanho da área com sombra fina. */
+    wear(next: Dress | null, reach = .16) {
+      if (next && !dress) lampReach(reach);
+      if (!next && dress) {
+        key.position.copy(lamp.position); key.target.position.copy(lamp.target); key.target.updateMatrixWorld();
+        lampReach(1); rim.intensity = 2.5; arc = undefined; aimed = undefined; hook = undefined; ghosts.clear();
+      }
+      dress = next ?? undefined;
+      paint();
+    },
+    /** Baixa o arquivo de uma camada que vai aparecer na vista própria. */
+    need(layer: LayerId) { void load(layers.find(l=>l.id===layer)!.file); if (layer==="organs") void load("supplement"); },
+    aim: aimAt,
+    /** Chamado a cada quadro da vista própria; devolve se ainda há movimento. */
+    loop(next: ((dt: number) => boolean) | null) { hook = next ?? undefined; before = performance.now(); draw(); },
+    draw,
+    /** Luz de contorno, que não faz sombra: com o órgão aberto, ela clareia demais o que antes ficava coberto. */
+    outline(share: number) { rim.intensity = 2.5*share; },
+    /** Alguma peça saiu do lugar: refaz as sombras. */
+    shade() { renderer.shadowMap.needsUpdate = true; draw(); },
+    /** A peça tocada e o vértice dela mais perto do toque. */
+    touch(x: number, y: number) {
+      const hit = hitAt(x,y), part = hit && records.get(hit.object.userData.atlasId);
+      if (!hit?.face || !part) return null;
+      const { id, raw, title, layer, mesh } = part, pos = mesh.geometry.attributes.position, at = mesh.worldToLocal(hit.point.clone()), v = new Vector3();
+      const vertex = [hit.face.a,hit.face.b,hit.face.c].map(i=>({ i, d: v.fromBufferAttribute(pos,i).distanceToSquared(at) })).sort((p,q)=>p.d-q.d)[0].i;
+      return { id, raw, title, layer, mesh, vertex, point: hit.point.clone() };
+    },
+    /** O ponto está à vista da câmera, sem outra peça na frente? */
+    clear(point: Vector3, slack = .002) {
+      const away = point.clone().sub(camera.position), far = away.length();
+      ray.set(camera.position,away.divideScalar(far));
+      const hit = firstHit();
+      return !hit || hit.distance > far-slack;
+    },
+    /** Peças carregadas que interessam a quem monta uma vista própria do órgão. */
+    parts(want: (raw: string, layer: LayerId) => boolean) {
+      return [...records.values()].filter(p => !p.id.startsWith("hra-") && want(p.raw,p.layer)).map(({ id, raw, title, layer, mesh }) => ({ id, raw, title, layer, mesh }));
     },
     /** A peça sob o cursor: onde foi tocada, para onde a superfície olha e para que lado ela se estende. */
     probe(x: number, y: number) {
@@ -785,7 +888,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       group = ids ? new Set(ids) : undefined;
       paint();
       buildTwin();
-      if (group && reframe) fitGroup();
+      if (group && reframe && !dress) fitGroup();
     },
     /** Mostra só a região (ou `null` para o corpo todo) e afasta as peças dela do centro (`amount` de 0 a 1). */
     region(name: Region | null, amount: number) {
@@ -801,13 +904,14 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       twinKind = kind;
       paint();
       buildTwin();
-      if (group) fitGroup();
+      // No passeio por fora, a câmera é do passeio.
+      if (group && !dress) fitGroup();
       draw();
     },
-    /** Espaço coberto por painéis dos lados e pela legenda embaixo: o centro da imagem passa para o meio do espaço livre. */
-    inset(left: number, right: number, bottom = 0) {
-      if (Math.abs(left-padLeft) < 1 && Math.abs(right-padRight) < 1 && Math.abs(bottom-padBottom) < 1) return;
-      padLeft = left; padRight = right; padBottom = Math.min(bottom, canvas.clientHeight*.4);
+    /** Espaço coberto por painéis dos lados, pela legenda embaixo e por botões em cima: o centro da imagem passa para o meio do espaço livre. */
+    inset(left: number, right: number, bottom = 0, top = 0) {
+      if (Math.abs(left-padLeft) < 1 && Math.abs(right-padRight) < 1 && Math.abs(bottom-padBottom) < 1 && Math.abs(top-padTop) < 1) return;
+      padLeft = left; padRight = right; padBottom = Math.min(bottom, canvas.clientHeight*.4); padTop = top;
       applyOffset();
       draw();
       updatePins();

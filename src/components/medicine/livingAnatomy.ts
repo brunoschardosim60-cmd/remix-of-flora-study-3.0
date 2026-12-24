@@ -232,7 +232,7 @@ const more: Record<string, Entry[]> = {
     ["Artérias femorais", "^femoral artery", "Continuação das ilíacas externas na coxa."],
     ["Artérias poplíteas", "^popliteal artery", "Continuação das femorais na região posterior do joelho."],
     ["Artérias tibiais", "^(anterior|posterior) tibial artery", "Distribuem sangue pela perna em direção ao pé."],
-    ["Coronárias", "coronary artery|circumflex artery of heart", "A rede coronária irriga o miocárdio."],
+    ["Coronárias", "coronary artery|circumflex artery of heart|interventricular artery", "A rede coronária irriga o miocárdio."],
     [
       "Folhetos valvares",
       "leaflet",

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { anatomyStructures } from "@/lib/medicineData";
+import { repairAnatomyName } from "./anatomyNameRepair";
 import { atlasEntries, finder, placeFor } from "./atlasFocus";
 import { absent } from "./atlasPlaces";
 import { resolveRoute } from "./lumenRoutes";
@@ -8,17 +9,20 @@ import { extensions, programs } from "./bodySystems";
 import { validSpecimen } from "./labData";
 import { isOrganKey } from "./zoomPath";
 import index from "./atlasIndex.json";
+import traced from "./heartVessels.json";
 
 const models = ["surface", "musculoskeletal", "organs", "cardiovascular", "nervous"].map((name) => `zanatomy-${name}-hd-v2`).concat("zanatomy-organs-extra-v1");
 function rawNames(file: string): string[] {
   const data = readFileSync(`public/medicine/models/${file}.glb`);
   const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
-  return json.nodes.filter((n: { mesh?: number }) => n.mesh != null).map((n: { name: string; extras?: Record<string, string> }) => n.extras?.anatomyName || n.extras?.structureId || n.name);
+  return json.nodes.filter((n: { mesh?: number }) => n.mesh != null).map((n: { name: string; extras?: Record<string, string> }) => repairAnatomyName(n.extras?.anatomyName || n.extras?.structureId || n.name));
 }
 
 describe("peças do boneco 3D", () => {
-  it("a lista da busca tem todas as peças dos modelos", () => {
-    expect(new Set(Object.values(index).flat())).toEqual(new Set(models.flatMap(rawNames)));
+  it("a lista da busca tem todas as peças dos modelos e os vasos do coração traçados pelo Flora", () => {
+    expect(new Set(Object.values(index).flat())).toEqual(new Set([...models.flatMap(rawNames), ...traced.map(({ raw }) => raw)]));
+    // Nome quebrado no arquivo do modelo não chega à busca.
+    for (const raw of Object.values(index).flat()) expect(raw).not.toContain("?");
   });
 
   it("cada estrutura do atlas 2D abre uma peça que existe ou outra tela do 3D", async () => {

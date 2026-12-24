@@ -96,8 +96,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
   const tallest = useRef({ of: "", px: 0 });
   useLayoutEffect(() => {
     const api = engine.current;
-    if (!api) return;
-    if (!active) { api.inset(0, 0); return; }
+    if (!api || !active) return;
     const measure = () => {
       const scene = (leftBox.current ?? rightBox.current ?? captionBox.current)?.parentElement?.getBoundingClientRect();
       if (!scene) { api.inset(0, 0); return; }
@@ -118,7 +117,8 @@ export function useBodyMotion({ engine, engineId, catalog, loading, params, setP
     const watch = new ResizeObserver(measure);
     for (const el of [leftBox.current, rightBox.current, captionBox.current]) if (el) watch.observe(el);
     window.addEventListener("resize", measure);
-    return () => { watch.disconnect(); window.removeEventListener("resize", measure); };
+    // Ao sair, o espaço volta a ser todo da cena. Fora deste modo, quem mede é o zoom ou o passeio por fora.
+    return () => { watch.disconnect(); window.removeEventListener("resize", measure); api.inset(0, 0); };
     // `catalog` muda quando o motor já existe e os arquivos chegam: mede de novo antes de enquadrar.
   }, [active, left, right, engine, engineId, catalog, program, growth, open]);
 

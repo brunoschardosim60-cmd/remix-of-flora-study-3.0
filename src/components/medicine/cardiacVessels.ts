@@ -39,15 +39,20 @@ vesselGroup("artery", true, "Parte da rede coronária que leva oxigênio ao pró
   "Left coronary artery": "Artéria coronária esquerda",
   "Circumflex artery of heart": "Ramo circunflexo",
   "Anterior interventricular artery": "Ramo interventricular anterior",
-  "Right inferolateral branch of right coronary artery": "Ramo inferolateral da coronária direita",
+  "Right inferolateral branch of right coronary artery": "Ramo posterolateral da coronária direita",
   "Septal branches of anterior interventricular artery": "Ramos septais do interventricular anterior",
   "Branches of right coronary artery": "Ramos da coronária direita",
+  "Posterior interventricular artery": "Ramo interventricular posterior",
 });
 vesselGroup("vein", false, "Drena o miocárdio em direção ao seio coronário, na face posterior do coração.", {
   "Great cardiac vein": "Veia cardíaca magna",
   "Middle cardiac vein": "Veia cardíaca média",
   "Inferior vein of left ventricle (//Posterior '')": "Veia posterior do ventrículo esquerdo",
   "Inferior vein of left ventricle": "Veia inferior do ventrículo esquerdo",
+  "Small cardiac vein": "Veia cardíaca parva",
+});
+vesselGroup("vein", false, "Drena a parede da frente do ventrículo direito e desemboca direto no átrio direito.", {
+  "Anterior cardiac veins": "Veias cardíacas anteriores",
 });
 vesselGroup("vein", false, "Recebe grande parte do retorno venoso do miocárdio e desemboca no átrio direito.", {
   "Coronary sinus": "Seio coronário",

@@ -1,12 +1,12 @@
-/** Um nome na cena: onde está na tela (em pixels) e quanto dele está à vista (0 a 1). */
-export type Spot = { name: string; x: number; y: number; open: number };
+/** Um nome na cena: onde está na tela (em pixels), quanto dele está à vista (0 a 1) e, se importa, de que lado do ponto ele fica melhor. */
+export type Spot = { name: string; x: number; y: number; open: number; side?: 1 | -1 };
 export type Area = { left: number; top: number; right: number; bottom: number };
 type Box = { x: number; y: number; w: number; h: number };
 type Tag = { button: HTMLButtonElement; line: SVGLineElement; dot: SVGCircleElement; w: number; h: number; seat: number; dx: number; dy: number; x: number; y: number; show: number; on: boolean };
 
 const svgNs = "http://www.w3.org/2000/svg";
-/** Lugares possíveis da etiqueta em volta do ponto: lado e altura. A ordem é a preferência. */
-const seats: [side: number, dy: number][] = [[1, -24], [-1, -24], [1, 20], [-1, 20], [1, -58], [-1, -58], [1, 54], [-1, 54], [1, -92], [-1, -92]];
+/** Lugares possíveis da etiqueta em volta do ponto: lado (0 = em cima ou embaixo dele) e altura. A ordem é a preferência. */
+const seats: [side: number, dy: number][] = [[1, -24], [-1, -24], [1, 20], [-1, 20], [1, -58], [-1, -58], [1, 54], [-1, 54], [1, -92], [-1, -92], [0, 42], [0, -42], [0, 74], [0, -74]];
 const gap = 26;
 const clash = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -43,7 +43,8 @@ export function deepLabels(host: HTMLElement, pick: (name: string) => void) {
         if (live.has(s.name)) continue;
         live.add(s.name);
         let tag = tags.get(s.name);
-        const inside = s.x > area.left && s.x < area.right && s.y > area.top && s.y < area.bottom;
+        // Ponto fora da área ou embaixo de um cartão: o nome não teria o que mostrar.
+        const inside = s.x > area.left && s.x < area.right && s.y > area.top && s.y < area.bottom && !avoid.some((b) => s.x > b.x && s.x < b.x + b.w && s.y > b.y && s.y < b.y + b.h);
         const fits = inside && alpha > 0.02 && count < limit && s.open > (tag?.on ? 0.12 : 0.4);
         if (!tag) {
           if (!fits) continue;
@@ -53,14 +54,18 @@ export function deepLabels(host: HTMLElement, pick: (name: string) => void) {
         // O nome passou para outra peça: some e reaparece lá, em vez de atravessar a tela.
         if (Math.hypot(s.x - tag.x, s.y - tag.y) > 70) { tag.show = 0; tag.seat = -1; }
         tag.x = s.x; tag.y = s.y;
+        const { w, h } = tag;
+        /** Onde a etiqueta começa, contando do ponto. As de cima e de baixo escorregam para caber na tela: servem ao nome comprido na tela estreita. */
+        const start = (side: number) => side > 0 ? gap : side < 0 ? -gap - w : Math.max(area.left + 5, Math.min(area.right - w - 5, s.x - w / 2)) - s.x;
         if (fits) {
-          const { w, h } = tag, order = tag.seat < 0 ? seats.map((_, i) => i) : [tag.seat, ...seats.map((_, i) => i).filter((i) => i !== tag!.seat)];
+          const all = seats.map((_, i) => i), liked = s.side ? [s.side, 0, -s.side].flatMap((side) => all.filter((i) => seats[i][0] === side)) : all;
+          const order = tag.seat < 0 ? liked : [tag.seat, ...liked.filter((i) => i !== tag!.seat)];
           for (const i of order) {
-            const [side, dy] = seats[i], box = { x: s.x + (side > 0 ? gap : -gap - w) - 4, y: s.y + dy - h / 2 - 3, w: w + 8, h: h + 6 };
+            const [side, dy] = seats[i], box = { x: s.x + start(side) - 4, y: s.y + dy - h / 2 - 3, w: w + 8, h: h + 6 };
             if (box.x < area.left || box.x + box.w > area.right || box.y < area.top || box.y + box.h > area.bottom) continue;
             if (taken.some((t) => clash(t, box))) continue;
             taken.push(box, { x: s.x - 6, y: s.y - 6, w: 12, h: 12 });
-            if (tag.seat < 0) { tag.dx = side > 0 ? gap : -gap - w; tag.dy = dy; }
+            if (tag.seat < 0) { tag.dx = start(side); tag.dy = dy; }
             tag.seat = i;
             tag.on = true;
             count++;
@@ -68,11 +73,11 @@ export function deepLabels(host: HTMLElement, pick: (name: string) => void) {
           }
         }
         const ease = Math.min(1, dt * 9), [side, dy] = seats[Math.max(0, tag.seat)];
-        tag.dx += ((side > 0 ? gap : -gap - tag.w) - tag.dx) * ease;
+        tag.dx += (start(side) - tag.dx) * ease;
         tag.dy += (dy - tag.dy) * ease;
         tag.show += ((tag.on ? alpha : 0) - tag.show) * Math.min(1, dt * 8);
-        const x = s.x + tag.dx, y = s.y + tag.dy, near = tag.dx > 0 ? x : x + tag.w;
-        tag.button.style.transform = `translate(${x.toFixed(1)}px,${(y - tag.h / 2).toFixed(1)}px)`;
+        const x = s.x + tag.dx, y = s.y + tag.dy, near = Math.max(x, Math.min(x + w, s.x));
+        tag.button.style.transform = `translate(${x.toFixed(1)}px,${(y - h / 2).toFixed(1)}px)`;
         tag.line.setAttribute("x1", s.x.toFixed(1)); tag.line.setAttribute("y1", s.y.toFixed(1));
         tag.line.setAttribute("x2", near.toFixed(1)); tag.line.setAttribute("y2", y.toFixed(1));
         tag.dot.setAttribute("cx", s.x.toFixed(1)); tag.dot.setAttribute("cy", s.y.toFixed(1));

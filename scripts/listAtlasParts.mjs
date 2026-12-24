@@ -4,6 +4,7 @@
  *   node scripts/listAtlasParts.mjs
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { repairAnatomyName } from "../src/components/medicine/anatomyNameRepair.ts";
 
 const models = "public/medicine/models/";
 const files = ["surface", "musculoskeletal", "organs", "cardiovascular", "nervous"].map((name) => `zanatomy-${name}-hd-v2.glb`);
@@ -13,10 +14,11 @@ const index = { surface: [], muscular: [], skeletal: [], organs: [], vascular: [
 function parts(file) {
   const data = readFileSync(models + file);
   const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
-  return json.nodes.filter((n) => n.mesh != null).map((n) => ({ raw: String(n.extras?.anatomyName || n.extras?.structureId || n.name), type: n.extras?.anatomyType }));
+  return json.nodes.filter((n) => n.mesh != null).map((n) => ({ raw: repairAnatomyName(String(n.extras?.anatomyName || n.extras?.structureId || n.name)), type: n.extras?.anatomyType }));
 }
 for (const file of files) for (const { raw, type } of parts(file)) index[kinds[type] ?? type]?.push(raw);
 for (const { raw } of parts("zanatomy-organs-extra-v1.glb")) index.organs.push(raw);
+for (const { raw } of JSON.parse(readFileSync("src/components/medicine/heartVessels.json", "utf8"))) index.vascular.push(raw);
 
 for (const layer of Object.keys(index)) index[layer] = [...new Set(index[layer])].sort();
 writeFileSync("src/components/medicine/atlasIndex.json", JSON.stringify(index).replaceAll("],", "],\n") + "\n");

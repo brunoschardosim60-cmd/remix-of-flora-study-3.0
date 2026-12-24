@@ -1,6 +1,3 @@
-.ia-lab .ia-tour.ia-coronary {bottom:66px;border-color:#f6bca850;color:#ffd5c9;background:#352630}
-@media(max-width:920px) {.ia-lab .ia-tour.ia-coronary {bottom:118px}}
-@media(max-width:560px) {.ia-lab .ia-tour.ia-coronary {bottom:134px}}
 .ia-lab .sf-vessels .cj-launch {grid-column:1/-1;justify-content:center;background:var(--mint);color:#0e2826;margin-top:4px}
 .ia-lab .sf-vessels:has(.cj-launch) {top:calc(4% + 47px)}
 .ia-lab .sf-vessels:has(.cj-launch) button {min-height:27px}
