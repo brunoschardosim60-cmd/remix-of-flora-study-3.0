@@ -1904,8 +1904,8 @@
   .med-review-summary > div { grid-column: 1 / -1; }
 }
 
-@media (max-width: 920px) {
-  .med-flora-button { width: 40px; justify-content: center; padding: 0; }
+@media (max-width: 560px) {
+  .med-flora-button { width: 44px; justify-content: center; padding: 0; }
   .med-flora-button span { display: none; }
 }
 
@@ -2053,9 +2053,10 @@
   .med-back,
   .med-menu-button,
   .med-focus-toggle,
-  .med-flora-button,
   .med-atlas-controls button,
   .med-anatomy-focus-close { box-sizing: border-box; flex: 0 0 44px; width: 44px; min-width: 44px; max-width: 44px; height: 44px; }
+
+  .med-flora-button { box-sizing: border-box; flex: 0 0 auto; width: auto; min-width: 44px; max-width: none; height: 44px; padding: 0 12px; }
 
   .med-header { gap: 8px; }
   .med-header > :where(h1, div:not([class])) { min-width: 0; }
@@ -2081,3 +2082,118 @@
   .med-anatomy-pin:hover::before,
   .med-anatomy-pin.active::before { width: 14px; height: 14px; box-shadow: 0 2px 7px rgba(31, 70, 59, .18), 0 0 0 2px rgba(76, 133, 114, .08); }
 }
+
+/* Navegação inferior de 5 destinos no tablet em pé e celular (não existe no 3D tela cheia). */
+.med-bottom-nav { display: none; }
+
+@media (max-width: 820px) {
+  .med-bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 42;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--med-line);
+    background: rgba(250, 251, 248, .97);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 -8px 24px rgba(23, 51, 46, .08);
+  }
+  .med-bottom-nav button {
+    position: relative;
+    display: flex;
+    flex: 1 0 auto;
+    min-width: 44px;
+    min-height: 52px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 6px;
+    border-radius: 10px;
+    color: var(--med-muted);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.1;
+  }
+  .med-bottom-nav button svg { width: 19px; height: 19px; flex: 0 0 auto; }
+  .med-bottom-nav button span {
+    white-space: nowrap;
+  }
+  /* No celular só cabem cinco; no tablet o Caderno entra também. */
+  @media (max-width: 599px) {
+    .med-bottom-nav .med-bottom-wide { display: none; }
+  }
+  .med-bottom-nav button[aria-current="page"] {
+    background: #e4efe9;
+    color: #205647;
+  }
+  .med-bottom-nav button b {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 22px);
+    display: grid;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    place-items: center;
+    border-radius: 999px;
+    background: #ad5044;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1;
+  }
+  .med-with-bar .med-main {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  :is(.dark, .black) .med-bottom-nav {
+    border-top-color: rgba(187, 216, 205, .16);
+    background: rgba(20, 31, 27, .97);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, .35);
+  }
+  :is(.dark, .black) .med-bottom-nav button { color: #a9bdb5; }
+  :is(.dark, .black) .med-bottom-nav button[aria-current="page"] {
+    background: #233b34;
+    color: #a8dec9;
+  }
+}
+
+@media (max-width: 440px) {
+  .med-bottom-nav {
+    justify-content: space-between;
+    padding-inline: 4px;
+    gap: 0;
+  }
+  .med-bottom-nav button {
+    padding: 6px 4px;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 560px) {
+  .med-flora-button { flex: 0 0 44px; width: 44px; padding: 0; }
+}
+
+@media (max-width: 520px) {
+  .med-app .med-level-chip { min-height: 44px; padding: 0 10px; max-width: none; }
+  .med-app .med-level-chip select { width: auto; min-width: 112px; max-width: 152px; font-size: 13px; }
+}
+
+@media (max-width: 380px) {
+  .med-app .med-level-chip { padding: 0 8px; }
+  .med-app .med-level-chip select { min-width: 108px; max-width: 136px; font-size: 12.5px; }
+}
+
+/* Melhorias de legibilidade e toque em Questões */
+.med-app .med-question-meta { flex-wrap: wrap; }
+.med-app .med-question-meta span { font-size: 12px; }
+.med-app .med-question-layout aside button { min-height: 44px; font-size: 13px; }
+.med-app .med-question-layout aside button:disabled { opacity: .65; cursor: default; background: #eef3f1; color: #566963; }
+.med-app .med-question-card footer button:disabled { opacity: 1; background: #d6e2dd; color: #466159; cursor: default; }
+:is(.dark, .black) .med-app .med-question-layout aside button:disabled { background: #1e2c27; color: #96ada5; }
+:is(.dark, .black) .med-app .med-question-card footer button:disabled { background: #263a34; color: #9ab2aa; }
