@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Kit, blob, circle, curve, cutTube, honeycomb, matrixOf, mix, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, circle, curve, cutTube, honeycomb, matrixOf, mix, random, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 
 export type Fibre = "tendao" | "osso" | "dentina" | "pele" | "cornea" | "disco";
 
@@ -22,261 +22,542 @@ function lamellae(at: P2, radii: number[], x: number[], n: number, color: (i: nu
   return parts;
 }
 
+type Part = { g: T.BufferGeometry; c?: T.Color | string };
+const TAU = Math.PI * 2;
+const line = (n: number, f: (k: number) => P3) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+/** Posições mais juntas no meio e mais soltas nas pontas, de -1 a 1. */
+const eased = (n: number, near = 0.4) => Array.from({ length: n + 1 }, (_, i) => { const u = (i / n) * 2 - 1; return near * u + (1 - near) * u ** 3; });
+
+/**
+ * Concha: o que fica longe do meio sobe para quem olha. Vista de lado, a cena segue para fora da tela em vez de acabar numa borda.
+ * `up` é o eixo que sobe: 0 na face do corte (X), 2 num chão montado com `deck` (Z).
+ */
+export function bowl(parent: T.Object3D, from: number, to: number, rise: number, up: 0 | 2 = 0) {
+  const [a, b] = up ? [0, 1] : [1, 2], done = new Set<T.BufferGeometry>(), v = [0, 0, 0];
+  const far = (p: number, q: number) => Math.min(2, Math.max(0, (Math.hypot(p, q) - from) / (to - from)));
+  parent.traverse((o) => {
+    const mesh = o as T.InstancedMesh, g = mesh.geometry;
+    if (!g) return;
+    if (mesh.isInstancedMesh) {
+      const m = mesh.instanceMatrix.array;
+      for (let i = 0; i < mesh.count; i++) m[i * 16 + 12 + up] += rise * far(m[i * 16 + 12 + a], m[i * 16 + 12 + b]) ** 2;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.boundingSphere = null;
+      return;
+    }
+    if (done.has(g)) return;
+    done.add(g);
+    const p = g.attributes.position.array, n = g.attributes.normal.array;
+    for (let i = 0; i < p.length; i += 3) {
+      const q = far(p[i + a], p[i + b]);
+      if (!q) continue;
+      const slope = q < 2 ? (2 * rise * q) / ((to - from) * Math.hypot(p[i + a], p[i + b])) : 0;
+      v[up] = n[i + up]; v[a] = n[i + a] - slope * p[i + a] * n[i + up]; v[b] = n[i + b] - slope * p[i + b] * n[i + up];
+      const l = Math.hypot(v[0], v[1], v[2]) || 1;
+      p[i + up] += rise * q * q;
+      n[i] = v[0] / l; n[i + 1] = v[1] / l; n[i + 2] = v[2] / l;
+    }
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+    g.boundingSphere = null;
+    g.boundingBox = null;
+  });
+}
+
+/** Chão da cena: X corre com as fibras, Y atravessa e Z sobe para quem olha. Com `turn` ele fica deitado na face do corte; sem, as fibras seguem o eixo da peça. */
+function deck(kit: Kit, turn?: number) {
+  const floor = new T.Group(), [c, s] = turn === undefined ? [0.895, 0.446] : [Math.cos(turn), Math.sin(turn)];
+  const axes = turn === undefined ? [[1, 0, 0], [0, c, -s], [0, s, c]] : [[0, c, s], [0, -s, c], [1, 0, 0]];
+  floor.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(...(axes.map((a) => new T.Vector3(...a)) as [T.Vector3, T.Vector3, T.Vector3])));
+  kit.root.add(floor);
+  return floor;
+}
+
+/** Um cordão comprido, quase paralelo a X. `face` é o lado que se vê (0 = Y, PI/2 = Z) e `span`, quanto da volta é desenhado: o avesso escondido não gasta nada. */
+type Cord = { path: P3[]; r: number | ((k: number) => number); sides: number; c: T.Color; face?: number; span?: number; cap?: boolean };
+/** Muitos cordões numa malha só. */
+function cords(list: Cord[]) {
+  let nv = 0, ni = 0;
+  for (const { path, sides, span = TAU, cap } of list) { const n = path.length + (cap ? 4 : 0), w = span < TAU ? sides + 1 : sides; nv += n * w; ni += (n - 1) * sides * 6; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), index = new Uint32Array(ni);
+  let v = 0, f = 0;
+  for (const { path, r, sides, c, face = Math.PI / 2, span = TAU, cap } of list) {
+    const open = span < TAU, w = open ? sides + 1 : sides, first = v, last = path.length - 1, rows: [i: number, size: number, shift: number][] = path.map((_, i) => [i, 1, 0]);
+    if (cap) { rows.unshift([0, 0.02, -0.62], [0, 0.72, -0.42]); rows.push([last, 0.72, 0.42], [last, 0.02, 0.62]); }
+    for (const [i, size, shift] of rows) {
+      const a = path[Math.max(0, i - 1)], b = path[Math.min(last, i + 1)], p = path[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+      const t0 = (b[0] - a[0]) / l, t1 = (b[1] - a[1]) / l, t2 = (b[2] - a[2]) / l, h = Math.hypot(t0, t1) || 1, u0 = -t1 / h, u1 = t0 / h, w0 = -t2 * u1, w1 = t2 * u0, w2 = t0 * u1 - t1 * u0;
+      const q = typeof r === "number" ? r : r(i / last), o = shift * q;
+      for (let k = 0; k < w; k++) {
+        const g = open ? face + span * (k / sides - 0.5) : (k / sides) * TAU, y = Math.cos(g), z = Math.sin(g), n0 = u0 * y + w0 * z, n1 = u1 * y + w1 * z, n2 = w2 * z, e = Math.sign(shift) * (1 - size);
+        pos[v * 3] = p[0] + t0 * o + n0 * q * size; pos[v * 3 + 1] = p[1] + t1 * o + n1 * q * size; pos[v * 3 + 2] = p[2] + t2 * o + n2 * q * size;
+        nor[v * 3] = n0 + t0 * e * 2; nor[v * 3 + 1] = n1 + t1 * e * 2; nor[v * 3 + 2] = n2 + t2 * e * 2;
+        col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+        v++;
+      }
+    }
+    for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < sides; k++) {
+      const a = first + i * w + k, b = first + i * w + (open ? k + 1 : (k + 1) % sides);
+      index[f++] = a; index[f++] = b; index[f++] = b + w; index[f++] = a; index[f++] = b + w; index[f++] = a + w;
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.BufferAttribute(nor, 3));
+  g.setAttribute("color", new T.BufferAttribute(col, 3));
+  g.setIndex(new T.BufferAttribute(index, 1));
+  return g;
+}
+
+/** Cordões deitados na face do corte, com o caminho nas coordenadas da cena: só o lado que se vê é desenhado. */
+function onFace(list: Cord[]) {
+  const g = cords(list.map((c) => ({ span: 3.7, ...c, face: Math.PI / 2, path: c.path.map(([x, y, z]): P3 => [y, z, x]) })));
+  for (const name of ["position", "normal"]) { const p = g.attributes[name].array; for (let i = 0; i < p.length; i += 3) { const a = p[i], b = p[i + 1]; p[i] = p[i + 2]; p[i + 1] = a; p[i + 2] = b; } }
+  return g;
+}
+
+// ------------------------------------------------------------------ osso
+// As medidas do osso valem em todas as escalas: a cena de dentro cai no lugar certo da de fora.
+
+/** Rumo das lamelas e do colágeno na face do corte, no ponto de chegada, contado de Y para Z. */
+const boneTurn = -0.73;
+/** Espessura de uma lamela, em 10 µm, e as duas cores que se alternam. */
+const leaf = 0.62, pale = "#efe0c0", warm = "#e2cb9c";
+/** Câmara de uma célula: centro, meio comprimento ao longo da lamela, meia espessura e lado do canal em que fica. */
+type Room = { at: P2; r: P2; a: number };
+type Osteon = { at: P2; r: number; canal: number; rooms: () => Room[] };
+/** Ósteons em volta da chegada, em 10 µm. O primeiro é aquele em que se entra; a chegada fica numa lamela dele, ao lado de uma célula. */
+function osteons(halfW = 560, halfH = 340): Osteon[] {
+  const rnd = random(531), out: P2 = [-Math.sin(boneTurn), Math.cos(boneTurn)], start = Math.atan2(out[1], out[0]), D = 2.3 + leaf * 6.5, home: P2 = [-out[0] * D, -out[1] * D];
+  const rooms = (o: { at: P2; r: number; canal: number }, seed: number, own: boolean) => () => {
+    const q = random(900 + seed), list: Room[] = [];
+    for (let k = 1.9; o.canal + leaf * k < o.r - 0.45; k += 3.2) {
+      const d = o.canal + leaf * k, n = Math.round((d * TAU) / 4.7), first = own && Math.abs(d - 7.48) < 0.3, a0 = first ? start : q() * TAU;
+      for (let j = 0; j < n; j++) {
+        const it = first && !j, a = a0 + ((j + (it ? 0 : (q() - 0.5) * 0.35)) / n) * TAU, e = it ? D + 1.16 : d + (q() - 0.5) * 0.5;
+        list.push({ at: [o.at[0] + Math.cos(a) * e, o.at[1] + Math.sin(a) * e], r: it ? [0.92, 0.42] : [0.7 + q() * 0.2, 0.31 + q() * 0.07], a });
+      }
+    }
+    if (!own) return list;
+    // A célula da chegada vem primeiro, e nenhuma outra fica por cima dela nem do ponto onde se entra.
+    const h = list.find((l) => l.r[0] === 0.92)!;
+    return [h, ...list.filter((l) => l !== h && Math.hypot(l.at[0] - h.at[0], l.at[1] - h.at[1]) > 2.5 && Math.hypot(...l.at) > 2)];
+  };
+  const seeds = honeycomb(halfW, halfH, 22.5, 0.3, rnd).map(([y, z]) => [y + home[0], z + home[1]] as P2).sort((a, b) => Math.hypot(a[0] - home[0], a[1] - home[1]) - Math.hypot(b[0] - home[0], b[1] - home[1]));
+  return seeds.map((at, i) => { const o = i ? { at, r: 8.5 + rnd() * 3, canal: 1.8 + rnd() } : { at: home, r: 2.3 + leaf * 14.5, canal: 2.3 }; return { ...o, rooms: rooms(o, i, !i) }; });
+}
+
+/** Matriz do osso: as lamelas de cada ósteon são traçadas ponto a ponto, nítidas de longe e de perto. De perto aparecem os riscos do colágeno. */
+function lamellar(kit: Kit, list: Osteon[], unit = 1) {
+  const m = kit.matter("#ffffff", { grain: 9 / unit, tone: 0.04, bump: 0.12, rough: 0.6, soft: 0.35, both: true }), first = m.onBeforeCompile, n = list.length;
+  const own = { uRings: { value: list.map((o) => new T.Vector4(o.at[0] * unit, o.at[1] * unit, o.canal * unit, o.r * unit)) }, uLeaf: { value: leaf * unit }, uPale: { value: new T.Color(pale) }, uWarm: { value: new T.Color(warm) } };
+  m.onBeforeCompile = (s, r) => {
+    first.call(m, s, r);
+    Object.assign(s.uniforms, own);
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", `uniform vec4 uRings[${n}]; uniform float uLeaf; uniform vec3 uPale, uWarm; vec3 boneTilt=vec3(0.);\nvoid main() {`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        { vec2 q=vRoot.yz; float best=9., next=9.; vec4 o=uRings[0];
+          for(int i=0;i<${n};i++){ float d=length(q-uRings[i].xy)/uRings[i].w; if(d<best){ next=best; best=d; o=uRings[i]; } else if(d<next) next=d; }
+          float gap=(best-1.)*o.w/uLeaf; vec2 c=o.xy;
+          // Entre os ósteons sobra osso mais velho, com lamelas que seguem outro centro.
+          if(gap>0.) c+=o.w*2.3*vec2(sin(o.x*3.1),cos(o.y*2.3));
+          vec2 v=q-c; float r=length(v), turn=(dNoise(vec3(q/uLeaf*.22,2.))-.5)*.7, k=(r-(gap>0.?0.:o.z))/uLeaf+(best<.35?0.:turn*smoothstep(.45,.8,best)), w=fwidth(k);
+          float side=mod(floor(k),2.), e=abs(fract(k)-.5)*2., seen=1.-smoothstep(.45,1.1,w);
+          float calm=gap>0.?.45:1.; vec3 tone=mix(uPale,uWarm,mix(.5,side,seen*calm)); tone*=1.-.17*seen*calm*smoothstep(.8-w*2.,1.,e);
+          // Linha de cimento em volta de cada ósteon.
+          tone*=1.-.3*(1.-smoothstep(.12,.34+w,abs(gap)));
+          if(gap>0.) tone*=1.-.26*(1.-smoothstep(.08,.26+w,(next-best)*o.w*.5/uLeaf));
+          // Colágeno: deitado numa lamela, de ponta na outra.
+          float a=atan(v.y,v.x)*r/uLeaf, fine=1.-smoothstep(.012,.05,w), far=1.-smoothstep(.1,.35,w);
+          float rib=side<.5?dNoise(vec3(k*9.,a*.5,1.)):dNoise(vec3(k*7.,a*7.,4.)), hair=side<.5?dNoise(vec3(k*56.,a*1.6,7.)):dNoise(vec3(k*50.,a*50.,9.));
+          tone*=1.+(far*(rib-.5)*.16+fine*(hair-.5)*.42)*calm;
+          boneTilt=vec3(0.,v/max(r,1e-4))*((rib-.5)*far*.35+(hair-.5)*fine*.9)*(side<.5?1.:.5)*calm;
+          diffuseColor.rgb*=tone; }`)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal=normalize(normal+normalMatrix*boneTilt);");
+  };
+  m.customProgramCacheKey = () => "flora-lamella-" + n;
+  return m;
+}
+
 /** Tecido: osso compacto com ósteons por fora e osso esponjoso por dentro. Unidade: 1 mm. */
 export function osso() {
   const kit = new Kit(53), rnd = kit.rnd;
   kit.unit = 1e-3;
   kit.haze = 10;
-  kit.back = "#15120f";
-  const step = 0.225, top = 0.42, low = -2.5, bone = "#e3d2b1";
-  // O ósteon do meio fica um pouco abaixo da chegada: vamos cair ao lado de uma das suas células.
-  const home: P2 = [0.011, -0.065], seeds = honeycomb(9, 3.4, step, 0.3, rnd).map(([y, z]) => [y + home[0], z + home[1]] as P2).filter(([, z]) => z > low + 0.05 && z < top - 0.16);
-  const mid = seeds.reduce((a, b) => (Math.hypot(b[0] - home[0], b[1] - home[1]) < Math.hypot(a[0] - home[0], a[1] - home[1]) ? b : a));
-  mid[0] = home[0];
-  mid[1] = home[1];
-  const face = kit.matter(bone, { grain: 7, tone: 0.12, bump: 0.15, rough: 0.62, soft: 0.3, both: true }), rods: { g: T.BufferGeometry; c?: T.Color | string }[] = [];
-  const holes: Item[] = [], canals: Item[] = [], rays: Item[] = [];
-  for (const s of seeds) {
-    const d = Math.hypot(s[0], s[1]), own = s === mid, r = own ? 0.112 : 0.085 + rnd() * 0.03, c = vary("#ffffff", 0.12, rnd), canal = own ? 0.024 : 0.018 + rnd() * 0.01;
-    const count = d < 0.8 ? 7 : d < 2.2 ? 4 : 2, radii = Array.from({ length: count + 1 }, (_, i) => mix(canal, r, i / count));
-    rods.push(...lamellae(s, radii, radii.map((_, i) => (d < 2.2 ? 0.0018 * (i % 2) : 0) + 0.0008 * i), d < 0.8 ? 30 : d < 2.2 ? 14 : 9, (i) => c.clone().multiplyScalar(i % 2 ? 0.84 : 1)));
+  kit.back = "#2b1a15";
+  const top = 0.42, low = -2.5, W = 7.5, deep = -12, mm = (p: P2): P2 => [p[0] * 0.01, p[1] * 0.01];
+  // Vamos cair ao lado de uma célula do primeiro ósteon: ela e as vizinhas são as mesmas da cena seguinte.
+  const field = osteons().filter(({ at }) => at[1] > low * 100 + 6 && at[1] < top * 100 - 14), home = mm(field[0].at);
+  const holes: Item[] = [], canals: Item[] = [], rays: Item[] = [], rods: Part[] = [], light = new T.Color(pale), dusk = new T.Color(warm);
+  for (const o of field) {
+    const s = mm(o.at), d = Math.hypot(...s), own = o === field[0], r = o.r * 0.01, canal = o.canal * 0.01, tint = 1 + (own ? 0 : (rnd() - 0.5) * 0.14);
+    const count = d < 0.36 ? Math.round((o.r - o.canal) / leaf) : d < 0.9 ? 7 : d < 2 ? 3 : 2, radii = Array.from({ length: count + 1 }, (_, i) => mix(canal, r, i / count));
+    rods.push(...lamellae(s, radii, radii.map((_, i) => (d < 2 ? 0.0014 * (i % 2) : 0) + (0.006 / count) * i), own ? 72 : d < 0.36 ? 44 : d < 0.9 ? 26 : d < 2 ? 18 : 11, (i) => (count < 5 ? light.clone().lerp(dusk, 0.5).multiplyScalar(1 - 0.06 * (i % 2)) : (i % 2 ? dusk : light).clone()).multiplyScalar(tint)));
     if (d < 4) canals.push({ p: [-0.26, s[0], s[1]], s: [0.26, canal * 1.02, canal * 1.02] });
     if (d > 0.62) continue;
-    for (let i = 1; i < count; i++) {
-      const n = Math.round((radii[i] * Math.PI * 2) / 0.034), shift = rnd() * 6;
-      for (let k = 0; k < n; k++) {
-        const a = own && i === 4 && k === 0 ? Math.PI / 2 : (k / n) * Math.PI * 2 + (own && i === 4 ? Math.PI / 2 : shift) + (k ? (rnd() - 0.5) * 0.25 : 0);
-        const p: P3 = [0.0035, s[0] + Math.cos(a) * radii[i], s[1] + Math.sin(a) * radii[i]];
-        holes.push({ p, x: [0, -Math.sin(a), Math.cos(a)], s: [0.0085, 0.0036, 0.0032] });
-        if (d < 0.36) for (let j = 0; j < 14; j++) {
-          const side = j % 2 ? 1 : -1, b = a + (rnd() - 0.5) * 0.9, l = 0.008 + rnd() * 0.007, o = (rnd() - 0.5) * 0.014;
-          rays.push({ p: [0.0042, p[1] - Math.sin(a) * o + Math.cos(b) * side * l * 0.6, p[2] + Math.cos(a) * o + Math.sin(b) * side * l * 0.6], x: [0, Math.cos(b), Math.sin(b)], s: [l, 0.00035, 0.00035] });
-        }
+    for (const { at, r: size, a } of o.rooms()) {
+      const p: P3 = [0.0045, ...mm(at)];
+      holes.push({ p, x: [0, -Math.sin(a), Math.cos(a)], spin: a - Math.PI / 2, s: [size[0] * 0.0092, 0.0036, size[1] * 0.0092] });
+      if (d < 0.36) for (let j = 0; j < 16; j++) {
+        const side = j % 2 ? 1 : -1, b = a + (rnd() - 0.5) * 0.9, l = 0.007 + rnd() * 0.006, q = (rnd() - 0.5) * size[0] * 0.018;
+        rays.push({ p: [0.0052, p[1] - Math.sin(a) * q + Math.cos(b) * side * l * 0.62, p[2] + Math.cos(a) * q + Math.sin(b) * side * l * 0.62], x: [0, Math.cos(b), Math.sin(b)], s: [l, 0.0003, 0.0003] });
       }
     }
   }
-  kit.joined("Ósteon", rods, face);
-  kit.many("Canal central", new T.CylinderGeometry(1, 1, 2, 14, 1, true).rotateZ(Math.PI / 2), kit.matter("#4a2a20", { both: true, grain: 20 }), canals);
-  kit.crowd("Osteócito na lacuna", (fine) => new T.SphereGeometry(1, fine ? 10 : 5, fine ? 8 : 4), kit.matter("#5c3d4e", { soft: 0.5, tone: 0.1, grain: 60 }), holes, 0.3);
+  kit.joined("Ósteon", rods, kit.matter("#ffffff", { grain: 7, tone: 0.1, bump: 0.15, rough: 0.62, soft: 0.3, both: true }));
+  kit.many("Canal central", new T.CylinderGeometry(1, 1, 2, 14, 1, true).rotateZ(Math.PI / 2), kit.matter("#6b3f2c", { both: true, grain: 20 }), canals);
+  kit.crowd("Osteócito na lacuna", (fine) => new T.SphereGeometry(1, fine ? 10 : 5, fine ? 8 : 4), kit.matter("#7a4a62", { soft: 0.5, tone: 0.1, grain: 60 }), holes, 0.3);
   kit.many("Canalículo", new T.CylinderGeometry(1, 1, 1, 4, 1, true).rotateZ(Math.PI / 2), kit.matter("#8a6a52", { tone: 0 }), rays);
   // Bloco de osso atrás do corte, mais as lamelas que dão a volta por fora.
   const wave = (y: number, x: number) => 0.05 * Math.sin(y * 0.8 + x * 0.3) + 0.02 * Math.sin(y * 2.3 - x);
-  const solid = kit.matter("#dcc9a5", { grain: 6, tone: 0.16, bump: 0.2, rough: 0.66, soft: 0.25, lines: ["x", 0.05, 0.2] });
-  kit.add("Osso compacto", slab((u, v, w) => { const x = mix(-14, -0.006, u), y = mix(-9, 9, v); return [x, y, mix(low, top + wave(y, x), w)]; }, 10, 40, 1), solid);
-  kit.joined("Lamelas externas", [0, 1, 2, 3].map((i) => ({ g: slab((u, v, w) => { const x = mix(-0.02, 0.004 + 0.004 * i, u), y = mix(-9, 9, v), z = top + wave(y, x) - i * 0.034; return [x, y, z - 0.031 * (1 - w)]; }, 1, 60, 1), c: i % 2 ? "#d8c4a0" : "#efe0c2" })), kit.matter("#ffffff", { grain: 9, tone: 0.1, rough: 0.6, soft: 0.3 }));
-  // Vasos dentro dos canais, ligados por canais em ângulo reto.
-  const vessels: { g: T.BufferGeometry; c?: string }[] = [], veins: { g: T.BufferGeometry; c?: string }[] = [];
-  for (const s of seeds) if (Math.hypot(...s) < 2.4) for (const [list, dy, dz, r] of [[vessels, -0.0075, 0, 0.0065], [veins, 0.0068, 0.003, 0.0078]] as [typeof vessels, number, number, number][]) {
-    const { wall, blood } = cutTube([[-0.5, s[0] + dy, s[1] + dz], [0.004 + rnd() * 0.012, s[0] + dy, s[1] + dz]], r, 14);
-    list.push({ g: wall }, { g: blood, c: "#7a1a20" });
+  kit.add("Osso compacto", slab((u, v, w) => { const x = mix(-14, -0.006, u), y = mix(-W, W, v); return [x, y, mix(low, top + wave(y, x), w)]; }, 10, 40, 10), kit.matter("#dcc9a5", { grain: 6, tone: 0.16, bump: 0.2, rough: 0.66, soft: 0.25, lines: ["x", 0.05, 0.2] }));
+  kit.joined("Lamelas externas", [0, 1, 2, 3].map((i) => ({ g: slab((u, v, w) => { const x = mix(-0.02, 0.004 + 0.004 * i, u), y = mix(-W, W, v), z = top + wave(y, x) - i * 0.034; return [x, y, z - 0.031 * (1 - w)]; }, 1, 60, 1), c: i % 2 ? "#d8c4a0" : "#efe0c2" })), kit.matter("#ffffff", { grain: 9, tone: 0.1, rough: 0.6, soft: 0.3 }));
+  // Vasos e nervo dentro dos canais, e os canais que ligam um ósteon ao outro.
+  const red: Part[] = [], blue: Part[] = [], wires: Part[] = [];
+  for (const o of field) {
+    const s = mm(o.at), d = Math.hypot(...s), k = o.canal / 230;
+    if (d > 1.7) continue;
+    for (const [list, y, z, r, blood] of [[red, 0.55, 0.75, 0.45, "#7a1a20"], [blue, -0.85, -0.3, 0.72, "#6a1c3a"]] as [Part[], number, number, number, string][]) {
+      const c = cutTube([[-0.5, s[0] + y * k, s[1] + z * k], [0.004 + rnd() * 0.008, s[0] + y * k, s[1] + z * k]], r * k, d < 0.6 ? 14 : 7);
+      list.push({ g: c.wall }, { g: c.blood, c: blood });
+    }
+    if (d < 0.6) wires.push({ g: tube([[-0.4, s[0] + 0.5 * k, s[1] - 1.05 * k], [0.006, s[0] + 0.5 * k, s[1] - 1.05 * k]], 0.34 * k, 9) });
   }
-  const links = seeds.filter((s) => Math.hypot(...s) < 1.9 && rnd() < 0.12).map((s) => { const to = seeds.filter((q) => q !== s && Math.hypot(q[0] - s[0], q[1] - s[1]) < step * 1.35)[0]; return to && { g: tube(curve([[0.002, s[0], s[1]], [0.007, (s[0] + to[0]) / 2 + 0.01, (s[1] + to[1]) / 2], [0.002, to[0], to[1]]], 10), 0.0085, 8) }; }).filter(Boolean) as { g: T.BufferGeometry }[];
-  kit.joined("Vaso do osso", vessels, kit.matter("#d43a34", { gloss: 0.4, soft: 0.5 }));
-  kit.joined("Vaso do osso", veins, kit.matter("#5e3568", { gloss: 0.4, soft: 0.5 }));
+  const spots = field.map((o) => mm(o.at)), links = spots.filter((s) => Math.hypot(...s) < 1.9 && rnd() < 0.12).map((s) => { const to = spots.filter((q) => q !== s && Math.hypot(q[0] - s[0], q[1] - s[1]) < 0.3)[0]; return to && { g: tube(curve([[0.002, s[0], s[1]], [0.007, (s[0] + to[0]) / 2 + 0.01, (s[1] + to[1]) / 2], [0.002, to[0], to[1]]], 10), 0.0085, 8) }; }).filter(Boolean) as Part[];
+  kit.joined("Vaso do osso", red, kit.matter("#d43a34", { gloss: 0.4, soft: 0.5 }));
+  kit.joined("Vaso do osso", blue, kit.matter("#5e3568", { gloss: 0.4, soft: 0.5 }));
+  kit.joined("Nervo", wires, kit.matter("#ecc865", { soft: 0.5 }));
   if (links.length) kit.joined("Canal perfurante", links, kit.matter("#c4463d", { gloss: 0.4, soft: 0.5 }));
-  // Osso esponjoso: traves com medula entre elas.
-  const nodes: P3[] = [], cell = 0.82;
-  for (let x = -5; x <= 0; x++) for (let y = -10; y <= 10; y++) for (let z = 0; z < 4; z++) nodes.push([x * cell - 0.08 + (rnd() - 0.5) * 0.4 * (x ? 1 : 0.1), y * cell + (rnd() - 0.5) * 0.45, low - 0.1 - z * cell + (z ? (rnd() - 0.5) * 0.45 : 0)]);
-  const bars: { g: T.BufferGeometry; c: T.Color }[] = [];
-  for (let i = 0; i < nodes.length; i++) {
-    const a = nodes[i];
-    bars.push({ g: blob([0.17, 0.17, 0.17], 0.15, i, 9, 7).translate(...a), c: vary("#ffffff", 0.1, rnd) });
+  // Osso esponjoso: traves com medula entre elas, até onde a vista alcança.
+  const nodes: P3[] = [], cell = 0.82, bars: Part[] = [];
+  for (let x = -1; x <= 0; x++) for (let y = -9; y <= 9; y++) for (let z = 0; z < 11; z++) nodes.push([x * cell - 0.08 + (rnd() - 0.5) * 0.4 * (x ? 1 : 0.1), y * cell + (rnd() - 0.5) * 0.45, low - 0.1 - z * cell + (z ? (rnd() - 0.5) * 0.45 : 0)]);
+  nodes.forEach((a, i) => {
+    const near = Math.hypot(...a) < 5;
+    bars.push({ g: blob([0.17, 0.17, 0.17], 0.15, i, near ? 9 : 6, near ? 7 : 4).translate(...a), c: vary("#ffffff", 0.1, rnd) });
     for (let j = i + 1; j < nodes.length; j++) {
       const b = nodes[j], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (d < cell * 1.22 && rnd() < 0.72) bars.push({ g: tube(curve([a, [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 0.14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 0.14, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 0.14], b], 7), (k) => 0.085 + 0.09 * Math.abs(k * 2 - 1) ** 2, 7, { cap: 0 }), c: vary("#ffffff", 0.1, rnd) });
+      if (d < cell * 1.22 && rnd() < 0.72) bars.push({ g: tube(curve([a, [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 0.14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 0.14, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 0.14], b], near ? 7 : 4), (k) => 0.085 + 0.09 * Math.abs(k * 2 - 1) ** 2, near ? 7 : 5, { cap: 0 }), c: vary("#ffffff", 0.1, rnd) });
     }
-  }
+  });
   kit.joined("Osso esponjoso", bars, kit.matter("#ddc9a4", { grain: 5, tone: 0.16, bump: 0.25, rough: 0.6, soft: 0.35 }));
-  kit.add("Medula óssea", slab((u, v, w) => [mix(-14, -0.3, u) - 0.12 * Math.sin(v * 60) * Math.cos(w * 9), mix(-9, 9, v), mix(-6.5, low + 0.02, w)], 1, 70, 12), kit.matter("#9c2f2c", { pebble: [0.09, 0.9, 0.45], grain: 3, tone: 0.3, soft: 0.45 }));
+  kit.add("Medula óssea", slab((u, v, w) => [mix(-14, -0.3, u) - 0.12 * Math.sin(v * 60) * Math.cos(w * 16), mix(-W, W, v), mix(deep, low + 0.02, w)], 1, 60, 24), kit.matter("#9c2f2c", { pebble: [0.09, 0.9, 0.45], grain: 3, tone: 0.3, soft: 0.45 }));
   // Periósteo: a pele do osso, com seus vasinhos.
-  const film = (x0: number, x1: number, up: number) => surface(24, 50, (u, v) => { const x = mix(x0, x1, u) + (x1 < 1 ? 0.12 * Math.sin(v * 41) * u : 0), y = mix(-9, 9, v); return [x, y, top + wave(y, x) + up]; });
+  const film = (x0: number, x1: number, up: number) => surface(24, 50, (u, v) => { const x = mix(x0, x1, u) + (x1 < 1 ? 0.12 * Math.sin(v * 41) * u : 0), y = mix(-W, W, v); return [x, y, top + wave(y, x) + up]; });
   const membrane = { grain: 4, tone: 0.16, bump: 0.2, rough: 0.35, soft: 0.6, gloss: 0.35, both: true, alpha: 0.86 }, lid = new T.Group();
   kit.root.add(lid);
   kit.add("Periósteo", film(-14, -0.55, 0.035), kit.matter("#d9a593", membrane)).renderOrder = 2;
-  kit.add("Osso compacto", slab((u, v, w) => { const x = mix(-0.004, 12, u), y = mix(-9, 9, v); return [x, y, mix(low - 3, top + wave(y, x), w)]; }, 10, 40, 1), kit.matter("#dcc9a5", { grain: 6, tone: 0.16, rough: 0.66, soft: 0.25, dots: [0.22, 0.4], lines: ["x", 0.05, 0.2] }), lid);
+  kit.add("Osso compacto", slab((u, v, w) => { const x = mix(-0.004, 12, u), y = mix(-W, W, v); return [x, y, mix(deep, top + wave(y, x), w)]; }, 10, 40, 16), kit.matter("#dcc9a5", { grain: 6, tone: 0.16, rough: 0.66, soft: 0.25, dots: [0.22, 0.4], lines: ["x", 0.05, 0.2] }), lid);
   kit.add("Periósteo", film(-0.56, 12, 0.035), kit.matter("#d9a593", membrane), lid).renderOrder = 2;
   const web = (x0: number, x1: number, parent: T.Object3D, color: string, off: number) => kit.joined("Vaso do periósteo", Array.from({ length: 5 }, (_, i) => {
     const y = -5.5 + i * 2.6 + off;
     return { g: tube(Array.from({ length: 40 }, (_, k): P3 => { const x = mix(x0, x1, k / 39), q = y + 0.5 * Math.sin(x * 0.7 + i * 2); return [x, q, top + wave(q, x) + 0.05]; }), 0.022, 6) };
   }), kit.matter(color, { gloss: 0.5, soft: 0.4 }), parent);
   for (const [c, o] of [["#c9443c", 0], ["#5f3263", 0.12]] as [string, number][]) { web(-14, -0.8, kit.root, c, o); web(-0.8, 12, lid, c, o); }
+  bowl(kit.root, 1.6, 5.6, 1.1);
   retreat(kit, lid);
+  const cellAt = mm(field[0].rooms()[0].at);
   kit.mark("Periósteo", -1.1, 0.35, top + 0.06);
-  kit.mark("Ósteon", 0.01, home[0] - 0.08, home[1] - 0.05);
-  kit.mark("Canal central", 0.02, home[0], home[1]);
-  kit.mark("Osteócito na lacuna", 0.006, home[0], home[1] + 0.07);
+  kit.mark("Ósteon", 0.01, home[0] + 0.07, home[1] - 0.075);
+  kit.mark("Canal central", 0.012, home[0] - 0.012, home[1] + 0.012);
+  kit.mark("Osteócito na lacuna", 0.009, ...cellAt);
   kit.mark("Osso esponjoso", -0.1, -1.2, low - 0.6);
   kit.mark("Medula óssea", -0.3, 0.9, low - 0.8);
   kit.mark("Lamelas externas", 0.02, -0.7, top - 0.04);
   return kit;
 }
 
-/** Célula: o osteócito preso na sua lacuna. Unidade: 10 µm. */
+/** Célula: o osteócito na sua lacuna, dentro do mesmo ósteon da cena de fora. Unidade: 10 µm. */
 export function osteocito() {
-  const kit = new Kit(59), rnd = kit.rnd, C: P2 = [1.1, -6.5];
+  const kit = new Kit(59), rnd = kit.rnd, [home, ...others] = osteons(), C = home.at, rooms = home.rooms(), cell = rooms[0];
   kit.unit = 1e-5;
-  kit.haze = 16;
-  kit.back = "#15100e";
-  // Cada lacuna: centro e tamanho no corte. A maior é a que olhamos de perto.
-  const rooms: { at: P2; r: P2 }[] = [{ at: [1.1, 0.5], r: [1.02, 0.46] }];
-  for (const [ring, shift, n] of [[4.6, 0.6, 7], [5.8, 2.2, 8], [8.3, 1.25, 11], [9.8, 1.7, 13]]) for (let k = 0; k < n; k++) {
-    const a = shift + (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.2, at: P2 = [C[0] + Math.cos(a) * ring, C[1] + Math.sin(a) * ring];
-    if (at[1] > -5 && at[1] < 6.5 && Math.abs(at[0]) < 9 && Math.hypot(at[0] - 1.1, at[1] - 0.5) > 2.3) rooms.push({ at, r: [0.8 + rnd() * 0.25, 0.32 + rnd() * 0.1] });
-  }
+  kit.haze = 20;
+  kit.back = "#33241a";
+  const around = others.filter((o) => Math.hypot(...o.at) < 32 + o.r);
+  // Matriz em lamelas, com as câmaras escavadas. A malha dá a volta no canal e é mais fina perto da célula da chegada.
+  const radii = [home.canal];
+  while (radii[radii.length - 1] < 37) { const r = radii[radii.length - 1]; radii.push(r + (r > 7.9 && r < 9.1 ? 0.045 : 0.085) + Math.max(0, r - 11.8) * 0.065); }
+  const angles = eased(290, 0.3).map((u) => cell.a + u * Math.PI);
   const dent = (y: number, z: number) => {
     let d = 0;
-    for (const { at, r } of rooms) {
-      const a = Math.atan2(z - C[1], y - C[0]), dy = y - at[0], dz = z - at[1], t = -Math.sin(a) * dy + Math.cos(a) * dz, n = Math.cos(a) * dy + Math.sin(a) * dz, k = 1 - (t / r[0]) ** 2 - (n / r[1]) ** 2;
+    for (const { at, r, a } of rooms) {
+      const dy = y - at[0], dz = z - at[1];
+      if (dy * dy + dz * dz > 1) continue;
+      const t = -Math.sin(a) * dy + Math.cos(a) * dz, n = Math.cos(a) * dy + Math.sin(a) * dz, k = 1 - (t / r[0]) ** 2 - (n / r[1]) ** 2;
       if (k > 0) d = Math.max(d, Math.sqrt(k));
     }
     return d;
   };
-  // Matriz do osso em lamelas curvas, com a cavidade escavada. A malha acompanha os anéis.
-  const rings = 150, turns = 230, r0 = 2.3, r1 = 17, at = (u: number, v: number): P3 => {
-    const r = r0 + (r1 - r0) * u, a = mix(-0.35, 1.35, v) * Math.PI, y = C[0] + Math.cos(a) * r, z = C[1] + Math.sin(a) * r;
-    return [-dent(y, z) * 0.95 - 0.02 * smooth(Math.abs(((r / 0.62) % 1) * 2 - 1) * 1.6 - 0.3), y, z];
-  };
-  const g = surface(rings, turns, at), tint = new Float32Array(g.attributes.position.count * 3), c = new T.Color();
-  for (let i = 0; i <= rings; i++) for (let j = 0; j <= turns; j++) {
-    const r = r0 + ((r1 - r0) * i) / rings, k = i * (turns + 1) + j, dark = Math.min(0, g.attributes.position.getX(k) + 0.05);
-    c.set(Math.floor(r / 0.62) % 2 ? "#efe0c0" : "#e6d2a8").multiplyScalar(Math.max(0.32, 1 + dark * 0.72));
-    tint.set([c.r, c.g, c.b], k * 3);
+  const ground = surface(radii.length - 1, 290, (u, v) => { const r = radii[Math.round(u * (radii.length - 1))], a = angles[Math.round(v * 290)], y = C[0] + Math.cos(a) * r, z = C[1] + Math.sin(a) * r; return [-dent(y, z) * 0.8, y, z]; });
+  const spot = ground.attributes.position, tint = new Float32Array(spot.count * 3), c = new T.Color(), shade = new T.Color("#8a6444"), white = new T.Color("#ffffff");
+  for (let i = 0; i < spot.count; i++) { const k = Math.min(1, -spot.getX(i) / 0.62); c.copy(white).lerp(shade, k ** 0.7 * 0.92); tint.set([c.r, c.g, c.b], i * 3); }
+  ground.setAttribute("color", new T.BufferAttribute(tint, 3));
+  kit.add("Matriz óssea", ground, lamellar(kit, [home, ...around]));
+  // Canal central: a parede com a boca dos canalículos, os vasos e o nervo, que seguem para fora da tela.
+  const ring = (x: number, r = home.canal) => (k: number): P3 => [x, C[0] + Math.cos(k * TAU) * r, C[1] + Math.sin(k * TAU) * r];
+  kit.add("Canal central", surface(6, 60, (u, v) => ring(mix(-12, 0, u))(v)), kit.matter("#c39a6a", { both: true, grain: 3, tone: 0.12, bump: 0.25 }));
+  kit.add("Canal central", surface(1, 40, (u, v) => ring(-9, home.canal * u)(v)), kit.matter("#7a4a38", { both: true, grain: 2, tone: 0.3 }));
+  kit.many("Canalículo", new T.SphereGeometry(1, 6, 4), kit.matter("#4a2d20", { tone: 0 }), Array.from({ length: 220 }, (): Item => { const k = rnd(), s = 0.022 + rnd() * 0.014; return { p: ring(-0.12 - rnd() * 5, home.canal * 0.997)(k), x: [0, Math.cos(k * TAU), Math.sin(k * TAU)], s: [0.012, s, s] }; }));
+  const lane = (y: number, z: number, away: number, w: number) => line(48, (k): P3 => { const x = mix(-13, 17, k), q = Math.max(0, x); return [x, C[0] + y * (1 + 0.012 * q * q * away) + 0.07 * Math.sin(x * 0.55 + w), C[1] + z * (1 + 0.012 * q * q * away) + 0.06 * Math.cos(x * 0.5 + w)]; });
+  const tubes: [string, P3[], number, string, string][] = [["Capilar", lane(0.55, 0.75, 1, 0), 0.45, "#ee9a8c", "#cc2630"], ["Vênula", lane(-0.85, -0.3, 0.6, 2), 0.72, "#c08aa0", "#96203a"]];
+  for (const [name, path, r, skin, blood] of tubes) {
+    kit.add(name, tube(path, r, 20, { cap: 0 }), kit.matter(skin, { alpha: 0.44, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
+    kit.stream("Hemácia", redCell(0.37, 14, 7), kit.matter(blood, { soft: 0.5, gloss: 0.35 }), path, r < 0.5 ? 30 : 46, r < 0.5 ? 0.02 : -0.014, { spread: r - 0.4 });
   }
-  g.setAttribute("color", new T.BufferAttribute(tint, 3));
-  kit.add("Matriz óssea", g, kit.matter("#ffffff", { grain: 9, tone: 0.04, bump: 0.16, rough: 0.6, soft: 0.35, both: true }));
-  // Canal central com os vasos que alimentam tudo.
-  kit.add("Canal central", surface(1, 60, (u, v) => { const a = v * Math.PI * 2; return [mix(-14, 0, u), C[0] + Math.cos(a) * r0, C[1] + Math.sin(a) * r0]; }), kit.matter("#8d5b45", { both: true, grain: 2, bump: 0.3 }));
-  const lane: P3[] = [[-14, C[0] - 0.5, C[1] + 0.3], [-5, C[0] - 0.6, C[1] + 0.4], [3.2, C[0] - 0.4, C[1] + 0.5]];
-  const wall = kit.add("Capilar", tube(curve(lane, 30), 0.95, 18, { cap: 0.2 }), kit.matter("#e88f84", { alpha: 0.42, soft: 1, both: true, gloss: 0.4 }));
-  wall.renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.37, 14, 7), kit.matter("#cc2630", { soft: 0.5, gloss: 0.35 }), curve(lane, 30), 26, 0.03, { spread: 0.45 });
-  kit.add("Nervo", tube(curve([[-14, C[0] + 1.2, C[1] - 0.2], [0.8, C[0] + 1.3, C[1]], [2, C[0] + 1.3, C[1] + 0.1]], 12), 0.35, 10), kit.matter("#e9c25a", { soft: 0.5 }));
-  // As células e seus braços finos, que entram nos canalículos.
-  const flesh = kit.matter("#d58aa0", { alpha: 0.78, soft: 0.9, grain: 3, bump: 0.25, rough: 0.35, gloss: 0.4 }), core = kit.matter("#6a49a4", { grain: 6, tone: 0.3, bump: 0.3, soft: 0.6 });
-  const arms: { g: T.BufferGeometry }[] = [], dry: { g: T.BufferGeometry }[] = [];
-  rooms.forEach(({ at: [y, z], r }, i) => {
-    const a = Math.atan2(z - C[1], y - C[0]), dir = (t: number, n: number): P2 => [y - Math.sin(a) * t + Math.cos(a) * n, z + Math.cos(a) * t + Math.sin(a) * n];
-    const body = kit.add("Osteócito", blob([0.62, r[0] * 0.78, r[1] * 0.74], 0.12, i + 2, i ? 16 : 40, i ? 12 : 28), flesh);
-    body.rotation.x = a - Math.PI / 2;
-    body.position.set(-0.32, y, z);
-    body.renderOrder = 2;
-    const nucleus = kit.add("Núcleo da célula", blob([0.34, r[0] * 0.38, r[1] * 0.42], 0.06, i, 18, 14), core);
-    nucleus.rotation.x = a - Math.PI / 2;
-    nucleus.position.set(-0.24, y, z);
-    const n = i ? 11 : 40;
+  const nerve = lane(0.5, -1.05, 1, 4);
+  kit.joined("Nervo", [{ g: tube(nerve, 0.2, 8) }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ g: tube(nerve.map(([x, y, z]): P3 => [x, y + Math.cos(i * 1.047 + x * 0.3) * 0.2, z + Math.sin(i * 1.047 + x * 0.3) * 0.2]), 0.11, 7) }))], kit.matter("#ecc865", { soft: 0.55, grain: 4, tone: 0.08 }));
+
+  // As células e seus braços, que correm pelos canalículos para todos os lados e quase tocam os das vizinhas.
+  const flesh = kit.matter("#d58aa0", { soft: 0.85, grain: 3, bump: 0.25, rough: 0.35, gloss: 0.4 }), core = kit.matter("#6a49a4", { grain: 6, tone: 0.3, bump: 0.3, soft: 0.6 });
+  const place = (g: T.BufferGeometry, { at, a }: Room, x: number) => g.rotateX(a - Math.PI / 2).translate(x, ...at);
+  const bodies: Part[] = [], cores: Part[] = [], arms: Cord[] = [], dry: Cord[] = [];
+  let tag: P3 = [0, 0, 0];
+  rooms.forEach((room, i) => {
+    const { at: [y, z], r, a } = room, own = !i, dir = (t: number, n: number): P2 => [y - Math.sin(a) * t + Math.cos(a) * n, z + Math.cos(a) * t + Math.sin(a) * n];
+    const body = place(blob([0.5, r[0] * 0.8, r[1] * 0.76], 0.12, i + 2, own ? 44 : 16, own ? 30 : 12), room, -0.26), heart = place(blob([0.3, r[0] * 0.4, r[1] * 0.44], 0.06, i, own ? 26 : 12, own ? 18 : 9), room, own ? -0.18 : 0);
+    // A célula da chegada é translúcida: dá para ver o núcleo dentro dela.
+    if (own) { kit.add("Osteócito", body, kit.matter("#d58aa0", { alpha: 0.72, soft: 0.95, grain: 3, bump: 0.25, rough: 0.32, gloss: 0.45 })).renderOrder = 2; kit.add("Núcleo da célula", heart, core); } else { bodies.push({ g: body, c: vary("#ffffff", 0.12, rnd) }); cores.push({ g: heart }); }
+    const near = Math.hypot(y, z) < 9, n = own ? 54 : near ? 26 : 15, steps = own ? 28 : near ? 12 : 8, sides = own ? 6 : near ? 4 : 3;
     for (let k = 0; k < n; k++) {
-      // Braços em estrela, mais numerosos para cima e para baixo, que vão se dividindo.
-      const b = (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.3, s = Math.sin(b), t = Math.cos(b) * r[0], edge = s * r[1], far = (0.7 + 1.5 * rnd() ** 2) * (i ? 0.8 : 1.35), bend = (rnd() - 0.5) * 0.8, spread = Math.cos(b) * far * 0.55;
-      const end = dir(t + spread + bend, edge + Math.sign(s || 1) * far * (0.35 + 0.65 * Math.abs(s))), p = [dir(t * 0.6, edge * 0.55), dir(t, edge), dir(t + spread * 0.45 - bend * 0.3, edge + Math.sign(s || 1) * far * 0.42), end];
-      const way = curve([[-0.3, ...p[0]], [-0.06, ...p[1]], [-0.004, ...p[2]], [-0.012, ...p[3]]], i ? 10 : 22);
-      arms.push({ g: tube(way, (q) => (i ? 0.028 : 0.034) * (1.5 - 1.1 * q), 6) });
-      dry.push({ g: tube(way.slice(Math.floor(way.length * 0.3)), 0.036, 5).scale(0.3, 1, 1) });
-      if (!i && k % 2) {
-        const f = way[12], q = dir(t + spread - bend * 1.6, edge + Math.sign(s || 1) * far * 0.95), fork = curve([[f[0], f[1], f[2]], [-0.004, (f[1] + q[0]) / 2, (f[2] + q[1]) / 2 + 0.05], [-0.012, ...q]], 12);
-        arms.push({ g: tube(fork, (u) => 0.02 * (1 - 0.6 * u), 5) });
-        dry.push({ g: tube(fork, 0.028, 5).scale(0.3, 1, 1) });
+      const b = ((k + rnd() * 0.6) / n) * TAU, s = Math.sin(b), t = Math.cos(b) * r[0], up = Math.sign(s || 1), long = own ? 0.95 + 1.1 * rnd() : 0.65 + 0.7 * rnd(), sway = (rnd() - 0.5) * 0.5, slip = Math.cos(b) * long * 0.6, tilt = 0.3 + 0.7 * Math.abs(s);
+      const out = (q: number, w: number) => dir(t * 1.05 + slip * q + sway * w, s * r[1] + up * long * q * tilt);
+      // Nenhum túnel passa por cima do ponto em que se entra.
+      const clear = (w: P3[]) => w.map(([x, q, e]): P3 => { const l = Math.hypot(q, e), m = l < 0.45 ? 0.45 / (l || 1) : 1; return [x, q * m, e * m]; });
+      // O braço sai da célula, cruza o espaço em volta dela e entra no túnel; o túnel segue adiante, até perto dos túneis da vizinha.
+      const way = clear(curve([[-0.24, ...dir(t * 0.62, s * r[1] * 0.55)], [-0.07, ...dir(t * 0.96, s * r[1] * 0.96)], [0.008, ...dir(t * 1.05, s * r[1] * 1.05 + up * 0.03)], [0.006, ...out(0.45, -0.4)], [0.005, ...out(1, 1)], [0.004, ...out(1.5, 0.4)]], steps));
+      const at = (q: number) => Math.round(q * steps), fat = own ? 0.046 : 0.036;
+      arms.push({ path: way.slice(0, at(0.8) + 1), r: (q) => 0.011 + fat * (1 - q) ** 4, sides, c: white });
+      dry.push({ path: way.slice(at(0.42)), r: (q) => 0.026 - 0.01 * q, sides: own ? 4 : 2, c: white });
+      if (own && Math.abs(k - 0.31 * n) < 0.6) tag = way[at(0.66)];
+      if (near && k % 2) {
+        const f = way[at(0.58)], q = out(1.1, -2.2), fork = clear(curve([f, [0.005, mix(f[1], q[0], 0.5) + 0.03, mix(f[2], q[1], 0.5)], [0.004, ...q]], own ? 12 : 6));
+        arms.push({ path: fork.slice(0, own ? 9 : 5), r: 0.011, sides: own ? 5 : 3, c: white });
+        dry.push({ path: fork, r: 0.019, sides: own ? 4 : 2, c: white });
       }
     }
   });
-  kit.joined("Braço do osteócito", arms, kit.matter("#cf7f97", { soft: 0.8, gloss: 0.3 }));
-  kit.joined("Canalículo", dry, kit.matter("#8b6748", { tone: 0.1 }));
-  kit.mark("Osteócito", 0.05, 0.75, 0.55);
-  kit.mark("Núcleo da célula", 0.1, 1.2, 0.5);
-  kit.mark("Matriz óssea", 0, -1.7, -0.2);
-  kit.mark("Canalículo", 0.05, 0.6, 1.9);
-  kit.mark("Canal central", 0, C[0] + 1.6, C[1] + 1.6);
-  kit.mark("Capilar", 2.6, C[0] - 0.4, C[1] + 1.2);
+  kit.joined("Osteócito", bodies, flesh);
+  kit.joined("Núcleo da célula", cores, core);
+  // Nos ósteons vizinhos, as células aparecem mais simples.
+  const pits: Item[] = [], small: Item[] = [];
+  for (const o of around) for (const { at, r, a } of o.rooms()) {
+    const d = Math.hypot(...at);
+    if (d > 27) continue;
+    const x: P3 = [0, -Math.sin(a), Math.cos(a)];
+    pits.push({ p: [0, ...at], x, spin: a - Math.PI / 2, s: [r[0], 0.03, r[1]] });
+    small.push({ p: [0.02, ...at], x, spin: a - Math.PI / 2, s: [r[0] * 0.78, 0.2, r[1] * 0.72], c: vary("#ffffff", 0.14, rnd) });
+    if (d < 21) for (let k = 0; k < 11; k++) {
+      const b = ((k + rnd()) / 11) * TAU, s = Math.sin(b), t = Math.cos(b) * r[0], l = 0.6 + rnd() * 0.7, to = (q: number, e: number): P3 => [0.004, at[0] - Math.sin(a) * q + Math.cos(a) * e, at[1] + Math.cos(a) * q + Math.sin(a) * e];
+      dry.push({ path: [to(t * 0.9, s * r[1] * 0.9), to(t * 1.05 + (rnd() - 0.5) * 0.3, s * (r[1] + l * 0.5)), to(t * 1.1 + Math.cos(b) * l * 0.6, s * (r[1] + l))], r: 0.02, sides: 2, c: white });
+    }
+  }
+  kit.many("Osteócito", new T.SphereGeometry(1, 9, 6), flesh, small);
+  kit.many("Canalículo", new T.SphereGeometry(1, 14, 6), kit.matter("#7d5a3f", { tone: 0.1 }), pits);
+  kit.add("Braço do osteócito", onFace(arms), kit.matter("#d07f98", { soft: 0.8, gloss: 0.3 }));
+  kit.add("Canalículo", onFace(dry).scale(0.45, 1, 1), kit.matter("#8b6748", { tone: 0.1 }));
+  bowl(kit.root, 10, 21, 6);
+  kit.mark("Osteócito", 0.24, cell.at[0] + 0.42, cell.at[1] - 0.3);
+  kit.mark("Núcleo da célula", 0.1, ...cell.at);
+  kit.mark("Matriz óssea", 0.01, 1.2, -2.1);
+  kit.mark("Canalículo", ...tag);
+  kit.mark("Canal central", 0, C[0] + home.canal * 0.86, C[1] - home.canal * 0.52);
+  kit.mark("Capilar", ...tubes[0][1][27]);
+  kit.mark("Nervo", ...nerve[25]);
   return kit;
 }
 
-/** Entre as células: fibrilas de colágeno com suas faixas de 67 nanômetros. Unidade: 100 nm. */
+/** Entre as células: fibrilas de colágeno com suas faixas de 67 nanômetros, em feixes compridos que atravessam a tela. Unidade: 100 nm. */
 export function fibrilas(kind: Fibre = "tendao") {
-  const kit = new Kit(61), rnd = kit.rnd, hard = kind === "osso" || kind === "dentina", eye = kind === "cornea";
+  const kit = new Kit(61), rnd = kit.rnd, hard = kind === "osso" || kind === "dentina";
+  if (kind === "cornea") return estroma(kit);
   kit.unit = 1e-7;
-  kit.haze = 34;
-  kit.back = hard ? "#15110d" : "#0f1418";
-  const step = eye ? 0.62 : hard ? 1.12 : 1.5, W = eye ? 11 : 25, seeds = honeycomb(W, W * 0.8, step, eye ? 0.05 : hard ? 0.25 : 0.5, rnd);
-  const near = seeds.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a));
-  near[0] = 0;
-  near[1] = 0;
-  // No tendão convivem fibrilas grossas e finas; na córnea são todas iguais, por isso ela é transparente.
-  const size = (d: number) => (eye ? 0.15 : hard ? 0.46 : d < 0.05 ? 0.62 : [0.3, 0.55, 0.66, 0.42][Math.floor(rnd() * 4)]);
-  const color = hard ? "#e6cfa2" : eye ? "#c8e0e4" : "#efe5d1", layers = kind === "tendao" || kind === "disco" ? 1 : 3;
-  const mat = kit.matter(color, { bands: [0.67, 0.2, hard ? 0.3 : 0.42], grain: 6, tone: 0.05, bump: 0.12, rough: 0.42, soft: 0.5, gloss: 0.2, dots: [0.05, 0.16] });
-  const make = (o: P2[], cut: (d: number, y: number) => number, x0: number) => o.map(([y, z]) => { const d = Math.hypot(y, z), r = size(d); return { g: strand(circle(r, d < 5 ? 16 : 9, [y, z]), x0, cut(d, y), { dome: 0.12, steps: hard || eye ? 1 : 14, sway: hard || eye ? 0 : 0.12, seed: y * 3 + z }), c: vary("#ffffff", 0.16, rnd) }; });
-  const slabOf = (z0: number, z1: number) => seeds.filter(([, z]) => z >= z0 && z < z1), ragged = (d: number) => (d < 0.05 ? 0 : kit.between(-1.4, d < 4 ? -0.12 : 0.6));
-  const deep = eye ? 2.6 : 5.2, zero = layers === 1 ? [-99, 99] : [-deep * 0.75, deep * 0.55];
-  kit.joined("Fibrila de colágeno", make(slabOf(zero[0], zero[1]), ragged, -46), mat);
-  if (layers > 1) {
-    // Camadas vizinhas com as fibras viradas: como o compensado, que não racha.
-    const turned = (z0: number, z1: number, a: number) => {
-      // Cada fibra virada também termina na face do corte.
-      const flat = Math.cos(a) < 0.2, list = slabOf(z0, z1).filter(([y]) => !flat || y > size(9));
-      kit.joined("Fibrila de colágeno", make(list, (_, y) => (flat ? 40 : Math.min(44, y * Math.tan(a) - 0.3 - rnd() * 0.6)), -46), mat).rotation.z = a;
-    };
-    turned(-99, zero[0], eye ? Math.PI / 2 : 1.0);
-    turned(zero[1], 99, eye ? Math.PI / 2 : -0.95);
-  }
-  if (hard) {
-    // Cristais de cálcio e fosfato, em plaquinhas, dentro e em volta das fibrilas.
-    const plates: Item[] = [];
-    for (const [y, z] of slabOf(zero[0], zero[1])) {
-      const d = Math.hypot(y, z);
-      if (d > 13) continue;
-      for (let i = 0; i < (d < 5 ? 46 : 12); i++) { const a = rnd() * 6.28, r = 0.44 + rnd() * 0.07; plates.push({ p: [-rnd() * (d < 5 ? 5 : 9) - 0.1, y + Math.cos(a) * r, z + Math.sin(a) * r], spin: a + Math.PI / 2, s: [0.5 + rnd() * 0.3, 0.26, 0.035], c: vary("#ffffff", 0.14, rnd) }); }
+  kit.haze = hard ? 60 : 44;
+  kit.back = hard ? "#33261a" : "#2a221b";
+  const floor = deck(kit, hard ? boneTurn : undefined), R = hard ? 11.5 : 15, base = hard ? 0.46 : 0.62, soil = new T.Color(hard ? "#9c7a48" : "#a8977d");
+  const mat = kit.matter(hard ? "#ecd6a2" : "#efe5d1", { bands: [0.67, 0.2, hard ? 0.28 : 0.42], grain: 6, tone: 0.05, bump: 0.12, rough: 0.42, soft: 0.5, gloss: 0.2 });
+  /** Um feixe: onde passa, para onde pende, sua onda e quanto as fibrilas dão a volta nele. */
+  type Rod = { y: number; tilt: number; bow: number; w: number; twist: number; drop: number; detail: 0 | 1 | 2 };
+  type Strand = { a: number; r: number; lift: number; w: number };
+  const at = (o: Rod, s: Strand, x: number, up = 0, side = 0): P3 => {
+    const q = s.a + o.twist * x, e = R + s.lift + 0.1 * Math.cos(x * 0.19 + s.w * 2), g = Math.PI / 2 - q + side, out = s.r + up;
+    return [x, o.y + o.tilt * x + o.bow * (Math.sin(x * 0.03 + o.w) - Math.sin(o.w)) + Math.sin(q) * e + 0.14 * (Math.sin(x * 0.23 + s.w) - Math.sin(s.w)) + Math.cos(g) * out, o.drop - R - base + 0.8 * (Math.cos(x * 0.026 + o.w * 2) - Math.cos(o.w * 2)) + Math.cos(q) * e + Math.sin(g) * out];
+  };
+  // No tendão convivem fibrilas grossas e finas; no osso elas são parecidas.
+  const strands = (reach: number): Strand[] => {
+    const list: Strand[] = [{ a: 0, r: base, lift: 0, w: 0 }];
+    for (const s of [1, -1]) for (let a = 0, was = base; ;) {
+      const r = hard ? 0.41 + rnd() * 0.09 : [0.3, 0.55, 0.66, 0.42][Math.floor(rnd() * 4)];
+      a += (was + r + (hard ? 0.06 + rnd() * 0.12 : 0.05 + rnd() * 0.1)) / R; was = r;
+      if (a > reach) break;
+      list.push({ a: s * a, r, lift: (rnd() - 0.6) * 0.5 - Math.max(0, r - base) * 0.5, w: rnd() * 9 });
     }
-    kit.many("Cristal de hidroxiapatita", new T.BoxGeometry(1, 1, 1), kit.matter("#f6f1e4", { soft: 0.4, gloss: 0.6, rough: 0.25, grain: 9, tone: 0.08 }), plates);
-    kit.mark("Cristal de hidroxiapatita", -0.6, plates[5].p[1], plates[5].p[2]);
+    return list;
+  };
+  const span = hard ? [-135, 150] : [-150, 74], xs = [40, 24, 13].map((n) => eased(n, 0.5).map((u) => (u < 0 ? -u * span[0] : u * span[1])));
+  const build = (rods: Rod[], tint: number, parent: T.Object3D) => {
+    const out: Cord[] = [], fill: Cord[] = [], made = rods.map((o) => ({ o, list: strands([1.95, 1.75, 1.5][o.detail]) }));
+    for (const { o, list } of made) {
+      for (const s of list) out.push({ path: xs[o.detail].map((x) => at(o, s, x, -s.r)), r: s.r, sides: o === main && Math.abs(s.a) < 0.55 ? 11 : [7, 5, 4][o.detail], face: Math.PI / 2 - s.a, span: [4.2, 3.8, 3.4][o.detail], c: vary("#ffffff", 0.2, rnd).multiplyScalar(tint) });
+      fill.push({ path: xs[1].map((x): P3 => { const p = at(o, { a: 0, r: 0, lift: -R, w: 0 }, x); return [p[0], p[1], p[2] - 0.1]; }), r: R - 0.35, sides: 18, span: 4, c: soil });
+    }
+    kit.add("Fibrila de colágeno", cords(out), mat, parent);
+    kit.add("Fibrila de colágeno", cords(fill), kit.matter("#ffffff", { lines: ["x", 0.9, 0.35], grain: 1, soft: 0.3 }), parent);
+    return made;
+  };
+  const rod = (y: number, detail: 0 | 1 | 2, more: Partial<Rod> = {}): Rod => ({ y, tilt: (rnd() - 0.5) * 0.05, bow: 0.8 + rnd() * 1.6, w: rnd() * 6, twist: (rnd() - 0.5) * 0.008, drop: -rnd() * 1.6, detail, ...more });
+  const main = rod(0, 0, { tilt: 0, bow: 1.6, w: 0, twist: 0.0032, drop: 0 });
+  // No osso sobram dois vãos: por eles se vê a camada de baixo, com os feixes virados, como no compensado.
+  const rods = hard
+    ? [main, rod(24.4, 0), rod(-24.2, 0), rod(73, 1), rod(97.5, 2), rod(-73.5, 1), rod(-98, 1), rod(-122, 2), rod(-146.5, 2), rod(-171, 2)]
+    : [main, rod(31.4, 0), rod(-31.4, 0), rod(63, 1), rod(-63, 1), rod(94.5, 2), rod(-94.5, 2)];
+  const made = build(rods, 1, floor);
+  if (hard) {
+    const under = new T.Group();
+    under.rotation.z = 1.08;
+    under.position.z = -21;
+    floor.add(under);
+    build([-96, -72, -48, -24, 0, 24, 48, 72, 96].map((y) => rod(y, Math.abs(y) < 60 ? 1 : 2)), 0.82, under);
+    // Fibrilas soltas que passam de um feixe para o outro.
+    kit.add("Fibrila de colágeno", cords(Array.from({ length: 34 }, (): Cord => {
+      const s = rnd() < 0.5 ? 1 : -1, x0 = kit.between(-75, 75), l = kit.between(26, 46), w = rnd() * 6, from = kit.between(6, 9), to = kit.between(15.5, 18.5);
+      return { path: line(16, (k) => { const q = smooth(k), y = mix(from, to, q); return [x0 + (k - 0.5) * l * 2, s * y, -1.6 - 5.2 * Math.exp(-(((y - 12.2) / 3.6) ** 2)) - 3.5 * (Math.abs(k * 2 - 1) ** 4) + 0.3 * Math.sin(k * 9 + w)]; }), r: 0.38, sides: 7, c: vary("#ffffff", 0.2, rnd) };
+    })), mat, floor);
+    // Cristais de cálcio e fosfato, em plaquinhas deitadas ao longo das fibrilas.
+    const plates: Item[] = [], near = made.slice(0, 3), side = made.slice(3).filter((m) => m.o.detail === 1);
+    const put = (o: Rod, s: Strand, x: number, turn: number, size: P3) => { const p = at(o, s, x, 0.02 + size[2] / 2, turn), g = Math.PI / 2 - s.a - o.twist * x + turn; plates.push({ p, x: [1, (rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.24], spin: g - Math.PI / 2, s: size, c: vary("#ffffff", 0.14, rnd) }); };
+    while (plates.length < 5200) {
+      const k = rnd(), m = k < 0.5 ? near[0] : k < 0.8 ? near[1 + Math.floor(rnd() * 2)] : side[Math.floor(rnd() * side.length)], s = m.list[Math.floor(rnd() * m.list.length)];
+      // Mais mineral nos vãos entre as moléculas, que se repetem a cada 67 nanômetros.
+      const x = Math.round(((rnd() + rnd() - 1) * (k < 0.5 ? 74 : 92)) / 0.67) * 0.67 + (rnd() - 0.5) * 0.4;
+      put(m.o, s, x, (rnd() - 0.5) * 2, [0.32 + rnd() * 0.36, 0.16 + rnd() * 0.1, 0.035]);
+    }
+    const chip: P2[] = [[-0.5, -0.2], [-0.24, -0.5], [0.34, -0.5], [0.5, 0.12], [0.26, 0.5], [-0.36, 0.5]], top = chip.map(([x, y]): P3 => [x, y, 0.5]), low = chip.map(([x, y]): P3 => [x, y, -0.5]), faces: P3[] = [];
+    // A face de baixo fica encostada na fibrila e não precisa ser desenhada.
+    for (let i = 1; i < 5; i++) faces.push(top[0], top[i], top[i + 1]);
+    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; faces.push(low[i], low[j], top[j], low[i], top[j], top[i]); }
+    const flake = new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(faces.flat(), 3));
+    flake.computeVertexNormals();
+    kit.many("Cristal de hidroxiapatita", flake, kit.matter("#fff3d6", { soft: 0.6, gloss: 0.7, rough: 0.25, tone: 0 }), plates, floor);
+    const best = plates.reduce((a, b) => { const f = (q: Item) => Math.hypot(q.p[0] + 6, q.p[1] - 3.4, q.p[2] * 2); return f(b) < f(a) ? b : a; });
+    kit.pin("Cristal de hidroxiapatita", floor, ...best.p);
+    bowl(floor, 60, 128, 36, 2);
   } else {
     // Fios finos de proteoglicano entre uma fibrila e outra.
-    const ties: { g: T.BufferGeometry }[] = [], list = slabOf(zero[0], zero[1]).filter((s) => Math.hypot(...s) < (eye ? 4 : 8));
-    for (const s of list) for (const q of list) if (s !== q && s[0] < q[0] && Math.hypot(s[0] - q[0], s[1] - q[1]) < step * 1.3) for (let i = 0; i < (eye ? 5 : 3); i++) {
-      const x = -0.35 - i * 0.67 - (eye ? 0 : 0.67 * Math.floor(rnd() * 3));
-      ties.push({ g: tube([[x, s[0], s[1]], [x + 0.06, (s[0] + q[0]) / 2, (s[1] + q[1]) / 2 + 0.06], [x, q[0], q[1]]], 0.03, 5, { cap: 0 }) });
+    const ties: Part[] = [], list = [...made[0].list].sort((a, b) => a.a - b.a);
+    for (let i = 0; i + 1 < list.length; i++) for (let k = 0; k < 13; k++) {
+      const s = list[i], q = list[i + 1], x = Math.round(kit.between(-26, 22) / 0.67) * 0.67 - 0.2;
+      if (Math.abs(s.a) > 1.1) continue;
+      const a = at(main, s, x, 0, -0.85), b = at(main, q, x, 0, 0.85), h = 0.1 + Math.abs(b[1] - a[1]) * 0.35;
+      ties.push({ g: tube(curve([a, [x + 0.05, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h], b], 6), 0.026, 5, { cap: 0 }) });
     }
-    if (ties.length) kit.joined("Proteoglicano", ties, kit.matter("#6fb7c4", { soft: 0.7 }));
-    kit.mark("Proteoglicano", -1.0, step * 0.5, 0.2);
+    kit.joined("Proteoglicano", ties, kit.matter("#6fb7c4", { soft: 0.7 }), floor);
+    const p = at(main, list.find((s) => s.a > 0.05)!, -1.95, 0.1, 0.6);
+    kit.pin("Proteoglicano", floor, ...p);
+    bowl(floor, 60, 130, 16, 2);
   }
-  kit.mark("Fibrila de colágeno", -1.5, 0, 0.5);
-  kit.mark("Faixas do colágeno", -2.35, step, 0.45);
+  kit.pin("Fibrila de colágeno", floor, ...at(main, made[0].list[0], hard ? 9 : -7, 0));
+  kit.pin("Faixas do colágeno", floor, ...at(main, made[0].list[2], hard ? -13 : 5.5, 0));
   return kit;
 }
 
-/** Molécula: triplas hélices lado a lado, desencontradas. Unidade: 1 nm. */
-export function tropocolageno(kind: Fibre = "tendao") {
-  const kit = new Kit(67), rnd = kit.rnd, hard = kind === "osso" || kind === "dentina";
-  kit.unit = 1e-9;
-  kit.haze = 48;
-  kit.back = hard ? "#14100d" : "#0c1216";
-  const step = 1.72, R = 26, tint = ["#efbd72", "#e88a74", "#86c3d6"];
-  const seeds = honeycomb(48, R, step, 0.08, rnd).map(([y, z]) => [y, z - (hard ? 2.6 : 0)] as P2).filter(([, z]) => z < 1.2 && z > (hard ? -24 : -20)), near = seeds.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a));
-  if (!hard) { near[0] = 0; near[1] = 0; }
-  const parts: { g: T.BufferGeometry; c: T.Color }[] = [], bulk: { g: T.BufferGeometry; c: T.Color }[] = [], gaps: P3[] = [];
-  seeds.forEach(([y, z], i) => {
-    // Cada molécula começa 67 nm depois da vizinha; sobra um vão de 40 nm entre uma e a próxima.
-    const stage = (Math.round(y / step) + 2 * Math.round(z / (step * 0.866))) % 5, start = ((stage + 5) % 5) * 67 - 134, from = -70, to = 62, shown: [number, number][] = [];
-    const a0 = start - 300 + 27, gap: [number, number] = [a0 + 300, a0 + 340];
-    shown.push([from, Math.min(to, Math.max(from, gap[0]))], [Math.max(from, Math.min(to, gap[1])), to]);
-    if (gap[0] < to && gap[1] > from) gaps.push([(Math.max(from, gap[0]) + Math.min(to, gap[1])) / 2, y, z]);
-    const d = Math.hypot(y, z);
-    for (const [a, b] of shown) if (b - a > 2) {
-      if (d < 5.2 && z > -4) for (let s = 0; s < 3; s++) {
-        const n = Math.ceil((b - a) / 1.05), phase = (s / 3) * Math.PI * 2 + i;
-        parts.push({ g: tube(Array.from({ length: n + 1 }, (_, k): P3 => { const x = mix(a, b, k / n), t = phase + (x / 8.6) * Math.PI * 2; return [x, y + Math.cos(t) * 0.42, z + Math.sin(t) * 0.42]; }), 0.36, 6), c: vary(tint[s], 0.16, rnd) });
-      }
-      else bulk.push({ g: strand(circle(0.78, 7, [y, z]), a, b, { dome: 0.6 }), c: vary("#ffffff", 0.24, rnd) });
+/** O miolo da córnea: cordões finos e iguais, em folhas que se cruzam. Cada folha acaba num degrau ao longo dos próprios cordões, e nenhum aparece cortado. Unidade: 100 nm. */
+function estroma(kit: Kit) {
+  const rnd = kit.rnd, floor = deck(kit), r = 0.15, gap = 0.62, tall = 0.54;
+  kit.unit = 1e-7;
+  kit.haze = 26;
+  kit.back = "#1d3137";
+  const mat = kit.matter("#c8e0e4", { bands: [0.67, 0.2, 0.42], grain: 6, tone: 0.05, bump: 0.1, rough: 0.4, soft: 0.6, gloss: 0.25 });
+  const swell = (x: number) => [0.42 * Math.sin(x * 0.09), 0.16 * (Math.cos(x * 0.11) - 1)];
+  const leafOf = (y0: number, y1: number, z: number, rows: number, xs: number[], sides: number, tint: number): Cord[] => {
+    const list: Cord[] = [];
+    for (let k = 0; k < rows; k++) for (let j = Math.ceil(y0 / gap); j * gap < y1; j++) {
+      const y = (j + (k % 2) * 0.5) * gap, w = y * 2.1 + k * 3, c = vary("#ffffff", 0.14, rnd).multiplyScalar(tint * (1 - 0.13 * k));
+      list.push({ path: xs.map((x): P3 => { const [a, b] = swell(x); return [x, y + a + 0.03 * (Math.sin(x * 0.7 + w) - Math.sin(w)), z - r - k * tall + b]; }), r, sides, span: 4.4, c });
     }
-  });
-  kit.joined("Tripla hélice de colágeno", parts, kit.matter("#ffffff", { soft: 0.55, grain: 2.4, tone: 0.12, bump: 0.3, rough: 0.4 }));
-  kit.joined("Tripla hélice de colágeno", bulk, kit.matter("#d9b48d", { soft: 0.5, grain: 1.2, tone: 0.14, lines: ["x", 0.6, 0.3], rough: 0.45 }));
+    return list;
+  };
+  const fine = eased(44, 0.5).map((u) => (u < 0 ? u * 62 : u * 30)), rough = eased(18, 0.6).map((u) => (u < 0 ? u * 62 : u * 34)), cross = eased(20, 0.6).map((u) => u * 58);
+  const under = new T.Group();
+  under.rotation.z = Math.PI / 2;
+  floor.add(under);
+  kit.add("Fibrila de colágeno", cords([...leafOf(-7.3, 3.2, 0, 6, fine, 7, 1), ...leafOf(17, 48, 0, 4, rough, 4, 1), ...leafOf(-50, -21, 0, 4, rough, 4, 1)]), mat, floor);
+  kit.add("Fibrila de colágeno", cords(leafOf(-34, 64, -6 * tall - 0.25, 3, cross, 5, 0.93)), mat, under);
+  const bed = kit.matter("#6f979e", { lines: ["y", 0.6, 0.4], grain: 2, soft: 0.4 });
+  kit.add("Fibrila de colágeno", surface(30, 30, (u, v) => { const x = mix(-64, 34, u), y = mix(-60, 60, v); return [x, y, -6 * tall - 0.25 - 3 * tall]; }), bed, floor);
+  // Fios finos de proteoglicano mantêm todos os cordões à mesma distância.
+  const ties: Part[] = [];
+  for (let j = -11; j < 5; j++) for (let k = 0; k < 26; k++) {
+    const x = Math.round(kit.between(-13, 11) / 0.67) * 0.67 - 0.2, [a, b] = swell(x), y = j * gap + a, z = b - r;
+    ties.push({ g: tube([[x, y + r * 0.8, z], [x + 0.05, y + gap / 2, z + 0.07], [x, y + gap - r * 0.8, z]], 0.02, 5, { cap: 0 }) });
+  }
+  kit.joined("Proteoglicano", ties, kit.matter("#6fb7c4", { soft: 0.7 }), floor);
+  bowl(floor, 26, 56, 8, 2);
+  kit.pin("Proteoglicano", floor, ties.length ? -1.54 : 0, gap * 1.5 + swell(-1.54)[0], -0.05);
+  kit.pin("Fibrila de colágeno", floor, -5, swell(-5)[0], 0);
+  kit.pin("Faixas do colágeno", floor, 3.5, -gap * 3 + swell(3.5)[0], 0);
+  return kit;
+}
+
+/** Molécula: triplas hélices lado a lado, desencontradas, na superfície de uma fibrila. Unidade: 1 nm. */
+export function tropocolageno(kind: Fibre = "tendao") {
+  const kit = new Kit(67), rnd = kit.rnd, hard = kind === "osso" || kind === "dentina", eye = kind === "cornea";
+  // O tamanho da fibrila e a distância até a vizinha são os mesmos da cena de fora.
+  const R = hard ? 46 : eye ? 15 : 62, pitch = hard ? 97 : eye ? 62 : 131, floor = deck(kit, hard ? boneTurn : undefined), top = hard ? -1.4 : 0.15;
+  kit.unit = 1e-9;
+  kit.haze = hard ? 70 : 60;
+  kit.back = hard ? "#33261a" : eye ? "#1d3137" : "#2a221b";
+  const bulk = new T.Color(hard ? "#dfbe88" : eye ? "#b9d6dc" : "#e2cda9"), soil = bulk.clone().multiplyScalar(0.5), tint = ["#efbd72", "#e88a74", "#86c3d6"].map((c) => new T.Color(c));
+  const from = -175, to = 170, thin = 0.78, step = 1.72, rope: Cord[] = [], plain: Cord[] = [], holes: P3[] = [];
+  /** Cada molécula começa 67 nm depois da vizinha; entre uma e a próxima da fila sobra um vão de uns 40 nm. */
+  const gapOf = (i: number, k: number) => ((((2 * i + 3 * k + 2) % 5) + 5) % 5) * 67 - 128;
+  const bits = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n));
+  for (let j = -4; j <= 4; j++) {
+    const own = !j, cy = j * pitch, cz = top - R - (own ? 0 : 1 + 2.5 * ((j * 7) % 3 + 1)), layersN = own ? 3 : 1, wide = own ? 1 : Math.abs(j) === 1 ? 1 : 2;
+    for (let k = 0; k < layersN; k++) {
+      const q = R - thin * wide - k * 1.5, n = Math.floor((q * TAU) / (step * wide)), reach = k ? 1.1 : 1.75;
+      for (let i = -Math.floor(n / 2); i <= n / 2; i++) {
+        const a = ((i + (k % 2) * 0.5) / n) * TAU;
+        if (Math.abs(a) > reach) continue;
+        const y = cy + Math.sin(a) * q, z = cz + Math.cos(a) * q, g = gapOf(i, k), show = own && k < 2 && Math.abs(y) < 9.5, w = rnd() * 6;
+        // As moléculas de baixo só aparecem pelos vãos: basta desenhar perto deles.
+        const pieces: [number, number][] = own ? (k < 2 ? [[from, g - 20], [g + 20, to]] : [[from, to]]) : [[from, to]];
+        if (show && !k && Math.abs(g) < 90) holes.push([g, y, z + thin]);
+        for (const [x0, x1] of pieces) {
+          if (show && k === 0) for (let s = 0; s < 3; s++) {
+            const xs: number[] = [];
+            for (let x = x0; x < x1; x += Math.abs(x) < 62 ? 1.25 : 2.1) xs.push(x);
+            xs.push(x1);
+            const c = tint[s].clone().lerp(bulk, 0.75 * smooth((Math.abs(y) - 4.5) / 5));
+            rope.push({ path: xs.map((x): P3 => { const t = (s / 3) * TAU + i + (x / 8.6) * TAU; return [x, y + Math.cos(t) * 0.42, z + Math.sin(t) * 0.42]; }), r: 0.36, sides: 5, c: c.multiplyScalar(0.94 + 0.12 * rnd()), cap: true });
+          }
+          else plain.push({ path: bits(x0, x1, own ? (k ? 5 : 12) : Math.abs(j) === 1 ? 10 : 7).map((x): P3 => [x, y + 0.1 * Math.sin(x * 0.12 + w), z]), r: thin * wide * (own ? 1 : 1.04), sides: own && !k ? 6 : 4, face: Math.PI / 2 - a, span: 3.9, c: bulk.clone().multiplyScalar((0.9 + 0.2 * rnd()) * (1 - 0.16 * k)), cap: own && !k });
+        }
+      }
+    }
+    plain.push({ path: bits(from, to, 12).map((x): P3 => [x, cy, cz]), r: R - layersN * 1.5 - 0.9, sides: 22, span: 4.2, c: soil });
+  }
+  kit.add("Tripla hélice de colágeno", cords(rope), kit.matter("#ffffff", { soft: 0.55, grain: 2.4, tone: 0.1, bump: 0.25, rough: 0.4 }), floor);
+  kit.add("Tripla hélice de colágeno", cords(plain), kit.matter("#ffffff", { soft: 0.5, grain: 1.2, tone: 0.1, bands: [2.87, 0, 0.2], rough: 0.45 }), floor);
   if (hard) {
-    const plates: Item[] = gaps.filter(([, y]) => Math.abs(y) < 40 && rnd() < 0.42).map(([x, y, z]) => ({ p: [x + (rnd() - 0.5) * 9, y, z], spin: 0.2 + (rnd() - 0.5) * 0.3, s: [20 + rnd() * 14, 8 + rnd() * 7, 1.8], c: vary("#ffffff", 0.1, rnd) }));
-    // O cristal em que vamos entrar.
-    plates.push({ p: [-8, 0.8, -1.35], spin: 0, s: [46, 19, 2.6] });
-    kit.many("Cristal de hidroxiapatita", new T.BoxGeometry(1, 1, 1, 1, 1, 1), kit.matter("#fff3d6", { soft: 0.7, gloss: 0.8, rough: 0.16, grain: 0.25, tone: 0.04, bump: 0.05, pebble: [0.72, 0.3, 0.12] }), plates);
-    kit.mark("Cristal de hidroxiapatita", 4, 3.5, 0);
-  } else kit.mark("Vão entre moléculas", gaps.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a))[0], ...([gaps.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a))[1], 0.6] as P2));
-  kit.mark("Tripla hélice de colágeno", -9, hard ? 6.5 : 0.2, hard ? -1 : 0.8);
+    // Plaquinhas de cristal, deitadas ao longo das moléculas: na superfície, nos vãos e entre uma fibrila e outra.
+    const shape = new T.Shape([[-0.5, -0.26], [-0.36, -0.5], [0.28, -0.48], [0.5, -0.24], [0.46, 0.3], [0.27, 0.5], [-0.3, 0.46], [-0.48, 0.18]].map(([x, y]) => new T.Vector2(x, y))), flake = new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
+    const plates: Item[] = [{ p: [-19, 4, -1.45], s: [46, 21, 2.8] }];
+    const lay = (x: number, a: number, j: number, size: P3, lift = 0) => { const q = R + size[2] * 0.12 + lift; plates.push({ p: [x, j * pitch + Math.sin(a) * q, top - R - (j ? 1 + 2.5 * ((j * 7) % 3 + 1) : 0) + Math.cos(a) * q], x: [1, (rnd() - 0.5) * 0.22, 0], spin: -a + (rnd() - 0.5) * 0.14, s: size, c: vary("#ffffff", 0.1, rnd) }); };
+    for (let i = 0; i < 150; i++) {
+      const j = i < 46 ? 0 : [1, -1, 1, -1, 2, -2, 3, -3][i % 8], x = Math.round(kit.between(-2.4, 2.4)) * 67 + 6 + (rnd() - 0.5) * 44, a = (rnd() - 0.5) * 2.9, y = Math.sin(a) * R, size: P3 = [30 + rnd() * 28, 15 + rnd() * 10, 2 + rnd()];
+      // A trilha de moléculas do meio fica livre, para se ver inteira.
+      if (!j && Math.abs(x) < 95 && Math.abs(y - 1) < 12 + size[1] / 2) continue;
+      if (plates.some((p) => Math.hypot((p.p[0] - x) / 1.7, p.p[1] - j * pitch - y) < 17)) continue;
+      for (let k = 0, n = 1 + Math.floor(rnd() * 2.4); k < n; k++) lay(x + (rnd() - 0.5) * 9 * k, a + k * 0.02, j, size, k * 3.3);
+    }
+    kit.many("Cristal de hidroxiapatita", flake, kit.matter("#fff3d6", { soft: 0.6, gloss: 0.7, rough: 0.2, grain: 0.25, tone: 0.04, bump: 0.05, pebble: [0.72, 0.3, 0.12] }), plates, floor);
+    kit.pin("Cristal de hidroxiapatita", floor, -20, 5, 0);
+    kit.pin("Tripla hélice de colágeno", floor, 21, -1.6, top);
+  } else {
+    const near = holes.reduce((a, b) => (Math.hypot(b[0] - 24, b[1] * 2) < Math.hypot(a[0] - 24, a[1] * 2) ? b : a));
+    kit.pin("Vão entre moléculas", floor, near[0], near[1], near[2] - thin);
+    kit.pin("Tripla hélice de colágeno", floor, -14, 0, top);
+  }
+  bowl(floor, hard ? 105 : 120, hard ? 200 : 230, 52, 2);
   return kit;
 }
 
