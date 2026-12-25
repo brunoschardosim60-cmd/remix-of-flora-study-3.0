@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  ArrowDownAZ, ArrowLeft, Baby, BookOpen, BrainCircuit, CheckCircle2, Circle, Clock3, FileHeart,
+  ArrowDownAZ, ArrowLeft, Baby, BookOpen, BrainCircuit, CheckCircle2, ChevronDown, Circle, Clock3, FileHeart,
   FolderInput, FolderOpen, FolderPlus, HeartPulse, LayoutGrid, List, Loader2, NotebookPen, PenLine, Pill, Plus,
   Search, SlidersHorizontal, Star, Stethoscope, Trash2, X, type LucideIcon,
 } from "lucide-react";
@@ -441,8 +441,8 @@ export default function Notebooks() {
       <div className="notebooks-brand"><span><NotebookPen /></span><div><small>FLORA NOTES</small><strong>Meus cadernos</strong></div></div>
       <div className="notebooks-top-actions"><FloraMenu compact/>
         <label className="notebooks-search">{searching ? <Loader2 className="animate-spin" /> : <Search />}<input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar nas suas notas…" /></label>
-        <button className="notebooks-new-button secondary" onClick={openBlankNotebook} title="Nova nota com nome, matéria, pasta e cor" aria-label="Nova nota com opções"><SlidersHorizontal /></button>
-        <button className="notebooks-new-button" onClick={() => void createQuickNote()} disabled={creating}><Plus /><span>Nova nota</span></button>
+        <button type="button" className="notebooks-new-button secondary" onClick={openBlankNotebook} title="Nova nota com nome, matéria, pasta e cor" aria-label="Nova nota com opções"><SlidersHorizontal /></button>
+        <button type="button" className="notebooks-new-button" onClick={() => void createQuickNote()} disabled={creating} aria-label="Nova nota" title="Nova nota"><Plus /><span>Nova nota</span></button>
       </div>
     </header>
 
@@ -457,10 +457,19 @@ export default function Notebooks() {
       </section>
 
       <div className="flex flex-wrap items-center gap-3 my-4">
-        <Button variant="outline" onClick={()=>navigate(fromMedicine?"/notebooks/mesa?origem=medicina":"/notebooks/mesa")}><BookOpen/>Mesa de estudo com PDF</Button>
-        {context&&<><strong>Seleção de Medicina · {context.label}</strong><Button onClick={()=>{openBlankNotebook();setNewTitle(context.label);setNewSubject("Medicina");setNewFolder("Medicina")}}>Criar com esta seleção</Button><Button variant="ghost" onClick={clearContext}>Remover seleção</Button></>}
+        <Button variant="outline" className="notebooks-desk-button min-h-[44px]" onClick={()=>navigate(fromMedicine?"/notebooks/mesa?origem=medicina":"/notebooks/mesa")}><BookOpen/>Mesa de estudo com PDF</Button>
+        {context&&<><strong>Seleção de Medicina · {context.label}</strong><Button className="min-h-[44px]" onClick={()=>{openBlankNotebook();setNewTitle(context.label);setNewSubject("Medicina");setNewFolder("Medicina")}}>Criar com esta seleção</Button><Button variant="ghost" className="min-h-[44px]" onClick={clearContext}>Remover seleção</Button></>}
       </div>
-      <details open={fromMedicine} className="my-4"><summary className="cursor-pointer font-medium">Modelos de Medicina</summary>
+      <details open={fromMedicine} className="notebooks-templates-details my-4">
+        <summary className="notebooks-templates-bar">
+          <span className="notebooks-templates-bar-icon" aria-hidden="true"><Stethoscope /></span>
+          <span className="notebooks-templates-bar-label">
+            <strong>Modelos de Medicina</strong>
+            <small>Estruturas prontas para anatomia, fisiologia e casos</small>
+          </span>
+          <span className="notebooks-templates-count">{medicalNotebookTemplates.length} modelos</span>
+          <ChevronDown className="notebooks-templates-chevron" aria-hidden="true" />
+        </summary>
       <section className="notebooks-medical-start">
         <header><div><span className="notebooks-eyebrow">MODELOS MÉDICOS</span><h2>Comece com uma estrutura pronta</h2><p>Páginas editáveis com conteúdo visual, perguntas e espaço para anotações.</p></div><button type="button" onClick={() => void createQuickNote()}><Plus /> Em branco</button></header>
         <div className="notebooks-template-strip">
@@ -510,7 +519,7 @@ export default function Notebooks() {
           </header>
 
           {filtered.length === 0 && !showNew ? <div className="notebooks-empty">
-            <span><BookOpen /></span><h3>{notebooks.length === 0 ? "Sua primeira nota começa aqui" : "Nada encontrado"}</h3><p>{notebooks.length === 0 ? "Crie uma página em branco ou escolha um dos modelos médicos acima." : "Tente outro termo ou volte para todas as notas."}</p>{notebooks.length === 0 && <Button onClick={() => void createQuickNote()} disabled={creating}><Plus className="mr-2 h-4 w-4" />Nova nota</Button>}
+            <span><BookOpen /></span><h3>{notebooks.length === 0 ? "Sua primeira nota começa aqui" : "Nada encontrado"}</h3><p>{notebooks.length === 0 ? "Crie uma página em branco ou escolha um dos modelos médicos acima." : "Tente outro termo ou volte para todas as notas."}</p>{notebooks.length === 0 && <Button className="min-h-[44px]" onClick={() => void createQuickNote()} disabled={creating}><Plus className="mr-2 h-4 w-4" />Nova nota</Button>}
           </div> : <div className={`notebooks-grid ${viewMode === "list" ? "is-list" : ""}`}>
             {filtered.map((notebook) => {
               const preview = previews[notebook.id];
@@ -553,6 +562,6 @@ export default function Notebooks() {
       <button type="button" onClick={() => { setSelecting(false); setSelected(new Set()); }} aria-label="Sair da seleção"><X /></button>
     </div>}
 
-    {!selecting && <button type="button" className="notebooks-fab" onClick={() => void createQuickNote()} disabled={creating} aria-label="Escrever uma nota nova" title="Nota nova">{creating ? <Loader2 className="animate-spin" /> : <PenLine />}</button>}
+    {!selecting && notebooks.length > 0 && <button type="button" className="notebooks-fab" onClick={() => void createQuickNote()} disabled={creating} aria-label="Escrever uma nota nova" title="Nota nova">{creating ? <Loader2 className="animate-spin" /> : <PenLine />}</button>}
   </div>;
 }
