@@ -74,13 +74,14 @@ export function ovario() {
   dots("Núcleo da célula", cores.filter((c) => Math.hypot(c.p[1], c.p[2]) < 0.5), "#5e3f96");
 
   // Corpo lúteo: o que sobra do folículo depois da ovulação, com a parede grossa, amarela e dobrada.
-  const luteum: P2 = [2.9, -1.5], fold = (a: number) => 1 + 0.03 * Math.sin(a * 5 + 1), rim: P2[] = [], core: P2[] = [];
-  for (let i = 0; i < 180; i++) { const a = (i / 180) * 6.283, d: P2 = [Math.cos(a), Math.sin(a)], r = 1.38 * fold(a), q = 0.5 + 0.34 * Math.abs(Math.sin(a * 4.5 + 0.4)) ** 0.7 + 0.04 * Math.sin(a * 13); rim.push([luteum[0] + d[0] * r, luteum[1] + d[1] * r]); core.push([luteum[0] + d[0] * q, luteum[1] + d[1] * q]); }
-  flat("Tecido conjuntivo", [ring(luteum, 1.45, 0.09, 0.005, 1, 0.02, 60)], "#e9c3b0");
+  // Ele cresce depois da ovulação, até perto de 1,5 cm: aqui tem 9 mm, bem maior que o folículo com líquido.
+  const luteum: P2 = [3.85, -2.12], G = 2.2 / 1.38, fold = (a: number) => 1 + 0.03 * Math.sin(a * 5 + 1), rim: P2[] = [], core: P2[] = [];
+  for (let i = 0; i < 180; i++) { const a = (i / 180) * 6.283, d: P2 = [Math.cos(a), Math.sin(a)], r = 2.2 * fold(a), q = G * (0.5 + 0.34 * Math.abs(Math.sin(a * 4.5 + 0.4)) ** 0.7 + 0.04 * Math.sin(a * 13)); rim.push([luteum[0] + d[0] * r, luteum[1] + d[1] * r]); core.push([luteum[0] + d[0] * q, luteum[1] + d[1] * q]); }
+  flat("Tecido conjuntivo", [ring(luteum, 2.28, 0.1, 0.005, 1, 0.02, 60)], "#e9c3b0");
   flat("Corpo lúteo", [{ g: sheet(rim, 0.007) }], "#e6b64f", { pebble: [0.02, 0.85, 0.3], soft: 0.6 });
   flat("Tecido conjuntivo", [{ g: sheet(core, 0.009) }], "#eed2c4", { grain: 4, tone: 0.16 });
   const veins: Part[] = [];
-  for (let i = 0; i < 46; i++) { const a = (i / 46) * 6.283 + rnd() * 0.08, k = (r: number, o = 0): P3 => [0.012, luteum[0] + Math.cos(a + o) * r, luteum[1] + Math.sin(a + o) * r]; veins.push({ g: tube(curve([k(1.36), k(1.2, 0.03), k(1.02, -0.02), k(0.86, 0.02)], 9), 0.008, 5) }); }
+  for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283 + rnd() * 0.08, k = (r: number, o = 0): P3 => [0.012, luteum[0] + Math.cos(a + o) * r, luteum[1] + Math.sin(a + o) * r]; veins.push({ g: tube(curve([k(2.18), k(1.95, 0.03), k(1.65, -0.02), k(1.38, 0.02)], 9), 0.008, 5) }); }
   kit.joined("Capilar", veins, kit.matter("#d8413c", { gloss: 0.4, soft: 0.5 }));
   // Cicatriz branca de um corpo lúteo antigo.
   const scar: P2 = [-0.75, -3.0];
@@ -95,7 +96,7 @@ export function ovario() {
     wideVeins.push({ g: tube(curve([[0, gate + s * 0.55, -9.9], [0, gate + s * 0.62, -8.3], [0, gate + s * 1.05, -6.5], [0, gate + s * 1.9, -5]], 30), (f) => 0.2 * (1 - 0.3 * f), 13) });
   }
   for (let i = 0; i < 9; i++) {
-    const y0 = -3.9 + i * 0.95 + 0.25 * Math.sin(i * 2.3), z1 = floor(0, y0) - 0.15, s = y0 > gate ? 1 : -1, z0 = -4.6 - 0.2 * (i % 3);
+    const y0 = -3.9 + i * 0.95 + 0.25 * Math.sin(i * 2.3), z1 = Math.min(floor(0, y0) - 0.15, Math.abs(y0 - luteum[0]) < 2.3 ? luteum[1] - Math.sqrt(2.36 ** 2 - (y0 - luteum[0]) ** 2) : 0), s = y0 > gate ? 1 : -1, z0 = Math.min(-4.6 - 0.2 * (i % 3), z1 - 0.5);
     if (Math.abs(y0 - scar[0]) < 0.75) continue;
     coils.push(spring([[0, mix(gate + s * 1.2, y0, 0.35), z0 - 0.5], [0, mix(gate + s * 1.2, y0, 0.85), mix(z0, z1, 0.45)], [0, y0, z1]], 0.07, 0.085, 5 + (i % 3)));
     if (i % 2) wideVeins.push({ g: tube(curve([[0, mix(gate + s * 1.6, y0, 0.4), z0 - 0.6], [0.02, y0 + 0.3, mix(z0, z1, 0.4)], [-0.06, y0 + 0.46, z1 - 0.1]], 24), (f) => 0.12 * (1 - 0.45 * f), 11) });
@@ -113,7 +114,7 @@ export function ovario() {
   kit.mark("Folículo com líquido", 0.02, wide[0] + 0.5, wide[1] + 1.3);
   kit.mark("Óvulo", 0.2, ...cumulus);
   kit.mark("Líquido do folículo", 0.2, wide[0] - 0.2, wide[1] + 0.1);
-  kit.mark("Corpo lúteo", 0.02, luteum[0] - 0.3, luteum[1] + 1.05);
+  kit.mark("Corpo lúteo", 0.02, luteum[0] - 0.9, luteum[1] - 1.55);
   kit.mark("Cicatriz do corpo lúteo", 0.02, scar[0], scar[1] + 0.1);
   kit.mark("Córtex do ovário", 0.01, 0.45, -0.32);
   kit.mark("Medula do ovário", 0.01, 0.35, -2.45);
