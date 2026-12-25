@@ -171,9 +171,16 @@ export function labelPass(
     const u = Math.floor(x * target.width), v = Math.floor((1 - y) * target.height), k = 4 * (v * target.width + u);
     return u < 0 || v < 0 || u >= target.width || v >= target.height || !bytes[k + 3] ? -1 : bytes[k] + 256 * bytes[k + 1] - 1;
   }
+  /** Que parte da tela a peça ocupou na última leitura, de 0 a 1. */
+  function share(id: number) {
+    let n = 0;
+    for (let k = 0; k < bytes.length; k += 4) if (bytes[k + 3] && bytes[k] + 256 * bytes[k + 1] - 1 === id) n++;
+    return (4 * n) / (bytes.length || 1);
+  }
   return {
     read,
     idAt,
+    share,
     dispose() {
       target.dispose();
       copies.forEach((c) => {

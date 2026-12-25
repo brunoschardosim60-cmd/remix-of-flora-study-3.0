@@ -132,12 +132,17 @@ export function labEngine(
   function heartPins(pass: ReturnType<typeof labelPass>) {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = w < 620, most = small ? 5 : 8;
     const free: FreeArea = { left: 0, right: 0, top: small ? 0.2 : 0.09, bottom: small ? 0.3 : 0.17, gap: 0.028 };
-    const pins = pass.read(heart!.first, free, heart!.groupOf, most);
+    // Uma lasca de vaso ou da banda moderadora no meio do músculo não ensina nada: peça menor só leva nome quando aparece de verdade.
+    const pins = pass.read(heart!.first, free, heart!.groupOf, most).filter((p) => heart!.first.has(p.id) || pass.share(p.id) > 0.0012);
     const at = new Vector3();
     heart!.spots.forEach((spot, i) => {
       const part = items.find((p) => p.raw === spot.on);
       if (!part?.mesh.visible) return;
-      at.copy(spot.at).add(heartShift(spot.at, phase)).add(part.mesh.position).project(camera);
+      at.copy(spot.at).add(heartShift(spot.at, phase)).add(part.mesh.position);
+      // Estes lugares são da face de dentro: só levam nome quando o corte abre a parede entre eles e o olho.
+      const plane = (part.mesh.material as MeshStandardMaterial).clippingPlanes?.[0];
+      if (!plane || plane.distanceToPoint(at) < 0 || plane.distanceToPoint(camera.position) > 0) return;
+      at.project(camera);
       const x = (at.x + 1) / 2, y = (1 - at.y) / 2, left = x < 0.5;
       const near = [0, 0.012, -0.012].some((d) => pass.idAt(x + d, y) === part.id);
       if (at.z < 1 && near && pins.filter((p) => p.left === left).length < most) pins.push({ id: spotBase + i, x, y, left, narrow: false, row: 0 });
@@ -570,7 +575,7 @@ export function labEngine(
     if (!p && heart) {
       // Reserva os dois lados para os nomes. No celular o coração fica entre as duas colunas.
       // Do lado direito ficam também os botões de zoom, então o coração vai um pouco para a esquerda.
-      const small = canvas.clientWidth < 620, tall = small ? 3.9 : 2.3, wide = small ? 3.35 : 2.95;
+      const small = canvas.clientWidth < 620, tall = small ? 3.9 : camera.aspect > 1 ? 2.95 : 2.3, wide = small ? 3.35 : 2.95;
       target.copy(facing === fourChambers ? heart.target : middle);
       if (!small) target.addScaledVector(new Vector3().crossVectors(camera.up, direction).normalize(), 0.13);
       controls.target.copy(target);
