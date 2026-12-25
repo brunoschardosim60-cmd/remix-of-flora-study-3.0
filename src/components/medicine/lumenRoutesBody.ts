@@ -117,6 +117,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
     ],
     landmarks: [
       { name: "Plexo corioide", at: ["corpo-lateral", 0.5], toward: { inferior: 1, right: 0.5 } },
+      { name: "Forame interventricular", at: ["forame", 0.55], toward: { superior: 1, anterior: 0.3 } },
       { name: "Plexo corioide do terceiro ventrículo", at: ["terceiro", 0.4], toward: { superior: 1 } },
       { name: "Plexo corioide do quarto ventrículo", at: ["quarto", 0.45], toward: { posterior: 1, superior: 0.4 } },
       { name: "Abertura lateral esquerda", at: ["quarto", 0.7], toward: { left: 1 }, depth: 0.05 },
