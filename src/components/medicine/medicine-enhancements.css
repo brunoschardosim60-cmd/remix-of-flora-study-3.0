@@ -2591,6 +2591,14 @@
 /* Navegação inferior de 5 destinos no tablet em pé e celular (não existe no 3D tela cheia). */
 .med-bottom-nav { display: none; }
 
+/* No tablet em pé a barra de baixo já tem todos os destinos: o menu sai e o tema claro/escuro fica no lugar dele. */
+.med-app .med-tablet-theme { display: none; }
+@media (min-width: 600px) and (max-width: 820px) {
+  .med-app .med-menu-phone { display: none; }
+  .med-app .med-tablet-theme { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; border-radius: 12px; color: var(--med-muted); }
+  .med-app .med-tablet-theme svg { width: 19px; }
+}
+
 @media (max-width: 820px) {
   .med-bottom-nav {
     position: fixed;

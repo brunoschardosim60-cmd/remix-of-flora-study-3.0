@@ -505,7 +505,8 @@ function MedicineWorkspace({ userId }: { userId: string }) {
           <button className="med-flora-button" onClick={() => openFlora()} title={`Estudar ${NAV.find((item) => item.id === section)?.label ?? "Medicina"} com a Flora`}><Sparkles /><span>Flora IA</span></button>
           <div className="med-level-chip" title={levelProfile.focus}><span>Nível</span><select aria-label="Nível de estudo" value={level} onChange={(event) => updateLevel(event.target.value as MedicineLevel)}>{levelOrder.map((item) => <option key={item}>{item}</option>)}</select></div>
           <button className={`med-source-status ${hasSyncError ? "sync-error" : ""}`} onClick={() => go("sources")} title={hasSyncError ? "Sincronização indisponível. Confira a conexão e recarregue para tentar novamente." : undefined}><ShieldCheck /> {!session ? "Salvo neste aparelho" : hasSyncError ? "Sincronização pendente" : cloudReady ? "Nuvem conectada" : "Consultando progresso"}</button>
-          <button className="med-menu-button" onClick={() => setMobileNav((value) => !value)} aria-label={mobileNav ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileNav} aria-controls="medicine-navigation">{mobileNav ? <X /> : <Menu />}</button>
+          {section !== "atlas3d" && <button className="med-tablet-theme" onClick={() => setTheme(night ? "light" : "dark")} aria-label={night ? "Usar tema claro" : "Usar tema escuro"}>{night ? <Sun /> : <Moon />}</button>}
+          <button className={`med-menu-button ${section === "atlas3d" ? "" : "med-menu-phone"}`} onClick={() => setMobileNav((value) => !value)} aria-label={mobileNav ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileNav} aria-controls="medicine-navigation">{mobileNav ? <X /> : <Menu />}</button>
         </div>
       </header>
 
