@@ -37,7 +37,7 @@
 .ia-panel,.ia-info {width:244px;top:14px;left:16px;padding:12px 15px;max-height:calc(100% - 62px);overflow:auto;scrollbar-width:thin;scrollbar-color:#526b6c transparent;z-index:3}
 .ia-layer,.ia-line,.ia-range>div {justify-content:space-between}
 .ia-line strong {font:23px Georgia,serif;letter-spacing:-.03em}
-.ia-line button,.ia-layer button {padding:0 6px}
+.ia-line button,.ia-layer button {padding:0 6px;min-width:44px}
 .ia-lab p {font-size:12px;line-height:1.6;color:var(--sub);margin:4px 0 14px}
 .ia-layer {border-top:1px solid var(--line);padding:3px 0}
 .ia-layer button:first-child {flex:1;justify-content:flex-start;gap:11px;white-space:normal;text-align:left}

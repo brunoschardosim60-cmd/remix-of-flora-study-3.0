@@ -1,9 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useNavigate, type SetURLSearchParams } from "react-router-dom";
-import {
-  Activity, ArrowUpRight, Box, ChevronLeft, ChevronRight, CircleHelp, Dna, ExternalLink, Focus, ListOrdered, ListTree,
-  Orbit, Pause, Play, SlidersHorizontal, X,
-} from "lucide-react";
+import { Activity, ArrowUpRight, Box, ChevronLeft, ChevronRight, CircleHelp, Dna, ExternalLink, Focus, ListOrdered, ListTree, Orbit, Pause, Play, SlidersHorizontal, X, Plus, Minus } from "lucide-react";
 import type { createAtlas } from "./atlasRenderer";
 import type { Part } from "./atlasLayers";
 import type { Pin } from "./labLabels";
@@ -357,7 +354,9 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
       {!schematic && (
         <div className="mv-profile-group mv-camera-group">
           <span className="mv-field-label">Câmera</span>
-          <div className="mv-seg" role="group" aria-label="Câmera">
+          <div className="mv-seg mv-camera" role="group" aria-label="Câmera">
+            <button onClick={() => engine.current?.zoom(.78)}><Plus />Aproximar</button>
+            <button onClick={() => engine.current?.zoom(1.28)}><Minus />Afastar</button>
             {onToggleSpin && (
               <button aria-pressed={!!spinning} onClick={onToggleSpin}>
                 {spinning ? <Pause /> : <Orbit />}{spinning ? "Pausar giro" : "Girar"}
