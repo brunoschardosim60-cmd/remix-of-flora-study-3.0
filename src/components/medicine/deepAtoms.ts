@@ -31,13 +31,13 @@ export function bondsOf(atoms: Atom3[], slack = 0.32): [number, number][] {
 
 /** Bolas e varetas. `detail`: 2 = de perto, 1 = vizinhas, 0 = fundo. */
 export function molecule(kit: Kit, atoms: Atom3[], { size = 1, stick = 0.13, tint, parent, detail = 2 }: { size?: number; stick?: number; tint?: string; parent?: T.Object3D; detail?: 0 | 1 | 2 } = {}) {
-  const [across, down, sides] = [[9, 6, 5], [15, 10, 7], [26, 18, 10]][detail], sphere = kit.own(new T.SphereGeometry(1, across, down)), rod = kit.own(new T.CylinderGeometry(1, 1, 1, sides, 1, true).rotateZ(-Math.PI / 2));
-  const made: Record<string, T.InstancedMesh> = {};
+  // O átomo da chegada é liso; quem fica longe dele ocupa poucos pontos da tela e vai com menos lados.
+  const near = [14, 8, 4.5][detail], [fine, plain] = ([[[7, 5], [6, 4]], [[14, 9], [10, 7]], [[26, 18], [16, 11]]] as const)[detail].map(([w, h]) => kit.own(new T.SphereGeometry(1, w, h))), sides = [4, 6, 9][detail], rod = kit.own(new T.CylinderGeometry(1, 1, 1, sides, 1, true).rotateZ(-Math.PI / 2));
   for (const e of new Set(atoms.map((a) => a.e))) {
-    const items = atoms.filter((a) => a.e === e).map((a): Item => ({ p: a.p, s: elements[e].ball * size }));
+    const mine = atoms.filter((a) => a.e === e), item = (a: Atom3): Item => ({ p: a.p, s: elements[e].ball * size }), close = (a: Atom3) => Math.hypot(...a.p) < near;
     const m = new T.MeshPhysicalMaterial({ color: elements[e].color, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2 });
     if (tint && e === "C") m.color.set(tint);
-    made[e] = kit.many(elements[e].name, sphere, m, items, parent);
+    for (const front of [true, false]) { const list = mine.filter((a) => close(a) === front); if (list.length) kit.many(elements[e].name, front ? fine : plain, m, list.map(item), parent); }
   }
   const sticks: Item[] = [];
   for (const [i, j] of bondsOf(atoms)) {
@@ -47,7 +47,6 @@ export function molecule(kit: Kit, atoms: Atom3[], { size = 1, stick = 0.13, tin
       sticks.push({ p: [a.p[0] + d[0] * k, a.p[1] + d[1] * k, a.p[2] + d[2] * k], x: d, s: [l / 2, stick, stick], c: tint && q.e === "C" ? tint : elements[q.e].color });
   }
   kit.many("Ligação covalente", rod, new T.MeshStandardMaterial({ roughness: 0.45 }), sticks, parent);
-  return made;
 }
 
 /** Linha tracejada: ponte de hidrogênio. */
