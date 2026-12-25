@@ -344,7 +344,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     const reveal = (smooth: boolean) => {
       const button = list.querySelector<HTMLButtonElement>("button.active");
       if (!button) return;
-      const box = list.getBoundingClientRect(), pill = button.getBoundingClientRect(), pad = 8;
+      const box = list.getBoundingClientRect(), pill = button.getBoundingClientRect(), pad = 28;
       const move = pill.left < box.left + pad ? pill.left - box.left - pad : pill.right > box.right - pad ? pill.right - box.right + pad : 0;
       if (Math.abs(move) < 1) return;
       if (smooth && typeof list.scrollTo === "function") list.scrollTo({ left: list.scrollLeft + move, behavior: "smooth" });

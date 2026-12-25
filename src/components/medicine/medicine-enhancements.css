@@ -790,6 +790,28 @@
   color: inherit;
 }
 
+@media (min-width: 700px) and (max-width: 820px) {
+  .med-layer-strip { padding-inline: 10px; }
+  .med-layer-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+    overflow: visible;
+  }
+  .med-layer-list > button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .med-layer-name { white-space: normal; }
+}
+
+.med-app .med-body-modes button { min-height: 44px; }
+
 .med-atlas-footer {
   grid-row: 4;
   grid-column: 1 / -1;
@@ -2157,6 +2179,19 @@
   .med-atlas-topbar .med-eyebrow { font-size: 12px; letter-spacing: .03em; }
   .med-atlas-topbar h2 { font-size: 15.5px; }
   .med-layer-strip { padding: 5px 10px; }
+  .med-layer-strip { position: relative; }
+  .med-layer-strip::after {
+    position: absolute;
+    top: 5px;
+    right: 10px;
+    bottom: 5px;
+    width: 18px;
+    background: linear-gradient(90deg, transparent, #f7faf8);
+    content: "";
+    pointer-events: none;
+  }
+  .dark .med-layer-strip::after,
+  .black .med-layer-strip::after { background: linear-gradient(90deg, transparent, #131c18); }
   .med-body-stage { height: clamp(380px, calc(100dvh - 396px), 520px); }
   .med-atlas-stage-controls {
     top: 8px;
