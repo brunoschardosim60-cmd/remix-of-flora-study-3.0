@@ -563,49 +563,60 @@ export function tropocolageno(kind: Fibre = "tendao") {
 
 export type Gristle = "hialina" | "elastica" | "fibrosa";
 
+/** Câmaras da cartilagem em volta da chegada, em 10 µm: as mesmas no tecido e na célula. Vêm aos pares, filhas da mesma célula; a chegada fica na matriz entre as duas primeiras. */
+function pairs() {
+  const rnd = random(733), list: { at: P2; r: P2 }[] = [{ at: [2.2, 1.15], r: [1.3, 1.16] }, { at: [-1.5, -0.15], r: [1.2, 1.1] }];
+  for (const [y, z] of honeycomb(26, 26, 6.2, 0.45, rnd)) if (Math.hypot(y - 0.2, z - 0.6) > 5) { const a = rnd() * 6; list.push({ at: [y + Math.cos(a) * 1.25, z + Math.sin(a) * 1.25], r: [1.1, 1.0] }, { at: [y - Math.cos(a) * 1.25, z - Math.sin(a) * 1.25], r: [1.0, 1.12] }); }
+  return list;
+}
+
 /** Tecido: cartilagem, lisa e sem vasos, com as células presas na matriz. Unidade: 1 mm. */
 export function cartilagem(kind: Gristle = "hialina") {
   const kit = new Kit(71), rnd = kit.rnd, disc = kind === "fibrosa", ear = kind === "elastica";
   kit.unit = 1e-3;
-  kit.haze = 8;
-  kit.back = "#0e171b";
-  const top = 0.5, low = -4.5, tint = disc ? "#d6d3c2" : ear ? "#d8cfa6" : "#c3d8df", wave = (y: number, x: number) => 0.06 * Math.sin(y * 0.7 + 1) + 0.03 * Math.sin(y * 1.9 + x);
+  kit.haze = 9;
+  kit.back = disc ? "#2f2a20" : ear ? "#2f2a1a" : "#1c2f38";
+  const top = 0.5, low = -12, W = 8, tint = disc ? "#d6d3c2" : ear ? "#d8cfa6" : "#c3d8df", wave = (y: number, x: number) => 0.06 * Math.sin(y * 0.7 + 1) + 0.03 * Math.sin(y * 1.9 + x);
   const block = (x0: number, x1: number, parent: T.Object3D, clear: number) => {
-    const m = kit.add("Matriz da cartilagem", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-9, 9, v); return [x, y, mix(low, top + wave(y, x), w)]; }, 8, 40, 1), kit.matter(tint, { alpha: clear, grain: 1.6, tone: 0.05, bump: 0.03, rough: 0.2, soft: 0.8, gloss: 0.8, ...(disc && { lines: ["x", 0.05, 0.3] as ["x", number, number] }) }), parent);
+    const m = kit.add("Matriz da cartilagem", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v); return [x, y, mix(low, top + wave(y, x), w)]; }, 8, 40, 18), kit.matter(tint, { alpha: clear, grain: 1.6, tone: 0.05, bump: 0.03, rough: 0.2, soft: 0.8, gloss: 0.8, ...(disc && { lines: ["x", 0.05, 0.3] as ["x", number, number] }) }), parent);
     m.renderOrder = 4;
     return m;
   };
   // Vidro leitoso: dá para ver as células de dentro perto do corte.
   block(-12, -0.0, kit.root, disc ? 0.62 : 0.5);
-  kit.add("Matriz da cartilagem", slab((u, v, w) => [mix(-12, -0.75, u), mix(-9, 9, v), mix(low, top - 0.1, w)], 1, 1, 1), kit.matter(disc ? "#c9c3ac" : ear ? "#cbbd86" : "#a9c9d4", { grain: 2.2, tone: 0.1, bump: 0.05, soft: 0.5, pebble: [0.11, 0.12, 0.2] }));
+  kit.add("Matriz da cartilagem", slab((u, v, w) => [mix(-12, -0.75, u), mix(-W, W, v), mix(low, top - 0.1, w)], 1, 30, 18), kit.matter(disc ? "#c9c3ac" : ear ? "#cbbd86" : "#a9c9d4", { grain: 2.2, tone: 0.1, bump: 0.05, soft: 0.5, pebble: [0.11, 0.12, 0.2] }));
   // Perto da superfície as células são achatadas; no fundo, redondas e em grupinhos da mesma mãe.
-  const nests: Item[] = [], cells: Item[] = [], cores: Item[] = [], far: Item[] = [], near: P2 = [0.0165, 0.004];
-  const nest = (y: number, z: number, x: number, first = false) => {
-    const deep = smooth((top - z) / 0.9), n = disc ? 1 + Math.floor(rnd() * 3) : first ? 2 : deep < 0.25 ? 1 : 1 + Math.floor(rnd() * 3.4), a0 = first ? 0.25 : disc ? 0 : rnd() * 6;
+  const nests: Item[] = [], cells: Item[] = [], cores: Item[] = [], far: Item[] = [], own = pairs().filter(({ at }) => Math.hypot(...at) < 27), near = own[0].at.map((v) => v * 0.01) as P2;
+  const put = (p: P3, s: P3) => {
+    if (Math.hypot(p[1], p[2]) > 0.8 || p[0] < -0.02) { far.push({ p, s: [s[0] * 1.2, s[1] * 1.2, s[2] * 1.2], c: vary("#ffffff", 0.3, rnd) }); return; }
+    nests.push({ p, s: [s[0] * 1.4, s[1] * 1.4, s[2] * 1.4] });
+    cells.push({ p, s, c: vary("#ffffff", 0.2, rnd) });
+    cores.push({ p: [p[0] + 0.002, p[1], p[2]], s: [s[0] * 0.5, s[1] * 0.45, s[2] * 0.48] });
+  };
+  const nest = (y: number, z: number, x: number) => {
+    const deep = smooth((top - z) / 0.9), n = disc ? 1 + Math.floor(rnd() * 3) : deep < 0.25 ? 1 : 1 + Math.floor(rnd() * 3.4), a0 = disc ? 0 : rnd() * 6;
     for (let i = 0; i < n; i++) {
-      const r = disc ? 0.016 * (i - (n - 1) / 2) * 2 : n === 1 ? 0 : 0.0135, tiny = Math.hypot(y, z) > 0.55, a = a0 + (i / n) * Math.PI * 2, dy = disc ? 0 : Math.cos(a) * r, dz = disc ? 0 : Math.sin(a) * r, dx = disc ? r : (rnd() - 0.5) * 0.01, s: P3 = [0.0115, mix(0.017, 0.0118, deep), mix(0.0045, 0.0112, deep)];
-      if (tiny) { far.push({ p: [x + dx, y + dy, z + dz], s: [s[0] * 1.2, s[1] * 1.2, s[2] * 1.2], c: vary("#ffffff", 0.3, rnd) }); continue; }
-      nests.push({ p: [x + dx, y + dy, z + dz], s: [s[0] * 1.45, s[1] * 1.45, s[2] * 1.45] });
-      cells.push({ p: [x + dx, y + dy, z + dz], s, c: vary("#ffffff", 0.2, rnd) });
-      cores.push({ p: [x + dx + 0.001, y + dy, z + dz], s: [s[0] * 0.5, s[1] * 0.45, s[2] * 0.48] });
+      const r = disc ? 0.016 * (i - (n - 1) / 2) * 2 : n === 1 ? 0 : 0.0135, a = a0 + (i / n) * TAU;
+      put([x + (disc ? r : (rnd() - 0.5) * 0.01), y + (disc ? 0 : Math.cos(a) * r), z + (disc ? 0 : Math.sin(a) * r)], [0.0115, mix(0.017, 0.0118, deep), mix(0.0045, 0.0112, deep)]);
     }
   };
-  nest(near[0], near[1], -0.003, true);
-  for (const [y, z] of honeycomb(4.4, 2.3, 0.125, 0.75, rnd)) for (let l = 0; l < 4; l++) {
-    const zz = z - 1.85 + top, d = Math.hypot(y, zz);
-    if (d < 0.07 || (l > 1 && d > 0.6) || (l > 0 && d > 1.3) || (d > 2 && rnd() < (d - 2) / 2.6) || zz < low || zz > top - 0.045 + wave(y, 0)) continue;
-    nest(y, zz, -0.004 - l * 0.09 - rnd() * 0.05);
+  // As câmaras da cena seguinte, no lugar e no tamanho certos.
+  for (const { at, r } of own) put([-0.003, at[0] * 0.01, at[1] * 0.01], [0.0095, r[0] * 0.0088, r[1] * 0.0088]);
+  for (const [y, z] of honeycomb(5.4, 3.2, 0.125, 0.75, rnd)) for (let l = 0; l < 4; l++) {
+    const zz = z - 2.75 + top, d = Math.hypot(y, zz);
+    if (d < (l ? 0.1 : 0.3) || (l > 1 && d > 0.6) || (l > 0 && d > 1.3) || (d > 1.6 && rnd() < (d - 1.6) / 2.4) || zz > top - 0.045 + wave(y, 0)) continue;
+    nest(y, zz, l ? 0.04 - l * 0.09 - rnd() * 0.05 : -0.002);
   }
-  kit.many("Lacuna", new T.SphereGeometry(1, 12, 9), kit.matter(ear ? "#b79c4e" : "#7fa9c0", { alpha: 0.42, soft: 0.9, tone: 0.05 }), nests).renderOrder = 2;
-  kit.many("Condrócito", new T.SphereGeometry(1, 10, 8), kit.matter("#e2a9bb", { soft: 0.7, grain: 60 }), cells);
-  kit.many("Condrócito", new T.SphereGeometry(1, 6, 4), kit.matter("#b98ba8", { soft: 0.7, tone: 0 }), far);
-  kit.many("Núcleo da célula", new T.SphereGeometry(1, 8, 6), kit.matter("#6d4aa6", { soft: 0.6 }), cores);
+  kit.many("Lacuna", new T.SphereGeometry(1, 9, 6), kit.matter(ear ? "#a5832f" : disc ? "#8d8468" : "#4f86a3", { alpha: 0.5, soft: 0.9, tone: 0.05 }), nests).renderOrder = 2;
+  kit.many("Condrócito", new T.SphereGeometry(1, 9, 6), kit.matter("#dd8fa8", { soft: 0.6, grain: 60 }), cells);
+  kit.many("Condrócito", new T.SphereGeometry(1, 6, 4), kit.matter("#c47f9c", { soft: 0.6, tone: 0 }), far);
+  kit.many("Núcleo da célula", new T.SphereGeometry(1, 6, 4), kit.matter("#6d4aa6", { soft: 0.6 }), cores);
   if (kind !== "hialina") {
     // Fibras: elásticas (ramificadas) na orelha; feixes grossos de colágeno nos discos e meniscos.
-    const wires: { g: T.BufferGeometry; c: T.Color }[] = [];
-    for (let i = 0; i < 520; i++) {
-      const y = kit.between(-3.5, 3.5), z = kit.between(-2.8, top - 0.05), x = -0.02 - rnd() * 0.5, l = disc ? 1.4 : 0.35, a = disc ? 0 : rnd() * 6.28;
-      wires.push({ g: tube(curve([[x - (disc ? l : 0.05), y, z], [x - (disc ? l * 0.6 : 0.02), y + Math.cos(a) * l * 0.3 + 0.03, z + Math.sin(a) * l * 0.3], [x + (disc ? 0 : 0.01), y + Math.cos(a + 0.5) * l * (disc ? 0.03 : 0.8), z + Math.sin(a + 0.5) * l * (disc ? 0.03 : 0.8)]], 7), disc ? 0.012 + rnd() * 0.02 : 0.003 + rnd() * 0.003, 5), c: vary("#ffffff", 0.3, rnd) });
+    const wires: Part[] = [];
+    for (let i = 0; i < 640; i++) {
+      const y = kit.between(-4, 4), z = kit.between(-4.4, top - 0.05), x = rnd() < 0.45 ? (disc ? -0.012 : -0.001) : -0.02 - rnd() * 0.5, l = disc ? 1.4 : 0.35, a = disc ? 0 : rnd() * 6.28;
+      wires.push({ g: tube(curve([[x - (disc ? l : 0.05), y, z], [x - (disc ? l * 0.6 : 0.02), y + Math.cos(a) * l * 0.3 + 0.03, z + Math.sin(a) * l * 0.3], [x + (disc ? 0 : 0.01), y + Math.cos(a + 0.5) * l * (disc ? 0.03 : 0.8), z + Math.sin(a + 0.5) * l * (disc ? 0.03 : 0.8)]], 6), disc ? 0.012 + rnd() * 0.02 : 0.003 + rnd() * 0.003, 5, { cap: 0 }), c: vary("#ffffff", 0.3, rnd) });
     }
     kit.joined(disc ? "Feixe de colágeno" : "Fibra elástica", wires, kit.matter(disc ? "#efe6d2" : "#c79a35", { soft: 0.6, grain: 9 }));
     kit.mark(disc ? "Feixe de colágeno" : "Fibra elástica", -0.02, 0.5, -0.4);
@@ -613,173 +624,236 @@ export function cartilagem(kind: Gristle = "hialina") {
   // Pericôndrio: a capa que traz os vasos, já que dentro da cartilagem não há nenhum.
   const lid = new T.Group();
   kit.root.add(lid);
-  const cap = (x0: number, x1: number, parent: T.Object3D) => kit.add("Pericôndrio", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-9, 9, v), z = top + wave(y, x); return [x, y, mix(z + 0.004, z + 0.13, w)]; }, 8, 60, 1), kit.matter("#d9a08f", { grain: 6, tone: 0.16, bump: 0.25, rough: 0.4, soft: 0.6, gloss: 0.3, lines: ["x", 0.03, 0.25] }), parent);
+  const cap = (x0: number, x1: number, parent: T.Object3D) => kit.add("Pericôndrio", slab((u, v, w) => { const x = mix(x0, x1, u), y = mix(-W, W, v), z = top + wave(y, x); return [x, y, mix(z + 0.004, z + 0.13, w)]; }, 8, 60, 1), kit.matter("#d9a08f", { grain: 6, tone: 0.16, bump: 0.25, rough: 0.4, soft: 0.6, gloss: 0.3, lines: ["x", 0.03, 0.25] }), parent);
   const web = (x0: number, x1: number, parent: T.Object3D) => { for (const [c, o] of [["#cf3f38", 0], ["#5f3263", 0.1]] as [string, number][]) kit.joined("Vaso do pericôndrio", Array.from({ length: 6 }, (_, i) => ({ g: tube(Array.from({ length: 36 }, (_, k): P3 => { const x = mix(x0, x1, k / 35), y = -6 + i * 2.3 + o + 0.35 * Math.sin(x * 0.9 + i * 1.7); return [x, y, top + wave(y, x) + 0.14]; }), 0.018, 6) })), kit.matter(c, { gloss: 0.5, soft: 0.4 }), parent); };
   if (!disc) { cap(-12, -0.02, kit.root); web(-12, 0.02, kit.root); cap(0, 11, lid); web(0, 11, lid); }
   block(0.001, 11, lid, 0.96);
+  bowl(kit.root, 1.6, 5.6, 1.1);
   retreat(kit, lid);
-  kit.mark("Condrócito", 0.004, near[0] - 0.01, near[1]);
+  kit.mark("Condrócito", 0.013, near[0] - 0.004, near[1]);
   kit.mark("Matriz da cartilagem", 0.01, -0.35, -0.3);
   if (!disc) kit.mark("Pericôndrio", -0.02, 0.4, top + 0.1);
   return kit;
 }
 
-/** Célula: dois condrócitos na mesma lacuna. Unidade: 10 µm. */
+/** Célula: dois condrócitos vizinhos, filhos da mesma célula, na matriz que segue para todos os lados. Unidade: 10 µm. */
 export function condrocito(kind: Gristle = "hialina") {
-  const kit = new Kit(73), rnd = kit.rnd, ear = kind === "elastica";
+  const kit = new Kit(73), rnd = kit.rnd, ear = kind === "elastica", disc = kind === "fibrosa", rooms = pairs();
   kit.unit = 1e-5;
-  kit.haze = 15;
-  kit.back = "#0d1a20";
-  const rooms: { at: P2; r: P2 }[] = [{ at: [2.93, 0.72], r: [1.3, 1.16] }, { at: [0.35, 0.05], r: [1.2, 1.1] }];
-  // Os dois vizinhos ficam ao lado da chegada, que é na matriz entre eles.
-  rooms[0].at = [2.2, 1.15];
-  rooms[1].at = [-1.5, -0.15];
-  for (const [y, z] of honeycomb(15, 12, 6.2, 0.45, rnd)) if (Math.hypot(y - 0.2, z - 0.6) > 5) { const a = rnd() * 6; rooms.push({ at: [y + Math.cos(a) * 1.25, z + Math.sin(a) * 1.25], r: [1.1, 1.0] }, { at: [y - Math.cos(a) * 1.25, z - Math.sin(a) * 1.25], r: [1.0, 1.12] }); }
-  const size = 14, n = 210, g = surface(n, n, (u, v) => {
+  kit.haze = 19;
+  kit.back = disc ? "#3a3226" : ear ? "#38301c" : "#1c3440";
+  const size = 27, n = 210, near = (y: number, z: number) => rooms.reduce((m, { at, r }) => Math.min(m, Math.hypot((y - at[0]) / r[0], (z - at[1]) / r[1])), 9);
+  const dist: number[] = [], g = surface(n, n, (u, v) => {
     // Malha mais fina perto do centro.
-    const f = (k: number) => { const q = k * 2 - 1; return size * (0.35 * q + 0.65 * q ** 3); }, y = f(v), z = f(u);
-    let d = 0;
-    for (const { at, r } of rooms) { const k = 1 - ((y - at[0]) / r[0]) ** 2 - ((z - at[1]) / r[1]) ** 2; if (k > 0) d = Math.max(d, Math.min(1, k * 2.2) ** 0.8); }
-    return [-d * 0.95 + 0.02 * Math.sin(y * 1.7) * Math.cos(z * 1.4), y, z];
-  }), pos = g.attributes.position, tint = new Float32Array(pos.count * 3), c = new T.Color(), pale = new T.Color(ear ? "#e6dba8" : "#cfe5ec"), rich = new T.Color(ear ? "#c9ac55" : "#7fb0cc"), dark = new T.Color("#4c7f9d");
+    const f = (k: number) => { const q = k * 2 - 1; return size * (0.27 * q + 0.73 * q ** 3); }, y = f(v), z = f(u), d = near(y, z), k = 1 - d * d;
+    dist.push(d);
+    return [-(k > 0 ? Math.min(1, k * 2.2) ** 0.8 : 0) * 0.95 + 0.02 * Math.sin(y * 1.7) * Math.cos(z * 1.4), y, z];
+  }), pos = g.attributes.position, tint = new Float32Array(pos.count * 3), c = new T.Color(), plain = new T.Color(disc ? "#efe4cb" : ear ? "#e6dba8" : "#cfe5ec"), rich = new T.Color(disc ? "#c3b68e" : ear ? "#c9ac55" : "#7fb0cc"), dark = new T.Color(disc ? "#7d7460" : "#4c7f9d");
   for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i), z = pos.getZ(i);
-    let near = 9;
-    for (const { at, r } of rooms) near = Math.min(near, Math.hypot((y - at[0]) / r[0], (z - at[1]) / r[1]));
+    const d = dist[i];
     // Em volta da célula a matriz é mais rica em proteoglicano: por isso cora mais forte.
-    c.copy(pale).lerp(rich, 1 - smooth((near - 1) / 1.1)).lerp(dark, near < 1 ? 0.45 : 0);
+    c.copy(plain).lerp(rich, 1 - smooth((d - 1) / 1.1)).lerp(dark, d < 1 ? 0.45 : 0);
     tint.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute("color", new T.BufferAttribute(tint, 3));
-  kit.add("Matriz da cartilagem", g, kit.matter("#ffffff", { grain: 14, tone: 0.03, bump: 0.05, rough: 0.3, soft: 0.7, gloss: 0.35, both: true }));
-  // Fios finos de colágeno aparecendo na superfície do corte.
-  kit.joined("Colágeno da cartilagem", Array.from({ length: 240 }, () => { const q = 6 * Math.sqrt(rnd()), b = rnd() * 6.283, y = Math.cos(b) * q, z = Math.sin(b) * q, a = rnd() * 6.283, l = 0.35 + rnd() * 0.5; return { g: tube(curve([[0.01, y, z], [0.022, y + Math.cos(a) * l, z + Math.sin(a) * l], [0.012, y + Math.cos(a + 0.6) * l * 2, z + Math.sin(a + 0.6) * l * 2]], 8), 0.011, 4), y, z }; }).filter(({ y, z }) => rooms.every(({ at, r }) => Math.hypot((y - at[0]) / r[0], (z - at[1]) / r[1]) > 1.5)), kit.matter(ear ? "#fff3cf" : "#f1fbff", { soft: 0.7, tone: 0 }));
-  const flesh = kit.matter("#e6a9bd", { alpha: 0.72, soft: 1, grain: 2.4, bump: 0.3, rough: 0.32, gloss: 0.45 }), core = kit.matter("#6a49a4", { grain: 5, tone: 0.3, bump: 0.35, soft: 0.6 }), rough: { g: T.BufferGeometry }[] = [], drops: Item[] = [];
+  kit.add("Matriz da cartilagem", g, kit.matter("#ffffff", { grain: 14, tone: 0.03, bump: 0.05, rough: 0.3, soft: 0.7, gloss: 0.35, both: true, ...(disc && { lines: ["y", 0.14, 0.3] as ["y", number, number] }) }));
+  if (disc) {
+    // No anel do disco quase tudo é colágeno: os feixes correm lado a lado e contornam as células.
+    const list: Cord[] = [], ys = eased(46, 0.45).map((u) => u * 27);
+    for (let z = -26; z < 20; z += kit.between(0.16, 0.42)) {
+      const w = rnd() * 6, x = kit.between(-0.02, 0.06);
+      list.push({ path: ys.map((y): P3 => { let q = z + 0.12 * Math.sin(y * 0.6 + w) + 0.05 * Math.sin(y * 1.7 + w * 2); for (const { at, r } of rooms) { const k = 1 - ((y - at[0]) / (r[0] * 1.7)) ** 2, e = q - at[1], wide = k > 0 ? r[1] * 1.32 * Math.sqrt(k) : 0; if (Math.abs(e) < wide) q = at[1] + (e < 0 ? -1 : 1) * (wide * 0.72 + Math.abs(e) * 0.28); } return [x, y, q]; }), r: kit.between(0.05, 0.12), sides: 5, face: Math.PI, span: 3.6, c: vary("#ffffff", 0.16, rnd) });
+    }
+    kit.add("Feixe de colágeno", cords(list), kit.matter("#f3e8d2", { soft: 0.6, grain: 5, tone: 0.08, gloss: 0.2, lines: ["y", 0.05, 0.2] }));
+  } else {
+    // Fios finos de colágeno aparecendo na superfície do corte.
+    kit.joined("Colágeno da cartilagem", Array.from({ length: 460 }, () => { const q = 15 * rnd() ** 0.7, b = rnd() * TAU, y = Math.cos(b) * q, z = Math.sin(b) * q, a = rnd() * TAU, l = 0.35 + rnd() * 0.5; return { g: tube(curve([[0.01, y, z], [0.022, y + Math.cos(a) * l, z + Math.sin(a) * l], [0.012, y + Math.cos(a + 0.6) * l * 2, z + Math.sin(a + 0.6) * l * 2]], 6), 0.011, 4, { cap: 0 }), y, z }; }).filter(({ y, z }) => near(y, z) > 1.5), kit.matter(ear ? "#fff3cf" : "#f1fbff", { soft: 0.7, tone: 0 }));
+  }
+  const flesh = { alpha: 0.72, soft: 1, grain: 2.4, bump: 0.3, rough: 0.32, gloss: 0.45 }, core = kit.matter("#6a49a4", { grain: 5, tone: 0.3, bump: 0.35, soft: 0.6 }), rough: Part[] = [], drops: Item[] = [], bodies: Part[] = [], cores: Part[] = [];
   rooms.forEach(({ at: [y, z], r }, i) => {
-    const own = i < 2, coat = kit.add("Condrócito", blob([0.82, r[0] * 0.9, r[1] * 0.9], 0.1, i + 1, own ? 48 : 16, own ? 34 : 12), flesh);
-    coat.position.set(-0.32, y, z);
-    coat.renderOrder = 3;
-    const nucleus = kit.add("Núcleo da célula", blob([0.42, 0.46, 0.44], 0.06, i, own ? 28 : 12, own ? 20 : 9), core);
-    nucleus.position.set(-0.22, y + 0.18, z + 0.1);
-    if (!own) return;
+    const own = i < 2, coat = blob([0.82, r[0] * 0.9, r[1] * 0.9], 0.1, i + 1, own ? 44 : 14, own ? 30 : 10).translate(-0.32, y, z), nucleus = blob([0.42, 0.46, 0.44], 0.06, i, own ? 28 : 10, own ? 20 : 7).translate(own ? -0.22 : 0.16, y + 0.18, z + 0.1);
+    if (!own) { bodies.push({ g: coat, c: vary("#ffffff", 0.12, rnd) }); cores.push({ g: nucleus }); return; }
+    kit.add("Condrócito", coat, kit.matter("#e6a9bd", flesh)).renderOrder = 3;
+    kit.add("Núcleo da célula", nucleus, core);
     // Retículo rugoso e gotas de matriz prontas para sair.
     for (let k = 0; k < 9; k++) rough.push({ g: tube(Array.from({ length: 24 }, (_, j): P3 => { const a = 1.6 + k * 0.1 + (j / 23) * 3.4, q = 0.56 + 0.05 * k + 0.03 * Math.sin(j * 1.3 + k); return [0.02 - k * 0.03, y + 0.18 + Math.cos(a) * q * 0.9, z + 0.1 + Math.sin(a) * q * 0.82]; }), 0.018, 5) });
-    for (let k = 0; k < 40; k++) { const a = rnd() * 6.28, q = 0.4 + rnd() * 0.5; drops.push({ p: [0.12 - rnd() * 0.5, y + Math.cos(a) * q * r[0], z + Math.sin(a) * q * r[1]], s: 0.03 + rnd() * 0.05 }); }
+    for (let k = 0; k < 40; k++) { const a = rnd() * TAU, q = 0.4 + rnd() * 0.5; drops.push({ p: [0.12 - rnd() * 0.5, y + Math.cos(a) * q * r[0], z + Math.sin(a) * q * r[1]], s: 0.03 + rnd() * 0.05 }); }
   });
+  kit.joined("Condrócito", bodies, kit.matter("#dba0b4", { ...flesh, alpha: 1, soft: 0.8 }));
+  kit.joined("Núcleo da célula", cores, core);
   kit.joined("Retículo rugoso", rough, kit.matter("#8f7fd0", { soft: 0.6 }));
   kit.many("Gota de matriz", new T.SphereGeometry(1, 10, 8), kit.matter("#6fc3d8", { soft: 0.9, gloss: 0.5 }), drops);
-  if (ear) kit.joined("Fibra elástica", Array.from({ length: 60 }, () => { const y = kit.between(-9, 9), z = kit.between(-7, 7), a = rnd() * 6.3; return { g: tube(curve([[0.04, y, z], [0.07, y + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6], [0.04, y + Math.cos(a + 0.5) * 3.2, z + Math.sin(a + 0.5) * 3.2]], 14), 0.07 + rnd() * 0.05, 6) }; }).filter((_, i) => i > 4), kit.matter("#c99a2e", { soft: 0.7 }));
+  if (ear) {
+    // Fibras elásticas: uma rede de fios que contorna as câmaras e se ramifica.
+    const net: Cord[] = [];
+    for (const [y0, z0] of honeycomb(25, 25, 2.1, 0.8, rnd)) {
+      if (near(y0, z0) < 1.3 || Math.hypot(y0, z0) < 0.9) continue;
+      const a = rnd() * TAU, l = kit.between(3, 6.5), w = rnd() * 6, thick = 0.045 + rnd() * 0.06;
+      const run = (a: number, l: number, n: number, from: P2): P3[] => line(n, (k) => { const q = k * l, m = 0.35 * Math.sin(q * 1.1 + w) * k; return [0.02 + 0.03 * Math.sin(q + w), from[0] + Math.cos(a) * q - Math.sin(a) * m, from[1] + Math.sin(a) * q + Math.cos(a) * m]; });
+      const stem = run(a, l, 14, [y0, z0]), fork = stem[6], twig = run(a + (rnd() < 0.5 ? 0.6 : -0.6), l * 0.7, 10, [fork[1], fork[2]]), ok = (p: P3) => near(p[1], p[2]) > 1.08 && Math.hypot(p[1], p[2]) > 0.45;
+      for (const way of [stem, twig]) { const stop = way.findIndex((p) => !ok(p)), path = stop < 0 ? way : way.slice(0, stop); if (path.length > 4) net.push({ path, r: (k) => thick * (way === twig ? 0.7 : 1) * (1 - 0.75 * smooth((k - 0.5) * 2)), sides: 5, c: vary("#ffffff", 0.2, rnd) }); }
+    }
+    kit.add("Fibra elástica", onFace(net), kit.matter("#c1901f", { soft: 0.7 }));
+  }
+  bowl(kit.root, 9, 19, 6);
   kit.mark("Condrócito", 0.3, rooms[0].at[0] + 0.5, rooms[0].at[1] - 0.6);
   kit.mark("Núcleo da célula", 0.2, rooms[1].at[0] + 0.18, rooms[1].at[1] + 0.1);
   kit.mark("Lacuna", 0, rooms[1].at[0] - 1.05, rooms[1].at[1] - 0.45);
   kit.mark("Matriz da cartilagem", 0.02, 0.4, 2.4);
-  kit.mark("Colágeno da cartilagem", 0.02, 0.5, -0.4);
+  if (disc) kit.mark("Feixe de colágeno", 0.08, 0.6, -1.9); else kit.mark("Colágeno da cartilagem", 0.02, 0.5, -0.4);
   kit.mark("Retículo rugoso", 0.05, rooms[1].at[0] - 0.55, rooms[1].at[1] + 0.05);
   return kit;
 }
 
-/** Escova: um fio central com cerdas para todos os lados. */
-function brush(core: P3[], bristle: number, step: number, thick: number, rnd: () => number, sides = 4) {
-  const spine = tube(core, thick * 1.7, 6), hairs: T.BufferGeometry[] = [], a = new T.Vector3(), d = new T.Vector3(), u = new T.Vector3(), w = new T.Vector3();
+/** Muitas cerdas numa malha só. Cada uma é um cone de três lados; com `bends` > 1 ela é curva. */
+type Bristle = { from: P3; dir: P3; l: number; r: number; bend: P3; c: T.Color };
+function bristles(list: Bristle[], bends = 1) {
+  const per = bends * 3 + 1, pos = new Float32Array(list.length * per * 3), nor = pos.slice(), col = pos.slice(), index = new Uint32Array(list.length * (bends * 6 - 3) * 3), d = new T.Vector3(), u = new T.Vector3(), w = new T.Vector3(), n = new T.Vector3();
+  let v = 0, f = 0;
+  const put = (p: P3, k: number, { l, r, bend, c }: Bristle, angle?: number) => {
+    const thin = angle === undefined ? 0 : r * (1 - 0.45 * k);
+    if (angle === undefined) n.copy(d); else n.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(w, Math.sin(angle));
+    pos.set([p[0] + d.x * l * k + bend[0] * k * k + n.x * thin, p[1] + d.y * l * k + bend[1] * k * k + n.y * thin, p[2] + d.z * l * k + bend[2] * k * k + n.z * thin], v * 3);
+    nor.set([n.x, n.y, n.z], v * 3); col.set([c.r, c.g, c.b], v * 3); v++;
+  };
+  for (const b of list) {
+    const first = v;
+    d.set(...b.dir).normalize(); u.set(0.31, 0.22, 0.93).cross(d).normalize(); w.crossVectors(d, u);
+    for (let i = 0; i < bends; i++) for (let k = 0; k < 3; k++) put(b.from, i / bends, b, (k / 3) * TAU);
+    put(b.from, 1, b);
+    for (let i = 0; i < bends; i++) for (let k = 0; k < 3; k++) {
+      const p = first + i * 3 + k, q = first + i * 3 + ((k + 1) % 3);
+      if (i === bends - 1) { index.set([p, q, v - 1], f); f += 3; } else { index.set([p, q, q + 3, p, q + 3, p + 3], f); f += 6; }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("normal", new T.BufferAttribute(nor, 3)); g.setAttribute("color", new T.BufferAttribute(col, 3));
+  g.setIndex(new T.BufferAttribute(index, 1));
+  return g;
+}
+/** Cerdas de uma escova: saem do fio central para todos os lados, a cada `step`. */
+function around(core: P3[], bristle: number, step: number, r: number, rnd: () => number, out: Bristle[]) {
   let gone = 0;
   for (let i = 0; i + 1 < core.length; i++) {
-    a.set(...core[i]);
-    d.set(...core[i + 1]).sub(a);
-    const l = d.length();
-    d.normalize();
-    u.set(0.3, 0.2, 1).cross(d).normalize();
-    w.crossVectors(d, u);
+    const a = core[i], b = core[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d: P3 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l], h = Math.hypot(d[0], d[1]) || 1, u: P3 = [-d[1] / h, d[0] / h, 0], w: P3 = [-d[2] * u[1], d[2] * u[0], d[0] * u[1] - d[1] * u[0]];
     for (; gone < l; gone += step) {
-      const p = a.clone().addScaledVector(d, gone), t = rnd() * 6.283, o = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)).addScaledVector(d, (rnd() - 0.5) * 0.5), b = bristle * (0.7 + rnd() * 0.45), bend = (rnd() - 0.5) * 0.4 * b;
-      const m = p.clone().addScaledVector(o, b * 0.5).addScaledVector(d, bend), e = p.clone().addScaledVector(o, b).addScaledVector(u, bend);
-      hairs.push(tube([[p.x, p.y, p.z], [m.x, m.y, m.z], [e.x, e.y, e.z]], thick, sides, { cap: 0 }));
+      const t = rnd() * TAU, c = Math.cos(t), s = Math.sin(t), lean = (rnd() - 0.5) * 0.5, len = bristle * (0.75 + rnd() * 0.4), k = gone / l, side = (rnd() - 0.5) * 0.5 * len;
+      out.push({ from: [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)], dir: [u[0] * c + w[0] * s + d[0] * lean, u[1] * c + w[1] * s + d[1] * lean, u[2] * c + w[2] * s + d[2] * lean], l: len, r, bend: [d[0] * side - u[0] * s * side * 0.6, d[1] * side - u[1] * s * side * 0.6, d[2] * side], c: vary("#ffffff", 0.3, rnd) });
     }
     gone -= l;
   }
-  return { spine, hairs };
 }
+/** Miolo da escova da chegada, em nanômetros: o mesmo desenho nas duas escalas. */
+const stalk = (y: number): P3 => [-9 + 4 * Math.sin(y * 0.03), y, -10 + 5 * Math.sin(y * 0.021 + 1)];
 
 /** Entre as células: rede de colágeno fino e escovas que seguram água. Unidade: 100 nm. */
 export function matriz() {
-  const kit = new Kit(79), rnd = kit.rnd;
+  const kit = new Kit(79), rnd = kit.rnd, wide = 84;
   kit.unit = 1e-7;
-  kit.haze = 26;
-  kit.back = "#0a1a22";
-  const net: { g: T.BufferGeometry; c: T.Color }[] = [];
-  for (let i = 0; i < 340; i++) {
-    const a = rnd() * Math.PI, tilt = (rnd() - 0.5) * 0.7, c: P3 = [kit.between(-24, 0.4), kit.between(-34, 34), kit.between(-28, 22)], l = 30;
-    if (c[0] > -1.4) c[0] = -1.4 - rnd() * 2;
-    const d: P3 = [Math.sin(tilt) * 0.28, Math.cos(a), Math.sin(a)], bend = (rnd() - 0.5) * 12;
-    net.push({ g: tube(curve([[c[0] - d[0] * l, c[1] - d[1] * l, c[2] - d[2] * l], [c[0] + bend * 0.2, c[1] + bend * d[2], c[2] - bend * d[1]], [c[0] + d[0] * l, c[1] + d[1] * l, c[2] + d[2] * l]], 26), 0.1 + rnd() * 0.12, 7), c: vary("#ffffff", 0.2, rnd) });
+  kit.haze = 62;
+  kit.back = "#2b5361";
+  kit.add("Matriz da cartilagem", surface(40, 40, (u, v) => { const y = mix(-wide, wide, v), z = mix(-wide, wide, u); return [-11 + Math.sin(y * 0.16) * Math.cos(z * 0.13), y, z]; }), kit.matter("#4b7f90", { both: true, grain: 0.22, tone: 0.2, bump: 0.1, soft: 0.6 }));
+  // Fibrilas de colágeno em todas as direções; as de perto da chegada passam por trás das escovas.
+  const net: Cord[] = [];
+  for (let i = 0; i < 520; i++) {
+    const a = rnd() * Math.PI, y = kit.between(-wide, wide), z = kit.between(-wide, wide), l = kit.between(22, 34), d: P2 = [Math.cos(a), Math.sin(a)], bend = (rnd() - 0.5) * 7, tilt = (rnd() - 0.5) * 3, off = Math.abs(y * d[1] - z * d[0]), x = -(off < 3 ? 3.4 : 1.7) - rnd() ** 0.8 * 7.5;
+    net.push({ path: line(12, (k) => { const q = k * 2 - 1, m = bend * (1 - q * q); return [x - Math.abs(tilt) * 0.3 + tilt * 0.3 * q, y + d[0] * l * q - d[1] * m, z + d[1] * l * q + d[0] * m]; }), r: 0.12 + rnd() * 0.12, sides: 5, c: vary("#ffffff", 0.2, rnd).multiplyScalar(mix(1, 0.62, smooth((-x - 2) / 7))) });
   }
-  kit.joined("Colágeno da cartilagem", net, kit.matter("#efe4cf", { soft: 0.6, grain: 5, tone: 0.1, rough: 0.4 }));
+  kit.add("Colágeno da cartilagem", onFace(net), kit.matter("#e9e0d0", { soft: 0.6, grain: 5, tone: 0.1, rough: 0.4 }));
   // Agrecano: escovas presas num fio comprido de ácido hialurônico.
-  const string = curve([[-6, -18, -9], [-3, -9, -4], [-0.9, -3, -1.4], [-0.6, 1.4, -0.7], [-2, 7, 2.6], [-5, 18, 5]], 60), spines: { g: T.BufferGeometry }[] = [], hairs: { g: T.BufferGeometry; c: T.Color }[] = [];
-  kit.add("Ácido hialurônico", tube(string, 0.05, 7), kit.matter("#f2b04a", { soft: 0.6 }));
-  const plant = (from: P3, dir: P3, l: number, fine: boolean) => {
-    const core = Array.from({ length: 9 }, (_, k): P3 => { const f = k / 8; return [from[0] + dir[0] * l * f + 0.25 * Math.sin(f * 5 + from[1]), from[1] + dir[1] * l * f + 0.2 * Math.sin(f * 4 + 1), from[2] + dir[2] * l * f + 0.2 * Math.cos(f * 6)]; }), b = brush(core, 0.42, fine ? 0.022 : 0.045, fine ? 0.0085 : 0.012, rnd, 3);
-    spines.push({ g: b.spine });
-    b.hairs.forEach((g) => hairs.push({ g, c: vary("#ffffff", 0.3, rnd) }));
+  const strings: Cord[] = [], spines: Cord[] = [], fine: Bristle[] = [], mid: Bristle[] = [], plain: Bristle[] = [], white = new T.Color("#ffffff");
+  const plant = (from: P3, dir: P3, l: number, far: boolean) => {
+    const n = far ? 3 : 7, w = rnd() * 6, size = Math.hypot(...dir), core = line(n, (f) => [from[0] + (dir[0] / size) * l * f + 0.16 * Math.sin(f * 5 + w) * f, from[1] + (dir[1] / size) * l * f + 0.2 * Math.sin(f * 4 + w) * f, from[2] + (dir[2] / size) * l * f + 0.2 * Math.cos(f * 6 + w) * f]);
+    spines.push({ path: core, r: far ? 0.035 : 0.024, sides: far ? 3 : 4, c: white });
+    around(core, 0.42, far ? 0.21 : 0.1, far ? 0.036 : 0.018, rnd, far ? plain : mid);
   };
-  for (let k = 6; k < 56; k += 2) { const p = string[k], a = k * 2.4; plant(p, [Math.cos(a) * 0.6, Math.sin(a * 0.7) * 0.35, Math.sin(a) * 0.8], 3.4, false); }
-  // Outros fios e escovas ao fundo enchem todo o espaço entre as fibras.
-  for (let i = 0; i < 26; i++) {
-    const a = rnd() * 6.283, c: P3 = [kit.between(-9, -1.6), kit.between(-17, 17), kit.between(-13, 11)], s = Array.from({ length: 24 }, (_, k): P3 => { const f = (k / 23 - 0.5) * 16; return [c[0] + 0.7 * Math.sin(f * 0.5 + i), c[1] + Math.cos(a) * f, c[2] + Math.sin(a) * f + 0.8 * Math.sin(f * 0.4)]; });
-    spines.push({ g: tube(s, 0.04, 5) });
-    for (let k = 2; k < 22; k += 3) { const b = k * 2.4 + i; plant(s[k], [Math.cos(b) * 0.5, -Math.sin(a) * Math.sin(b), Math.cos(a) * Math.sin(b)], 3, false); }
+  const thread = (way: P3[], every: number, far: boolean) => {
+    strings.push({ path: way, r: far ? 0.06 : 0.045, sides: far ? 3 : 5, c: white });
+    for (let k = 1, s = rnd() < 0.5 ? 1 : -1; k < way.length - 1; k += every, s = -s) {
+      const a = way[k - 1], b = way[k + 1], l = Math.hypot(b[1] - a[1], b[2] - a[2]) || 1, ty = (b[1] - a[1]) / l, tz = (b[2] - a[2]) / l, lean = (rnd() - 0.5) * 0.9;
+      plant(way[k], [(rnd() - 0.6) * 0.5, -tz * s + ty * lean, ty * s + tz * lean], 3 + rnd() * 0.9, far);
+    }
+  };
+  // O fio da chegada: a escova dela sai dele e passa bem no meio da tela.
+  const string = curve([[-2.4, -13, 9], [-1.5, -7, 3.4], [-0.5, -2.1, -0.12], [-1.2, 1.2, -4.6], [-2, 6, -9.5], [-2.8, 9, -16]], 34);
+  thread(string.filter((p) => Math.hypot(p[1], p[2]) > 0), 2, false);
+  for (const [y, z] of honeycomb(64, 64, 8.8, 0.5, rnd)) {
+    const far = Math.hypot(y, z) > 17, a = rnd() * Math.PI, l = kit.between(5.5, 8), x = kit.between(-4.2, -0.9), w = rnd() * 6;
+    if (Math.hypot(y, z) < 5.5) continue;
+    thread(line(far ? 8 : 16, (k) => { const q = (k * 2 - 1) * l, m = 0.9 * Math.sin(q * 0.45 + w); return [x + 0.5 * Math.sin(q * 0.4 + w), y + Math.cos(a) * q - Math.sin(a) * m, z + Math.sin(a) * q + Math.cos(a) * m]; }), 1, far);
   }
-  // A escova da chegada.
-  plant([-0.5, -2.2, -0.75], [0.1, 1, 0.16], 4.0, true);
-  kit.joined("Proteoglicano (escova)", spines, kit.matter("#3f8fb0", { soft: 0.6 }));
-  kit.joined("Sulfato de condroitina", hairs, kit.matter("#7fdcea", { soft: 0.8, glow: 0.08 }));
-  kit.mark("Colágeno da cartilagem", -1.4, 6.5, 0.5);
-  kit.mark("Proteoglicano (escova)", -0.45, 0.4, -0.3);
-  kit.mark("Ácido hialurônico", string[26][0], string[26][1], string[26][2]);
-  kit.mark("Sulfato de condroitina", -0.1, -1.0, -0.5);
+  const own = line(40, (k) => stalk(mix(-210, 200, k)).map((q) => q / 100) as P3);
+  spines.push({ path: own, r: 0.011, sides: 8, c: white });
+  around(own, 0.42, 0.013, 0.0042, rnd, fine);
+  kit.add("Ácido hialurônico", cords(strings), kit.matter("#f2b04a", { soft: 0.6 }));
+  kit.add("Proteoglicano (escova)", cords(spines), kit.matter("#2f7fa3", { soft: 0.6 }));
+  const hair = kit.matter("#8fe6f0", { soft: 0.8, glow: 0.08 });
+  for (const [list, bends] of [[fine, 5], [mid, 2], [plain, 1]] as [Bristle[], number][]) kit.add("Sulfato de condroitina", bristles(list, bends), hair);
+  bowl(kit.root, 24, 62, 17);
+  const seen = net.reduce((m, c) => { const p = c.path[6], q = m.path[6]; return Math.hypot(p[1] - 7, p[2] - 3) - p[0] < Math.hypot(q[1] - 7, q[2] - 3) - q[0] ? c : m; }).path[6];
+  kit.mark("Colágeno da cartilagem", seen[0] + 0.15, seen[1], seen[2]);
+  kit.mark("Proteoglicano (escova)", ...own[26]);
+  const hold = string.reduce((m, p) => (Math.abs(p[1] + 4) < Math.abs(m[1] + 4) ? p : m));
+  kit.mark("Ácido hialurônico", ...hold);
+  kit.mark("Sulfato de condroitina", 0.02, -1.0, 0.12);
   return kit;
 }
 
 /** Molécula: o agrecano de perto, com a água encostada nas cerdas. Unidade: 1 nm. */
 export function agrecano() {
-  const kit = new Kit(83), rnd = kit.rnd;
+  const kit = new Kit(83), rnd = kit.rnd, core = line(70, (k) => stalk(mix(-330, 330, k))), white = new T.Color("#ffffff"), hair: Cord[] = [], beads: Item[] = [], minus: Item[] = [];
   kit.unit = 1e-9;
-  kit.haze = 90;
-  kit.back = "#081b24";
-  const core: P3[] = Array.from({ length: 30 }, (_, k) => { const y = -130 + k * 9; return [-9 + 4 * Math.sin(y * 0.03), y, -10 + 5 * Math.sin(y * 0.021 + 1)]; }), hair: { g: T.BufferGeometry; c: T.Color }[] = [], beads: Item[] = [], minus: Item[] = [];
-  kit.add("Proteoglicano (escova)", tube(core, 1.1, 9), kit.matter("#3a86a8", { soft: 0.6, grain: 0.6, bump: 0.4 }));
-  const path = (from: P3, dir: P3, l: number, seed: number) => Array.from({ length: 34 }, (_, k): P3 => { const f = k / 33, w = 1.5 * f; return [from[0] + dir[0] * l * f + w * Math.sin(f * 7 + seed), from[1] + dir[1] * l * f + w * Math.cos(f * 6 + seed * 2), from[2] + dir[2] * l * f + w * Math.sin(f * 5 + seed * 3)]; });
+  kit.haze = 210;
+  kit.back = "#23525f";
+  kit.add("Matriz da cartilagem", surface(30, 30, (u, v) => [-150 + 8 * Math.sin(u * 19) * Math.cos(v * 17), mix(-800, 800, v), mix(-800, 800, u)]), kit.matter("#2d6475", { both: true, grain: 0.03, tone: 0.25, bump: 0.05, soft: 0.6 }));
+  // Ao fundo, as fibrilas de colágeno e as escovas vizinhas, do mesmo tamanho.
+  const ropes: Cord[] = [];
+  for (const [y, z, a, r, x] of [[62, 60, 1.25, 13, -100], [-95, 10, 1.72, 16, -118], [150, -40, 1.42, 14, -112], [30, -210, 0.35, 15, -122], [-10, 175, 2.75, 12, -124], [-200, -120, 1.2, 17, -110]]) ropes.push({ path: line(24, (k) => { const q = (k - 0.5) * 1700, m = 16 * Math.sin(q * 0.006 + z); return [x, y + Math.cos(a) * q - Math.sin(a) * m, z + Math.sin(a) * q + Math.cos(a) * m]; }), r, sides: 9, c: vary("#ffffff", 0.1, rnd) });
+  kit.add("Colágeno da cartilagem", onFace(ropes), kit.matter("#7f9c9b", { soft: 0.6, grain: 0.2, tone: 0.12 }));
+  const spines: Cord[] = [{ path: core, r: 1.1, sides: 9, c: white }], back: Bristle[] = [];
+  for (const [y, z, a, x] of [[0, 78, 0.12, -30], [0, -84, -0.16, -34], [20, 158, -0.2, -14], [0, -160, 0.14, -6], [0, 244, 0.1, 22], [0, -236, -0.1, 34], [-20, -205, 0.5, -40], [60, 34, 0.9, -74], [-60, -40, -0.8, -78]]) {
+    const way = line(26, (k) => { const q = (k - 0.5) * 700; return [x + 5 * Math.sin(q * 0.02 + z), y + Math.cos(a) * q, z + Math.sin(a) * q + 6 * Math.sin(q * 0.017 + z)]; });
+    spines.push({ path: way, r: 1.2, sides: 6, c: white });
+    around(way, 40, 2.2, 0.42, rnd, back);
+  }
+  kit.add("Proteoglicano (escova)", cords(spines), kit.matter("#3a86a8", { soft: 0.6, grain: 0.6, bump: 0.4 }));
+  const path = (from: P3, dir: P3, l: number, seed: number, n = 33) => line(n, (f) => { const w = 1.5 * f; return [from[0] + dir[0] * l * f + w * Math.sin(f * 7 + seed), from[1] + dir[1] * l * f + w * Math.cos(f * 6 + seed * 2), from[2] + dir[2] * l * f + w * Math.sin(f * 5 + seed * 3)]; });
   const chain = (way: P3[], close: boolean) => {
     // Cada conta é um açúcar; um sim, um não, leva um sulfato com carga negativa.
-    const l = way.length - 1, n = Math.round(close ? 74 : 40);
+    const l = way.length - 1, n = close ? 74 : 40;
     for (let i = 0; i <= n; i++) {
-      const f = (i / n) * l, j = Math.min(l - 1, Math.floor(f)), u = f - j, p: P3 = [0, 1, 2].map((q) => mix(way[j][q], way[j + 1][q], u)) as P3, a = i * 2.2;
+      const f = (i / n) * l, j = Math.min(l - 1, Math.floor(f)), u = f - j, p = [0, 1, 2].map((q) => mix(way[j][q], way[j + 1][q], u)) as P3, a = i * 2.2;
       beads.push({ p, s: 0.27, c: i % 2 ? "#7fd8e6" : "#c4f0ea" });
       if (i % 2) minus.push({ p: [p[0] + Math.cos(a) * 0.4, p[1] + 0.05, p[2] + Math.sin(a) * 0.4], s: 0.15 });
     }
   };
-  for (let k = 0; k < 190; k++) {
-    const f = rnd() * 28, j = Math.floor(f), o = core[j], y = mix(core[j][1], core[j + 1][1], f - j), a = rnd() * 6.283, way = path([o[0], y, o[2]], [Math.cos(a), (rnd() - 0.5) * 0.5, Math.sin(a)], 34 + rnd() * 12, k);
-    if (Math.abs(y) < 24) chain(way, false);
-    else hair.push({ g: tube(way, 0.3, 4), c: vary("#ffffff", 0.2, rnd) });
+  for (let k = 0; k < 440; k++) {
+    const y = mix(-300, 300, rnd()), a = rnd() * TAU, close = Math.abs(y) < 24, way = path(stalk(y), [Math.cos(a), (rnd() - 0.5) * 0.5, Math.sin(a)], 34 + rnd() * 12, k, close ? 33 : 11);
+    if (close) chain(way, false);
+    else hair.push({ path: way, r: 0.3, sides: 4, c: vary("#ffffff", 0.2, rnd) });
   }
   // A cadeia da chegada passa bem na frente.
-  const own = path([-9, 0, -10], [0.68, 0.02, 0.74], 27, 0), end = own[18];
-  const shift = end.map((v) => -v) as P3, lead = own.map((p, i): P3 => { const k = smooth(i / 18); return [p[0] + shift[0] * k, p[1] + shift[1] * k, p[2] + shift[2] * k]; });
+  const own = path([-9, 0, -10], [0.68, 0.02, 0.74], 27, 0), shift = own[18].map((v) => -v) as P3, lead = own.map((p, i): P3 => { const k = smooth(i / 18); return [p[0] + shift[0] * k, p[1] + shift[1] * k, p[2] + shift[2] * k]; });
   chain(lead, true);
-  kit.joined("Sulfato de condroitina", hair, kit.matter("#8fdde8", { soft: 0.7 }));
-  kit.crowd("Açúcar da cadeia", (fine) => new T.SphereGeometry(1, fine ? 10 : 7, fine ? 8 : 5), kit.matter("#ffffff", { soft: 0.6, tone: 0, gloss: 0.3 }), beads, 8);
-  kit.many("Sulfato (carga negativa)", new T.SphereGeometry(1, 10, 8), kit.matter("#ffd84a", { soft: 0.6, tone: 0, glow: 0.2 }), minus);
-  // Moléculas de água: um oxigênio e dois hidrogênios.
-  const spots: Item[] = [];
-  for (let i = 0; i < 2600; i++) { const p: P3 = [kit.between(-22, 7), kit.between(-24, 24), kit.between(-20, 9)]; if (Math.hypot(p[0], p[1]) > 1.3 || p[2] < -1.5) spots.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], spin: rnd() * 6 }); }
-  const drop = mergeGeometries([new T.SphereGeometry(0.15, 7, 5), new T.SphereGeometry(0.085, 6, 4).translate(0.1, 0.075, 0), new T.SphereGeometry(0.085, 6, 4).translate(-0.1, 0.075, 0)])!, water = kit.many("Água", drop, kit.matter("#cfeeff", { alpha: 0.75, soft: 0.9, gloss: 0.6, tone: 0 }), spots), mat = new T.Matrix4();
+  const sugar = kit.matter("#8fdde8", { soft: 0.7 });
+  kit.add("Sulfato de condroitina", cords(hair), sugar);
+  kit.add("Sulfato de condroitina", bristles(back, 3), sugar);
+  kit.crowd("Açúcar da cadeia", (fine) => new T.SphereGeometry(1, fine ? 12 : 5, fine ? 9 : 4), kit.matter("#ffffff", { soft: 0.6, tone: 0, gloss: 0.3 }), beads, 8);
+  kit.crowd("Sulfato (carga negativa)", (fine) => new T.SphereGeometry(1, fine ? 10 : 5, fine ? 8 : 3), kit.matter("#ffd84a", { soft: 0.6, tone: 0, glow: 0.2 }), minus, 8);
+  // Moléculas de água: um oxigênio e dois hidrogênios. As de longe são só um pontinho.
+  const spots: Item[] = [], mist: Item[] = [], clear = (p: P3) => Math.hypot(p[0], p[1]) > 1.3 || p[2] < -1.5, turn = (): P3 => [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5];
+  for (let i = 0; i < 520; i++) { const p: P3 = [kit.between(-12, 5), kit.between(-11, 11), kit.between(-10, 9)]; if (clear(p)) spots.push({ p, x: turn(), spin: rnd() * 6 }); }
+  for (let i = 0; i < 3300; i++) { const p: P3 = [kit.between(-34, 12), 105 * (rnd() * 2 - 1), 150 * (rnd() * 2 - 1)]; if (Math.hypot(p[1], p[2]) > 10) mist.push({ p, s: 0.17 }); }
+  const drop = mergeGeometries([new T.SphereGeometry(0.15, 7, 5), new T.SphereGeometry(0.085, 6, 4).translate(0.1, 0.075, 0), new T.SphereGeometry(0.085, 6, 4).translate(-0.1, 0.075, 0)])!, wet = kit.matter("#cfeeff", { alpha: 0.75, soft: 0.9, gloss: 0.6, tone: 0 }), water = kit.many("Água", drop, wet, spots), mat = new T.Matrix4();
+  kit.many("Água", new T.SphereGeometry(1, 5, 3), kit.matter("#cfeeff", { soft: 0.9, tone: 0 }), mist);
   kit.ticks.push((t) => {
-    for (let i = 0; i < spots.length; i += 3) { const s = spots[i]; water.setMatrixAt(i, matrixOf({ ...s, p: [s.p[0] + 0.16 * Math.sin(t * 1.3 + i), s.p[1] + 0.16 * Math.cos(t * 1.1 + i * 2), s.p[2] + 0.12 * Math.sin(t * 0.9 + i * 3)], spin: (s.spin ?? 0) + t * 0.6 }, mat)); }
+    for (let i = 0; i < spots.length; i++) { const s = spots[i]; water.setMatrixAt(i, matrixOf({ ...s, p: [s.p[0] + 0.16 * Math.sin(t * 1.3 + i), s.p[1] + 0.16 * Math.cos(t * 1.1 + i * 2), s.p[2] + 0.12 * Math.sin(t * 0.9 + i * 3)], spin: (s.spin ?? 0) + t * 0.6 }, mat)); }
     water.instanceMatrix.needsUpdate = true;
   });
-  kit.mark("Proteoglicano (escova)", core[15][0], 4, core[15][2] + 1);
+  const minusAt = minus[minus.length - 6].p;
+  kit.mark("Proteoglicano (escova)", ...stalk(14));
   kit.mark("Açúcar da cadeia", 0, 0, 0.25);
-  kit.mark("Sulfato (carga negativa)", minus[minus.length - 6].p[0], minus[minus.length - 6].p[1], minus[minus.length - 6].p[2]);
+  kit.mark("Sulfato (carga negativa)", ...minusAt);
   kit.mark("Água", 2.6, 2.4, 0.4);
   return kit;
 }
