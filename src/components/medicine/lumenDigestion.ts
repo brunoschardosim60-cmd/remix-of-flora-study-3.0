@@ -135,7 +135,7 @@ const stomach: Piece = {
       up: "anterior",
       features: [
         // Linha Z: a mucosa pálida do esôfago encontra a avermelhada do estômago numa borda em dentes.
-        { kind: "border", at: 0.13, teeth: 6, jag: 0.05, from: esophagus },
+        { kind: "border", at: 0.055, teeth: 6, jag: 0.03, from: esophagus },
         { kind: "mound", at: 0.7, width: 0.3, toward: { superior: 1, left: 0.7 }, height: -1.8, spread: 1.0 },
         { kind: "ridges", count: 9, depth: 0.45, toward: { left: 1, inferior: 0.5 }, spread: 1.5 },
       ],
@@ -266,7 +266,7 @@ const stomach: Piece = {
   landmarks: [
     { name: "Esfíncter esofágico superior", at: ["esfincter-superior", 0.45], toward: { anterior: 1 } },
     { name: "Esfíncter esofágico inferior", at: ["esfincter-inferior", 0.55], toward: { anterior: 1 } },
-    { name: "Linha Z", at: ["cardia", 0.13], toward: { anterior: 1 } },
+    { name: "Linha Z", at: ["cardia", 0.055], toward: { anterior: 1 } },
     { name: "Fundo gástrico", at: ["cardia", 0.75], toward: { superior: 1, left: 0.7 }, depth: 0.2 },
     { name: "Pregas gástricas", at: ["corpo", 0.4], toward: { left: 1, inferior: 0.6 } },
     { name: "Curvatura maior", at: ["corpo", 0.6], toward: { left: 1, inferior: 0.4 } },

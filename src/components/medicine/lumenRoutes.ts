@@ -907,7 +907,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "border") {
       const edge = f.at + f.jag * (0.6 * Math.sin(f.teeth * theta) + 0.4 * Math.sin((2 * f.teeth + 1) * theta + 1.3));
       color2.set(f.to ?? region.color);
-      out.set(f.from ?? region.color).lerp(color2, smooth((ring.u - edge) / 0.035 + 0.5));
+      out.set(f.from ?? region.color).lerp(color2, smooth((ring.u - edge) / 0.06 + 0.5));
     } else if (f.kind === "palate") {
       const phi = Math.abs(wrap(theta - angleOf(ring, directions.superior)));
       // O palato duro é mais claro que o resto da boca; a linha do meio é quase branca.
