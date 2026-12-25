@@ -91,6 +91,7 @@
  .ia-top {padding:0 10px;gap:4px}
 }
 @media(max-width:960px) {
+ .ia-top>button {min-width:44px}
  .ia-top nav button {flex-direction:column;gap:2px;min-height:46px;min-width:52px;padding:4px 6px;font-size:12px;line-height:1.1}
  .ia-top nav button svg {width:16px;height:16px}
 }
@@ -229,7 +230,7 @@
 .ia-region-tools input {width:112px;accent-color:var(--mint)}
 /* Aviso do zoom: no canto superior direito vazio da cena, nunca em cima da cabeça nem das barras. */
 .med-app .ia-lab .ia-scene .ia-coach,
-.med-app .ia-lab .ia-scene[data-region-tools] .ia-coach {top:12px;right:12px;left:auto;transform:none;max-width:265px;white-space:normal;padding:7px 12px;font-size:12px;line-height:1.35}
+.med-app .ia-lab .ia-scene[data-region-tools] .ia-coach {top:12px;right:12px;left:auto;transform:none;max-width:265px;white-space:normal;padding:7px 12px;font-size:12px;line-height:1.35;border:0;box-shadow:none;border-radius:6px;background:#0b232b99;pointer-events:none}
 /* Passeios: no computador largo ficam os três visíveis; no tablet em pé e celular recolhem em "Passeios". */
 .med-app .ia-lab .ia-tour {min-height:44px;font-size:12.5px}
 .med-app .ia-lab .ia-launch-list {display:grid;gap:10px;justify-items:end}

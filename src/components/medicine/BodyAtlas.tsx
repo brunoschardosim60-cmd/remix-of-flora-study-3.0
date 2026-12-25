@@ -661,7 +661,6 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
 
       <details className="med-atlas-level-context" aria-live="polite" title={`${levelProfile.title} — ${levelProfile.atlasDescription}`}>
         <summary>
-          <span>{level}</span>
           <strong>{levelProfile.title}</strong>
         </summary>
         <small>{levelProfile.atlasDescription} Escolha uma camada e toque num ponto ou num nome para saber o que é.</small>

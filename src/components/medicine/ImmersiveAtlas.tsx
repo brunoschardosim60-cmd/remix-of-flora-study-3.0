@@ -467,8 +467,8 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
     presets[Math.floor(depth)] + " → " + presets[Math.ceil(depth)];
   const toolsButtons = (
     <>
-      <button onClick={()=>flight.current ? flight.current.nudge(1) : api.current?.zoom(.78)} aria-label="Aproximar"><Plus/><span>Zoom +</span></button>
-      <button onClick={()=>flight.current ? flight.current.nudge(-1) : api.current?.zoom(1.28)} aria-label="Afastar"><Minus/><span>Zoom −</span></button>
+      <button onClick={()=>flight.current ? flight.current.nudge(1) : api.current?.zoom(.78)} aria-label="Aproximar"><Plus/><span>Aproximar</span></button>
+      <button onClick={()=>flight.current ? flight.current.nudge(-1) : api.current?.zoom(1.28)} aria-label="Afastar"><Minus/><span>Afastar</span></button>
       <button onClick={()=>setSpin(!spin)} aria-label={spin?"Pausar giro":"Girar automaticamente"} aria-pressed={spin}>{spin?<Pause/>:<Orbit/>}<span>{spin?"Pausar":"Girar"}</span></button>
       <button onClick={()=>system ? motion.recenter() : focus(region)} aria-label="Recentrar"><Focus/><span>Centrar</span></button>
     </>
@@ -650,7 +650,7 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
       <div>{guess && (correct ? <span><Check/> Acertou!</span> : <span>{guess.title} · Volta no fim</span>)}<small>Acertos · {quiz.found}</small></div>
       <button onClick={nextQuiz}>{guess ? "Próxima" : "Pular"}<ChevronRight/></button>
     </div> : <div className="ia-bottom">
-      <div className="ia-depth"><small><MoveHorizontal/> Revelar camadas</small><strong>{solo?"Estrutura isolada":organView?"Órgão isolado · "+zoomOrgans[organView].name:active}</strong></div>
+      <div className="ia-depth"><small><MoveHorizontal/> Ver mais fundo</small><strong>{solo?"Estrutura isolada":organView?"Órgão isolado · "+zoomOrgans[organView].name:active}</strong></div>
       <div className="ia-range">
         <input aria-label="Profundidade da dissecção" type="range" min={0} max={3} step={.01} value={depth ?? 0}
           onChange={e=>{const value=Number(e.target.value); compose(peel(value),value);}}
