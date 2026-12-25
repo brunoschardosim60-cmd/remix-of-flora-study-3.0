@@ -7,16 +7,63 @@ export const squeeze = (t: number) => {
   return f < 0.35 ? smooth(f / 0.35) : f < 0.5 ? 1 : f < 0.9 ? 1 - smooth((f - 0.5) / 0.4) : 0;
 };
 
-/** Corte que se abre: some com o que passa da linha `x`. */
+/** Corte que se abre: some com o que passa da linha `x`. A linha é a da peça: nos órgãos ocos, a cena inteira vem virada. */
 export function opening(kit: Kit, group: T.Group, from: number, to = 0) {
   const plane = new T.Plane(new T.Vector3(-1, 0, 0), from);
   group.traverse((o) => {
     if (o instanceof T.Mesh) (o.material as T.Material).clippingPlanes = [plane];
   });
   kit.lids.push((k) => {
-    plane.constant = mix(from, to, k);
+    group.updateWorldMatrix(true, false);
+    plane.setComponents(-1, 0, 0, mix(from, to, k)).applyMatrix4(group.matrixWorld);
     group.visible = k < 0.995;
   });
+}
+
+const TAU = Math.PI * 2;
+/** Posições ao longo de X: um passo geral e alguns pontos a mais onde a forma muda depressa. */
+export const grid = (x0: number, x1: number, n: number, extra: number[] = []) => [...Array.from({ length: n + 1 }, (_, i) => mix(x0, x1, i / n)), ...extra.filter((x) => x > x0 && x < x1)].sort((a, b) => a - b);
+/** Um fio comprido ao longo de X: por onde passa, a grossura e, se for aberto, que parte da volta existe (0 é a frente, +Z, e cresce para +Y). */
+export type Thread = { at: (x: number) => P2; r: number | ((x: number) => number); xs: number[]; sides?: number; c?: T.Color; arc?: P2; tint?: (x: number) => T.Color };
+/** Muitos fios compridos numa malha só, sem pontas à vista: bem mais leve do que juntar tubos. */
+export function threads(list: Thread[]) {
+  let points = 0, faces = 0;
+  for (const { xs, sides = 8 } of list) { points += xs.length * (sides + 1); faces += (xs.length - 1) * sides * 2; }
+  const pos = new Float32Array(points * 3), nor = new Float32Array(points * 3), col = new Float32Array(points * 3), index = new Uint32Array(faces * 3), white = new T.Color("#ffffff");
+  let v = 0, f = 0;
+  for (const { at, r, xs, sides = 8, c = white, arc = [0, TAU], tint } of list) {
+    const n = xs.length, mid = xs.map(at), size = xs.map((x) => (typeof r === "number" ? r : r(x)));
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), d = xs[b] - xs[a] || 1, dy = (mid[b][0] - mid[a][0]) / d, dz = (mid[b][1] - mid[a][1]) / d, dr = (size[b] - size[a]) / d, q = tint ? tint(xs[i]) : c;
+      for (let k = 0; k <= sides; k++, v++) {
+        const w = mix(arc[0], arc[1], k / sides), s = Math.sin(w), o = Math.cos(w), nx = -(dr + dy * s + dz * o), l = 1 / Math.hypot(nx, 1), j = v * 3;
+        pos[j] = xs[i]; pos[j + 1] = mid[i][0] + s * size[i]; pos[j + 2] = mid[i][1] + o * size[i];
+        nor[j] = nx * l; nor[j + 1] = s * l; nor[j + 2] = o * l;
+        col[j] = q.r; col[j + 1] = q.g; col[j + 2] = q.b;
+        if (i && k) { const p = v - sides - 1; index[f++] = p - 1; index[f++] = v; index[f++] = p; index[f++] = p - 1; index[f++] = v - 1; index[f++] = v; }
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.BufferAttribute(nor, 3));
+  g.setAttribute("color", new T.BufferAttribute(col, 3));
+  g.setIndex(new T.BufferAttribute(index, 1));
+  return g;
+}
+/** Janela de cantos redondos na frente de um tubo: o meio, metade do comprimento e metade da abertura (em ângulo). `turn` é para que lado ela olha. */
+export type Hatch = { mid: number; half: number; wide: number; turn?: number; soft?: number };
+/** Luva ao longo de X com uma janela. `at` dá o ponto no ângulo `a`, a `out` da face de fora. `wall` é a luva, `lip` a beirada, `plug` o pedaço tirado e `edge` a linha do corte. */
+export function sleeve(at: (x: number, a: number, out: number) => P3, x0: number, x1: number, { mid, half, wide, turn = 0, soft = 0.6 }: Hatch, thick: number, { around = 44, along = 60, ends = 20, lip = thick * 0.6 } = {}) {
+  const spot = (t: number) => mid - half * Math.cos(Math.PI * t), open = (t: number) => wide * Math.max(0, Math.sin(Math.PI * t)) ** soft;
+  const ring = (a: number, b: number, out: number, n: number) => surface(n, around, (u, v) => at(mix(a, b, u), turn + Math.PI + v * TAU, out));
+  const middle = (out: number) => surface(along, around, (u, v) => { const h = open(u); return at(spot(u), turn + mix(h, TAU - h, v), out); });
+  const edge = (t: number): P2 => { const k = t < 0.5 ? t * 2 : 2 - t * 2; return [spot(k), turn + (t < 0.5 ? 1 : -1) * open(k)]; };
+  return {
+    wall: [middle(0), middle(-thick), ring(x0, mid - half, 0, ends), ring(mid + half, x1, 0, ends), ring(mid - half * 1.5, mid - half, -thick, 3), ring(mid + half, mid + half * 1.5, -thick, 3)], edge,
+    lip: tube(Array.from({ length: 96 }, (_, i) => { const [x, a] = edge(i / 96); return at(x, a, -thick / 2); }), lip, 7, { closed: true }),
+    plug: surface(along, 26, (u, v) => { const h = open(u); return at(spot(u), turn + mix(-h, h, v), 0); }),
+  };
 }
 
 /** Tecido: fascículos, cada um com suas fibras. Serve para músculo e para tendão. Unidade: 1 mm. */
