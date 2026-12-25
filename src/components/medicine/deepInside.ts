@@ -2,6 +2,48 @@ import * as T from "three";
 import { Kit, blob, curve, honeycomb, matrixOf, mix, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { sheet } from "./deepSlice";
 
+/** Pinta cada ponto de uma malha pela posição dele. */
+export function shade(g: T.BufferGeometry, color: (x: number, y: number, z: number) => T.Color) {
+  const p = g.attributes.position, out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const c = color(p.getX(i), p.getY(i), p.getZ(i)); out.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute("color", new T.BufferAttribute(out, 3));
+  return g;
+}
+/**
+ * Dobra as beiradas da face cortada (o plano X = 0) para a frente, como uma tigela: vista de lado, a cena não acaba dentro da tela.
+ * `bend` se chama no fim, com os caminhos do que se move, para o sangue seguir a mesma curva.
+ */
+export function bowl(from: number, to: number, rise: number) {
+  const far = (y: number, z: number) => Math.max(0, (Math.hypot(y, z) - from) / (to - from)), lift = (y: number, z: number) => rise * Math.min(2, far(y, z)) ** 2;
+  const bend = (kit: Kit, paths: P3[][] = []) => {
+    const done = new Set<T.BufferGeometry>(), at = new T.Vector3();
+    kit.root.updateMatrixWorld(true);
+    kit.root.traverse((o) => {
+      const mesh = o as T.InstancedMesh, g = mesh.geometry;
+      if (!g) return;
+      at.setFromMatrixPosition(o.matrixWorld);
+      if (mesh.isInstancedMesh) {
+        const m = mesh.instanceMatrix.array;
+        for (let i = 0; i < mesh.count; i++) m[i * 16 + 12] += lift(m[i * 16 + 13] + at.y, m[i * 16 + 14] + at.z);
+        mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null;
+        return;
+      }
+      if (done.has(g)) return;
+      done.add(g);
+      const p = g.attributes.position as T.BufferAttribute, n = g.attributes.normal as T.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i) + at.y, z = p.getZ(i) + at.z, q = far(y, z);
+        if (!q) continue;
+        const slope = q < 2 ? (2 * rise * q) / ((to - from) * Math.hypot(y, z)) : 0, x = n.getX(i), b = n.getY(i) - slope * y * x, c = n.getZ(i) - slope * z * x, l = Math.hypot(x, b, c) || 1;
+        p.setX(i, p.getX(i) + lift(y, z)); n.setXYZ(i, x / l, b / l, c / l);
+      }
+      p.needsUpdate = n.needsUpdate = true; g.boundingSphere = null; g.boundingBox = null;
+    });
+    for (const path of paths) for (const p of path) p[0] += lift(p[1], p[2]);
+    for (const m of kit.marks) if (!m.on && !m.any) m.p[0] += lift(m.p[1], m.p[2]);
+  };
+  return { bend, lift, sag: ([x, y, z]: P3): P3 => [x + lift(y, z), y, z] };
+}
 /** Membrana em corte: duas linhas escuras com um miolo claro, seguindo um caminho no plano YZ. Unidade: 100 nm. */
 export function skinLine(path: P3[], thick = 0.035) {
   const sides = [-1, 1].map((s) => tube(path.map((p, i): P3 => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[1] - a[1], b[2] - a[2]) || 1; return [p[0], p[1] + ((b[2] - a[2]) / l) * s * thick, p[2] - ((b[1] - a[1]) / l) * s * thick]; }), thick * 0.62, 5));
