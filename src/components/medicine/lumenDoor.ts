@@ -7,8 +7,9 @@ import { closeSeam, sheet, smooth } from "./lumenShapes";
  * Porta de uma sala: onde um tubo entra na bexiga, no ceco ou na cápsula. A malha da sala é larga demais para
  * desenhar um furo pequeno; aqui a borda ganha um remendo fino, que segue a linha exata do encontro, e um lábio redondo.
  */
-export type Door = { ring: number; r: number; center: T.Vector3; rim: T.Vector3[] };
-const TURN = 96;
+export type Door = { ring: number; r: number; center: T.Vector3; rim: T.Vector3[]; /** O começo do tubo depois da borda, fileira por fileira, por fora da parede dele. */ throat: T.Vector3[][]; color: string };
+const TURN = 96,
+  probe = new T.Vector3();
 
 /** Quanto o furo da malha larga passa da borda: o remendo cobre essa faixa. */
 export const doorMargin = (r: number) => Math.min(0.3, 0.4 * r + 0.02);
@@ -31,21 +32,27 @@ export function doorsOf(P: PreparedRoute, room: Room, belongs: (region: number) 
       if (!wall) walls.set(outer, (wall = ringWall(P, outer, state, true)));
       return pointOn(P.rings[k], theta, wall(theta), p);
     };
-    const rim: T.Vector3[] = [];
+    const rim: T.Vector3[] = [],
+      cross: number[] = [];
     for (let j = 0; j < TURN; j++) {
       const theta = (j / TURN) * Math.PI * 2;
       let best: T.Vector3 | undefined,
-        near = Infinity;
+        near = Infinity,
+        from = i;
       for (let k = i - reach; k <= i + reach; k++) {
         if (!usable(k) || !usable(k + 1) || Math.abs(k - i) >= near) continue;
         const a = insideRoom(room, at(k, theta)),
-          from = p.clone(),
+          start = p.clone(),
           b = insideRoom(room, at(k + 1, theta));
         if (a > 0 === b > 0) continue;
         near = Math.abs(k - i);
-        best = from.lerp(p, a / (a - b));
+        best = start.lerp(p, a / (a - b));
+        from = k + a / (a - b);
       }
-      if (best) rim.push(best);
+      if (best) {
+        rim.push(best);
+        cross.push(from);
+      }
     }
     if (rim.length < TURN * 0.9) continue;
     // A linha é alisada: de anel em anel ela sairia em pequenos dentes.
@@ -57,13 +64,30 @@ export function doorsOf(P: PreparedRoute, room: Room, belongs: (region: number) 
     const r0 = rim.reduce((sum, q) => sum + q.distanceTo(center), 0) / rim.length;
     // Só uma porta pequena e regular ganha remendo. No ceco o cólon é quase tão largo quanto a sala e a linha do encontro é toda ondulada.
     if (r0 > 0.45 * Math.min(...room.radii) || rim.some((q) => Math.abs(q.distanceTo(center) - r0) > 0.35 * r0)) continue;
-    doors.push({ ring: i, r: r0, center, rim });
+    // Onde o tubo sai rente à parede, a borda e o começo dele não se encontram: esta manga fecha o vão por trás.
+    const out = here ? 1 : -1,
+      last = P.rings.length - 1;
+    const throat =
+      rim.length === TURN
+        ? Array.from({ length: 9 }, (_, row) =>
+            rim.map((edge, j) => {
+              if (!row) return edge.clone();
+              const x = Math.min(last - 0.01, Math.max(0, cross[j] + out * (row / 8) * 12)),
+                k = Math.floor(x),
+                theta = (j / TURN) * Math.PI * 2;
+              const a = at(k, theta).clone().lerp(at(Math.min(last, k + 1), theta), x - k);
+              return a.addScaledVector(probe.copy(a).sub(P.rings[k].c).normalize(), 0.012);
+            }),
+          )
+        : [];
+    doors.push({ ring: i, r: r0, center, rim, throat, color: P.route.regions[P.rings[Math.max(0, Math.min(last, i + out * 14))].region].color });
   }
   return doors;
 }
 
 /** Um anel mais vermelho em volta de cada porta. */
-const flush = new T.Color("#c9706a");
+const flush = new T.Color("#c9706a"),
+  probeTint = new T.Color();
 export const blushAt = (away: number) => 0.5 * (1 - smooth(away / 0.45));
 
 /** Faixa fina da parede da sala em volta da porta, com o lábio redondo na borda. */
@@ -111,5 +135,13 @@ export function doorPatch(room: Room, region: Region, door: Door) {
     (_v, _w, tint) => tint.set(region.color).lerp(flush, 0.5),
   );
   closeSeam(ring, 12, n);
-  return [flat, ring];
+  if (!door.throat.length) return [flat, ring];
+  const sleeve = sheet(
+    8,
+    n,
+    (v, w, out) => out.copy(door.throat[Math.round(v * 8)][Math.round(w * n) % n]),
+    (v, _w, tint) => tint.set(region.color).lerp(flush, 0.4 * (1 - v)).lerp(probeTint.set(door.color), smooth(v * 2)).multiplyScalar(1 - 0.35 * smooth(v * 1.5)),
+  );
+  closeSeam(sleeve, 8, n);
+  return [flat, ring, sleeve];
 }

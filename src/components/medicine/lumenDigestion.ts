@@ -301,8 +301,8 @@ const smallBowel: Piece = {
       color: "#e2917c",
       up: "anterior",
       features: [
-        // Pregas de até uns 6 mm numa luz de 2,4 cm de largura: as maiores do intestino chegam a 8 mm.
-        { kind: "plicae", count: 17, height: 0.5 },
+        // Pregas de até uns 5 mm numa luz de 2,4 cm de largura: as maiores do intestino chegam a 8 mm.
+        { kind: "plicae", count: 15, height: 0.42 },
         { kind: "villi", length: [0.07, 0.1], spacing: 0.048 },
       ],
     },
@@ -322,8 +322,8 @@ const smallBowel: Piece = {
       color: "#e2a996",
       up: "anterior",
       features: [
-        { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.09, spread: 0.5, color: "#efd3bf", bald: true },
-        { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.08, spread: 0.45, color: "#efd3bf", bald: true },
+        { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.13, spread: 0.5, color: "#efd3bf", bald: true, frill: 9 },
+        { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.12, spread: 0.45, color: "#efd3bf", bald: true, frill: 9 },
         { kind: "villi", length: [0.05, 0.06], spacing: 0.068, density: 0.75 },
       ],
     },
@@ -449,6 +449,7 @@ const largeBowel: Piece = {
         { kind: "border", at: 0.54, teeth: 8, jag: 0.035, to: "#dcae9e" },
         { kind: "sphincter", at: 0.45, width: 0.2, closed: 0.5 },
         { kind: "sphincter", at: 0.8, width: 0.16, closed: 0.6 },
+        { kind: "pucker", from: 0.6, open: 0.07, count: 13, depth: 0.34 },
       ],
     },
   ],

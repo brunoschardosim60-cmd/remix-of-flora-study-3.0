@@ -12,7 +12,7 @@ const urothelium = "#e0a294";
 const kidney: Piece = {
   regions: [
     { id: "ureter-superior", name: "Ureter superior", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 5, depth: 0.2 }] },
-    { id: "juncao", name: "Junção com a pelve", color: urothelium, up: "anterior" },
+    { id: "juncao", name: "Junção ureteropélvica", color: urothelium, up: "anterior" },
     {
       id: "pelve",
       name: "Pelve renal",
@@ -190,8 +190,8 @@ const ureterPart: Piece = {
 /** Do óstio externo à bexiga; a viagem o percorre ao contrário. */
 const maleUrethra: Piece = {
   regions: [
-    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "slit", at: 0, width: 0.9, toward: "anterior", long: 0.27, wide: 0.075 }] },
-    { id: "esponjosa", name: "Uretra esponjosa", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 6, depth: 0.22 }] },
+    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 6, depth: 0.27 }, { kind: "slit", at: 0, width: 0.95, toward: "anterior", long: 0.23, wide: 0.05 }] },
+    { id: "esponjosa", name: "Uretra esponjosa", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 6, depth: 0.27 }] },
     { id: "bulbar", name: "Porção bulbar", color: urothelium, up: "superior", features: [{ kind: "folds", count: 5, depth: 0.1 }] },
     {
       id: "membranosa",
@@ -329,14 +329,14 @@ const maleUrethra: Piece = {
 /** Do óstio externo à bexiga; a viagem o percorre ao contrário. */
 const femaleUrethra: Piece = {
   regions: [
-    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "slit", at: 0, width: 0.9, toward: "anterior", long: 0.27, wide: 0.075 }] },
+    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 6, depth: 0.27 }, { kind: "slit", at: 0, width: 0.95, toward: "anterior", long: 0.23, wide: 0.05 }] },
     {
       id: "uretra",
       name: "Uretra",
       color: urothelium,
       up: "anterior",
       features: [
-        { kind: "folds", count: 6, depth: 0.22 },
+        { kind: "folds", count: 6, depth: 0.27 },
         { kind: "sphincter", at: 0.55, width: 0.22, closed: 0.58 },
       ],
     },
@@ -440,9 +440,10 @@ const nephron: Piece = {
       tint: "#f5e6a8",
       features: [{ kind: "villi", length: [0.03, 0.05], spacing: 0.05 }],
     },
-    { id: "alca-descendente", name: "Alça de Henle · descida", color: "#e4bba6", up: "anterior", scale: huge, speed: 1.1, tint: "#f4dc80" },
-    { id: "alca-ascendente", name: "Alça de Henle · subida", color: "#dda78e", up: "anterior", scale: huge, speed: 1.1, tint: "#f4dc80" },
-    { id: "distal", name: "Túbulo distal", color: "#d9a084", up: "superior", scale: huge, speed: 0.95, tint: "#f3d56a" },
+    { id: "alca-descendente", name: "Alça de Henle · descida", color: "#e4bba6", up: "anterior", scale: huge, speed: 1.1, tint: "#f4dc80", features: [{ kind: "cells", around: 24, flat: 1 }] },
+    // A subida começa fina, com células achatadas, e termina grossa, com células cúbicas.
+    { id: "alca-ascendente", name: "Alça de Henle · subida", color: "#dda78e", up: "anterior", scale: huge, speed: 1.1, tint: "#f4dc80", features: [{ kind: "cells", around: 24, flat: 0.42 }] },
+    { id: "distal", name: "Túbulo distal", color: "#d9a084", up: "superior", scale: huge, speed: 0.95, tint: "#f3d56a", features: [{ kind: "cells", around: 24 }] },
     {
       id: "coletor",
       name: "Ducto coletor",
@@ -453,10 +454,11 @@ const nephron: Piece = {
       tint: "#f0c94f",
       // Outros túbulos desembocam no mesmo ducto.
       features: [
-        { kind: "bore", at: 0.24, toward: { left: 1, anterior: 0.3 }, radius: 0.26, length: 4, lean: -0.25, bend: { superior: 1 } },
-        { kind: "bore", at: 0.44, toward: { right: 1, posterior: 0.4 }, radius: 0.25, length: 4, lean: -0.25, bend: { superior: 1 } },
-        { kind: "bore", at: 0.62, toward: { anterior: 1, left: 0.3 }, radius: 0.26, length: 4, lean: -0.25, bend: { superior: 1 } },
-        { kind: "bore", at: 0.8, toward: { left: 1, posterior: 0.5 }, radius: 0.27, length: 4, lean: -0.25, bend: { superior: 1 } },
+        { kind: "cells", around: 30 },
+        { kind: "bore", at: 0.24, toward: { left: 1, anterior: 0.3 }, radius: 0.26, length: 4, lean: -0.08, bend: { superior: 1 } },
+        { kind: "bore", at: 0.44, toward: { right: 1, posterior: 0.4 }, radius: 0.25, length: 4, lean: -0.08, bend: { superior: 1 } },
+        { kind: "bore", at: 0.62, toward: { anterior: 1, left: 0.3 }, radius: 0.26, length: 4, lean: -0.08, bend: { superior: 1 } },
+        { kind: "bore", at: 0.8, toward: { left: 1, posterior: 0.5 }, radius: 0.27, length: 4, lean: -0.08, bend: { superior: 1 } },
       ],
     },
   ],

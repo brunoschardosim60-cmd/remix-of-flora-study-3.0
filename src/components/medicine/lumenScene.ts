@@ -55,6 +55,8 @@ import {
   createFurScratch,
   detailedFinger,
   fillFurRing,
+  baldAt,
+  furGrown,
   furHalf,
   furMaterial,
   simpleFinger,
@@ -196,6 +198,29 @@ float squeeze(float s, vec4 move) {
 const probe = new T.Vector3(),
   probeColor = new T.Color();
 
+/** Células em cada volta do túbulo naquele anel: poucas e largas onde são achatadas; 0 onde a parede não é um mosaico. */
+const FLAT_AROUND = 9;
+export function cellsOf(P: PreparedRoute, ring: PreparedRoute["rings"][number] | undefined) {
+  const f = ring && P.route.regions[ring.region].features?.find((x): x is Extract<Feature, { kind: "cells" }> => x.kind === "cells");
+  return f ? (ring!.u < (f.flat ?? 0) ? FLAT_AROUND : f.around) : 0;
+}
+/**
+ * Desenho da parede naquele anel, por volta: relevo, células por volta, fileira e volta.
+ * Onde há vilosidades o segundo número é negativo: quanto a parede embaixo delas mostra o tapete. Onde o tipo de célula muda, o relevo some.
+ */
+export function skinRing(P: PreparedRoute, i: number, villusOf: (VilliFeature | undefined)[]): ((turn: number) => [number, number, number, number]) | undefined {
+  const ring = P.rings[i],
+    n = cellsOf(P, ring);
+  if (villusOf[ring.region]) {
+    const grown = furGrown(P, i, villusOf),
+      bald = baldAt(P, i);
+    return (turn) => [0, -grown * (bald ? smooth((bald(turn * Math.PI * 2) - 0.86) / 0.2) : 1), 0, turn];
+  }
+  if (!n) return;
+  const same = cellsOf(P, P.rings[i - 1] ?? ring) === n && cellsOf(P, P.rings[i + 1] ?? ring) === n;
+  return (turn) => [same ? 1 : 0, n, ring.s / (n === FLAT_AROUND ? 0.27 : 0.085), turn];
+}
+
 /** Partículas de cada função: tamanho, cor e brilho. */
 const flowLook = {
   air: { radius: 0.006, color: "#dff3ff", emissive: "#6c8fa6", opacity: 0.42, count: 110 },
@@ -260,23 +285,25 @@ export function lumenScene(
       base = new T.Color(route.regions[ring.region].color);
     const slit = route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "slit" }> => f.kind === "slit");
     // Na fenda só a beira dos lábios clareia; o resto da parede continua rosado.
-    const rim = slit ? base.clone().multiplyScalar(0.75).add(new T.Color(0.42, 0.33, 0.28)) : base.clone().multiplyScalar(0.55).add(new T.Color(0.16, 0.08, 0.05));
-    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, rim, slit };
+    const pucker = route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "pucker" }> => f.kind === "pucker");
+    // A luz de fora atravessa a beirada fina da mucosa: ela acende em rosa vivo, não em branco.
+    const rim = slit ? base.clone().multiply(new T.Color(0.95, 0.6, 0.5)) : base.clone().multiply(new T.Color(0.6, 0.42, 0.36));
+    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, glow: pucker ? ring.r * pucker.open * 2 : ring.r, rim, slit, pucker };
   })();
   const exitUniforms = {
     uExitPos: { value: exit ? exit.pos : new T.Vector3() },
     uExitDir: { value: exit ? exit.dir : new T.Vector3(0, 0, 1) },
-    uExitRad: { value: exit ? exit.rad : 0 },
+    uExitRad: { value: exit ? exit.glow : 0 },
     uExitRim: { value: exit ? exit.rim : new T.Color() },
-    uExitLip: { value: exit?.slit ? 0.6 : 1.15 },
+    uExitLip: { value: exit?.slit ? 0.45 : 1.15 },
     /** Teto da cor da parede: nem a parede colada na lâmpada passa dele. */
     uTop: { value: vascular ? 0.52 : 0.56 },
     /** Vasos à vista na mucosa: a rede ramificada é marca do cólon; no estômago quase não aparece. */
     uVeins: { value: vascular ? 0.12 : 0.5 },
     /** Vasos grandes e ramificados, só no intestino grosso. */
     uBroad: { value: 0 },
-    /** Tapete de vilosidades desenhado na parede do intestino delgado, embaixo das que têm volume. */
-    uVilli: { value: 0 },
+    /** Tamanho das vilosidades pintadas na parede, embaixo das que têm volume. */
+    uPile: { value: route.magnify ?? 1 },
   };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -292,7 +319,7 @@ export function lumenScene(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clock, exitUniforms);
     shader.vertexShader =
-      "varying vec3 vTri;\nvarying vec3 vTriN;\nattribute float aOpen;\nvarying float vOpen;\nattribute vec3 aMid;\nattribute vec3 aTan;\nattribute float aS;\nattribute vec4 aMove;\n" +
+      "varying vec3 vTri;\nvarying vec3 vTriN;\nattribute float aOpen;\nvarying float vOpen;\nattribute vec3 aMid;\nattribute vec3 aTan;\nattribute float aS;\nattribute vec4 aMove;\nattribute vec4 aCell;\nvarying vec4 vCell;\n" +
       waves +
       shader.vertexShader
         .replace(
@@ -310,10 +337,11 @@ export function lumenScene(
     objectNormal = normalize(flat_ + aTan * (wall * along + slope * dot(arm, flat_)));
   }`,
         )
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTri = position;\n  vOpen = aOpen;\n  if (aMove.x != 0.0) transformed = aMid + (position - aMid) * wall;");
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTri = position;\n  vOpen = aOpen;\n  vCell = aCell;\n  if (aMove.x != 0.0) transformed = aMid + (position - aMid) * wall;");
     const tri = `varying vec3 vTri;
 varying vec3 vTriN;
 varying float vOpen;
+varying vec4 vCell;
 uniform vec3 uExitPos;
 uniform vec3 uExitDir;
 uniform float uExitRad;
@@ -322,17 +350,32 @@ uniform float uExitLip;
 uniform float uTop;
 uniform float uVeins;
 uniform float uBroad;
-uniform float uVilli;
+uniform float uPile;
 float tuft(vec2 p) {
-  vec2 g = p / 0.052;
+  vec2 g = p / (0.052 * uPile);
   g.y += 0.5 * mod(floor(g.x), 2.0);
   return 1.0 - smoothstep(0.12, 0.62, length(fract(g) - 0.5));
 }
 float carpet() {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
-  float fine = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vTri)));
+  float fine = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vTri)) / uPile);
   return mix(0.45, tuft(vTri.yz) * w.x + tuft(vTri.xz) * w.y + tuft(vTri.xy) * w.z, fine);
+}
+float cellRise = 0.0;
+/** Mosaico de células do túbulo: distância até a divisa (x), até o núcleo (y) e o sorteio de cada célula (z). */
+vec3 cellAt(vec2 p, float n) {
+  vec2 id = floor(p), f = fract(p);
+  float a = 8.0, b = 8.0, who = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)), c = id + g;
+    c.x = mod(c.x, n);
+    vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+    vec2 r = g + vec2(0.25 + 0.5 * mod(c.y, 2.0), 0.5) + (h - 0.5) * 0.42 - f;
+    float d = dot(r, r);
+    if (d < a) { b = a; a = d; who = h.x; } else if (d < b) b = d;
+  }
+  return vec3(sqrt(b) - sqrt(a), sqrt(a), who);
 }
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
@@ -347,7 +390,7 @@ float triBroad(sampler2D t) {
 `;
     const bump = T.ShaderChunk.bumpmap_pars_fragment.replace(
       /vec2 dHdxy_fwd\(\) \{[\s\S]*?return vec2\( dBx, dBy \);\s*\}/,
-      "vec2 dHdxy_fwd() { float h = bumpScale * tri( bumpMap ).x; return vec2( dFdx( h ), dFdy( h ) ); }",
+      "vec2 dHdxy_fwd() { float h = bumpScale * tri( bumpMap ).x * (1.0 - 0.8 * vCell.x) + cellRise; return vec2( dFdx( h ), dFdy( h ) ); }",
     );
     shader.fragmentShader = (tri + shader.fragmentShader)
       .replace("#include <bumpmap_pars_fragment>", bump)
@@ -358,13 +401,30 @@ float triBroad(sampler2D t) {
         float pigment = tissue.g - .5;
         float network = tissue.b * uVeins;
         if (uBroad > 0.01) network += triBroad(map) * uBroad;
-        network *= 1.0 - 0.85 * uVilli;
+        float furWall = clamp(-vCell.y, 0.0, 1.0);
+        network *= 1.0 - 0.85 * furWall;
+        // Num túbulo microscópico a parede é uma camada de células: não há vaso desenhado nela.
+        if (vCell.y > 0.5) network = 0.0;
+        vec3 cellTint = vec3(1.0);
+        vec2 cellP = vec2(vCell.w * floor(vCell.y + 0.5), vCell.z);
+        float cellFine = 1.0 - smoothstep(0.22, 0.75, length(fwidth(cellP)));
+        if (vCell.x > 0.01) {
+          bool thin = vCell.y < 14.0;
+          vec3 cell = cellAt(cellP, floor(vCell.y + 0.5));
+          float body = smoothstep(0.0, thin ? 0.08 : 0.26, cell.x), core = exp(-cell.y * cell.y * (thin ? 16.0 : 9.0));
+          cellRise = vCell.x * cellFine * (thin ? 0.006 * body + 0.02 * core : 0.03 * body * (1.0 - 0.55 * cell.y) + 0.004 * core);
+          vec3 seam = thin ? vec3(0.72, 0.56, 0.52) : vec3(0.62, 0.45, 0.4);
+          cellTint = mix(seam, vec3(1.0 + 0.2 * (cell.z - 0.5)), body);
+          cellTint = mix(cellTint, cellTint * (thin ? vec3(0.86, 0.72, 0.76) : vec3(1.16, 1.12, 1.1)), core * 0.7);
+          cellTint = mix(vec3(1.0), mix(vec3(thin ? 0.95 : 0.9), cellTint, cellFine), vCell.x);
+        }
         diffuseColor.rgb *= 1. + pigment * vec3(.42,.69,.73) - network * vec3(.46,1.,.86);
+        diffuseColor.rgb *= cellTint;
       `)
       // Embaixo das vilosidades com volume a parede tem a cor e o desenho delas: nenhuma falha vira mucosa lisa.
       .replace("#include <color_fragment>", `
         #include <color_fragment>
-        if (uVilli > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.5, 0.21, 0.15), vec3(0.9, 0.52, 0.4), carpet()), 0.95 * uVilli);
+        if (furWall > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.5, 0.21, 0.15), vec3(0.9, 0.52, 0.4), carpet()), 0.95 * furWall);
       `)
       .replace("#include <roughnessmap_fragment>", `
         #include <roughnessmap_fragment>
@@ -525,6 +585,8 @@ float triBroad(sampler2D t) {
       along = new Float32Array(count),
       move = new Float32Array(count * 4);
     let moving = false;
+    const furs = P.route.regions.map((r) => r.features?.find((f): f is VilliFeature => f.kind === "villi")),
+      cells = P.rings.slice(from, to + 1).some((ring) => furs[ring.region] || cellsOf(P, ring)) ? new Float32Array(count * 4) : undefined;
     for (let i = from; i <= to; i++) {
       const ring = P.rings[i],
         region = P.route.regions[ring.region],
@@ -537,6 +599,7 @@ float triBroad(sampler2D t) {
         calm = ports.length ? ringWall(P, i, rest, true) : undefined;
       const edge = wave ? wave.depth * waveEdge(ring.u) : breath ? breath * smooth(ring.u / 0.3) : 0;
       if (edge) moving = true;
+      const skin = cells && skinRing(P, i, furs);
       for (let j = 0; j < cols; j++) {
         const k = (i - from) * cols + j,
           theta = ((j % RADIAL) / RADIAL) * Math.PI * 2;
@@ -553,6 +616,7 @@ float triBroad(sampler2D t) {
         mid.set([ring.c.x, ring.c.y, ring.c.z], k * 3);
         tan.set([ring.t.x, ring.t.y, ring.t.z], k * 3);
         along[k] = ring.s;
+        if (skin) cells!.set(skin(j / RADIAL), k * 4);
         if (edge) move.set(wave ? [edge, wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed] : [edge, 1, 0, 0], k * 4);
       }
     }
@@ -561,6 +625,7 @@ float triBroad(sampler2D t) {
     g.setAttribute("normal", new T.BufferAttribute(normals, 3));
     g.setAttribute("color", new T.BufferAttribute(colors, 3));
     g.setAttribute("aOpen", new T.BufferAttribute(open, 1));
+    if (cells) g.setAttribute("aCell", new T.BufferAttribute(cells, 4));
     if (moving) {
       g.setAttribute("aMid", new T.BufferAttribute(mid, 3));
       g.setAttribute("aTan", new T.BufferAttribute(tan, 3));
@@ -1119,27 +1184,20 @@ float triBroad(sampler2D t) {
     disc.applyQuaternion(new T.Quaternion().setFromUnitVectors(up.anterior, facing)).translate(center.x, center.y, center.z);
     keep(new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
   }
-  /** Abertura final para fora do corpo: clareia aos poucos para o centro e casa com a borda da parede. */
+  /** O que se vê de fora pela abertura final: só a claridade. A forma do orifício é da própria parede (`slit` ou `pucker`). */
   function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color, slit?: Extract<Feature, { kind: "slit" }>) {
     const mat = new T.ShaderMaterial({
-      fog: true,
       side: T.DoubleSide,
-      uniforms: T.UniformsUtils.merge([
-        T.UniformsLib.fog,
-        {
-          uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
-          uRim: { value: rim.clone() },
-          uCenter: { value: slit ? new T.Color(2.6, 2.05, 1.6) : new T.Color(1.15, 0.8, 0.56) },
-        },
-      ]),
+      uniforms: {
+        uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
+        uRim: { value: rim.clone() },
+        uCenter: { value: slit ? new T.Color(1.25, 0.94, 0.7) : new T.Color(0.85, 0.5, 0.33) },
+      },
       vertexShader: `
         varying vec2 vLocal;
-        #include <fog_pars_vertex>
         void main() {
           vLocal = position.xy;
-          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mvPosition;
-          #include <fog_vertex>
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
@@ -1147,26 +1205,24 @@ float triBroad(sampler2D t) {
         uniform vec3 uRim;
         uniform vec3 uCenter;
         varying vec2 vLocal;
-        #include <fog_pars_fragment>
         void main() {
           float d = length(vLocal / uRad);
           ${
             slit
-              ? "float core = pow(1.0 - smoothstep(0.0, 0.96, d), 1.45); vec3 skin = uRim;"
-              : `// Pele franzida em volta da saída, com a luz de fora só no meio.
-          float a = atan(vLocal.y, vLocal.x);
-          float pleat = 0.5 + 0.5 * cos(a * 13.0 + 0.9 * sin(a * 3.0));
-          float core = 1.0 - smoothstep(0.05, 0.3 + 0.16 * pleat, d);
-          vec3 skin = uRim * mix(1.0, 0.42 + 0.34 * pleat, smoothstep(1.0, 0.55, d));`
+              ? `// Os lábios têm espessura: a beirada rosada afunda numa sombra fina antes da claridade de fora.
+          float open_ = length(vLocal / (uRad * vec2(0.62, 0.8)));
+          vec3 lip = uRim * mix(1.0, 0.5, smoothstep(1.24, 1.0, open_));
+          vec3 sky = mix(uCenter, uCenter * vec3(0.8, 0.56, 0.44), smoothstep(0.2, 1.0, open_));
+          vec3 seen = mix(sky, lip, smoothstep(0.93, 1.05, open_));`
+              : "vec3 seen = mix(uCenter, uRim, smoothstep(0.0, 1.0, d));"
           }
-          gl_FragColor = vec4(mix(skin, uCenter, core), 1.0);
+          gl_FragColor = vec4(seen, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          #include <fog_fragment>
         }
       `,
     });
-    const mesh = new T.Mesh(new T.CircleGeometry(slit ? slit.long * 1.5 : radius * 1.75, 64), mat);
+    const mesh = new T.Mesh(new T.CircleGeometry(slit ? slit.long * 1.6 : radius * 1.6, 48), mat);
     mesh.position.copy(center);
     if (slit) mesh.up.copy(up[slit.toward]);
     mesh.lookAt(center.clone().add(facing));
@@ -1185,7 +1241,7 @@ float triBroad(sampler2D t) {
     // Na fenda ela fica mais longe, para não marcar duas manchas claras no meio dos lábios.
     sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.slit ? 0.32 : exit.rad * 0.45);
     keep(sun);
-    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.rad, exit.rim, exit.slit);
+    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.glow, exit.rim, exit.slit);
   }
   // Borda de trás do septo (vômer), onde as duas cavidades nasais se juntam.
   route.regions.forEach((region, index) => {
@@ -1385,8 +1441,9 @@ float triBroad(sampler2D t) {
 
   const villusOf = route.regions.map((r) => r.features?.find((f): f is VilliFeature => f.kind === "villi"));
   /** Duas malhas simétricas em volta da câmera: perto (detalhada) e longe (simples, por dentro). */
-  const furNear = furHalf(FUR_NEAR.reach, P.step),
-    furBack = furHalf(FUR_FAR.reach, P.step),
+  const furZoom = route.magnify ?? 1,
+    furNear = furHalf(FUR_NEAR.reach * furZoom, P.step),
+    furBack = furHalf(FUR_FAR.reach * furZoom, P.step),
     furAhead = furBack;
   let perRing = 0;
   P.rings.forEach((ring) => {
@@ -1401,8 +1458,8 @@ float triBroad(sampler2D t) {
   const fur = (() => {
     if (!perRing) return;
     const camS = { value: 0 };
-    const near = createFurLayer(detailedFinger(), furMaterial(clock, camS, "near", waves), furNear, perRing);
-    const far = createFurLayer(simpleFinger(), furMaterial(clock, camS, "far", waves), furAhead, perRing);
+    const near = createFurLayer(detailedFinger(), furMaterial(clock, camS, "near", waves, furZoom), furNear, perRing);
+    const far = createFurLayer(simpleFinger(), furMaterial(clock, camS, "far", waves, furZoom), furAhead, perRing);
     keep(near.mesh, "Vilosidades");
     keep(far.mesh, "Vilosidades");
     return { near, far, camS };
@@ -1424,7 +1481,7 @@ float triBroad(sampler2D t) {
         if (layer.along.getX(idx) < -1e5) continue;
         layer.mesh.getMatrixAt(idx, furScratch.m);
         furScratch.root.setFromMatrixPosition(furScratch.m);
-        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.3)) {
+        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.1)) {
           layer.mesh.setMatrixAt(idx, furScratch.m.makeScale(0, 0, 0));
           layer.along.setX(idx, -1e6);
           layer.move.setXYZW(idx, 0, 1, 1, 0);
@@ -2060,7 +2117,7 @@ float triBroad(sampler2D t) {
       load.bits.forEach((bit, n) => {
         const u = (((bit.at + load.phase) % 1) + 1) % 1,
           at = s + front + u * long;
-        const { a, b, k: part } = ringAt(at),
+        const { a, b, k: between } = ringAt(at),
           region = route.regions[a.region],
           oral = region.id === "labios" || region.id === "cavidade-oral";
         const { half, room } = gapAt(at);
@@ -2069,11 +2126,11 @@ float triBroad(sampler2D t) {
           stretch = Math.min(1.7, full / Math.max(1e-3, fit));
         const edge = smooth(u / 0.1) * smooth((1 - u) / 0.12),
           shown = shown0 * smooth(count - n) * mix(oral ? 1 : edge, 1, now.cluster) * (at < P.length - 0.1 ? 1 : 0);
-        point.copy(a.c).lerp(b.c, part);
+        point.copy(a.c).lerp(b.c, between);
         const [x, y] = bounce(clockNow * (oral ? 1.6 : 1), bit.seed);
         if (oral) {
           // Em cima da língua e entre os molares; a língua joga a comida de um lado para o outro.
-          point.x += x * now.stray * Math.max(0, mix(a.r, b.r, part) * 0.6 - fit);
+          point.x += x * now.stray * Math.max(0, mix(a.r, b.r, between) * 0.6 - fit);
           point.y += -now.sink * half + 0.1 * half * Math.abs(y);
         } else {
           const off = now.stray * Math.max(0, room - fit);
@@ -2098,7 +2155,7 @@ float triBroad(sampler2D t) {
         }
         const wide = mix(fit, ball * 0.62 * (part > 0.5 && n % 2 ? load.bits[n - 1].big : bit.big), now.cluster);
         let scaleR = wide * mix(stretch, 1, 0.5);
-        const nearExit = !!exit && !load.clear && at > P.length - exit.rad * 1.4;
+        const nearExit = !!exit && !exit.pucker && !load.clear && at > P.length - exit.rad * 1.4;
         if (!oral && !region.bare && !region.room && shown > 0.01 && !nearExit) {
           // Mantém o conteúdo inteiro dentro da luz real do tubo, sem cruzar pregas nem haustros.
           const { i: ri, a: ra } = ringAt(part > 0.01 ? mid : at);
@@ -2713,11 +2770,11 @@ float triBroad(sampler2D t) {
     exitUniforms.uVeins.value += (veins - exitUniforms.uVeins.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     const broad = /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto)/.test(region.id) ? 0.85 : 0;
     exitUniforms.uBroad.value += (broad - exitUniforms.uBroad.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
-    const furry = villusOf[ringAt(s).a.region] ? 1 : 0;
-    exitUniforms.uVilli.value += (furry - exitUniforms.uVilli.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     // O fundo escurece na medida da largura do espaço: no tubo fino logo adiante, na câmara bem mais longe.
     const roomy = Math.max(0.35, mix(near(s), open, 0.5));
-    murk += (Math.min(0.4, 0.15 / roomy) - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));
+    // No ducto liso e comprido não há relevo que explique um fundo preto: ali se vê a parede até a curva.
+    const clear = (region.mode ?? route.mode) === "bile" ? 0.42 : region.features?.some((f) => f.kind === "cells") ? 0.65 : 1;
+    murk += (Math.min(0.4, 0.15 / roomy) * clear - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     (scene.fog as T.FogExp2).density = murk + 0.075 * drowned;
     const gaze = camera.getWorldDirection(probe);
     let closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);

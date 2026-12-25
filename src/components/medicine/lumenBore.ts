@@ -211,7 +211,10 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
     depth = new Float32Array(count);
   const near = new T.Color(f.color ?? region.color),
     around = new T.Color(region.color),
-    rim = near.clone().lerp(new T.Color("#c96d68"), 0.28),
+    /** O ramo de um túbulo microscópico também é um mosaico de células, e a boca dele tem a cor da parede. */
+    cells = region.features?.some((x) => x.kind === "cells") ? new Float32Array(count * 4) : undefined,
+    turnCells = Math.max(14, Math.round((2 * Math.PI * r) / 0.1)),
+    rim = near.clone().lerp(new T.Color("#c96d68"), cells ? 0 : 0.28),
     dark = new T.Color("#160707"),
     tint = new T.Color();
   let n1 = e1.clone(),
@@ -241,15 +244,16 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
         p.copy(root)
           .addScaledVector(e1, rho * Math.cos(w))
           .addScaledVector(e2, rho * Math.sin(w))
-          .addScaledVector(dir, wall + fall * (1 - Math.sqrt(Math.max(0, 1 - sink * sink))) - (f.lip ?? 0.1 * r) * Math.sin(Math.PI * sink) * smooth(sink * 3));
+          .addScaledVector(dir, wall + fall * (1 - Math.sqrt(Math.max(0, 1 - sink * sink))) - (f.lip ?? (cells ? 0.02 : 0.1) * r) * Math.sin(Math.PI * sink) * smooth(sink * 3));
       } else p.copy(center).addScaledVector(n1, rho * Math.cos(w)).addScaledVector(n2, rho * Math.sin(w));
       position.set([p.x, p.y, p.z], n * 3);
       depth[n] = a <= funnel ? k * 0.5 : 0.5 + v;
+      if (cells) cells.set([1, turnCells, (a <= funnel ? k * (wide - r + fall) : wide - r + fall + v * long) / 0.085, j / cols], n * 4);
       // Na borda vale a cor da parede em volta; a cor do ramo só entra no funil.
       tint.copy(around).lerp(near, a > funnel ? 1 : smooth(sink * 1.6)).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
-      if (a > funnel) tint.lerp(dark, f.blind ? 0.2 + 0.4 * smooth(v / 0.6) : 0.62 + 0.36 * smooth((v * long) / r / 1.7));
+      if (a > funnel) tint.lerp(dark, f.blind ? 0.2 + 0.4 * smooth(v / 0.6) : cells ? 0.42 + 0.5 * smooth((v * long) / r / 4) : 0.62 + 0.36 * smooth((v * long) / r / 1.7));
       // A sombra já começa no funil: olhada de lado, a entrada é só o que se vê do ramo.
-      else tint.lerp(dark, (f.blind ? 0.2 : 0.62) * sink ** 1.5);
+      else tint.lerp(dark, (f.blind ? 0.2 : cells ? 0.42 : 0.62) * (cells ? smooth(sink * 1.8) : sink ** 1.5));
       colors.set([tint.r, tint.g, tint.b], n * 3);
     }
   }
@@ -262,6 +266,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(position, 3));
   g.setAttribute("color", new T.BufferAttribute(colors, 3));
+  if (cells) g.setAttribute("aCell", new T.BufferAttribute(cells, 4));
   // Parede com ondas: a borda acompanha o movimento e o fundo fica parado.
   const wave = region.features?.find((x): x is Extract<Feature, { kind: "peristalsis" | "segments" }> => x.kind === "peristalsis" || x.kind === "segments");
   if (wave) {
