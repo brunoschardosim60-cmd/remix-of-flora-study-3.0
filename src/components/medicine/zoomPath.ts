@@ -245,7 +245,9 @@ const organExtra: Partial<Record<OrganKey, RegExp>> = {
   // saem e chegam, e as glândulas suprarrenais em cima.
   kidneys: /\brenal (artery|vein)|branch of renal artery|suprarenal gland|renal pelvis|abdominal aorta|inferior vena cava \(abdominal/i,
 };
-const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i, kidneys: /ureter/i };
+const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i, kidneys: /ureter/i,
+  // Os feixes que descem pela medula espinal não são o encéfalo: com eles, ele abria minúsculo.
+  brain: /spino(thalamic|cerebellar) tract/i };
 export function inOrgan(key: OrganKey, raw: string) {
   if (organSkip[key]?.test(raw)) return false;
   return !!organExtra[key]?.test(raw) || organForPart(raw) === key;
