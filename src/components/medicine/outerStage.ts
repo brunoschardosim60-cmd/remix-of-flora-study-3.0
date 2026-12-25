@@ -5,7 +5,7 @@ import { deepLabels, type Area, type Spot } from "./deepLabels";
 import { biologicalMaterial } from "./labTissue";
 import { lookColors } from "./organLook";
 import { factsOf, type Piece } from "./outerFacts";
-import { blockSpot, cardiacVein, coronaryPart, feeders, greatPart, heartName, mm, starve, wallPart, type Block, type Feeder, type HeartFacts } from "./outerHeart";
+import { archBranch, archCut, blockSpot, cardiacVein, coronaryPart, feeders, greatPart, heartName, mm, starve, wallPart, type Block, type Feeder, type HeartFacts } from "./outerHeart";
 import { airPart, apartOf, hilum, lobePart, lungArtery, lungName, lungVein, segments, segmentsOf, type LungFacts } from "./outerLungs";
 import { coatOf, glass, outerSkin, type Coat, type Zones } from "./outerSkin";
 import { blockName, chamberTint, feederTint, feederView, lobeTint, outerTours, type Filter, type OuterOrgan, type Step, type View } from "./outerSteps";
@@ -30,7 +30,7 @@ function roleOf(organ: OuterOrgan, raw: string, layer: LayerId): Role {
   if (layer !== "vascular") return "nada";
   return lungArtery.test(raw) ? "arteria" : lungVein.test(raw) ? "veia" : heartPiece(raw) || coronaryPart(raw) || cardiacVein(raw) ? "vizinho" : "nada";
 }
-const greatColor = (raw: string) => (/aort|pulmonary vein/i.test(raw) ? "#c9574d" : /pulmonary/i.test(raw) ? "#5b7fb5" : "#4a6ea8");
+const greatColor = (raw: string) => (/aort|pulmonary vein/i.test(raw) || archBranch.test(raw) ? "#c9574d" : /pulmonary/i.test(raw) ? "#5b7fb5" : "#4a6ea8");
 const linear = (hex: string) => new Color(hex).toArray() as [number, number, number];
 
 /** Monta e anima a vista por fora de um órgão no próprio boneco. A tela só escolhe o passo, o filtro e o que está aceso. */
@@ -45,7 +45,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   const skin = outerSkin(), mats = new Map<string, Material>(), roles = new Map<string, Role>(), coats = new Map<Mesh, Coat>();
   /** Nome do passeio em cada ponto da malha: um número por vértice e a lista dos nomes. */
   const who = new Map<Mesh, Uint8Array>(), said: string[] = [""];
-  const zones: { mesh: Mesh; own: number[]; near: Float32Array; pick: { value: number } }[] = [], zoneOn = { value: 0 };
+  const zones: { mesh: Mesh; own: number[]; near: Float32Array; pick: { value: number } }[] = [], zoneOn = { value: 0 }, seam = { value: 1 };
   let gone = false, heart: HeartFacts | undefined, pieces: (Piece & { layer: LayerId })[] = [], lungs = false, vessels = false;
   let step: Step = outerTours[organ].steps[0], filter: Filter = "tudo", chosen: Picked | undefined, feeder: Feeder | null = null, block: Block | null = null, fat = true;
   let names = true, area: Area = { left: 8, top: 8, right: 800, bottom: 600 }, covers: Box[] = [], touched: Anchor | undefined, blocked: Anchor | undefined;
@@ -61,7 +61,12 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (!role) roles.set(id, role = roleOf(organ, raw, layer));
     if (role === "nada") return null;
     const all = filter === "tudo", beside = (step.with ?? []) as string[];
-    if (role === "costela") return all && beside.includes("costelas") ? { mat: keep("costela", () => glass("#efe3c8", 0.5, 0.05)), ghost: true } : null;
+    if (role === "costela") {
+      if (!all || !beside.includes("costelas")) return null;
+      // O esterno é chato e fica de frente: com o vidro das costelas ele sumia, e o nome apontava para o nada.
+      if (/sternum|xiphoid/i.test(raw)) return { mat: keep("esterno", () => glass("#efe3c8", 0.8, 0.34)), ghost: true };
+      return { mat: /cartilage/i.test(raw) ? keep("cartilagem", () => glass("#efe3c8", 0.6, 0.16)) : keep("costela", () => glass("#efe3c8", 0.5, 0.05)), ghost: true };
+    }
     if (organ === "heart") {
       if (role === "vizinho") return all && beside.includes("pulmoes") ? { mat: keep("pulmao", () => glass("#e2a19b", 0.55, 0.07)), ghost: true } : null;
       // Enquanto as contas não terminam, o coração aparece como no atlas.
@@ -70,6 +75,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       if (role === "parede") return all ? { mat: tissue("parede", lookColors.myocardium, "muscle") } : thin;
       if (role === "grande") {
         if (!all && !(filter !== "veias" && /aorta$/i.test(raw))) return null;
+        if (archBranch.test(raw)) return { mat: keep("grande:ramo", () => cut(skin.material(biologicalMaterial(greatColor(raw), "vessel", 7)), [new Plane(new Vector3(0, -1, 0), archCut)])) };
         // A artéria pulmonar esquerda segue até dentro do pulmão: aqui ela é cortada logo depois da raiz.
         if (/^left pulmonary artery$/i.test(raw)) return { mat: keep("grande:cortada", () => cut(skin.material(biologicalMaterial(greatColor(raw), "vessel", 7)), [new Plane(new Vector3(-0.6, 0.8, 0), 0.0396 - 0.8 * 1.344)])) };
         return { mat: tissue("grande" + greatColor(raw), greatColor(raw), "vessel") };
@@ -81,6 +87,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (role === "vizinho") {
       if (inside) return filter !== "ar" && filter !== "arterias" && /^left atrium$/i.test(raw) ? { mat: keep("coracao", () => biologicalMaterial(lookColors.myocardium, "muscle", 7)) } : null;
       if (!beside.includes("coracao")) return null;
+      if (archBranch.test(raw)) return { mat: keep("pertoRamo", () => cut(biologicalMaterial(greatColor(raw), "vessel", 7), [new Plane(new Vector3(0, -1, 0), archCut)])) };
       return { mat: greatPart.test(raw) ? keep("perto" + greatColor(raw), () => biologicalMaterial(greatColor(raw), "vessel", 7)) : coronaryPart(raw) ? keep("pertoA", () => biologicalMaterial("#d9382f", "vessel", 7))
         : cardiacVein(raw) ? keep("pertoV", () => biologicalMaterial("#3a70c9", "vessel", 7)) : keep("coracao", () => biologicalMaterial(lookColors.myocardium, "muscle", 7)) };
     }
@@ -157,13 +164,16 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       readNames(mesh, () => lungName(raw));
       skin.put(coat);
     });
-    if (!lungs) for (const { piece, near } of facts.lobes) {
+    if (!lungs) for (const { piece, near, gap } of facts.lobes) {
       const { mesh, raw } = list[piece], own = segmentsOf(raw), pick = { value: -1 }, n = near.length / 5, four = new Float32Array(n * 4), fifth = new Float32Array(n);
       for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) four[i * 4 + k] = near[i * 5 + k]; fifth[i] = near[i * 5 + 4]; }
       mesh.geometry.setAttribute("outerNear", new BufferAttribute(four, 4));
       mesh.geometry.setAttribute("outerFifth", new BufferAttribute(fifth, 1));
       zones.push({ mesh, own, near, pick });
-      const set: Zones = { colors: Array.from({ length: 5 }, (_, k) => new Color(segments[own[k] ?? own[0]].color)), on: zoneOn, pick };
+      const coat = coats.get(mesh)!;
+      gap.forEach((d, v) => { coat.fixed[v * 3 + 2] = d; });
+      skin.put(coat);
+      const set: Zones = { colors: Array.from({ length: 5 }, (_, k) => new Color(segments[own[k] ?? own[0]].color)), on: zoneOn, pick, seam };
       mats.set("lobo:" + raw, skin.material(biologicalMaterial("#c08481", "lung", 7), 0, set));
     }
     if (!lungs) growStubs();
@@ -308,6 +318,8 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     }
     if (!busy) return false;
     arrange();
+    // Com os lobos afastados, o corte já se vê, e a face de dentro não escurece.
+    seam.value = 1 - pose.lobos;
     for (const { mesh, rest, side, apart } of leaves.values()) {
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(rest).premultiply(shift.makeTranslation(apart.x * pose.lobos, apart.y * pose.lobos, apart.z * pose.lobos)).premultiply(book(side, pose.livro, swing));

@@ -14,6 +14,10 @@ import {heartWall,lookColors,paleTrunk} from "./organLook";
 import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
+import { joinKidneys } from "./renalParts";
+import { cerebellum } from "./zoomPath";
+import { closeStomach } from "./stomachWall";
+import { archBranch, archCut } from "./outerHeart";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, MeshBasicMaterial, Box3, DirectionalLight, DoubleSide, HemisphereLight,
@@ -63,7 +67,9 @@ function pigment(layer: LayerId, name: string) {
       if (clearEye.test(name)) return "#cfe6ee";
       if (/^lens/i.test(name)) return "#e6e3cf";
       if (/^retina/i.test(name)) return "#d8734f";
-      return /gyrus|cortex|cereb|brain/i.test(name) ? "#d29b88" : "#f8bf54";
+      if (/gyrus|gyri|cortex|cereb|brain|temporal pole|occipital pole|cuneus|parietal lobule|temporal plane/i.test(name) || cerebellum.test(name)) return "#d29b88";
+      // O fundo dos sulcos também é córtex, só que na sombra dos giros.
+      return /sulcus|sulci|^lat_fis/i.test(name) ? "#a26e61" : "#f8bf54";
     case "organs":
       if (/lung/i.test(name)) return "#b57575";
       if (/gallbladder/i.test(name)) return "#677342";
@@ -287,7 +293,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   function fitGroup() {
     const area = new Box3();
-    for (const id of group ?? []) { const p = records.get(id); if (p && p.mesh.visible) area.expandByObject(p.mesh); }
+    for (const id of group ?? []) { const p = records.get(id); if (p && p.mesh.visible && !cutShort(p.raw)) area.expandByObject(p.mesh); }
     if (twin) area.expandByObject(twin);
     if (area.isEmpty()) return;
     const size = area.getSize(new Vector3());
@@ -339,7 +345,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   function home() {
     if (base) return base;
     const alone = live ? (live.key === "placenta" ? subset : undefined) : isolated ? [current] : group, box = new Box3();
-    for (const id of alone ?? []) { const m = records.get(id)?.mesh; if (m?.visible) box.expandByObject(m); }
+    for (const id of alone ?? []) { const p = records.get(id); if (p?.mesh.visible && !cutShort(p.raw)) box.expandByObject(p.mesh); }
     if (!box.isEmpty()) {
       const size = box.getSize(new Vector3());
       return base = { center: box.getCenter(new Vector3()), height: headroom()*Math.max(.02,size.y,size.z,size.x/freeAspect())*1.7 };
@@ -616,7 +622,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(view!=="Isolar"&&/amnion|umbilical_cord|chorionic_plate/.test(raw)&&!(view==="Ampliar"&&selectedPart))mat=contextMat;
     }
     if(key==="kidney"&&!growth){
-      if(/^kidney[.]|^ureter[.]/i.test(raw))visible=false;
+      if(/^kidney[.]|^ureter[.]|^renal pelvis[.]/i.test(raw))visible=false;
       if(view==="Região"&&/kidney_capsule|hilum_of_kidney/.test(raw))mat=contextMat;
     }
     // Cortadas do fígado, estas veias viram dois tocos abertos embaixo do coração.
@@ -722,6 +728,21 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     mat.clippingPlanes![0].constant = -cut;
     return mat;
   }
+  // No órgão isolado, o ureter e os ramos do arco da aorta são só o começo, e não contam no enquadramento.
+  // O ureter acaba na altura em que a aorta da peça acaba.
+  const cutShort = (raw: string) => !!group && !isolated && (/^ureter[.]/i.test(raw) || archBranch.test(raw));
+  const starts = new Map<string, MeshStandardMaterial>();
+  function beginning(base: MeshStandardMaterial, raw: string) {
+    const up = archBranch.test(raw), key = base.uuid + up;
+    let mat = starts.get(key);
+    if (!mat) {
+      mat = base.clone();
+      mat.side = DoubleSide;
+      mat.clippingPlanes = [up ? new Plane(new Vector3(0, -1, 0), archCut) : new Plane(new Vector3(0, 1, 0), -1.03)];
+      starts.set(key, mat);
+    }
+    return mat;
+  }
   // Conta cada vez que o que está à vista muda: quem mira uma peça confere de novo.
   let paints = 0;
   const softened = new Set<Mesh>();
@@ -766,6 +787,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       }
       if (parted.has(id) && !isolated) part.mesh.visible=false;
       const mat = ghost ? outline : !isolated && id===current ? selected : part.base;
+      if (cutShort(part.raw)) { part.mesh.material = beginning(mat, part.raw); continue; }
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
       updated.add(mat);
@@ -802,7 +824,9 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const { scene:root } = await loader.loadAsync(own?"/medicine/models/zanatomy-diaphragm-v1.glb":hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
       if(hra&&!own)root.position.set(.009,.846,.060);
       // Ceco, íleo, sigmoide e reto: separados e com o nome certo.
-      if(file==="organs")cutGut(root);
+      if(file==="organs"){cutGut(root);closeStomach(root);}
+      // Veias renais até o hilo e a pelve renal com nome próprio.
+      if(file==="organs"||file==="cardiovascular")joinKidneys(root);
       // Vasos do coração que o modelo não traz.
       if(file==="cardiovascular")for(const {raw,geometry} of heartVessels()){
         const mesh=new Mesh(geometry,new MeshStandardMaterial());

@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from "three";
+import { Matrix4, Triangle, Vector3 } from "three";
 import { treeOf } from "./outerTree";
 import { mm, pause, tubeOf, type Shape } from "./outerHeart";
 
@@ -64,8 +64,32 @@ export type LungFacts = {
   /** Por peça, na ordem recebida: distância desde a raiz (traqueia, tronco pulmonar ou átrio esquerdo), nos vasos e brônquios. */
   along: (Float32Array | null)[];
   /** Em cada lobo, a distância de cada ponto até o brônquio de cada segmento dele (cinco lugares por ponto). */
-  lobes: { piece: number; near: Float32Array }[];
+  lobes: { piece: number; near: Float32Array; /** Distância de cada ponto até o lobo vizinho, em metros, até 6 mm: é por aí que passa a fissura. */ gap: Float32Array }[];
 };
+
+const reach = 0.006;
+/** Quanto falta, em cada ponto da peça, para encostar na parede das vizinhas. */
+export function gapTo(own: Shape, others: Shape[]) {
+  const grid = new Map<string, Triangle[]>(), cell = (n: number) => Math.floor(n / reach), at = new Vector3(), spot = new Vector3();
+  for (const { position, index, matrix } of others) {
+    const place = new Matrix4().fromArray(matrix), corner = (k: number) => new Vector3().fromArray(position, (index ? index[k] : k) * 3).applyMatrix4(place);
+    for (let k = 0; k < (index?.length ?? position.length / 3); k += 3) {
+      const t = new Triangle(corner(k), corner(k + 1), corner(k + 2)), low = [0, 1, 2].map((a) => cell(Math.min(t.a.getComponent(a), t.b.getComponent(a), t.c.getComponent(a)))), high = [0, 1, 2].map((a) => cell(Math.max(t.a.getComponent(a), t.b.getComponent(a), t.c.getComponent(a))));
+      for (let x = low[0]; x <= high[0]; x++) for (let y = low[1]; y <= high[1]; y++) for (let z = low[2]; z <= high[2]; z++) {
+        const key = x + "/" + y + "/" + z, list = grid.get(key);
+        if (list) list.push(t); else grid.set(key, [t]);
+      }
+    }
+  }
+  const place = new Matrix4().fromArray(own.matrix), gap = new Float32Array(own.position.length / 3).fill(reach);
+  for (let i = 0; i < gap.length; i++) {
+    at.fromArray(own.position, i * 3).applyMatrix4(place);
+    const [cx, cy, cz] = [cell(at.x), cell(at.y), cell(at.z)];
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++)
+      for (const t of grid.get(x + "/" + y + "/" + z) ?? []) gap[i] = Math.min(gap[i], t.closestPointToPoint(at, spot).distanceTo(at));
+  }
+  return gap;
+}
 
 /** Lê as árvores do pulmão e divide cada lobo pelo brônquio segmentar mais próximo. */
 export async function lungFacts(shapes: Shape[]): Promise<LungFacts> {
@@ -96,7 +120,9 @@ export async function lungFacts(shapes: Shape[]): Promise<LungFacts> {
         for (const { p } of cuts) near[i * 5 + k] = Math.min(near[i * 5 + k], Math.hypot(p.x - v.x, p.y - v.y, p.z - v.z));
       }
     });
-    lobes.push({ piece, near });
+    await pause();
+    const side = /left lung/i.test(raw), gap = gapTo(shapes[piece], shapes.filter((s, i) => i !== piece && lobePart.test(s.raw) && /left lung/i.test(s.raw) === side));
+    lobes.push({ piece, near, gap });
     await pause();
   }
   return { along, lobes };

@@ -6,18 +6,17 @@ import traced from "./heartVessels.json";
  * veias anteriores. Foram traçados sobre a superfície do próprio modelo, seguindo os sulcos e os vasos vizinhos
  * (OpenStax 19.1 descreve o trajeto de cada um). Pontos em milímetros, com a origem 1,30 m acima dos pés.
  */
-type Traced = { raw: string; tubes: { r: number[]; points: number[][] }[] };
+type Tube = { r: number[]; points: number[][]; /** Começa na boca de outro vaso, sem fechar em ponta. */ joined?: boolean };
+type Traced = { raw: string; tubes: Tube[] };
 
-const around = 9;
-
-/** Tubos que afinam de `r[0]` a `r[1]` e fecham em ponta. */
-function tubes(list: Traced["tubes"]) {
+/** Tubos que vão de `r[0]` a `r[1]` e fecham em ponta. */
+export function tubes(list: Tube[], around = 9) {
   const position: number[] = [], normal: number[] = [], index: number[] = [];
-  for (const { r, points } of list) {
+  for (const { r, points, joined } of list) {
     const curve = new CatmullRomCurve3(points.map(([x, y, z]) => new Vector3(x / 1000, 1.3 + y / 1000, z / 1000)));
     const steps = points.length * 4, { normals, binormals } = curve.computeFrenetFrames(steps), first = position.length / 3, n = new Vector3();
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps, c = curve.getPointAt(t), end = Math.min(1, Math.sqrt(Math.min(i, steps - i) / 3 + 0.02));
+      const t = i / steps, c = curve.getPointAt(t), end = Math.min(1, Math.sqrt(Math.min(joined ? steps : i, steps - i) / 3 + 0.02));
       const radius = ((r[0] + (r[1] - r[0]) * t) / 1000) * end;
       for (let j = 0; j < around; j++) {
         const a = (j / around) * 2 * Math.PI;
@@ -26,7 +25,7 @@ function tubes(list: Traced["tubes"]) {
         normal.push(n.x, n.y, n.z);
         if (i === steps) continue;
         const here = first + i * around + j, side = first + i * around + ((j + 1) % around);
-        index.push(here, here + around, side, side, here + around, side + around);
+        index.push(here, side, here + around, side, side + around, here + around);
       }
     }
   }

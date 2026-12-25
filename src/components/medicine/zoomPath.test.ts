@@ -73,17 +73,23 @@ describe("órgão isolado no atlas", () => {
     expect(inOrgan("lungs", "Trachea")).toBe(true);
     expect(inOrgan("lungs", "Pleura")).toBe(false);
   });
-  it("leva com os rins o que passa pelo hilo, a aorta, a cava e as suprarrenais, mas não o ureter inteiro", () => {
+  it("leva com os rins o que passa pelo hilo, a aorta, a cava, o começo do ureter e as suprarrenais", () => {
     expect(inOrgan("kidneys", "Kidney.l")).toBe(true);
-    for (const raw of ["Left renal artery", "Right renal vein", "Anterior branch of renal artery.l", "Suprarenal gland.r", "Abdominal aorta", "Inferior vena cava (abdominal part)"])
+    for (const raw of ["Left renal artery", "Right renal vein", "Anterior branch of renal artery.l", "Suprarenal gland.r", "Abdominal aorta", "Inferior vena cava (abdominal part)", "Renal pelvis.l", "Ureter.l"])
       expect(inOrgan("kidneys", raw)).toBe(true);
-    for (const raw of ["Ureter.l", "Inferior suprarenal artery.l", "Splenic artery", "Thoracic aorta"]) expect(inOrgan("kidneys", raw)).toBe(false);
+    for (const raw of ["Inferior suprarenal artery.l", "Splenic artery", "Thoracic aorta"]) expect(inOrgan("kidneys", raw)).toBe(false);
+  });
+
+  it("o encéfalo isolado não abre buracos: vem com os polos, o cúneo e os lóbulos do cerebelo", () => {
+    for (const raw of ["Temporal pole.l", "Occipital pole.r", "Cuneus.l", "Precuneus.r", "Superior parietal lobule.l", "Superior occipital gyri.l", "Lat_Fis-post.l", "Declive", "Biventral lobule.l", "Central sulcus.l"])
+      expect(inOrgan("brain", raw), raw).toBe(true);
+    for (const raw of ["Optic nerve (II).l", "Lateral spinothalamic tract", "Paracentral artery.l"]) expect(inOrgan("brain", raw), raw).toBe(false);
   });
 
   it("o coração isolado vem com os vasos que entram e saem dele", () => {
-    for (const raw of ["Superior vena cava", "Aortic arch", "Ascending aorta", "Pulmonary trunk", "Left superior pulmonary vein", "Anterior interventricular artery", "Circumflex artery of heart"])
+    for (const raw of ["Superior vena cava", "Aortic arch", "Brachiocephalic trunk", "Left common carotid artery", "Left subclavian artery", "Ascending aorta", "Pulmonary trunk", "Left superior pulmonary vein", "Anterior interventricular artery", "Circumflex artery of heart"])
       expect(inOrgan("heart", raw)).toBe(true);
     for (const raw of ["Inferior vena cava (thoracic part)", "Left pulmonary artery", "Right pulmonary artery", "Inferior vein of left ventricle"]) expect(inOrgan("heart", raw)).toBe(true);
-    for (const raw of ["Inferior vena cava (abdominal part)", "Thoracic aorta", "Brachiocephalic trunk", "Pericardium"]) expect(inOrgan("heart", raw)).toBe(false);
+    for (const raw of ["Inferior vena cava (abdominal part)", "Thoracic aorta", "Right common carotid artery", "Right subclavian artery", "Pericardium"]) expect(inOrgan("heart", raw)).toBe(false);
   });
 });

@@ -117,7 +117,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
           // Contorno claro e um brilho em volta da estrutura apontada, tirados das cópias menores da silhueta.
           float edge=textureLod(aura,at,1.).r, halo=0.; vec2 px=vec2(1./aspect,1.)/tall*6.;
           for(int i=0;i<4;i++) halo+=textureLod(aura,at+vec2(i<2?-1.:1.,i%2==0?-1.:1.)*px,3.).r*.25;
-          float lit=shine*min(.95,smoothstep(.06,.4,edge)*smoothstep(.94,.6,edge)*.95+halo*(1.-edge)*.4+edge*.07);
+          float lit=shine*min(.95,smoothstep(.06,.4,edge)*(1.-smoothstep(.6,.94,edge))*.95+halo*(1.-edge)*.4+edge*.07);
           if(spot.z>0.) lit*=1.-smoothstep(.1,.26,length((at-spot.xy)*vec2(aspect,1.)));
           color=mix(color,vec4(.27,.87,.66,1.),lit);
         }
