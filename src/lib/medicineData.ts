@@ -1459,6 +1459,24 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "CC BY-NC-SA 4.0",
     attribution: "Access for free at openstax.org.",
   },
+  statpearlsSwallowing: {
+    title: "StatPearls · Anatomia da deglutição",
+    organization: "National Center for Biotechnology Information",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK554405/",
+    reviewedAt: "2026-12-25",
+  },
+  statpearlsLaryngopharynx: {
+    title: "StatPearls · Anatomia da laringofaringe",
+    organization: "National Center for Biotechnology Information",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK549913/",
+    reviewedAt: "2026-12-25",
+  },
+  upperSphincterReview: {
+    title: "Esfíncter esofágico superior: anatomia e função",
+    organization: "Annals of Esophagus",
+    url: "https://aoe.amegroups.org/article/view/6432/html",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsBronchi: {
     title: "StatPearls · Anatomia do tórax: brônquios",
     organization: "National Center for Biotechnology Information",
@@ -1469,6 +1487,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     title: "StatPearls · Exame do coração",
     organization: "National Center for Biotechnology Information",
     url: "https://www.ncbi.nlm.nih.gov/books/NBK553078/",
+    reviewedAt: "2026-12-25",
+  },
+  grayMaleUrethra: {
+    title: "Anatomia de Gray (1918) · Uretra masculina",
+    organization: "Theodora.com",
+    url: "https://www.theodora.com/anatomy/the_male_urethra.html",
     reviewedAt: "2026-12-25",
   },
   statpearlsCystoscopy: {

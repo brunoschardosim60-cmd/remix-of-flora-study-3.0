@@ -42,6 +42,8 @@ export const aboutName: Record<string, About> = {
   "Prega vocal": a(airway, "A corda vocal verdadeira: uma dobra branca com a borda livre.", "A borda vibra com o ar que passa e produz o som.", "Nos homens ela costuma ser maior, e a voz sai mais grave."),
   Glote: a(airway, "O conjunto das pregas com a fenda entre elas.", "É por essa fenda que o ar entra na traqueia."),
   "Entrada da laringe": a(airway, "A porta do caminho do ar, na frente da entrada do esôfago.", "Fica aberta para respirar. Ao engolir, a laringe sobe e a epiglote cobre esta entrada."),
+  "Recesso piriforme direito": a("statpearlsLaryngopharynx", "O sulco fundo do lado direito da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Há um de cada lado, com a laringe no meio."),
+  "Recesso piriforme esquerdo": a("statpearlsLaryngopharynx", "O sulco fundo do lado esquerdo da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Há um de cada lado, com a laringe no meio."),
   "Para a nasofaringe": a(airway, "O caminho que sobe para trás do nariz.", "É por onde o ar do nariz desce. Ao engolir, o palato mole sobe e fecha esta passagem."),
 
   // ───── Boca
@@ -76,7 +78,7 @@ export const aboutName: Record<string, About> = {
   "Oxigênio e gás carbônico": a("openstaxRespiratory", "Azul-claro é oxigênio e lilás é gás carbônico. São cores do desenho: os gases não têm cor.", "O oxigênio passa do ar para o sangue, e o gás carbônico faz o caminho contrário."),
 
   // ───── Esôfago e estômago
-  "Esfíncter esofágico superior": a(mouth, "Um anel de músculo na entrada do esôfago.", "Abre quando você engole e fecha em seguida."),
+  "Esfíncter esofágico superior": a("upperSphincterReview", "A passagem de músculo na entrada do esôfago.", "Fica fechada, como uma fenda de lado a lado, e abre quando você engole."),
   "Esfíncter esofágico inferior": a(mouth, "O anel entre o esôfago e o estômago.", "Abre para a comida passar e fecha para o ácido não voltar.", "Quando não fecha bem, vem a azia."),
   "Fundo gástrico": a("openstaxStomach", "A parte alta e arredondada do estômago, acima da entrada.", "Guarda comida que ainda não foi misturada e o gás engolido ou formado na digestão."),
   "Pregas gástricas": a("openstaxStomach", "Dobras grandes da parede do estômago vazio, chamadas rugas.", "Elas se abrem quando o estômago enche, e ele cresce."),
@@ -164,9 +166,11 @@ export const aboutName: Record<string, About> = {
   "Músculo detrusor": a(urine, "O músculo da parede da bexiga, com fibras cruzadas.", "Contrai e empurra a urina para fora."),
   "Esfíncter interno": a(urine, "O anel de músculo liso na saída da bexiga.", "Funciona sozinho, sem você mandar."),
   "Esfíncter externo da uretra": a(urine, "O anel de músculo esquelético em volta da uretra.", "É ele que você aperta para segurar o xixi."),
-  "Colículo seminal": a("statpearlsCystoscopy", "Uma elevação na parede de trás da uretra, dentro da próstata.", "É onde se abrem os ductos ejaculatórios."),
+  "Colículo seminal": a("grayMaleUrethra", "Um morrinho redondo na parede de trás da uretra, dentro da próstata.", "É onde se abrem os ductos ejaculatórios."),
   "Utrículo prostático": a("statpearlsCystoscopy", "Uma pequena abertura no alto do colículo seminal.", "Fica entre as aberturas dos dois ductos ejaculatórios."),
-  "Ducto ejaculatório": a("statpearlsCystoscopy", "Uma das duas aberturas ao lado do utrículo.", "Por ela o sêmen entra na uretra."),
+  "Ducto ejaculatório direito": a("grayMaleUrethra", "A abertura do lado direito do utrículo, em cima do colículo.", "Por ela o sêmen entra na uretra.", "São dois ductos, um de cada lado."),
+  "Ducto ejaculatório esquerdo": a("grayMaleUrethra", "A abertura do lado esquerdo do utrículo, em cima do colículo.", "Por ela o sêmen entra na uretra.", "São dois ductos, um de cada lado."),
+  "Seio prostático": a("grayMaleUrethra", "O sulco ao lado do colículo seminal. Há um de cada lado.", "Nele se abrem os pequenos ductos da próstata."),
   "Pregas da uretra esponjosa": a(urine, "Dobras ao comprido na parede da uretra.", "A uretra fica fechada e só abre quando a urina passa."),
   "Óstio externo": a(urine, "A abertura por onde a urina sai do corpo.", "É o fim do caminho.", "Costuma ser o ponto mais estreito da uretra."),
   Filtrado: a(nephron, "O líquido que passou pelo filtro do glomérulo. Ainda não é urina.", "Quase tudo volta para o sangue nos túbulos.", "São cerca de 180 litros filtrados por dia, e só 1 a 2 saem como urina."),
@@ -213,7 +217,7 @@ export const aboutRegion: Record<string, About> = {
   labios: a(mouth, "A entrada da boca.", "Fecham a boca e seguram a comida lá dentro."),
   "cavidade-oral": a(mouth, "O espaço da boca, com dentes, língua e bochechas.", "A comida é cortada, moída e misturada com saliva."),
   istmo: a(mouth, "A passagem do fundo da boca para a garganta.", "Aqui a comida encosta, e o corpo começa a engolir sozinho."),
-  "esfincter-superior": a(mouth, "A entrada do esôfago, fechada por um anel de músculo.", "Só abre quando você engole."),
+  "esfincter-superior": a("upperSphincterReview", "A entrada do esôfago, mantida fechada por músculo e pela cartilagem cricóidea.", "Só abre quando você engole."),
   esofago: a(mouth, "Um tubo de músculo com cerca de 25 cm, atrás da traqueia.", "Empurra a comida com ondas até o estômago.", "Quando você não está engolindo, ele fica achatado e fechado."),
   "esfincter-inferior": a(mouth, "O fim do esôfago, onde ele atravessa o diafragma.", "Abre para a comida e fecha para o ácido não subir."),
   cardia: a("openstaxStomach", "A entrada do estômago.", "Recebe a comida que vem do esôfago."),

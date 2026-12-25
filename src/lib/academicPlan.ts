@@ -97,9 +97,11 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
   // Só as três semanas antes da prova; com mais de 6 dias livres, os blocos ficam espalhados até a véspera.
   const start = toLocalDateStr(addDays(parseLocalDate(exam.date), -21));
   const draft: Entry[] = [];
-  // Bloco desta prova: o de título geral ou os divididos por assunto. "Estudar para …" de outra prova não conta.
+  // O dia já tem estudo desta prova: o bloco geral, a revisão ou um bloco com assunto. Com assuntos escolhidos,
+  // só conta o bloco de um deles; "Estudar para …" de outra prova nunca conta.
+  const chosen = topics.map(topic => topic.trim()).filter(Boolean);
   const planned = (name: string) => name === title || name === "Revisar tudo"
-    || (name.startsWith("Estudar ") && !name.startsWith("Estudar para "));
+    || (name.startsWith("Estudar ") && !name.startsWith("Estudar para ") && (!chosen.length || chosen.some(topic => name.includes(topic))));
   for (let day = start > tomorrow ? start : tomorrow; day <= eve; day = toLocalDateStr(addDays(parseLocalDate(day), 1))) {
     if (agenda.entries.some(e => e.course === exam.course && e.type === "Estudo"
       && planned(e.title) && e.date === day)) continue;

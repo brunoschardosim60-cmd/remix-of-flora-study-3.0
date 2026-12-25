@@ -16,9 +16,10 @@ const esophagus = "#e8b9ad",
 
 /** A faringe continua a boca, na posição em que ela encosta na garganta. */
 const PHARYNX: Knot[] = [
-  { p: [0, -4.7, 0.0], r: 1.2, region: "laringofaringe" },
-  { p: [0, -6.2, -0.2], r: 1.25, region: "laringofaringe" },
-  { p: [0, -7.5, -0.3], r: 1.1, region: "laringofaringe" },
+  { p: [0, -4.7, 0], r: 1.45, region: "laringofaringe" },
+  { p: [0, -5.75, -0.2], r: 1.62, region: "laringofaringe" },
+  { p: [0, -6.7, -0.32], r: 1.45, region: "laringofaringe" },
+  { p: [0, -7.6, -0.36], r: 1.05, region: "laringofaringe" },
 ];
 
 /** Da boca ao esôfago: os textos da boca e a parte da faringe por onde só passa alimento. */
@@ -30,8 +31,8 @@ const pharynx: Piece = {
       color: "#d98a86",
       up: "anterior",
       features: [
-        { kind: "leaf", at: 0.28, length: 1.15, width: 1.1, swallow: 2.25 },
-        { kind: "bore", at: 0.5, toward: { anterior: 1 }, radius: 0.55, length: 9, lean: 0.75, bend: { inferior: 1 }, folds: 0.07, color: "#e3a59b" },
+        { kind: "leaf", at: 0.28, length: 1.38, width: 1.24, lean: 0.2, swallow: 1.74 },
+        { kind: "larynx", at: 0.28, rise: 0.25 },
       ],
     },
   ],
@@ -61,25 +62,25 @@ const pharynx: Piece = {
     {
       at: ["orofaringe", 0.1],
       title: "O caminho do nariz se fecha",
-      text: "Para engolir, a língua sobe contra o céu da boca e empurra o bolo para a garganta. Até aqui é você quem manda. A garganta atrás da boca serve ao ar e à comida; a de cima, atrás do nariz, só ao ar.",
-      observe: "A câmera sobe um instante atrás do céu da boca. As duas aberturas são as coanas, as saídas do nariz. Depois o palato e a úvula sobem e fecham a passagem.",
-      sourceId: "openstaxEsophagus",
+      text: "Para engolir, a língua empurra o bolo para a garganta. Até aqui é você quem manda. Nesse instante o palato mole sobe e encosta na parede de trás da garganta. Assim, a comida não vai para o nariz.",
+      observe: "A câmera olha para cima, de dentro da garganta. Na frente está a boca, com a úvula no meio. Logo acima fica a passagem para o nariz: o palato mole sobe e a fecha.",
+      sourceId: "statpearlsSwallowing",
     },
     {
       at: ["orofaringe", 0.72],
       // Só depois de olhar para o nariz: antes disso a câmera ainda está no assunto do cartão anterior.
       lead: 0.3,
       title: "A epiglote fecha",
-      text: "Quando você respira, a epiglote fica em pé, e o ar entra na laringe. Quando engole, a laringe sobe e a epiglote se dobra por cima dela, como uma tampa: a comida não entra na traqueia.",
-      observe: "A folha clara na parede da frente é a epiglote. Ela se dobra e tampa a laringe, e o bolo passa por trás.",
-      sourceId: "openstaxEsophagus",
+      text: "Quando você respira, a epiglote fica em pé, e o ar entra na laringe. Quando engole, a laringe sobe, as pregas vocais se fecham e a epiglote se dobra por cima da entrada, como uma tampa: a comida não vai para a traqueia.",
+      observe: "A folha clara na parede da frente é a epiglote. Atrás dela está a entrada da laringe. Quando a folha se dobra, o bolo desce pelos dois lados.",
+      sourceId: "statpearlsSwallowing",
     },
     {
       at: ["laringofaringe", 0.62],
       title: "A garganta engole sozinha",
       text: "Daqui em diante é automático. A garganta avisa o bulbo, a parte do encéfalo logo acima da medula espinal. A respiração para por um instante, e os músculos da faringe empurram o bolo para baixo.",
-      observe: "A entrada da laringe fica na parede da frente, logo abaixo da epiglote.",
-      sourceId: "openstaxEsophagus",
+      observe: "De cada lado da laringe há um sulco fundo: são os recessos piriformes. Por eles a comida contorna a laringe e chega ao esôfago.",
+      sourceId: "statpearlsLaryngopharynx",
     },
     {
       at: ["esfincter-superior", 0.15],
@@ -90,8 +91,10 @@ const pharynx: Piece = {
     },
   ],
   landmarks: [
-    { name: "Epiglote", at: ["laringofaringe", 0.4], toward: { anterior: 1 }, depth: 0.5 },
-    { name: "Entrada da laringe", at: ["laringofaringe", 0.6], toward: { anterior: 1 } },
+    { name: "Epiglote", at: ["laringofaringe", 0.16], toward: { anterior: 1 }, p: [0.3, -5.1, 1.1] },
+    { name: "Entrada da laringe", at: ["laringofaringe", 0.3], toward: { anterior: 1 }, p: [0, -6.2, 0.75] },
+    { name: "Recesso piriforme direito", at: ["laringofaringe", 0.42], toward: { right: 1, anterior: 0.35 } },
+    { name: "Recesso piriforme esquerdo", at: ["laringofaringe", 0.42], toward: { left: 1, anterior: 0.35 } },
   ],
 };
 
@@ -104,8 +107,9 @@ const stomach: Piece = {
       color: "#e3aa9e",
       up: "anterior",
       features: [
-        { kind: "folds", count: 5, depth: 0.3 },
-        { kind: "sphincter", at: 0.45, width: 0.22, closed: 0.55 },
+        { kind: "folds", count: 7, depth: 0.1 },
+        // Fechado, a cartilagem cricóidea o achata contra a coluna: uma fenda de lado a lado.
+        { kind: "sphincter", at: 0.2, width: 0.16, closed: 0.55, flat: { long: 0.86, wide: 0.1 } },
       ],
     },
     {
@@ -195,9 +199,9 @@ const stomach: Piece = {
     {
       at: ["esfincter-superior", 0.2],
       title: "Esfíncter esofágico superior",
-      text: "O esôfago começa aqui, no fim da garganta. Este anel de músculo controla a passagem da comida: abre quando você engole e fecha em seguida.",
-      observe: "O tubo é estreito e cheio de pregas: quando você não está engolindo, o esôfago fica achatado.",
-      sourceId: "openstaxEsophagus",
+      text: "O esôfago começa aqui, no fim da garganta. Fechado, ele não é um círculo: a cartilagem cricóidea o aperta contra a coluna, e a abertura vira uma fenda de lado a lado. Ele abre quando você engole e fecha em seguida.",
+      observe: "De longe, veja a fenda fechada. Quando o bolo chega, a laringe sobe, o músculo relaxa e a passagem se arredonda.",
+      sourceId: "upperSphincterReview",
     },
     {
       at: ["esofago", 0.08],
@@ -264,7 +268,7 @@ const stomach: Piece = {
     },
   ],
   landmarks: [
-    { name: "Esfíncter esofágico superior", at: ["esfincter-superior", 0.45], toward: { anterior: 1 } },
+    { name: "Esfíncter esofágico superior", at: ["esfincter-superior", 0.12], toward: { right: 1 } },
     { name: "Esfíncter esofágico inferior", at: ["esfincter-inferior", 0.55], toward: { anterior: 1 } },
     { name: "Linha Z", at: ["cardia", 0.055], toward: { anterior: 1 } },
     { name: "Fundo gástrico", at: ["cardia", 0.75], toward: { superior: 1, left: 0.7 }, depth: 0.2 },
@@ -297,7 +301,8 @@ const smallBowel: Piece = {
       color: "#e2917c",
       up: "anterior",
       features: [
-        { kind: "plicae", count: 17, height: 0.3 },
+        // Pregas de até uns 6 mm numa luz de 2,4 cm de largura: as maiores do intestino chegam a 8 mm.
+        { kind: "plicae", count: 17, height: 0.5 },
         { kind: "villi", length: [0.07, 0.1], spacing: 0.048 },
       ],
     },
@@ -365,7 +370,7 @@ const smallBowel: Piece = {
       at: ["jejuno", 0.1],
       title: "Jejuno",
       text: "É a parte do meio, com cerca de 0,9 m. Nenhuma linha separa o jejuno do íleo. As dobras e as vilosidades são mais numerosas nos dois primeiros terços do intestino delgado.",
-      observe: "Repare como as dobras aqui são altas e próximas umas das outras.",
+      observe: "As dobras altas são as pregas circulares. Por cima delas, as vilosidades formam um tapete aveludado, sem falhas. Aqui elas estão ampliadas para você ver.",
       sourceId: "openstaxIntestines",
     },
     {
@@ -642,8 +647,8 @@ export const cargo: Record<string, Cargo> = {
   labios: { count: 5, size: 0.27, gap: 0.42, stray: 0.95, sink: 0.36, front: 3.2, color: "#dcb67a", mixed: 1, cluster: 0 },
   "cavidade-oral": { count: 14, size: 0.13, gap: 0.09, stray: 0.4, sink: 0.36, front: 1.7, color: "#dcb67a", mixed: 0.8, cluster: 0.55 },
   istmo: { count: 14, size: 0.3, gap: 0.1, stray: 0.1, sink: 0.42, front: 1.5, color: "#d8b075", mixed: 0.5, cluster: 1 },
-  orofaringe: { count: 14, size: 0.36, gap: 0.1, stray: 0.25, rear: 0.7, color: "#d8b075", mixed: 0.45, cluster: 1 },
-  laringofaringe: { count: 14, size: 0.36, gap: 0.1, stray: 0.25, rear: 0.7, color: "#d6ae73", mixed: 0.42, cluster: 1, trace: 0.12 },
+  orofaringe: { count: 14, size: 0.36, gap: 0.1, stray: 0.25, rear: 0.8, front: 0.95, color: "#d8b075", mixed: 0.45, cluster: 1 },
+  laringofaringe: { count: 14, size: 0.36, gap: 0.1, stray: 0, rear: 0.45, part: 1, front: 1.5, color: "#d6ae73", mixed: 0.42, cluster: 1, trace: 0.12 },
   "esfincter-superior": { count: 14, size: 0.44, gap: 0.1, stray: 0.5, color: "#d6ae73", mixed: 0.4, cluster: 1, trace: 0.12 },
   // No esôfago ele desce encostando nas paredes e deixa um rastro que a próxima onda limpa.
   esofago: { count: 14, size: 0.42, gap: 0.1, stray: 1, color: "#d3ab70", mixed: 0.36, cluster: 1, trace: 0.22 },
@@ -729,12 +734,13 @@ const cecum = large.landmarks.map((m) =>
 
 /** Até o jejuno, para a viagem da água, que dali passa para o sangue. */
 export const upToJejunum = (load: Record<string, Cargo>) => loaded(weld(upper, piece(small, ["duodeno", "jejuno"])), load);
-export const throatAnnex = nasoAnnex;
-/** Engolir devagar: antes, o olhar sobe para trás do palato e vê o caminho do nariz, que fecha; depois a epiglote se dobra. */
+/** A nasofaringe, na penumbra: aqui ela é só a passagem que se fecha. */
+export const throatAnnex = { ...nasoAnnex, lamp: 0.08 };
+/** Engolir devagar: da orofaringe, o olhar sobe e vê o palato mole fechar a passagem para o nariz; depois a epiglote se dobra. */
 export const swallowing: Required<Pick<LumenRoute, "glances" | "holds">> = {
-  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.6, before: "swallow", peek: [0, -0.15, -0.3], see: { anterior: 1, superior: 0.42 } }],
+  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.6, before: "swallow", peek: [0, -3.7, -0.4], see: { anterior: 1, superior: 1.6 } }, { at: ["orofaringe", 0.72], toward: { inferior: 1, anterior: 0.62 }, turn: 0.5, width: 0.7 }],
   holds: [
-    { at: ["orofaringe", 0.42], seconds: 8.4, why: "nose" },
+    { at: ["orofaringe", 0.42], seconds: 8, why: "nose" },
     { at: ["orofaringe", 0.66], seconds: 2.8, why: "leaf" },
   ],
 };
@@ -747,7 +753,7 @@ export const digestion: LumenRoute = {
   outside: true,
   opensOut: true,
   ...loaded(weld(upper, small, { ...large, landmarks: cecum }), cargo),
-  annexes: [nasoAnnex],
+  annexes: [throatAnnex],
   stop: ["canal-anal", 0.97],
   glances: swallowing.glances,
   holds: [{ at: ["labios", 0.4], seconds: 7, why: "chew" }, ...swallowing.holds],

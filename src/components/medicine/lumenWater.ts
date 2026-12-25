@@ -2,7 +2,7 @@ import type { LumenRoute, Region, Vec } from "./lumenRoutes";
 import { nasoAnnex } from "./lumenAirway";
 import { circuit } from "./lumenBlood";
 import { cargo, swallowing, upToJejunum } from "./lumenDigestion";
-import { bodySwitch, tuftGlance, urinary } from "./lumenUrinary";
+import { bodySwitch, colliculusGlance, tuftGlance, urinary } from "./lumenUrinary";
 import { dress, piece, weld, type Piece } from "./lumenWeld";
 
 /**
@@ -139,7 +139,7 @@ const route = (woman: boolean): LumenRoute => ({
   ...weld(water, absorbed, heart, filtered, kidneyDown(woman)),
   annexes: [nasoAnnex],
   stop: ["meato", 0.95],
-  glances: [...swallowing.glances, tuftGlance],
+  glances: [...swallowing.glances, tuftGlance, ...(woman ? [] : [colliculusGlance])],
   holds: swallowing.holds,
   switches: [bodySwitch("agua", "agua-feminina", woman)],
 });

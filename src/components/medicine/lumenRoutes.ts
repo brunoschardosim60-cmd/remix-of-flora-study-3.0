@@ -32,7 +32,8 @@ export type Feature =
   | { kind: "vestibular"; at: number; width: number }
   | { kind: "ventricle"; at: number; width: number }
   | { kind: "glottis"; at: number; width: number }
-  | { kind: "sphincter"; at: number; width: number; closed: number }
+  /** `flat`: fechado, ele é uma fenda de lado a lado, achatada de frente para trás, e não um anel. Meia largura e meia abertura em cm. */
+  | { kind: "sphincter"; at: number; width: number; closed: number; flat?: { long: number; wide: number } }
   | { kind: "mound"; at: number; width: number; toward: Combo; height: number; spread: number; color?: string; frill?: number; /** Placa lisa: ali as vilosidades somem. */ bald?: boolean }
   | { kind: "chamber"; radius: number; squeeze?: "atrial" | "ventricular" }
   | {
@@ -91,7 +92,11 @@ export type Feature =
    * Epiglote: lâmina que sobe da parede anterior.
    * `swallow`: quanto ela gira na deglutição, em radianos, até se dobrar sobre a glote.
    */
-  | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; swallow?: number; color?: string };
+  | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; swallow?: number; /** Quanto ela já se inclina para trás em repouso. */ lean?: number; color?: string }
+  /** Entrada da laringe: um colar na parede da frente, com um recesso piriforme de cada lado. `rise`: quanto ela sobe ao engolir. */
+  | { kind: "larynx"; at: number; rise: number }
+  /** Colículo seminal, na parede de trás, com as três aberturas e os ductos da próstata nos sulcos dos lados. */
+  | { kind: "colliculus"; at: number };
 
 export type Mode = "air" | "urine" | "blood" | "bile" | "csf" | "chyme";
 /** Cavidade larga (bexiga, ceco, cápsula): um elipsoide com portas onde os tubos chegam e saem. */
@@ -104,7 +109,7 @@ export type Room = {
   marks?: { toward: Combo; size: number; depth: number; color?: string }[];
 };
 /** Conteúdo que vai à frente da câmera. `size` é a fração da luz, `gap` a distância entre pedaços em cm e `stray` o quanto se espalham. */
-export type Cargo = { count: number; size: number; gap: number; stray: number; color: string; sink?: number; clear?: boolean; /** O quanto cada pedaço ainda tem a cor do alimento de origem (1) ou a cor de todos (0). */ mixed?: number; /** 1: os pedaços formam um bolo só. */ cluster?: number; /** Quanto líquido corre junto. */ wet?: number; /** Restos que ficam grudados na parede. */ trace?: number; /** Encosta na parede de trás, longe da laringe. */ rear?: number; /** Distância da câmera, em cm, quando não é a de costume. */ front?: number };
+export type Cargo = { count: number; size: number; gap: number; stray: number; color: string; sink?: number; clear?: boolean; /** O quanto cada pedaço ainda tem a cor do alimento de origem (1) ou a cor de todos (0). */ mixed?: number; /** 1: os pedaços formam um bolo só. */ cluster?: number; /** Quanto líquido corre junto. */ wet?: number; /** Restos que ficam grudados na parede. */ trace?: number; /** Encosta na parede de trás, longe da laringe. */ rear?: number; /** Quanto o bolo se divide em dois, um de cada lado da laringe. */ part?: number; /** Distância da câmera, em cm, quando não é a de costume. */ front?: number };
 export type Region = {
   id: string;
   name: string;
@@ -632,7 +637,7 @@ export function pointOn(ring: Ring, theta: number, radius: number, out = new T.V
  * Raio da fenda glótica na direção phi (0 = anterior): fina na frente, onde as pregas vocais se juntam, mais larga
  * perto de trás e redonda no fim.
  */
-function glottisRadius(phi: number, r: number, open: number) {
+export function glottisRadius(phi: number, r: number, open: number) {
   const dx = Math.abs(Math.sin(phi)),
     dy = Math.cos(phi),
     L = r * 0.92,
@@ -643,6 +648,20 @@ function glottisRadius(phi: number, r: number, open: number) {
     const t = (lo + hi) / 2,
       p = (L - t * dy) / (2 * L);
     if (p > 0 && p < 1 && t * dx <= half * p ** 0.85 * (1 - p) ** 0.4) lo = t;
+    else hi = t;
+  }
+  return lo;
+}
+/** Raio da fenda do esfíncter esofágico superior: de lado a lado, com as pontas viradas para a frente, porque a cartilagem cricóidea a empurra. */
+function slitRadius(phi: number, long: number, wide: number) {
+  const dx = Math.sin(phi),
+    dy = Math.cos(phi);
+  let lo = 0,
+    hi = long * 1.2;
+  for (let k = 0; k < 14; k++) {
+    const t = (lo + hi) / 2,
+      x = (t * dx) / long;
+    if (Math.abs(x) < 1 && Math.abs(t * dy - 0.22 * long * x * x) <= wide * Math.sqrt(1 - x * x)) lo = t;
     else hi = t;
   }
   return lo;
@@ -765,8 +784,14 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
           return rho + ((x ** 1.7 + y ** 1.7) ** (-1 / 1.7) - rho) * g;
         });
     } else if (f.kind === "sphincter") {
-      const k = 1 - f.closed * bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state));
-      shapes.push((_, rho) => rho * k);
+      const shut = bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state)),
+        k = 1 - f.closed * shut;
+      if (!f.flat) shapes.push((_, rho) => rho * k);
+      else if (shut > 1e-4) {
+        const { long, wide } = f.flat,
+          front = toward("anterior");
+        shapes.push((theta, rho) => rho + (slitRadius(theta - front, long, wide) - rho) * Math.min(1, shut * 1.15));
+      }
     } else if (f.kind === "mound") {
       const g = f.height * bump(u, f.at, f.width),
         at = angleOf(ring, vectorOf(f.toward));
