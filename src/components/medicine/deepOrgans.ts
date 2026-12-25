@@ -1,7 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ground, mitos, nuclei, dome, ranked } from "./deepCells";
-import { Kit, blob, curve, honeycomb, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, curve, honeycomb, loft, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { cables, crimp, grid, opening, sleeve, strays, tenders, threads, toss, type Hatch, type Thread } from "./deepMuscle";
 import { beyond, shade } from "./deepInside";
 import { round, sheet, wool } from "./deepSlice";
@@ -478,7 +478,7 @@ export function alveolo() {
   const mid = (x: number, y: number) => wave(y) + bow(x) - 0.56, half = (x: number, y: number) => mix(0.3, mix(lane(y).r, 0.46, into(x)) + 0.03, full(x, y)), lump = (x: number, y: number, y0: number) => 0.26 * Math.exp(-(((y - y0) / 0.42) ** 2) - (Math.min(0, x + 0.4) / 0.7) ** 2);
   // A parede é tão fina que o vermelho do sangue aparece através dela.
   const pale = new T.Color("#f7d3c6"), blood = new T.Color("#d4524b"), tint = (x: number, y: number) => pale.clone().lerp(blood, 0.8 * full(x, y) * smooth(-x / 0.35)), film = kit.matter("#ffffff", { soft: 0.75, gloss: 0.5, rough: 0.28, grain: 2, tone: 0.06 });
-  for (const s of [1, -1]) kit.add("Pneumócito tipo I", shade(slab((u, v, q) => { const x = mix(-3.3, 0, u), y = mix(-W, W, v); return [x, y, mid(x, y) + s * (half(x, y) + q * (0.035 + lump(x, y, s > 0 ? 2 : -1.9)))]; }, 8, 260, 1), tint), film);
+  for (const s of [1, -1]) kit.add("Pneumócito tipo I", shade(slab((u, v, q) => { const x = mix(-3.3, 0, u), y = mix(-W, W, v); return [x, y, mid(x, y) + s * (half(x, y) + q * (0.035 + lump(x, y, s > 0 ? -1.75 : 1.75)))]; }, 8, 260, 1), tint), film);
   kit.add("Pneumócito tipo I", shade(surface(56, 112, (u, v) => { const x = mix(X0, -3.2, u), y = mix(W, -W, v); return [x, y, mid(x, y) + half(x, y) + 0.034]; }), tint), film);
   const ends = [-W, ...lanes.flatMap((l) => [l.y - l.r + 0.05, l.y + l.r - 0.05]), W];
   kit.joined("Parede do alvéolo", lanes.map((_, i) => [ends[i * 2], ends[i * 2 + 1]]).concat([[ends[ends.length - 2], W]]).map(([a, b]) => ({ g: slab((u, v, q) => { const x = mix(-3.3, -0.1, u), y = mix(a, b, v); return [x, y, mid(x, y) + (q * 2 - 1) * 0.28]; }, 2, 14, 1) })), kit.matter("#d98e84", { soft: 0.5, grain: 3, lines: ["y", 0.3, 0.3] }));
@@ -490,7 +490,7 @@ export function alveolo() {
   kit.joined("Capilar", pipes, kit.matter("#e87a70", { both: true, soft: 0.6, gloss: 0.4 }));
   kit.joined("Sangue", plugs, kit.matter("#8f1d28", { both: true, soft: 0.4 }));
   // Hemácias dentro de cada capilar: passam uma por uma, quase encostando na parede.
-  const seats = lanes.flatMap((l, i) => [-0.36, -1.0].map((x, j) => ({ x, l, w: i * 2.1 + j * 3 }))), cells = kit.many("Hemácia", redCell(0.4, 20, 8), kit.matter("#ffffff", { soft: 0.5, gloss: 0.35 }), seats.map((s, i): Item => ({ p: [s.x, s.l.y, mid(s.x, s.l.y)], c: i % 4 < 2 ? "#cf2430" : "#b8213a" })));
+  const seats = lanes.flatMap((l, i) => [-0.36, -1.0].map((x, j) => ({ x, l, w: i * 2.1 + j * 3 }))), cells = kit.many("Hemácia", redCell(0.4, 30, 11), kit.matter("#ffffff", { soft: 0.5, gloss: 0.35 }), seats.map((s, i): Item => ({ p: [s.x, s.l.y, mid(s.x, s.l.y)], c: i % 4 < 2 ? "#cf2430" : "#b8213a" })));
   const up = new T.Vector3(0, 1, 0), face = new T.Vector3(), turn = new T.Quaternion(), one = new T.Vector3(1, 1, 1), put = new T.Matrix4(), spot = new T.Vector3();
   kit.ticks.push((t) => { seats.forEach((s, i) => { const x = s.x + 0.1 * Math.sin(t * 0.7 + s.w); cells.setMatrixAt(i, put.compose(spot.set(x, s.l.y, mid(x, s.l.y)), turn.setFromUnitVectors(up, face.set(1, 0.42 * Math.sin(t * 0.3 + s.w), 0.42 * Math.cos(t * 0.23 + s.w * 2)).normalize()), one)); }); cells.instanceMatrix.needsUpdate = true; });
   // Os alvéolos vizinhos: sacos de ar de uns 0,2 mm, com a mesma rede de capilares na parede. O corte passa por eles.
@@ -513,23 +513,37 @@ export function alveolo() {
   kit.add("Parede do alvéolo", surface(260, 1, (u, v) => { const y = mix(-12, 12, u), q = Math.abs(y), high = mid(0, y) - half(0, y) - 0.02, low = cz + (q < 9.3 ? 11.4 * (1 - (q / 11.4) ** 3.4) ** (1 / 3.4) : q * 0.98); return [-0.05, y, v ? Math.min(low, high) : high]; }), joint);
   kit.many("Capilar", blob([0.04, 0.46, 0.46], 0.04, 2, 16, 10), kit.matter("#e87a70", { soft: 0.6, gloss: 0.4 }), tops);
   kit.many("Hemácia", redCell(0.36, 14, 5).rotateZ(Math.PI / 2), kit.matter("#ffffff", { soft: 0.5, gloss: 0.35 }), reds);
-  // Tipo II: faz o surfactante, o "sabão" que impede o alvéolo de grudar.
-  const t2: P2 = [5.7, wave(5.7) + 0.16], lamel: Part[] = [];
-  kit.joined("Pneumócito tipo II", [{ g: strand({ at: t2, r: Array.from({ length: 26 }, (_, k) => { const a = (k / 26) * 6.283; return 1 / ((Math.abs(Math.cos(a)) / 0.92) ** 3.2 + (Math.abs(Math.sin(a)) / 0.68) ** 3.2) ** (1 / 3.2); }) }, -1.5, 0.02, { dome: 0.1 }) }], kit.matter("#d7a56c", wet));
-  nuclei(kit, [{ p: [0.12, t2[0] - 0.32, t2[1] - 0.14], s: 0.32 }, { p: [0.02, 2.0, wave(2) - 0.56 + 0.46], x: [0, 1, 0], s: [0.32, 0.08, 0.08] }, { p: [0.02, -1.9, wave(-1.9) - 0.56 - 0.46], x: [0, 1, 0], s: [0.32, 0.08, 0.08] }]);
-  for (const [y, z, r] of [[0.3, 0.2, 0.17], [0.5, -0.2, 0.15], [0.02, 0.38, 0.13]]) for (let k = 0; k < 4; k++) lamel.push({ g: tube(round([t2[0] + y, t2[1] + z], r * (1 - k * 0.24), 18, 0.05, k).map((p): P3 => [0.15, ...p]), 0.012, 5, { closed: true }) });
+  // Tipo II: a célula gordinha, quase um cubo, entre dois capilares. Faz o surfactante, o "sabão" que impede o alvéolo de grudar.
+  const t2: P2 = [1.72, wave(1.72) + 0.16], lamel: Part[] = [];
+  const side2 = (a: number) => 1 / ((Math.abs(Math.cos(a)) / 0.92) ** 2.7 + (Math.abs(Math.sin(a)) / 0.68) ** 2.7) ** (1 / 2.7), round2 = (x: number) => (1 - Math.min(1, Math.max(0, (-x - 0.55) / 1.15)) ** 2.6) ** (1 / 2.6);
+  kit.add("Pneumócito tipo II", loft([0.02, 0.24, 0.42, 0.55, 0.66, 0.76, 0.85, 0.92, 0.97, 1].map((q) => { const x = q < 0.4 ? mix(-1.69, -1.45, q / 0.4) : mix(-1.45, 0, (q - 0.4) / 0.6); return Array.from({ length: 56 }, (_, k): P3 => { const a = (k / 56) * Math.PI * 2, w = side2(a) * round2(x) * (q > 0.96 ? 1 - (q - 0.96) * 1.2 : 1); return [x, t2[0] + Math.cos(a) * w, t2[1] + Math.sin(a) * w]; }); })), kit.matter("#d7a56c", wet));
+  // Dedinhos curtos no lado que olha para o ar.
+  kit.many("Microvilosidade", new T.SphereGeometry(1, 10, 8), kit.matter("#e8c08c", { soft: 0.6 }), Array.from({ length: 90 }, (): Item => { const x = kit.between(-1.35, -0.05), a = kit.between(0.75, Math.PI - 0.75), w = side2(a) * round2(x); return { p: [x, t2[0] + Math.cos(a) * w, t2[1] + Math.sin(a) * w + 0.03], x: [0, Math.cos(a) * 0.5, Math.sin(a)], s: [0.1, 0.026, 0.026] }; }));
+  nuclei(kit, [{ p: [0.12, t2[0] - 0.32, t2[1] - 0.14], s: 0.32 }, { p: [0.02, -1.75, wave(-1.75) - 0.56 + 0.46], x: [0, 1, 0], s: [0.32, 0.08, 0.08] }, { p: [0.02, 1.75, wave(1.75) - 0.56 - 0.46], x: [0, 1, 0], s: [0.32, 0.08, 0.08] }]);
+  for (const [y, z, r] of [[0.3, 0.2, 0.17], [0.5, -0.2, 0.15], [0.02, 0.38, 0.13]]) for (let k = 0; k < 4; k++) lamel.push({ g: tube(round([t2[0] + y, t2[1] + z], r * (1 - k * 0.24), 30, 0.05, k).map((p): P3 => [0.15, ...p]), 0.012, 8, { closed: true }) });
+  // Um pacote encostou na borda de cima e abriu: as folhas saem dele e viram película.
+  for (let k = 0; k < 4; k++) { const w = 0.17 * (1 - k * 0.22), z0 = t2[1] + 0.5; lamel.push({ g: tube(curve([[0.15, t2[0] - 0.36 - w - 0.14, z0 + 0.36 - k * 0.012], [0.15, t2[0] - 0.36 - w * 0.95, z0 + 0.2], [0.15, t2[0] - 0.36 - w * 0.8, z0 - w * 0.5], [0.15, t2[0] - 0.36, z0 - w], [0.15, t2[0] - 0.36 + w * 0.8, z0 - w * 0.5], [0.15, t2[0] - 0.36 + w * 0.95, z0 + 0.2], [0.15, t2[0] - 0.36 + w + 0.14, z0 + 0.36 - k * 0.012]], 36), 0.012, 8) }); }
   kit.joined("Corpo lamelar", lamel, kit.matter("#fff0c4", { soft: 0.7 }));
-  const soap = kit.matter("#cfeaf2", { alpha: 0.2, soft: 1, gloss: 1, rough: 0.1 }), wetTop = (x: number, y: number) => { const d = Math.abs(y - t2[0]) / 0.95, over = d < 1 ? wave(y) - 0.17 + (0.72 * Math.sqrt(1 - d * d) + 0.35) * smooth((x + 1.9) / 0.4) : -9; return Math.max(mid(x, y) + half(x, y) + 0.075 + lump(x, y, 2), over); };
+  const soap = kit.matter("#cfeaf2", { alpha: 0.2, soft: 1, gloss: 1, rough: 0.1 }), wetTop = (x: number, y: number) => { const d = Math.abs(y - t2[0]) / 1.12, over = d < 1 ? wave(y) - 0.26 + 1.2 * (1 - d ** 5) ** 0.4 * smooth((x + 1.9) / 0.4) : -9; return Math.max(mid(x, y) + half(x, y) + 0.075 + lump(x, y, -1.75), over); }, wetLow = (x: number, y: number) => mid(x, y) - half(x, y) - 0.075 - lump(x, y, 1.75);
   for (const [x0, x1, nu, nv] of [[-3.2, 0.005, 8, 240], [X0, -3.2, 56, 112]] as const) kit.add("Surfactante", surface(nu, nv, (u, v) => { const x = mix(x0, x1, u), y = mix(W, -W, v); return [x, y, wetTop(x, y)]; }), soap).renderOrder = 4;
-  // No corte a película aparece como uma linha fina.
-  kit.add("Surfactante", surface(240, 1, (u, v) => { const y = mix(-W, W, u); return [0.006, y, wetTop(0, y) - 0.04 * v]; }), kit.matter("#9fd6e8", { soft: 1 }));
+  // O outro lado da parede também é alvéolo e também é forrado.
+  kit.add("Surfactante", surface(8, 240, (u, v) => { const x = mix(-3.2, 0.005, u), y = mix(-W, W, v); return [x, y, wetLow(x, y)]; }), soap).renderOrder = 4;
+  // No corte a película aparece como uma linha fina, dos dois lados.
+  const rimmed = kit.matter("#9fd6e8", { soft: 1, both: true });
+  kit.add("Surfactante", surface(420, 1, (u, v) => { const y = mix(-W, W, u); return [0.006, y, wetTop(0, y) - 0.05 * v]; }), rimmed);
+  kit.add("Surfactante", surface(420, 1, (u, v) => { const y = mix(-W, W, u); return [0.006, y, wetLow(0, y) + 0.05 * v]; }), rimmed);
+  // O surfactante sai do pacote aberto e se espalha pela película, para os dois lados.
+  const drift = kit.many("Surfactante", new T.SphereGeometry(0.042, 12, 9), kit.matter("#d9f3fb", { glow: 0.25, soft: 1 }), Array.from({ length: 26 }, () => ({ p: [0, 0, 0] as P3 }))), go = new T.Matrix4();
+  kit.ticks.push((t) => { for (let i = 0; i < 26; i++) { const f = (t * 0.05 + i / 26) % 1, w = i % 2 ? 1 : -1, y = t2[0] - 0.36 + w * 2.3 * Math.max(0, f - 0.16), s = Math.min(1, f * 12, (1 - f) * 6); drift.setMatrixAt(i, go.makeScale(s, s, s).setPosition(0.05 - 0.5 * ((i * 0.37) % 1) * smooth((f - 0.16) / 0.2), y, f < 0.16 ? mix(t2[1] + 0.42, wetTop(0, y), f / 0.16) : wetTop(0, y))); } drift.instanceMatrix.needsUpdate = true; });
   // Macrófago: a faxina do alvéolo.
-  kit.joined("Macrófago", [{ g: blob([0.8, 1.0, 0.72], 0.16, 5, 28, 20).translate(-2.2, -4.9, wave(-4.9) + 0.6) }, ...[-1.2, 1.25, 0.6].map((d, i) => ({ g: tube(curve([[-2.2, -4.9, wave(-4.9) + 0.5], [-1.9, -4.9 + d * 0.8, wave(-4.9) + 0.32], [-1.7 + i * 0.2, -4.9 + d * 1.6, wave(-4.9 + d * 1.6) + 0.05]], 12), (k: number) => 0.28 * (1 - 0.7 * k), 8) }))], kit.matter("#d5c0e8", { soft: 0.7, grain: 2.4, bump: 0.25 }));
+  kit.joined("Macrófago", [{ g: blob([0.8, 1.0, 0.72], 0.16, 5, 44, 30).translate(-2.2, -4.9, wave(-4.9) + 0.6) }, ...[-1.2, 1.25, 0.6].map((d, i) => ({ g: tube(curve([[-2.2, -4.9, wave(-4.9) + 0.5], [-1.9, -4.9 + d * 0.8, wave(-4.9) + 0.32], [-1.7 + i * 0.2, -4.9 + d * 1.6, wave(-4.9 + d * 1.6) + 0.05]], 24), (k: number) => 0.28 * (1 - 0.7 * k), 14) }))], kit.matter("#d5c0e8", { soft: 0.7, grain: 2.4, bump: 0.25 }));
   // Oxigênio desce para o sangue e gás carbônico sobe.
   const gas = (name: string, color: string, down: boolean, count: number) => { const list = Array.from({ length: count }, (_, i) => ({ y: kit.between(-9, 9), x: kit.between(-6, 0.6), f: i / count, w: rnd() * 6 })), m = kit.many(name, new T.SphereGeometry(0.05, 9, 7), kit.matter(color, { glow: 0.5, soft: 0.8 }), list.map(() => ({ p: [0, 0, 0] as P3 }))), mat = new T.Matrix4(); kit.ticks.push((t) => { list.forEach((q, i) => { const f = (t * 0.08 + q.f) % 1, k = down ? 1 - f : f, l = lane(q.y), low = smooth(1 - k / 0.35); m.setMatrixAt(i, mat.makeTranslation(q.x + 0.2 * Math.sin(t + q.w), mix(q.y + 0.4 * Math.sin(t * 0.7 + q.w), l.y + (q.y - l.y) * 0.1, low), mix(-0.6, 5.2, k) + wave(q.y) + bow(q.x))); }); m.instanceMatrix.needsUpdate = true; }); return m; };
   const o2 = gas("Oxigênio (O₂)", "#ff6a5c", true, 90), co = gas("Gás carbônico (CO₂)", "#8fb7d8", false, 60);
+  // Primeiro os nomes que o cartão cita: na tela estreita não cabem todos.
+  kit.mark("Pneumócito tipo II", 0.1, t2[0] - 0.72, t2[1] - 0.15);
   kit.follow("Oxigênio (O₂)", o2, 0, 1.2, 1.6); kit.follow("Gás carbônico (CO₂)", co, 0, -1.4, 1.4);
-  kit.mark("Pneumócito tipo I", 0.02, 2.0, wave(2) + 0.12); kit.mark("Capilar", 0.03, 0.38, -0.86); kit.mark("Pneumócito tipo II", 0.1, t2[0] + 0.75, t2[1] - 0.1); kit.mark("Corpo lamelar", 0.17, t2[0] + 0.3, t2[1] + 0.2); kit.mark("Macrófago", -1.6, -4.9, wave(-4.9) + 0.85); kit.mark("Surfactante", 0.01, -2.0, wave(-2) - 0.2);
+  kit.mark("Pneumócito tipo I", 0.02, -1.75, wave(-1.75) + 0.12); kit.mark("Capilar", 0.03, 0.38, -0.86); kit.mark("Corpo lamelar", 0.17, t2[0] + 0.3, t2[1] + 0.2); kit.mark("Macrófago", -1.6, -4.9, wave(-4.9) + 0.85); kit.mark("Surfactante", 0.01, 3.05, wetTop(0, 3.05));
   kit.mark("Alvéolo", ...((p) => [p[0], p[1], p[2] + cz] as P3)(hull(0.75, -1.75, 0.6)));
   return kit;
 }
