@@ -1,12 +1,16 @@
 import { useSearchParams } from "react-router-dom";
-import { BloodJourney } from "./BloodJourney";
-import { Pregnancy } from "./Pregnancy";
-import { LabViewer } from "./LabViewer";
+import { lazy, Suspense } from "react";
+import { Rotate3D } from "lucide-react";
 import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
-import { LumenExplorer } from "./LumenExplorer";
 import { resolveRoute } from "./lumenRoutes";
 import { translateAnatomyName } from "./anatomyNames";
+
+const BloodJourney = lazy(() => import("./BloodJourney").then(m => ({ default: m.BloodJourney })));
+const Pregnancy = lazy(() => import("./Pregnancy").then(m => ({ default: m.Pregnancy })));
+const LabViewer = lazy(() => import("./LabViewer").then(m => ({ default: m.LabViewer })));
+const LumenExplorer = lazy(() => import("./LumenExplorer").then(m => ({ default: m.LumenExplorer })));
+const loading = <div className="med-3d-route-loading dark"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>;
 
 /**
  * Explorar 3D. O atlas do corpo inteiro é a tela principal e tem dois modos no mesmo corpo:
@@ -17,12 +21,12 @@ import { translateAnatomyName } from "./anatomyNames";
 export function Anatomy3DStudio() {
   const [params, setParams] = useSearchParams();
   const system = params.get("sistema");
-  if (system === "viagem") return <BloodJourney />;
-  if (system === "gestacao") return <Pregnancy />;
+  if (system === "viagem") return <Suspense fallback={loading}><BloodJourney /></Suspense>;
+  if (system === "gestacao") return <Suspense fallback={loading}><Pregnancy /></Suspense>;
   const goRoute = (next: string, from?: string) => setParams(from ? { lumen: next, trecho: from } : { lumen: next }, { replace: true });
   // Por dentro. `?viagem=` e os nomes antigos de cada pedaço levam ao trecho certo do caminho inteiro.
   const inside = resolveRoute(params.get("lumen") ?? params.get("viagem"), params.get("trecho"));
-  if (inside) return <LumenExplorer key="por-dentro" route={inside.route} start={inside.trecho} onRoute={goRoute} />;
+  if (inside) return <Suspense fallback={loading}><LumenExplorer key="por-dentro" route={inside.route} start={inside.trecho} onRoute={goRoute} /></Suspense>;
   const sample = params.get("lab");
   const vascularHeart = sample === "heart" && params.get("vista") !== "interna" && params.get("estudo") !== "1";
   // `orgao` acompanha a régua de zoom: trocar de modelo ou voltar ao atlas mantém o órgão em estudo.
@@ -30,7 +34,7 @@ export function Anatomy3DStudio() {
   const keep = zoomOrgan ? { orgao: zoomOrgan } : {};
   if (validSpecimen(sample))
     return (
-      <LabViewer
+      <Suspense fallback={loading}><LabViewer
         key={vascularHeart ? "heart-vessels" : sample}
         vascularHeart={vascularHeart}
         specimen={sample}
@@ -39,7 +43,7 @@ export function Anatomy3DStudio() {
         onStudy={(next, active) => setParams(active ? { lab: next, estudo: "1", ...keep } : { lab: next, ...keep }, { replace: true })}
         translate={translateAnatomyName}
         change={(next) => setParams(next ? { lab: next, ...keep } : keep, { replace: true })}
-      />
+      /></Suspense>
     );
   return <ImmersiveAtlas translate={translateAnatomyName} />;
 }

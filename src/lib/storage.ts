@@ -63,7 +63,10 @@ export function initializeAppStorageVersion() {
   if (typeof window === "undefined") return;
 
   const savedVersion = window.localStorage.getItem(APP_VERSION_KEY);
-  if (savedVersion === APP_STORAGE_VERSION) return;
+  if (savedVersion === APP_STORAGE_VERSION) {
+    repairCorruptedAppStorage();
+    return;
+  }
 
   migrateAppStorageVersion(savedVersion);
   window.localStorage.setItem(APP_VERSION_KEY, APP_STORAGE_VERSION);

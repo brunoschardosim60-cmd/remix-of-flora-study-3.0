@@ -14,6 +14,18 @@ import { useRef, useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const blobCache = new Map<string, string>(); // texto + personalidade → objectURL
+const MAX_CACHED_AUDIO = 20;
+
+function cacheAudio(slug: string, url: string) {
+  blobCache.set(slug, url);
+  if (blobCache.size > MAX_CACHED_AUDIO) {
+    const oldest = blobCache.keys().next().value;
+    if (oldest) {
+      URL.revokeObjectURL(blobCache.get(oldest)!);
+      blobCache.delete(oldest);
+    }
+  }
+}
 
 function slugText(t: string, personality: FloraVoicePersonality) {
   const hash = [...t].reduce((value, character) => ((value << 5) - value + character.charCodeAt(0)) | 0, 0);
@@ -188,6 +200,8 @@ export function useFloraVoice(): UseFloraVoiceReturn {
     // Cache hit
     const cached = blobCache.get(slug);
     if (cached) {
+      blobCache.delete(slug);
+      blobCache.set(slug, cached);
       try {
         await playRemoteAudio(cached);
       } catch (playbackError) {
@@ -221,7 +235,7 @@ export function useFloraVoice(): UseFloraVoiceReturn {
         throw new Error("Formato de áudio desconhecido.");
       }
 
-      blobCache.set(slug, objectUrl);
+      cacheAudio(slug, objectUrl);
 
       // Verifica se o usuário não cancelou enquanto carregava
       if (currentSlugRef.current !== slug) return;
