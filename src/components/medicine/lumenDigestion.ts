@@ -286,7 +286,7 @@ const smallBowel: Piece = {
       up: "anterior",
       features: [
         { kind: "plicae", count: 9, height: 0.16 },
-        { kind: "mound", at: 0.45, width: 0.06, toward: { left: 1, posterior: 0.5 }, height: 0.16, spread: 0.3, color: "#d48f74" },
+        { kind: "mound", at: 0.45, width: 0.075, toward: { left: 1, posterior: 0.5 }, height: 0.3, spread: 0.32, color: "#d97f6c", bald: true },
         { kind: "bore", at: 0.45, toward: { left: 1, posterior: 0.5 }, radius: 0.1, length: 3, lean: -0.5, bend: { superior: 1 }, color: "#c69d80", lip: 0.05 },
         { kind: "villi", length: [0.05, 0.09], spacing: 0.05 },
       ],

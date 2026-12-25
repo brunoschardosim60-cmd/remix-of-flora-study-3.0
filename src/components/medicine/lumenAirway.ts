@@ -259,7 +259,7 @@ export const nasoAnnex: Annex = {
   ],
   knots: [
     // Começa um pouco acima do palato mole: mais baixo, a borda da frente furava o palato e aparecia como um risco preto.
-    { p: [0, -0.78, -0.42], r: 0.9, region: "naso" },
+    { p: [0, -0.86, -0.27], r: 0.88, region: "naso" },
     { p: [0, -0.3, -0.25], r: 1.1, region: "naso" },
     { p: [0, 0.65, 0.35], r: 1.12, region: "naso" },
     { p: [0, 1.12, 1.45], r: 1.08, aspect: 1.15, region: "naso-coanas" },
