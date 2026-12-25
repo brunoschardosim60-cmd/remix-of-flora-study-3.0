@@ -240,6 +240,7 @@ export function BodyDirectionsPanel({
 }: BodyDirectionsPanelProps) {
   const [quiz, setQuiz] = useState(() => createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES, () => 0));
   const [quizStarted, setQuizStarted] = useState(false);
+  const [picked, setPicked] = useState<string>();
   const question = quiz.questions[quiz.index];
   const activeDirection =
     ANATOMICAL_DIRECTIONS.find((item) => item.id === state.direction) ?? ANATOMICAL_DIRECTIONS[0];
@@ -316,9 +317,10 @@ export function BodyDirectionsPanel({
                   key={option.id}
                   type="button"
                   className="bd-quiz-option"
-                  data-right={(quiz.answered !== null && option.id === question.id) || undefined}
+                  data-mark={quiz.answered === null ? undefined : option.id === question.id ? "right" : option.id === picked ? "wrong" : undefined}
                   disabled={quiz.answered !== null}
                   onClick={() => {
+                    setPicked(option.id);
                     setQuiz((current) => answerDirectionsQuiz(current, option.id));
                     if (question.kind === "direction") onSelectDirection(question.id);
                     else onSelectPlane(question.id);
@@ -330,7 +332,7 @@ export function BodyDirectionsPanel({
             </div>
             {quiz.answered !== null && (
               <p className={`bd-quiz-feedback ${quiz.answered ? "is-correct" : "is-incorrect"}`} role="status">
-                {quiz.answered ? "Certo" : "Errado"}: {question.answer}. <span>{question.example}</span>
+                {quiz.answered ? "Certo: " : "Não é essa. A resposta é "}{question.answer}. <span>{question.example}</span>
               </p>
             )}
             {quiz.answered !== null && (

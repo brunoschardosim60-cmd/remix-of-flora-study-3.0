@@ -32,7 +32,8 @@ export const isSuperficialVessel = (raw: string) => superficialVessel.test(raw.r
 /** Folhas que cobrem o resto: ficam escondidas até a pessoa pedir. */
 export const isCover = (raw: string) => /\bfascia\b|aponeuros|rectus sheath|^pleura$|omentum/i.test(raw);
 export const views = {
-  Tronco: [0,1.256,.698,.58],
+  // Da cabeça ao quadril: é a primeira vista do corpo, e um rosto cortado na boca parecia defeito.
+  Tronco: [0,1.305,.9,.58],
   Corpo: [0,.853,1.36,.8],
   Cabeça: [0,1.573,.343,.32],
   Tórax: [0,1.311,.382,.48],

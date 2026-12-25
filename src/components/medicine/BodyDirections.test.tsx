@@ -106,7 +106,7 @@ describe("BodyDirections guide in BodyAtlas", () => {
     expect(container.querySelector("svg.bd-svg")).toBeNull();
     fireEvent.click(within(screen.getByRole("group", { name: "Opções de resposta" })).getAllByRole("button")[0]);
 
-    expect(screen.getByText(/^(Certo|Errado): /)).toBeInTheDocument();
+    expect(screen.getByText(/^(Certo: |Não é essa\. A resposta é )/)).toBeInTheDocument();
     expect(container.querySelector("svg.bd-svg [data-direction], svg.bd-svg [data-plane]")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
