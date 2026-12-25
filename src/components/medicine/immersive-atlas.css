@@ -218,10 +218,39 @@
 /* Aviso do zoom: no canto superior direito vazio da cena, nunca em cima da cabeça nem das barras. */
 .med-app .ia-lab .ia-scene .ia-coach,
 .med-app .ia-lab .ia-scene[data-region-tools] .ia-coach {top:12px;right:12px;left:auto;transform:none;max-width:265px;white-space:normal;padding:7px 12px;font-size:12px;line-height:1.35}
-/* Passeios com alvo mínimo de 44 px sem encostar na barra de vistas. */
+/* Passeios: no computador largo ficam os três visíveis; no tablet em pé e celular recolhem em "Passeios". */
 .med-app .ia-lab .ia-tour {min-height:44px;font-size:12.5px}
-@media(max-width:920px) {
- .med-app .ia-lab .ia-launch {right:12px;bottom:72px}
+.med-app .ia-lab .ia-launch-list {display:grid;gap:10px;justify-items:end}
+.med-app .ia-lab .ia-tours-toggle {display:none}
+@media (max-width:1024px), (max-height:480px) {
+ .med-app .ia-lab:not([data-deep],[data-outer],[data-flight]) .ia-launch {
+  right:12px;bottom:10px;left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:4
+ }
+ .med-app .ia-lab .ia-tours-toggle {
+  display:inline-flex;min-height:44px;padding:0 14px;border:1px solid #9cebd07a;border-radius:12px;
+  background:var(--plate);color:var(--mint);font-size:13px;font-weight:600;box-shadow:0 10px 24px #04141855
+ }
+ .med-app .ia-lab .ia-tours-toggle:hover,
+ .med-app .ia-lab .ia-tours-toggle[aria-expanded="true"] {
+  background:var(--mint);color:#0a2a26;border-color:var(--mint)
+ }
+ .med-app .ia-lab .ia-tours-chevron {width:15px;height:15px;transform:rotate(-90deg)}
+ .med-app .ia-lab .ia-launch-list {display:none}
+ .med-app .ia-lab .ia-launch[data-open] .ia-launch-list {
+  display:grid;gap:8px;justify-items:stretch;padding:10px;border-radius:14px;
+  background:var(--plate);border:1px solid var(--line);box-shadow:0 14px 32px #04141880;
+  width:max-content;max-width:calc(100vw - 24px)
+ }
+ .med-app .ia-lab .ia-launch-list .ia-tour {
+  width:100%;min-height:44px;padding:0 14px;gap:8px;justify-content:flex-start;white-space:nowrap;font-size:13px
+ }
+ .med-app .ia-lab .ia-launch-list .ia-tour svg:last-child {display:block;margin-left:auto;width:13px;height:13px}
+}
+@media (max-width:720px) {
+ .med-app .ia-lab:not([data-deep],[data-outer],[data-flight]) .ia-launch {left:auto;right:10px;bottom:72px}
+}
+@media (max-height:480px) {
+ .med-app .ia-lab:not([data-deep],[data-outer],[data-flight]) .ia-launch {left:12px;right:auto;bottom:8px;align-items:flex-start}
 }
 @media(max-width:600px) {
  .ia-subbar {gap:6px;padding:6px 0 0}
@@ -230,7 +259,6 @@
  .ia-region-tools input {width:76px}
  .med-app .ia-lab .ia-scene .ia-coach,
  .med-app .ia-lab .ia-scene[data-region-tools] .ia-coach {display:none}
- .med-app .ia-lab .ia-launch {left:10px;right:10px;bottom:68px}
 }
 .ia-pathology {width:min(380px,calc(100% - 28px))}
 .ia-twin-legend {font-size:13px;line-height:1.5;color:#d6e4e1;margin:10px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
