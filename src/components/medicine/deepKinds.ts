@@ -81,7 +81,7 @@ const organs: Rule[] = [
   [/adenohypophysis/i, "hipofise"],
   [/neurohypophysis/i, "neuroHipofise"],
   [/pineal/i, "pineal"],
-  [/ureter/i, "ureter"],
+  [/ureter|renal pelvis/i, "ureter"],
   [/urinary bladder/i, "bexiga"],
   [/urethra/i, "uretra"],
   [/testis/i, "testiculo"],
