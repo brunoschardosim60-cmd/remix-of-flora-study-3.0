@@ -213,7 +213,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
                   const minutes = Number(otherMinutes);
                   if (Number.isInteger(minutes) && minutes >= 5 && minutes <= 600) saveActualMinutes(e, minutes);
                 }}>
-                  <label>Outro <input aria-label="Minutos estudados" type="number" min={5} max={600} step={1} required value={otherMinutes} onChange={event => setOtherMinutes(event.target.value)} /></label>
+                  <label>Outro, em minutos <input aria-label="Minutos estudados" type="number" min={5} max={600} step={1} required value={otherMinutes} onChange={event => setOtherMinutes(event.target.value)} /></label>
                   <button type="submit">Salvar tempo</button>
                 </form>
               </div>

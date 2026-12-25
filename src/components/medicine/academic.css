@@ -93,9 +93,9 @@
 .ac-item-measure { display:grid; gap:8px; margin:8px 0 0 42px; color:var(--ink) }
 .ac-item-measure>div,.ac-item-measure form,.ac-item-measure label { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .ac-item-measure form { margin:0 }
-.ac-item-measure input { width:92px; height:40px; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink) }
-.ac-item-measure button { min-height:40px; padding:0 10px; border:1px solid var(--line); }
-.ac-duration-suggestion { padding:10px 12px; border-radius:8px; background:var(--wash); color:var(--ink)!important }
+.ac-item-measure input { width:92px; height:44px; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink) }
+.ac-item-measure button { min-height:44px; padding:0 10px; border:1px solid var(--line); }
+.ac-duration-suggestion { margin-bottom:16px; padding:10px 12px; border-radius:8px; background:var(--wash); color:var(--ink)!important }
 .ac-item time,.ac-total,.ac-score b { font-variant-numeric:tabular-nums }
 .ac-item .ac-detail,.ac-sheet .ac-link,.ac-sheet .ac-exam,.ac-sheet .ac-tutor { text-align:left; flex:1; min-width:0; justify-content:start; color:var(--ink) }
 .ac-item .ac-detail { display:block }

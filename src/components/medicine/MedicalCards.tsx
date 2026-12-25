@@ -275,7 +275,7 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
           <span className="ac-caption">
             <Layers /> {deckLabel(deck)}
           </span>
-          <h2>{queue.length} disponível{queue.length === 1 ? "" : "is"}</h2>
+          <h2>{queue.length} {queue.length === 1 ? "disponível" : "disponíveis"}</h2>
           <p>
             {decks[deck].length - seen.length} novo{decks[deck].length - seen.length === 1 ? "" : "s"} · {queue.filter((c) => cards[c.id]).length} para revisar
           </p>
