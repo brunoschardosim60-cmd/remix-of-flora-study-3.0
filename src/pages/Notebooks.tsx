@@ -519,7 +519,7 @@ export default function Notebooks() {
           </header>
 
           {filtered.length === 0 && !showNew ? <div className="notebooks-empty">
-            <span><BookOpen /></span><h3>{notebooks.length === 0 ? "Sua primeira nota começa aqui" : "Nada encontrado"}</h3><p>{notebooks.length === 0 ? "Crie uma página em branco ou escolha um dos modelos médicos acima." : "Tente outro termo ou volte para todas as notas."}</p>
+            <span><BookOpen /></span><h3>{notebooks.length === 0 ? "Sua primeira nota começa aqui" : "Nada encontrado"}</h3><p>{notebooks.length === 0 ? "Toque em Nova nota, no alto, ou escolha um dos modelos médicos acima." : "Tente outro termo ou volte para todas as notas."}</p>
           </div> : <div className={`notebooks-grid ${viewMode === "list" ? "is-list" : ""}`}>
             {filtered.map((notebook) => {
               const preview = previews[notebook.id];
