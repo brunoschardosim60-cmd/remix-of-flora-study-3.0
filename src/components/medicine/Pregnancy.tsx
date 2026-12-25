@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight, ChevronLeft, Pause, Play, RotateCcw } from "lucide-react";
 import { pregnancyScene, views, type GState } from "./gestationScene";
@@ -222,6 +222,7 @@ export function Pregnancy() {
               {[1, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((n) => (
                 <button
                   key={n}
+                  style={{ "--at": `${((n - 1) / 39) * 100}%` } as CSSProperties}
                   aria-pressed={g.week === n}
                   onClick={() => {
                     auto(false);

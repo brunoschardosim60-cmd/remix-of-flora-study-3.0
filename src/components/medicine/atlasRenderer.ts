@@ -485,7 +485,9 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }
     if(area.isEmpty())return;
     const size=area.getSize(new Vector3());
-    const span=Math.max(view==="Região"?size.y*.84:size.y,size.z,size.x/freeAspect(),.038);
+    // No corpo quase inteiro, o alto do pescoço não pode ficar cortado; em cena estreita, a peça larga deixa lugar para os nomes dos lados.
+    const tall=view==="Região"?size.y*(size.y>1.2?.94:.84):size.y, wide=size.x/freeAspect()*(view==="Região"&&live.labels&&(canvas.clientWidth||1)<960?1.22:1);
+    const span=Math.max(tall,size.z,wide,.038);
     focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.15:2),viewpoint());
     framing=positionView;
   }
@@ -636,7 +638,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(key==="heart"&&view==="Região"&&visible&&/ventricle|atrium/i.test(raw)&&layer==="vascular"&&live!.targets.some(leaf)){mat=clearOf(part,selectedPart,.3);mat.userData.veil=true}
     if(key==="nerve"&&visible&&(view==="Corpo"||view==="Região")){
       // O encéfalo inteiro, meio transparente: o caminho do comando aparece por dentro, do córtex ao bulbo.
-      if(!active&&brainAround.test(raw))mat=veilOf(part,false,.42,"#dba795");
+      if(!active&&layer==="nervous"&&brainAround.test(raw))mat=veilOf(part,false,.42,"#dba795");
       else if(/^(?:pons|midbrain)/i.test(raw)||cortical()&&/^medulla/i.test(raw))mat=veilOf(part,selectedPart,.45,"#e3b06a");
     }
     if(doubledGut.test(raw)&&(view==="Corpo"||view==="Região"))visible=false;
