@@ -63,6 +63,12 @@ export function bowl(parent: T.Object3D, from: number, to: number, rise: number,
   });
 }
 
+/** A cena inteira vira concha, e os nomes sobem junto com o que apontam. */
+export function shellUp(kit: Kit, from: number, to: number, rise: number) {
+  bowl(kit.root, from, to, rise);
+  for (const m of kit.marks) if (!m.on && !m.any) m.p[0] += rise * Math.min(2, Math.max(0, (Math.hypot(m.p[1], m.p[2]) - from) / (to - from))) ** 2;
+}
+
 /** Chão da cena: X corre com as fibras, Y atravessa e Z sobe para quem olha. Com `turn` ele fica deitado na face do corte; sem, as fibras seguem o eixo da peça. */
 function deck(kit: Kit, turn?: number) {
   const floor = new T.Group(), [c, s] = turn === undefined ? [0.895, 0.446] : [Math.cos(turn), Math.sin(turn)];
@@ -504,7 +510,7 @@ export function tropocolageno(kind: Fibre = "tendao") {
   const R = hard ? 46 : eye ? 15 : 62, pitch = hard ? 97 : eye ? 62 : 131, floor = deck(kit, hard ? boneTurn : undefined), top = hard ? -1.4 : 0.15;
   kit.unit = 1e-9;
   kit.haze = hard ? 70 : 60;
-  kit.back = hard ? "#33261a" : eye ? "#1d3137" : "#2a221b";
+  kit.back = hard ? "#33261a" : eye ? "#4d7178" : "#2a221b";
   const bulk = new T.Color(hard ? "#dfbe88" : eye ? "#b9d6dc" : "#e2cda9"), soil = bulk.clone().multiplyScalar(0.5), tint = ["#efbd72", "#e88a74", "#86c3d6"].map((c) => new T.Color(c));
   const from = -175, to = 170, thin = 0.78, step = 1.72, rope: Cord[] = [], plain: Cord[] = [], holes: P3[] = [];
   /** Cada molécula começa 67 nm depois da vizinha; entre uma e a próxima da fila sobra um vão de uns 40 nm. */
@@ -534,6 +540,16 @@ export function tropocolageno(kind: Fibre = "tendao") {
       }
     }
     plain.push({ path: bits(from, to, 12).map((x): P3 => [x, cy, cz]), r: R - layersN * 1.5 - 0.9, sides: 22, span: 4.2, c: soil });
+  }
+  if (eye) {
+    // Na córnea os cordões guardam distância: pelos vãos se veem as fileiras de baixo e os fios que os mantêm afastados.
+    for (let k = 1; k <= 4; k++) for (let j = -6; j <= 6; j++) plain.push({ path: bits(from, to, 8).map((x): P3 => [x, (j + (k % 2) * 0.5) * pitch, top - R - k * 50]), r: R, sides: 12, span: 3.8, c: bulk.clone().multiplyScalar(0.95 - 0.13 * k) });
+    const ties: Cord[] = [];
+    for (let j = -4; j < 4; j++) for (let k = 0; k < 6; k++) for (const down of [0, 1]) {
+      const x = Math.round((-150 + k * 52 + rnd() * 30) / 67) * 67 + (rnd() - 0.5) * 16, w = rnd() * 6, a: P2 = [j * pitch + R * 0.8, top - R * 1.5], b: P2 = down ? [(j + 0.5) * pitch, top - R - 50 + R] : [(j + 1) * pitch - R * 0.8, top - R * 1.5];
+      ties.push({ path: line(12, (q) => [x + 2.4 * Math.sin(q * 5 + w), mix(a[0], b[0], q), mix(a[1], b[1], q) + 2 * Math.sin(q * 6 + w)]), r: 0.7, sides: 5, c: vary("#ffffff", 0.2, rnd) });
+    }
+    kit.add("Proteoglicano", cords(ties), kit.matter("#6fb7c4", { soft: 0.7 }), floor);
   }
   kit.add("Tripla hélice de colágeno", cords(rope), kit.matter("#ffffff", { soft: 0.55, grain: 2.4, tone: 0.1, bump: 0.25, rough: 0.4 }), floor);
   kit.add("Tripla hélice de colágeno", cords(plain), kit.matter("#ffffff", { soft: 0.5, grain: 1.2, tone: 0.1, bands: [2.87, 0, 0.2], rough: 0.45 }), floor);
