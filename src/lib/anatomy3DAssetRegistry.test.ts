@@ -1,3 +1,4 @@
+import { interiorParts } from "@/components/medicine/heartInterior";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -84,13 +85,22 @@ describe("anatomy3DAssetRegistry", () => {
   });
 
   it("valida integridade e as 14 malhas reais do coração NIH", () => {
-    const path = resolve(process.cwd(), "public", anatomy3DAssets.heartInterior.path.replace(/^\//, ""));
-    const file = readFileSync(path);
+    const file = readFileSync(resolve(process.cwd(), "public/medicine/models/nih-hra-heart-interior-v1.glb"));
     expect(createHash("sha256").update(file).digest("hex").toUpperCase()).toBe("9AFDFB2CCF926869813582CFE150DCE8CB28377417A968A4F29A5B8DC060428B");
     const meshNames = glbMeshNames(file);
-    expect(meshNames).toHaveLength(anatomy3DAssets.heartInterior.meshCount);
     expect(meshNames).toEqual(expect.arrayContaining(heartInteriorMeshDefinitions.map((item) => item.meshName)));
     expect(heartInteriorMeshDefinitions).toHaveLength(14);
+    expect(meshNames).toHaveLength(14);
+  });
+
+  it("o coração por dentro que o site carrega tem todas as peças, e cada uma tem nome e explicação", () => {
+    const file = readFileSync(resolve(process.cwd(), "public", anatomy3DAssets.heartInterior.path.replace(/^\//, "")));
+    // Neste arquivo o nome fica no nó, e não na malha.
+    const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as { nodes: { name: string; mesh?: number }[] };
+    const meshNames = nodes.filter((node) => node.mesh !== undefined).map((node) => node.name);
+    expect(meshNames).toHaveLength(anatomy3DAssets.heartInterior.meshCount);
+    expect(new Set(meshNames).size).toBe(meshNames.length);
+    for (const name of meshNames) expect(interiorParts[name]?.note, name).toBeTruthy();
   });
 
   it("normaliza mesh → ID anatômico estável sem duplicações", () => {

@@ -1,17 +1,18 @@
 import type { Feeder } from "./outerHeart";
+import { renalSegments } from "./outerKidneys";
 import { segments } from "./outerLungs";
 
 /**
- * Passeio por fora do coração e dos pulmões: o que cada passo mostra, em que ordem, e a explicação de cada nome.
+ * Passeio por fora do coração, dos pulmões e dos rins: o que cada passo mostra, em que ordem, e a explicação de cada nome.
  * Coordenadas em milímetros do modelo (origem 1,30 m acima dos pés): x para o lado esquerdo do corpo, y para cima, z para a frente.
  */
-export type OuterOrgan = "heart" | "lungs";
+export type OuterOrgan = "heart" | "lungs" | "kidneys";
 export type V3 = [number, number, number];
-/** O que fica à vista: tudo, todos os vasos, só artérias, só veias ou só os tubos de ar. O resto vira vidro. */
-export type Filter = "tudo" | "vasos" | "arterias" | "veias" | "ar";
+/** O que fica à vista: tudo, todos os vasos, só artérias, só veias, só os tubos de ar ou só o caminho da urina. O resto vira vidro. */
+export type Filter = "tudo" | "vasos" | "arterias" | "veias" | "ar" | "urina";
 /** De que lado se olha (direção), para que ponto e quanto precisa caber na tela, em milímetros. */
 export type View = { dir: V3; mid: V3; high: number; wide?: number };
-export type Tint = "camaras" | "territorios" | "lobos" | "fissuras" | "segmentos";
+export type Tint = "camaras" | "territorios" | "lobos" | "fissuras" | "segmentos" | "estreitos";
 export type Step = {
   id: string;
   /** Nome curto para o trilho. */
@@ -24,6 +25,8 @@ export type Step = {
   second?: string;
   view: View;
   names: string[];
+  /** Neste passo, o nome aponta para outro lugar da mesma peça. */
+  points?: Record<string, V3>;
   /** Nomes que ficam acesos; o resto apaga. */
   lit?: string[];
   tint?: Tint;
@@ -32,7 +35,7 @@ export type Step = {
   /** Falso nos passos em que a gordura esconderia a cor de estudo. */
   fat?: boolean;
   /** Vizinhos que aparecem junto: costelas e esterno só insinuados, coração inteiro. */
-  with?: ("costelas" | "pulmoes" | "coracao" | "pleura")[];
+  with?: ("costelas" | "pulmoes" | "coracao" | "pleura" | "vizinhos" | "musculos" | "bexiga")[];
   /** Pulmões abertos como um livro, ou com os lobos afastados. */
   open?: "livro" | "lobos";
   tool?: "gordura" | "territorios" | "entupir";
@@ -207,6 +210,83 @@ export const lungSteps: Step[] = [
   },
 ];
 
+export const kidneySteps: Step[] = [
+  {
+    id: "onde", short: "Onde ficam", title: "Onde ficam os rins",
+    text: "No fundo da barriga, um de cada lado da coluna, mais ou menos da 12ª vértebra do peito até a 3ª lombar. Ficam atrás do peritônio, a pele fina que forra a barriga.",
+    look: "O rim direito fica um pouco mais baixo que o esquerdo, por causa do fígado.",
+    source: "teachmeKidney", with: ["costelas"], fat: false,
+    view: { dir: [0.1, 0.05, 1], mid: [0, -186, -12], high: 246, wide: 262 },
+    names: ["Rim direito", "Rim esquerdo", "Aorta abdominal", "Veia cava inferior", "12ª costela", "Coluna"],
+  },
+  {
+    id: "frente", short: "Vizinhos", title: "Quem fica na frente",
+    text: "No rim direito encostam o fígado e o duodeno. No esquerdo, o estômago, o baço e o pâncreas. O intestino grosso faz uma curva na frente de cada um.",
+    look: "Compare os dois lados: o rim esquerdo tem mais vizinhos na frente que o direito.",
+    source: "teachmeKidney", with: ["vizinhos"], fat: false,
+    view: { dir: [0.05, 0.04, 1], mid: [0, -180, 0], high: 290, wide: 262 },
+    names: ["Fígado", "Duodeno", "Estômago", "Baço", "Pâncreas", "Intestino grosso", "Rim direito", "Rim esquerdo"],
+  },
+  {
+    id: "atras", short: "Por trás", title: "Em que o rim se apoia",
+    text: "Atrás ficam os músculos: o psoas, ao lado da coluna, e o quadrado lombar, mais para fora. Em cima, os rins encostam no diafragma.",
+    look: "Agora você está vendo de costas. As duas últimas costelas passam atrás do rim esquerdo. No direito, só a última.",
+    source: "teachmeKidney", with: ["costelas", "musculos"], fat: false,
+    view: { dir: [0, 0.03, -1], mid: [0, -196, -20], high: 250, wide: 256 },
+    names: ["12ª costela", "11ª costela", "Músculo quadrado lombar", "Músculo psoas maior", "Rim direito", "Rim esquerdo", "Coluna"],
+    points: { "Rim direito": [-78, -190, -26], "Rim esquerdo": [84, -196, -32], "Coluna": [0, -272, -70], "Músculo psoas maior": [-22, -285, -34], "Músculo quadrado lombar": [58, -290, -66] },
+  },
+  {
+    id: "capas", short: "Capas", title: "O que embrulha o rim",
+    text: "Colada no rim há uma cápsula fina e firme. Por fora dela vem a gordura perirrenal. Em volta de tudo passa a fáscia renal, que embrulha também a suprarrenal.",
+    look: "Aqui, só o rim direito está com a gordura. No esquerdo dá para ver a cápsula. A fáscia não aparece no desenho.",
+    source: "teachmeKidney", tool: "gordura",
+    view: { dir: [0.06, 0.06, 1], mid: [0, -194, -12], high: 172, wide: 216 },
+    names: ["Gordura perirrenal", "Cápsula do rim", "Suprarrenal direita", "Suprarrenal esquerda"],
+  },
+  {
+    id: "suprarrenais", short: "Suprarrenais", title: "As glândulas de cima",
+    text: "Em cima de cada rim há uma glândula suprarrenal. A parte de fora faz hormônios como o cortisol e a aldosterona. A de dentro faz a adrenalina.",
+    look: "Elas não são iguais: a direita parece uma pirâmide, e a esquerda, uma meia-lua.",
+    source: "teachmeAdrenal", second: "openstaxAdrenal", fat: false, lit: ["Suprarrenal direita", "Suprarrenal esquerda"],
+    view: { dir: [0.04, 0.16, 1], mid: [2, -156, -14], high: 116, wide: 186 },
+    names: ["Suprarrenal direita", "Suprarrenal esquerda"],
+  },
+  {
+    id: "hilo", short: "Hilo", title: "A porta do rim",
+    text: "O hilo é uma fenda funda no lado de dentro do rim. Por ele entra a artéria e saem a veia e a pelve renal, o funil que recolhe a urina.",
+    look: "Da frente para trás, a ordem é esta: veia, artéria e pelve renal.",
+    source: "kenhubKidney", second: "teachmeKidney", fat: false,
+    view: { dir: [-0.24, 0.6, 0.86], mid: [50, -190, -10], high: 92 },
+    names: ["Veia renal esquerda", "Artéria renal esquerda", "Pelve renal", "Hilo renal"],
+    points: { "Veia renal esquerda": [40, -192, 0] },
+  },
+  {
+    id: "sangue", short: "Sangue", title: "O sangue que vem ser filtrado",
+    text: "As artérias renais saem da aorta. Em repouso, os rins recebem pouco mais de 1 litro de sangue por minuto. As veias renais levam o sangue de volta, para a veia cava inferior.",
+    look: "A veia esquerda é mais longa e passa na frente da aorta. A artéria direita é mais longa e passa atrás da veia cava.",
+    source: "teachmeKidney", second: "clevelandKidney", filter: "vasos", flow: true, fat: false,
+    view: { dir: [0.12, 0.1, 1], mid: [2, -190, 0], high: 128, wide: 196 },
+    names: ["Aorta abdominal", "Veia cava inferior", "Artéria renal direita", "Artéria renal esquerda", "Veia renal direita", "Veia renal esquerda"],
+  },
+  {
+    id: "segmentos", short: "Segmentos", title: "Cinco partes, cinco artérias",
+    text: "A artéria renal se divide em cinco ramos, e cada um alimenta só a sua parte do rim. Eles não se ligam entre si: se um entope, aquela parte fica sem sangue.",
+    look: "Na borda de fora, um pouco para trás, quase não passam vasos. É um bom caminho para o cirurgião. As bordas das cores são aproximadas.",
+    source: "teachmeKidney", second: "kenhubKidneyVessels", tint: "segmentos", fat: false,
+    view: { dir: [0.75, 0.06, 0.8], mid: [58, -188, -16], high: 128 },
+    names: [],
+  },
+  {
+    id: "urina", short: "Urina", title: "O caminho da urina",
+    text: "A urina sai pela pelve renal e desce pelo ureter até a bexiga. O ureter é um tubo de músculo com uns 25 centímetros, que passa na frente do psoas.",
+    look: "Os livros marcam três pontos estreitos, em verde aqui. As pedras costumam parar no alto do ureter e na entrada da bexiga.",
+    source: "teachmeUreters", filter: "urina", flow: true, tint: "estreitos", with: ["bexiga"], fat: false,
+    view: { dir: [0.3, 0.12, 1], mid: [0, -308, 0], high: 330, wide: 200 },
+    names: ["Pelve renal", "Ureter esquerdo", "Ureter direito", "Bexiga", "Saída da pelve renal", "Cruzamento com os vasos ilíacos", "Entrada na bexiga"],
+  },
+];
+
 export const heartWords: Record<string, Word> = {
   "Esterno": { text: "O osso do meio do peito. O coração fica logo atrás dele.", source: "openstaxHeart", at: [0, 25, 100], on: /sternum/i },
   "Pulmão direito": { text: "Fica à direita do coração. É mais curto e mais largo que o esquerdo.", source: "openstaxLungs", at: [-75, 30, 80], on: /lobe of right lung/i },
@@ -288,11 +368,48 @@ export const lungWords: Record<string, Word> = {
   ...Object.fromEntries(segments.map(({ name, text }) => [name, { text: text + " Tem brônquio e artéria só dele.", source: "kenhubSegments" }])),
 };
 
+export const kidneyWords: Record<string, Word> = {
+  "Rim direito": { text: "Fica um pouco mais baixo que o esquerdo, por causa do fígado. Na frente dele passa o duodeno.", source: "teachmeKidney", at: [-64, -206, 8], on: /^kidney[.]r$/i },
+  "Rim esquerdo": { text: "Fica um pouco mais alto que o direito. O estômago, o baço e o pâncreas encostam na frente dele.", source: "teachmeKidney", at: [70, -186, 0], on: /^kidney[.]l$/i },
+  "Aorta abdominal": { text: "A maior artéria da barriga. As duas artérias renais saem dela, logo abaixo da mesentérica superior.", source: "teachmeKidney", at: [10, -225, 28], on: /^abdominal aorta$/i },
+  "Veia cava inferior": { text: "Leva de volta ao coração o sangue da barriga, da pelve e das pernas. Recebe as duas veias renais.", source: "openstaxCirculatoryPathways", at: [-12, -225, 28], on: /^inferior vena cava [(]abdominal/i },
+  "Coluna": { text: "Os rins ficam um de cada lado dela, mais ou menos da 12ª vértebra do peito até a 3ª lombar.", source: "teachmeKidney", at: [0, -292, 20], on: /^vertebra L4$/i },
+  "12ª costela": { text: "A última costela. Passa atrás dos dois rins.", source: "teachmeKidney", at: [72, -205, -58], on: /^twelfth rib/i },
+  "11ª costela": { text: "Passa atrás do rim esquerdo, que fica mais alto.", source: "teachmeKidney", at: [100, -180, -62], on: /^eleventh rib/i },
+  "Fígado": { text: "Encosta na frente do rim direito. É por causa dele que esse rim fica um pouco mais baixo.", source: "teachmeKidney", at: [-70, -110, 86], on: /^liver$/i },
+  "Duodeno": { text: "O começo do intestino delgado. Encosta na frente do rim direito.", source: "teachmeKidney", at: [-52, -210, 40], on: /^duodenum$/i },
+  "Estômago": { text: "Encosta na frente do rim esquerdo.", source: "teachmeKidney", at: [70, -110, 80], on: /^stomach$/i },
+  "Baço": { text: "Encosta na frente do rim esquerdo.", source: "teachmeKidney", at: [110, -140, 10], on: /^spleen$/i },
+  "Pâncreas": { text: "Passa na frente do rim esquerdo, de lado a lado.", source: "teachmeKidney", at: [40, -170, 42], on: /^pancreas$/i },
+  "Intestino grosso": { text: "Faz uma curva na frente de cada rim: a flexura direita, embaixo do fígado, e a esquerda, perto do baço.", source: "teachmeKidney", at: [-90, -240, 36], on: /^ascending colon$/i },
+  "Músculo psoas maior": { text: "Desce ao lado da coluna. O rim se apoia nele, e o ureter passa na frente dele.", source: "teachmeKidney", at: [-34, -300, -30], on: /^psoas major/i },
+  "Músculo quadrado lombar": { text: "Fica na parede de trás da barriga, do lado de fora do psoas. O rim se apoia nele.", source: "teachmeKidney", at: [56, -290, -62], on: /^quadratus lumborum muscle/i },
+  "Gordura perirrenal": { text: "A camada de gordura entre a cápsula do rim e a fáscia renal.", source: "teachmeKidney", at: [-72, -206, 6], on: /^kidney[.]r$/i },
+  "Cápsula do rim": { text: "Uma capa fina e firme, colada na superfície do rim.", source: "teachmeKidney", at: [74, -190, -2], on: /^kidney[.]l$/i },
+  "Suprarrenal direita": { text: "Em cima do rim direito, com forma de pirâmide.", source: "teachmeAdrenal", at: [-46, -156, 0], on: /^suprarenal gland[.]r$/i },
+  "Suprarrenal esquerda": { text: "Em cima e do lado de dentro do rim esquerdo, com forma de meia-lua.", source: "teachmeAdrenal", at: [48, -138, -18], on: /^suprarenal gland[.]l$/i },
+  "Hilo renal": { text: "A fenda por onde passam os vasos e a pelve renal. Fica no lado do rim que olha para a coluna.", source: "teachmeKidney", at: [54, -176, -6], on: /^kidney[.]l$/i },
+  "Artéria renal direita": { text: "Sai da aorta e passa atrás da veia cava para chegar ao rim. Por isso é mais longa que a esquerda.", source: "teachmeKidney", at: [-28, -193, 6], on: /^right renal artery$|^anterior branch of renal artery[.]r$/i },
+  "Artéria renal esquerda": { text: "Sai da aorta e chega ao rim por trás da veia. No hilo, fica entre a veia e a pelve renal.", source: "kenhubKidney", at: [34, -181, 4], on: /^left renal artery$|^anterior branch of renal artery[.]l$/i },
+  "Veia renal direita": { text: "Curta: a veia cava está bem perto do rim direito.", source: "kenhubKidney", at: [-32, -200, 10], on: /^right renal vein$/i },
+  "Veia renal esquerda": { text: "Mais longa que a direita. Passa na frente da aorta, logo abaixo da artéria mesentérica superior.", source: "teachmeKidney", at: [30, -190, 2], on: /^left renal vein$/i },
+  "Pelve renal": { text: "O funil que junta a urina que sai do rim. Embaixo, ela se estreita e vira o ureter.", source: "teachmeUreters", at: [38, -200, -8], on: /^renal pelvis[.]l$/i },
+  "Ureter esquerdo": { text: "Tubo de músculo com uns 25 centímetros. Leva a urina do rim até a bexiga.", source: "teachmeUreters", at: [32, -290, 10], on: /^ureter[.]l$/i },
+  "Ureter direito": { text: "Tubo de músculo com uns 25 centímetros. Leva a urina do rim até a bexiga.", source: "teachmeUreters", at: [-32, -300, 10], on: /^ureter[.]r$/i },
+  "Bexiga": { text: "Guarda a urina. Quando ela enche, a pressão fecha a ponta dos ureteres, e a urina não volta.", source: "teachmeUreters", at: [0, -432, 38], on: /^urinary bladder$/i },
+  "Artérias ilíacas": { text: "Os ramos em que a aorta se divide. O ureter cruza por cima delas para entrar na pelve.", source: "teachmeUreters", at: [-20, -300, 20], on: /^common iliac artery/i },
+  "Saída da pelve renal": { text: "O primeiro ponto estreito, onde o funil vira ureter.", source: "teachmeUreters" },
+  "Cruzamento com os vasos ilíacos": { text: "O segundo ponto estreito, onde o ureter passa por cima dos vasos ilíacos e entra na pelve.", source: "teachmeUreters" },
+  "Entrada na bexiga": { text: "O terceiro ponto estreito. O ureter atravessa a parede da bexiga inclinado.", source: "teachmeUreters" },
+  ...Object.fromEntries(renalSegments.map(({ name, text }) => [name, { text: text + " Tem artéria só dele.", source: "teachmeKidney" }])),
+};
+
 export const outerTours: Record<OuterOrgan, { steps: Step[]; words: Record<string, Word>; title: string }> = {
   heart: { steps: heartSteps, words: heartWords, title: "Coração" },
   lungs: { steps: lungSteps, words: lungWords, title: "Pulmões" },
+  kidneys: { steps: kidneySteps, words: kidneyWords, title: "Rins" },
 };
-export const hasOuterTour = (key: string | null | undefined): key is OuterOrgan => key === "heart" || key === "lungs";
+export const hasOuterTour = (key: string | null | undefined): key is OuterOrgan => key === "heart" || key === "lungs" || key === "kidneys";
 
 /** Cores de estudo: as mesmas na legenda, na área e no vaso. */
 export const feederTint: Record<Feeder, { color: string; name: string; area: string }> = {

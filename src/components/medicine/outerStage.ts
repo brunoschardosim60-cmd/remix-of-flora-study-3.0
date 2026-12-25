@@ -7,19 +7,26 @@ import { lookColors } from "./organLook";
 import { factsOf, type Piece } from "./outerFacts";
 import { archBranch, archCut, lungCut, blockSpot, cardiacVein, coronaryPart, feeders, greatPart, heartName, mm, starve, wallPart, type Block, type Feeder, type HeartFacts } from "./outerHeart";
 import { airPart, apartOf, hilum, lobePart, lungArtery, lungName, lungVein, segments, segmentsOf, type LungFacts } from "./outerLungs";
+import { backBone, backMuscle, bladderPart, frontPart, glandPart, iliacPart, kidneyFrame, kidneyName, kidneyPart, renalArtery, renalSegments, renalVein, segmentGaps, trunkPart, urinePart } from "./outerKidneys";
 import { coatOf, glass, outerSkin, type Coat, type Zones } from "./outerSkin";
 import { blockName, chamberTint, feederTint, feederView, lobeTint, outerTours, type Filter, type OuterOrgan, type Step, type View } from "./outerSteps";
 
 type Atlas = ReturnType<typeof createAtlas>;
 /** O que a pessoa tocou: o nome do passeio e, quando há, a peça do modelo. */
 export type Picked = { name: string; part?: { id: string; raw: string; title: string; layer: LayerId } };
-type Role = "parede" | "arteria" | "veia" | "grande" | "ar" | "lobo" | "costela" | "vizinho" | "pleura" | "nada";
+type Role = "parede" | "arteria" | "veia" | "grande" | "ar" | "lobo" | "costela" | "vizinho" | "pleura" | "urina" | "bexiga" | "glandula" | "musculo" | "nada";
 type Anchor = { mesh: Mesh; at: Vector3; out: Vector3 };
 type Box = { x: number; y: number; w: number; h: number };
 
 const cage = /^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) rib[.]|costal cartilage of|sternum|xiphoid process/i;
 const heartPiece = (raw: string) => wallPart.test(raw) || greatPart.test(raw);
 function roleOf(organ: OuterOrgan, raw: string, layer: LayerId): Role {
+  if (organ === "kidneys") {
+    if (layer === "skeletal") return backBone.test(raw) ? "costela" : "nada";
+    if (layer === "muscular") return backMuscle.test(raw) ? "musculo" : "nada";
+    if (layer === "organs") return kidneyPart.test(raw) ? "lobo" : glandPart.test(raw) ? "glandula" : urinePart.test(raw) ? "urina" : bladderPart.test(raw) ? "bexiga" : frontPart.test(raw) ? "vizinho" : "nada";
+    return layer !== "vascular" ? "nada" : renalArtery.test(raw) ? "arteria" : renalVein.test(raw) ? "veia" : trunkPart.test(raw) || iliacPart.test(raw) ? "grande" : "nada";
+  }
   if (layer === "skeletal") return cage.test(raw) ? "costela" : "nada";
   if (organ === "heart") {
     if (layer === "organs") return lobePart.test(raw) ? "vizinho" : "nada";
@@ -45,8 +52,10 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   const skin = outerSkin(), mats = new Map<string, Material>(), roles = new Map<string, Role>(), coats = new Map<Mesh, Coat>();
   /** Nome do passeio em cada ponto da malha: um número por vértice e a lista dos nomes. */
   const who = new Map<Mesh, Uint8Array>(), said: string[] = [""];
-  const zones: { mesh: Mesh; own: number[]; near: Float32Array; pick: { value: number } }[] = [], zoneOn = { value: 0 }, seam = { value: 1 };
-  let gone = false, heart: HeartFacts | undefined, pieces: (Piece & { layer: LayerId })[] = [], lungs = false, vessels = false;
+  const zones: { mesh: Mesh; own: number[]; near: Float32Array; pick: { value: number } }[] = [], zoneOn = { value: 0 }, seam = { value: organ === "kidneys" ? 0 : 1 };
+  /** As partes coloridas do órgão: segmentos do pulmão ou do rim. */
+  const parcels: { name: string; color: string }[] = organ === "kidneys" ? renalSegments : segments;
+  let gone = false, heart: HeartFacts | undefined, pieces: (Piece & { layer: LayerId })[] = [], lungs = false, vessels = false, kidneys = false;
   let step: Step = outerTours[organ].steps[0], filter: Filter = "tudo", chosen: Picked | undefined, feeder: Feeder | null = null, block: Block | null = null, fat = true;
   let names = true, area: Area = { left: 8, top: 8, right: 800, bottom: 600 }, covers: Box[] = [], touched: Anchor | undefined, blocked: Anchor | undefined;
 
@@ -65,6 +74,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       if (!all || !beside.includes("costelas")) return null;
       // O esterno é chato e fica de frente: com o vidro das costelas ele sumia, e o nome apontava para o nada.
       if (/sternum|xiphoid/i.test(raw)) return { mat: keep("esterno", () => glass("#efe3c8", 0.8, 0.34)), ghost: true };
+      if (organ === "kidneys") return { mat: /vertebra/i.test(raw) ? keep("coluna", () => glass("#efe3c8", 0.75, 0.22)) : keep("costelaFirme", () => glass("#efe3c8", 0.8, 0.26)), ghost: true };
       return { mat: /cartilage/i.test(raw) ? keep("cartilagem", () => glass("#efe3c8", 0.6, 0.16)) : keep("costela", () => glass("#efe3c8", 0.5, 0.05)), ghost: true };
     }
     if (organ === "heart") {
@@ -83,6 +93,19 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       if (role === "arteria") return filter === "veias" ? null : { mat: tissue("arteria", "#d9382f", "vessel", 1) };
       return filter === "arterias" ? null : { mat: tissue("veia", "#3a70c9", "vessel", -1) };
     }
+    if (organ === "kidneys") {
+      if (role === "vizinho") return all && beside.includes("vizinhos") ? { mat: keep("vizinho:" + raw, () => glass(neighbour(raw), 0.85, 0.3)), ghost: true } : null;
+      if (role === "musculo") return all && beside.includes("musculos") ? { mat: keep("musculo", () => glass("#b8564c", 0.7, 0.3)), ghost: true } : null;
+      if (!kidneys) return role === "lobo" ? {} : null;
+      if (role === "lobo") return all ? { mat: mats.get("lobo:" + raw) } : { mat: keep("vidro", () => glass("#d98a7c", 0.55, 0.07)), ghost: true };
+      if (role === "glandula") return all && step.tint !== "segmentos" ? { mat: tissue("glandula", "#d9a04e", "viscera") } : null;
+      if (role === "urina") return all || filter === "urina" ? { mat: tissue("urina", "#dba65c", "vessel", 1) } : null;
+      if (role === "bexiga") return beside.includes("bexiga") && (all || filter === "urina") ? { mat: tissue("bexiga", "#d68f7b", "viscera") } : null;
+      const artery = role === "arteria" || (role === "grande" && !/vena cava/i.test(raw));
+      if (iliacPart.test(raw) && !beside.includes("bexiga")) return null;
+      if (filter === "urina" ? !(iliacPart.test(raw) || /^abdominal aorta$/i.test(raw)) : filter === (artery ? "veias" : "arterias")) return null;
+      return { mat: tissue(artery ? "arteria" : "veia", artery ? "#d9382f" : "#3a70c9", "vessel", artery ? 1 : -1) };
+    }
     const inside = !all;
     if (role === "vizinho") {
       if (inside) return filter !== "ar" && filter !== "arterias" && /^left atrium$/i.test(raw) ? { mat: keep("coracao", () => biologicalMaterial(lookColors.myocardium, "muscle", 7)) } : null;
@@ -99,6 +122,8 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (!vessels || !inside || filter === "ar" || (filter === "arterias" && role === "veia") || (filter === "veias" && role === "arteria")) return null;
     return { mat: tissue(role, role === "arteria" ? "#3b74cf" : "#dd3f38", "vessel", role === "arteria" ? 1 : -1) };
   }
+
+  const neighbour = (raw: string) => (/^liver$/i.test(raw) ? "#a5463c" : /^spleen$/i.test(raw) ? "#8a4a6b" : /^pancreas$/i.test(raw) ? "#e0b877" : /colon$/i.test(raw) ? "#d9a08a" : "#e0958a");
 
   // ---- O que cada ponto é ----
   const say = (name?: string) => { if (!name) return 0; const i = said.indexOf(name); return i >= 0 ? i : said.push(name) - 1; };
@@ -182,6 +207,43 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     on.ready(true, has);
     paint();
   }
+  async function wakeKidneys() {
+    const list = atlas.parts((raw) => kidneyPart.test(raw) || glandPart.test(raw) || urinePart.test(raw) || bladderPart.test(raw) || renalArtery.test(raw) || renalVein.test(raw) || trunkPart.test(raw) || iliacPart.test(raw));
+    if (kidneys || !list.some((p) => kidneyPart.test(p.raw)) || !list.some((p) => renalVein.test(p.raw))) return;
+    pieces = list;
+    const v = new Vector3(), points = (mesh: Mesh) => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => v.fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(mesh.matrixWorld).clone());
+    for (const { id, mesh, raw, layer } of [...list].sort((a, b) => +/[.]r$/i.test(a.raw) - +/[.]r$/i.test(b.raw))) {
+      const coat = coatOf(mesh, raw), role = roleOf(organ, raw, layer), spots = points(mesh);
+      roles.set(id, role);
+      // Distância desde a raiz do vaso ou desde o rim: é ela que faz o sangue e a urina andarem para o lado certo.
+      spots.forEach((p, i) => { coat.fixed[i * 3 + 2] = role === "urina" ? Math.max(0, 1.116 - p.y) + Math.max(0, 0.06 - Math.abs(p.x)) * 0.6 : role === "grande" ? Math.max(0, 1.211 - p.y) : Math.abs(p.x - (role === "veia" ? -0.009 : 0.008)); });
+      if (role === "lobo") {
+        const frame = kidneyFrame(spots), four = new Float32Array(spots.length * 4), fifth = new Float32Array(spots.length), near = new Float32Array(spots.length * 5), pick = { value: -1 };
+        spots.forEach((p, i) => { const gaps = segmentGaps(frame, p); near.set(gaps, i * 5); four.set(gaps.slice(0, 4), i * 4); fifth[i] = gaps[4]; });
+        mesh.geometry.setAttribute("outerNear", new BufferAttribute(four, 4));
+        mesh.geometry.setAttribute("outerFifth", new BufferAttribute(fifth, 1));
+        zones.push({ mesh, own: [0, 1, 2, 3, 4], near, pick });
+        // Só o direito leva a gordura, para comparar os dois.
+        if (/[.]r$/i.test(raw)) spots.forEach((p, i) => { coat.fixed[i * 3] = 1; coat.fixed[i * 3 + 1] = 0.0042 + 0.0011 * Math.sin(p.x * 420 + p.z * 260) * Math.sin(p.y * 380 + p.z * 210); });
+        mats.set("lobo:" + raw, skin.material(biologicalMaterial("#93423a", "kidney", 7), 0, { colors: renalSegments.map((s) => new Color(s.color)), on: zoneOn, pick, seam }));
+      }
+      coats.set(mesh, coat);
+      readNames(mesh, () => kidneyName(raw));
+      skin.put(coat);
+    }
+    // Os três pontos estreitos de cada ureter: a saída da pelve, o cruzamento com os vasos ilíacos e a entrada na bexiga.
+    const bladder = list.find((p) => bladderPart.test(p.raw)), vesselsBelow = list.filter((p) => iliacPart.test(p.raw)).flatMap((p) => points(p.mesh)), wall = bladder ? points(bladder.mesh) : [];
+    for (const { mesh, raw } of list.filter((p) => /^ureter/i.test(p.raw))) {
+      const own = points(mesh), nearest = (goals: Vector3[]) => { let least = Infinity, best = 0; own.forEach((p, i) => { for (const q of goals) { const d = p.distanceToSquared(q); if (d < least) { least = d; best = i; } } }); return best; };
+      const highest = own.reduce((best, p, i) => (p.y > own[best].y ? i : best), 0), ends = [highest, ...(vesselsBelow.length ? [nearest(vesselsBelow)] : []), ...(wall.length ? [nearest(wall)] : [])];
+      narrow.push({ mesh, near: own.map((p) => ends.some((i) => p.distanceTo(own[i]) < 0.0085)) });
+      if (/[.]l$/i.test(raw) && ends.length === 3) ["Saída da pelve renal", "Cruzamento com os vasos ilíacos", "Entrada na bexiga"].forEach((name, k) => anchors.set(name, anchorAt(mesh, ends[k])));
+    }
+    kidneys = true;
+    on.ready(true, true);
+    paint();
+  }
+  const narrow: { mesh: Mesh; near: boolean[] }[] = [];
   /** As pontas cortadas do hilo, presas ao lobo por onde entram: giram junto com o pulmão. */
   const stubs: { name: string; mesh: Mesh; lobe: Mesh; lip: Anchor; r: number }[] = [];
   function growStubs() {
@@ -211,7 +273,8 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       const list = atlas.parts((raw, layer) => layer === "vascular" && (heartPiece(raw) || coronaryPart(raw) || cardiacVein(raw)));
       // As paredes e as coronárias chegam no mesmo arquivo.
       if (list.filter((p) => wallPart.test(p.raw)).length === 4) { pieces = list; void wakeHeart(); }
-    } else void wakeLungs();
+    } else if (organ === "kidneys") void wakeKidneys();
+    else void wakeLungs();
     anchors.forEach((a, name) => { if (!a) anchors.delete(name); });
   }
 
@@ -278,8 +341,12 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
         });
       }
     }
+    if (step.tint === "estreitos") for (const { mesh, near } of narrow) {
+      const coat = coats.get(mesh)!, tone = linear("#2fd08f");
+      near.forEach((on, i) => { if (on) { coat.tint.set(tone, i * 4); coat.tint[i * 4 + 3] = 0.95; coat.mood[i * 2] = 1.7; } });
+    }
     zoneOn.value = step.tint === "segmentos" && filter === "tudo" ? 1 : 0;
-    const wanted = chosen ? segments.findIndex((s) => s.name === chosen!.name) : -1;
+    const wanted = chosen ? parcels.findIndex((s) => s.name === chosen!.name) : -1;
     for (const z of zones) z.pick.value = wanted < 0 ? -1 : z.own.includes(wanted) ? z.own.indexOf(wanted) : 9;
     for (const { mesh } of stubs) mesh.visible = step.open === "livro" && filter === "tudo";
     skin.goal.fat = fat ? 1 : 0;
@@ -333,7 +400,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   // ---- Nomes na superfície ----
   const anchors = new Map<string, Anchor | null>(), open = new Map<string, number>(), seen = new Map<string, boolean>();
   const labels = deepLabels(host, (name) => choose({ name }));
-  const center = organ === "heart" ? mm(24, -14, 27) : mm(0, 0, 0);
+  const center = organ === "heart" ? mm(24, -14, 27) : organ === "kidneys" ? mm(0, -196, -12) : mm(0, 0, 0);
   const anchorAt = (mesh: Mesh, i: number): Anchor => ({
     mesh, at: new Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i), out: new Vector3().fromBufferAttribute(mesh.geometry.attributes.normal, i),
   });
@@ -341,11 +408,13 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   function anchorOf(name: string): Anchor | null {
     const stub = step.open === "livro" && stubs.find((s) => s.name === name);
     if (stub) return stub.lip;
-    if (anchors.has(name)) return anchors.get(name)!;
-    const word = words[name];
+    // Visto de costas, o nome aponta para a face de trás da mesma peça.
+    const spot = step.points?.[name], key = spot ? step.id + ":" + name : name;
+    if (anchors.has(key)) return anchors.get(key)!;
+    const word = spot ? { ...words[name], at: spot } : words[name];
     let found: Anchor | null = null;
     if (word?.at && word.on) {
-      const goal = mm(...word.at), away = goal.clone().sub(organ === "heart" ? center : mm(word.at[0] < 0 ? -68 : 68, 0, 5)).normalize(), v = new Vector3(), n = new Vector3(), near: { mesh: Mesh; i: number; d: number; face: number }[] = [];
+      const goal = mm(...word.at), away = goal.clone().sub(organ === "heart" ? center : organ === "kidneys" ? mm(Math.abs(word.at[0]) < 26 ? 0 : word.at[0] < 0 ? -60 : 62, word.at[1], -16) : mm(word.at[0] < 0 ? -68 : 68, 0, 5)).normalize(), v = new Vector3(), n = new Vector3(), near: { mesh: Mesh; i: number; d: number; face: number }[] = [];
       const wanted = word.face && new Vector3(...word.face).normalize();
       let least = Infinity;
       for (const { mesh, id, raw, layer } of atlas.parts((raw) => word.on!.test(raw))) {
@@ -364,13 +433,14 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       const best = near.filter((q) => q.d <= least + 0.0025).sort((p, q) => q.face - p.face)[0];
       if (best) found = anchorAt(best.mesh, best.i);
     }
-    anchors.set(name, found);
+    anchors.set(key, found);
     return found;
   }
   /** Nos segmentos, o nome fica no meio da parte dele que está virada para quem olha. */
   const eye = new Vector3(), face = new Vector3();
   function zoneAnchors() {
-    for (const z of zones) {
+    // Os dois rins têm os mesmos segmentos: os nomes ficam no esquerdo, que é o que o passo mostra.
+    for (const z of organ === "kidneys" ? zones.slice(0, 1) : zones) {
       const { normal, position } = z.mesh.geometry.attributes, best = z.own.map(() => ({ i: -1, score: 0.004 }));
       const dir = face.copy(eye).sub(center).normalize().clone();
       for (let i = 0; i < position.count; i++) {
@@ -382,7 +452,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
         if (score > best[own].score) best[own] = { i, score };
       }
       z.own.forEach((id, k) => {
-        const { name } = segments[id], old = anchors.get(name);
+        const { name } = parcels[id], old = anchors.get(name);
         // Enquanto o ponto antigo ainda serve, o nome não muda de lugar.
         if (old && best[k].i >= 0 && face.copy(old.out).transformDirection(old.mesh.matrixWorld).dot(dir) > 0.45) return;
         anchors.set(name, best[k].i < 0 ? null : anchorAt(z.mesh, best[k].i));
@@ -399,7 +469,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const parts = step.tint === "segmentos" && filter === "tudo";
     zoned += dt;
     if (parts && zoned > 0.3 && calm < 0.6) { zoned = 0; zoneAnchors(); }
-    const own = parts ? segments.map((s) => s.name) : step.names, list = [...new Set([...(chosen ? [chosen.name] : []), ...(blocked ? [blockName] : []), ...own])];
+    const own = parts ? parcels.map((s) => s.name) : step.names, list = [...new Set([...(chosen ? [chosen.name] : []), ...(blocked ? [blockName] : []), ...own])];
     const w = canvas.clientWidth, h = canvas.clientHeight, spots: Spot[] = [], live: { name: string; a: Anchor }[] = [], middle = (atlas.place(center)?.x ?? 0.5) * w;
     for (const name of list) {
       const a = name === blockName ? blocked : name === chosen?.name && touched && !own.includes(name) ? touched : anchorOf(name);
@@ -425,7 +495,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   // ---- Toque ----
   function nameAt(hit: NonNullable<ReturnType<Atlas["touch"]>>): string | undefined {
     const z = step.tint === "segmentos" && zones.find((q) => q.mesh === hit.mesh);
-    if (z) { let least = 9, own = 0; for (let k = 0; k < z.own.length; k++) if (z.near[hit.vertex * 5 + k] < least) { least = z.near[hit.vertex * 5 + k]; own = k; } return segments[z.own[own]].name; }
+    if (z) { let least = 9, own = 0; for (let k = 0; k < z.own.length; k++) if (z.near[hit.vertex * 5 + k] < least) { least = z.near[hit.vertex * 5 + k]; own = k; } return parcels[z.own[own]].name; }
     if (step.tint === "territorios" && heart) {
       const w = heart.walls.find((q) => pieces[q.piece].mesh === hit.mesh);
       if (w) { const [a, b, c] = [0, 1, 2].map((k) => w.weight[hit.vertex * 3 + k]); return feederTint[feeders[a >= b && a >= c ? 0 : b >= c ? 1 : 2]].area; }
@@ -435,7 +505,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (roles.get(hit.id) !== "vizinho") return undefined;
     return organ === "lungs" ? lungName(hit.raw) ?? "Coração" : undefined;
   }
-  const thin = (hit: ReturnType<Atlas["touch"]>) => !!hit && ["arteria", "veia", "ar"].includes(roles.get(hit.id) ?? "");
+  const thin = (hit: ReturnType<Atlas["touch"]>) => !!hit && ["arteria", "veia", "ar", "urina"].includes(roles.get(hit.id) ?? "");
   function touch(cx: number, cy: number, coarse: boolean) {
     const b = canvas.getBoundingClientRect(), at = (x: number, y: number) => atlas.touch(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2);
     let hit = at(cx, cy);
@@ -530,7 +600,8 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       step = next; filter = next.filter ?? "tudo"; fat = next.fat !== false; chosen = undefined; touched = undefined;
       labels.choose(); open.clear(); seen.clear(); zoned = 9;
       if (next.with?.includes("costelas")) atlas.need("skeletal");
-      if (next.with?.includes("pulmoes") || next.with?.includes("pleura")) atlas.need("organs");
+      if (next.with?.includes("musculos")) atlas.need("muscular");
+      if (organ === "kidneys" || next.with?.includes("pulmoes") || next.with?.includes("pleura")) atlas.need("organs");
       paint();
       look(next.view, seconds);
     },

@@ -1,6 +1,7 @@
 import { vesselInjury, isVessel, type VesselStatus } from "./labVessel";
 import { isBody } from "./labData";
-import { labelPass, type Pin } from "./labLabels";
+import { labelPass, spreadRows, type FreeArea, type Pin } from "./labLabels";
+import { fourChambers, interiorEye, spotBase } from "./heartInterior";
 import { tissueVolume } from "./labVolume";
 import { scalpel } from "./labScalpel";
 import { needle, type NeedleStage } from "./labNeedle";
@@ -20,6 +21,7 @@ import {
   PerspectiveCamera,
   Plane,
   PointLight,
+  Quaternion,
   Raycaster,
   Scene,
   Vector2,
@@ -92,7 +94,7 @@ export function labEngine(
   renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(isBody(s) ? 1.35 : 1.65, window.devicePixelRatio));
   const scene = new Scene(),
-    camera = new PerspectiveCamera(36, 1, isBody(s) ? 0.035 : 0.001, 60);
+    camera = new PerspectiveCamera(36, 1, isBody(s) ? 0.035 : model.interior ? 0.05 : 0.001, 60);
   const controls = new OrbitControls(camera, canvas);
   controls.minDistance = 0.04;
   controls.maxDistance = 16;
@@ -122,8 +124,35 @@ export function labEngine(
       labelTimer = 0;
       if (!showLabels) return;
       labels ??= labelPass(items, renderer, camera);
-      onPins(labels.read(labelPart));
+      onPins(heart ? heartPins(labels) : labels.read(labelPart));
     }, 125);
+  }
+  const heart = model.interior;
+  // Coração por dentro: primeiro as câmaras, as valvas e as cordas; depois os vasos e os lugares da parede, se couber.
+  function heartPins(pass: ReturnType<typeof labelPass>) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, small = w < 620, most = small ? 5 : 8;
+    const free: FreeArea = { left: 0, right: 0, top: small ? 0.2 : 0.09, bottom: small ? 0.3 : 0.17, gap: 0.028 };
+    // Uma lasca de vaso ou da banda moderadora no meio do músculo não ensina nada: peça menor só leva nome quando aparece de verdade.
+    const pins = pass.read(heart!.first, free, heart!.groupOf, most).filter((p) => heart!.first.has(p.id) || pass.share(p.id) > 0.0012);
+    const at = new Vector3();
+    heart!.spots.forEach((spot, i) => {
+      const part = items.find((p) => p.raw === spot.on);
+      if (!part?.mesh.visible) return;
+      at.copy(spot.at).add(heartShift(spot.at, phase)).add(part.mesh.position);
+      // Estes lugares são da face de dentro: só levam nome quando o corte abre a parede entre eles e o olho.
+      const plane = (part.mesh.material as MeshStandardMaterial).clippingPlanes?.[0];
+      if (!plane || plane.distanceToPoint(at) < 0 || plane.distanceToPoint(camera.position) > 0) return;
+      at.project(camera);
+      const x = (at.x + 1) / 2, y = (1 - at.y) / 2, left = x < 0.5;
+      const near = [0, 0.012, -0.012].some((d) => pass.idAt(x + d, y) === part.id);
+      if (at.z < 1 && near && pins.filter((p) => p.left === left).length < most) pins.push({ id: spotBase + i, x, y, left, narrow: false, row: 0 });
+    });
+    for (const left of [true, false]) {
+      const col = pins.filter((p) => p.left === left).sort((a, b) => a.y - b.y);
+      const rows = spreadRows(col.map((p) => p.y * h), free.top * h + 22, (1 - free.bottom) * h - 22, small ? 50 : 54);
+      col.forEach((p, i) => { p.row = rows[i] / h; p.narrow = small; });
+    }
+    return pins;
   }
   const middle = bounds.getCenter(new Vector3()),
     extent = bounds.getSize(new Vector3());
@@ -176,7 +205,7 @@ export function labEngine(
     scene.add(outline);
   }
 
-  const blood = s === "heart" && !model.cardiacFrame ? circulation(model) : null;
+  const blood = heart ? circulation() : null;
   if (blood) {
     scene.add(blood.root);
     blood.root.visible = false;
@@ -313,6 +342,16 @@ export function labEngine(
   }
   const clip = items.map(() => new Plane());
   const axes = [new Vector3(0, 0, -1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)];
+  if (heart) axes[fourChambers] = heart.normal.clone().negate();
+  let facing = heart ? fourChambers : 0;
+  // O OrbitControls lê o "para cima" da câmera só quando nasce; aqui a vista das quatro câmaras usa outro.
+  function level(up: Vector3) {
+    const orbit = controls as unknown as { _quat: Quaternion; _quatInverse: Quaternion };
+    camera.up.copy(up);
+    orbit._quat.setFromUnitVectors(up, new Vector3(0, 1, 0));
+    orbit._quatInverse.copy(orbit._quat).invert();
+  }
+  if (heart) level(heart.up);
   function draw() {
     if (!frame) frame = requestAnimationFrame(render);
   }
@@ -455,7 +494,15 @@ export function labEngine(
     }
     stacked = isBody(s) && !inside && !opt.spread && !opt.cut;
     const axis = axes[opt.axis];
-    const span = -extent.dot(axis);
+    const oblique = heart && opt.axis === fourChambers;
+    const span = oblique ? heart.from - heart.to : -extent.dot(axis);
+    if (heart && !inside && facing !== opt.axis) {
+      facing = opt.axis;
+      level(oblique ? heart.up : new Vector3(0, 1, 0));
+      focus();
+    }
+    // As hemácias da metade retirada somem junto com ela; sobra uma faixa rente ao corte.
+    if (heart) blood?.clip(opt.cut > 0 && !inside ? new Plane(axis.clone(), (oblique ? heart.from : -bounds.max.dot(axis)) - span * (opt.cut / 100) + 0.1) : null);
     for (const p of items) {
       const { mesh, id } = p;
       if (p.windows) p.windows.wet.value = bleed ? 1 : 0;
@@ -478,7 +525,7 @@ export function labEngine(
       const context = !!opt.guided && opt.selected !== null && id !== opt.selected;
       // Partes transparentes do próprio modelo (córnea, cristalino, humores) guardam a opacidade em userData.glass.
       const glass = mesh.userData.glass as number | undefined;
-      const translucent = context || (flow && !inside) || glass !== undefined;
+      const translucent = context || (flow && !inside && !(heart && opt.cut)) || glass !== undefined;
       if (material.transparent !== translucent) {
         material.transparent = translucent;
         material.depthWrite = !translucent;
@@ -493,7 +540,7 @@ export function labEngine(
       if (p.step) mesh.position.x += p.step * opt.spread * 0.032;
       const plane = clip[id];
       plane.normal.copy(axis);
-      plane.constant = -bounds.max.dot(axis) - span * (opt.cut / 100 - p.step) - mesh.position.dot(axis);
+      plane.constant = (oblique ? heart.from : -bounds.max.dot(axis)) - span * (opt.cut / 100 - p.step) - mesh.position.dot(axis);
       material.clippingPlanes = opt.cut > 0 ? [plane] : null;
     }
     draw();
@@ -508,7 +555,9 @@ export function labEngine(
       ? camera.position.clone().sub(controls.target).normalize()
       : s === "bacillus"
         ? new Vector3(-0.28, 0.32, 1).normalize()
-        : new Vector3(0, 0, 1);
+        : heart
+          ? axes[facing].clone().negate()
+          : new Vector3(0, 0, 1);
     if (p?.atoms?.[0].residue === "HEM") {
       const point = (name: string) => {
         const a = p.atoms!.find((a) => a.name === name)!;
@@ -523,6 +572,18 @@ export function labEngine(
     const distance = p
       ? (p.size * 0.55) / Math.min(camera.aspect * f, f)
       : (Math.max(extent.y, extent.x / camera.aspect) * (standing ? 0.7 : 0.6)) / f + extent.z * 0.24;
+    if (!p && heart) {
+      // Reserva os dois lados para os nomes. No celular o coração fica entre as duas colunas.
+      // Do lado direito ficam também os botões de zoom, então o coração vai um pouco para a esquerda.
+      const small = canvas.clientWidth < 620, tall = small ? 3.9 : camera.aspect > 1 ? 2.95 : 2.3, wide = small ? 3.35 : 2.95;
+      target.copy(facing === fourChambers ? heart.target : middle);
+      if (!small) target.addScaledVector(new Vector3().crossVectors(camera.up, direction).normalize(), 0.13);
+      controls.target.copy(target);
+      camera.position.copy(target).addScaledVector(direction, Math.max(tall / 2 / f, wide / 2 / (f * camera.aspect)) + 0.5);
+      controls.update();
+      draw();
+      return;
+    }
     controls.target.copy(target);
     camera.position
       .copy(target)
@@ -622,8 +683,9 @@ export function labEngine(
       right: "VH_F_renal_column_R",
     };
     const part = id === null ? items.find((p) => p.raw === entry[s] && p.mesh.visible) : items[id];
-    camera.position.copy(part?.center ?? middle);
-    anchor = s === "heart" && !model.cardiacFrame ? camera.position.clone() : undefined;
+    camera.position.copy((heart && part && interiorEye[part.raw]) ?? part?.center ?? middle);
+    camera.near = 0.001;
+    anchor = heart ? camera.position.clone() : undefined;
     drift.set(0, 0, 0);
     camera.rotation.order = "YXZ";
     const destinations: Record<string, string> = {
@@ -648,6 +710,7 @@ export function labEngine(
     inside = false;
     anchor = undefined;
     camera.fov = 36;
+    if (heart) camera.near = 0.05;
     camera.updateProjectionMatrix();
     camera.position.copy(origin);
     controls.target.copy(look);

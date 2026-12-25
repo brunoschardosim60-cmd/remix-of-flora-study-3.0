@@ -104,7 +104,7 @@ Os arquivos em `draco/` são os decodificadores distribuídos com Three.js e usa
 - Alterações neste projeto: somente renomeação do arquivo; centralização, escala, materiais, transparência, corte, destaque e seleção são aplicados em tempo de execução. A geometria original não foi simplificada nem remodelada.
 - SHA-256 do arquivo usado: `9AFDFB2CCF926869813582CFE150DCE8CB28377417A968A4F29A5B8DC060428B`.
 
-O coração NIH é carregado apenas ao abrir a anatomia interna. Ele complementa, sem substituir, `zanatomy-organ-heart-v1.glb`: o modelo Z-Anatomy mantém a parede externa, aorta, coronárias direitas e veias cavas; o modelo HRA fornece as estruturas internas realmente segmentadas.
+Este arquivo ficou como base do `flora-heart-interior-v2.glb`, que é o carregado ao abrir a anatomia interna. Ele complementa, sem substituir, `zanatomy-organ-heart-v1.glb`: o modelo Z-Anatomy mantém a parede externa, aorta, coronárias direitas e veias cavas; o modelo HRA fornece as estruturas internas realmente segmentadas.
 
 ## Órgãos de referência HRA adicionados ao atlas completo
 
@@ -157,6 +157,14 @@ Todos os arquivos abaixo foram obtidos pela API oficial do NIH 3D em 28 de agost
 - Alterações neste projeto: renomeação dos arquivos, centralização e escala, combinação das malhas densas de vasos e nervos para reduzir chamadas de desenho, atributo de identificação por vértice, materiais e cores próprios, catálogo pesquisável com tradução auxiliar para português, seleção, isolamento, corte e transparência aplicados em tempo de execução. A geometria anatômica não foi remodelada neste repositório.
 
 Esses três ativos e adaptações das próprias malhas permanecem sob CC BY-SA 4.0. Os nomes traduzidos são auxiliares; a nomenclatura original é preservada nos detalhes da estrutura.
+
+## `flora-heart-interior-v2.glb`
+
+Coração por dentro montado pelo Flora sobre `nih-hra-heart-interior-v1.glb`, que continua no diretório sem alteração.
+
+- Do modelo do NIH vêm a forma das quatro cavidades e a face externa do ventrículo esquerdo. Atribuição: Kristen Browne; Heidi Schlehlein. 2022. 3D Reference Organ for Heart, Female v1.2. https://doi.org/10.48539/HBM384.VWVH.465, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Feitos por código no mesmo espaço: espessura das paredes, trabéculas, músculos papilares, cordas tendíneas, folhetos, válvulas em meia-lua, músculos pectíneos, banda moderadora, gordura do sulco e o começo dos grandes vasos. São desenho didático, não segmentação de exame.
+- Os scripts estão em `scripts/coracao/`.
 
 ## `zanatomy-organ-heart-v1.glb`, `zanatomy-organ-brain-v1.glb`, `zanatomy-organ-spleen-v1.glb` e `zanatomy-organ-eye-v1.glb`
 

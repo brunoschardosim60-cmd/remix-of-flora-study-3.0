@@ -121,7 +121,7 @@ export function labelPass(
   let bytes = new Uint8Array(), walls = new Uint8Array();
   const veiled = (m: Mesh) => m.visible && !!(m.material as MeshStandardMaterial).userData.veil;
   /** Com `free`, a leitura é mais fina (com o corpo inteiro na tela, cada órgão tem poucos pontos) e só vale o que está à vista. */
-  function read(selected: number | null | ReadonlySet<number>, free?: FreeArea, groupOf?: (id: number) => number) {
+  function read(selected: number | null | ReadonlySet<number>, free?: FreeArea, groupOf?: (id: number) => number, limit?: number) {
     const el = renderer.domElement,
       w = free ? Math.max(128, Math.min(512, el.clientWidth)) : 128,
       h = Math.max(32, Math.min(2 * w, Math.round((w * el.clientHeight) / (el.clientWidth || 1))));
@@ -164,10 +164,23 @@ export function labelPass(
     } finally {
       renderer.setRenderTarget(previous);
     }
-    return pinsFromPixels(bytes, w, h, selected, el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5, free, groupOf);
+    return pinsFromPixels(bytes, w, h, selected, limit ?? (el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5), free, groupOf);
+  }
+  /** A peça que está à frente num ponto da última leitura (frações da tela), ou -1. */
+  function idAt(x: number, y: number) {
+    const u = Math.floor(x * target.width), v = Math.floor((1 - y) * target.height), k = 4 * (v * target.width + u);
+    return u < 0 || v < 0 || u >= target.width || v >= target.height || !bytes[k + 3] ? -1 : bytes[k] + 256 * bytes[k + 1] - 1;
+  }
+  /** Que parte da tela a peça ocupou na última leitura, de 0 a 1. */
+  function share(id: number) {
+    let n = 0;
+    for (let k = 0; k < bytes.length; k += 4) if (bytes[k + 3] && bytes[k] + 256 * bytes[k + 1] - 1 === id) n++;
+    return (4 * n) / (bytes.length || 1);
   }
   return {
     read,
+    idAt,
+    share,
     dispose() {
       target.dispose();
       copies.forEach((c) => {

@@ -4,6 +4,7 @@ import { prepareBedMotion } from "./labBed";
 import { BufferAttribute, MathUtils, Vector3 } from "three";
 import type { LabGroup, LabPart } from "./labModels";
 import type { Specimen } from "./labData";
+import { interiorField, openingTargets } from "./heartInterior";
 
 const ease = (t: number, a: number, b: number) => MathUtils.smoothstep(t, a, b);
 export const beats = (s: Specimen) => s === "heart" || s === "lung" || isBody(s);
@@ -35,17 +36,8 @@ export function phaseAt(t: number) {
   };
 }
 
-const base = new Vector3(-0.25, 0.04, 0.03);
-const axis = new Vector3(0.85, -0.49, -0.16).normalize();
 function heartField(v: Vector3, atrial: Vector3, ventricle: Vector3, lever: Vector3, radial: Vector3) {
-  lever.copy(v).sub(base);
-  const along = lever.dot(axis);
-  radial.copy(lever).addScaledVector(axis, -along);
-  atrial.copy(lever).multiplyScalar(-0.125 * (1 - ease(along, -0.55, 0.17)));
-  const weight = ease(along, -0.27, 0.47);
-  ventricle.copy(radial).multiplyScalar(-0.172 * weight);
-  ventricle.addScaledVector(axis, -0.104 * along * weight);
-  ventricle.addScaledVector(lever.crossVectors(axis, radial), 0.125 * along * weight);
+  interiorField(v, atrial, ventricle, lever, radial);
 }
 export function heartShift(point: Vector3, t: number) {
   const a = new Vector3(),
@@ -96,6 +88,26 @@ export function prepareMotion(model: LabGroup, s: Specimen) {
     const { mesh, raw, center } = part;
     const g = mesh.geometry,
       position = g.attributes.position;
+    if (model.interior) {
+      const opening = openingTargets(mesh);
+      const shifts = [0, 1].map(() => new BufferAttribute(new Float32Array(position.count * 3), 3));
+      for (let i = 0; i < position.count; i++) {
+        heartField(v.fromBufferAttribute(position, i), atrial, d, lever, radial);
+        shifts[0].setXYZ(i, atrial.x, atrial.y, atrial.z);
+        shifts[1].setXYZ(i, d.x, d.y, d.z);
+      }
+      g.morphTargetsRelative = true;
+      g.morphAttributes.position = opening ? [...shifts, opening.shift] : shifts;
+      // Os folhetos giram bastante ao abrir: a normal acompanha, senão a luz fica presa na posição fechada.
+      if (opening) {
+        const still = new BufferAttribute(new Float32Array(position.count * 3), 3);
+        g.morphAttributes.normal = [still, still, opening.spin];
+      }
+      mesh.userData.valve = opening && (/aortic|pulmonary/.test(raw) ? "outlet" : "inlet");
+      mesh.updateMorphTargets();
+      g.computeBoundingSphere();
+      continue;
+    }
     const lung = s === "lung";
     const valve = raw.includes("valve");
     const openingAxis = raw.includes("mitral")
@@ -175,7 +187,8 @@ export function pose(part: LabPart, s: Specimen, state: ReturnType<typeof phaseA
   if (s === "heart") {
     morph[0] = state.atrial;
     morph[1] = state.ventricular;
-    if (part.raw.startsWith("VH_F_") && part.raw.includes("valve")) {
+    if (part.mesh.userData.valve) morph[2] = part.mesh.userData.valve === "inlet" ? state.inlet : state.outlet;
+    else if (part.raw.startsWith("VH_F_") && part.raw.includes("valve")) {
       const closure = part.raw.includes("mitral") ? 0.31 : 0.44;
       morph[2] = /mitral|tricuspid/.test(part.raw) ? state.inlet * (1 + closure) - closure : state.outlet;
     }

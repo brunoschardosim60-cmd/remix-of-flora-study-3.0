@@ -11,6 +11,7 @@ import "./outer-tour.css";
 const filters: Record<OuterOrgan, [Filter, string][]> = {
   heart: [["tudo", "Tudo"], ["vasos", "Só os vasos"], ["arterias", "Artérias"], ["veias", "Veias"]],
   lungs: [["tudo", "Tudo"], ["ar", "Brônquios"], ["vasos", "Vasos"], ["arterias", "Artérias"], ["veias", "Veias"]],
+  kidneys: [["tudo", "Tudo"], ["vasos", "Só os vasos"], ["arterias", "Artérias"], ["veias", "Veias"], ["urina", "Caminho da urina"]],
 };
 /** Onde o entupimento começa: o ponto mais alto em que a placa das três artérias fica à vista. */
 const midway = 0.36;
@@ -35,7 +36,7 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, away, handle, o
   onExit: () => void;
   /** Outras formas de estudar o mesmo órgão. */
   links: { label: string; go: () => void }[];
-  /** O passeio do outro órgão. */
+  /** O passeio do próximo órgão. */
   other: { label: string; go: () => void };
 }) {
   const { steps, words, title } = outerTours[organ];
@@ -176,7 +177,7 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, away, handle, o
         {!word && <><Source id={step.source} /><Source id={step.second} /></>}
         {!word && <div className="ot-more"><small>Mais do mesmo órgão</small>{links.map((l) => <button key={l.label} onClick={l.go}>{l.label}<ChevronRight /></button>)}</div>}
       </section>
-      {(!ready.organ || vesselsLate) && <div className="dz-status" role="status"><Loader2 />{ready.organ ? "Trazendo os vasos do pulmão" : "Preparando " + (organ === "heart" ? "os vasos do coração" : "os lobos do pulmão")}</div>}
+      {(!ready.organ || vesselsLate) && <div className="dz-status" role="status"><Loader2 />{ready.organ ? "Trazendo os vasos do pulmão" : "Preparando " + { heart: "os vasos do coração", lungs: "os lobos do pulmão", kidneys: "os rins" }[organ]}</div>}
     </div>
     {!away && <div className="ia-bottom ot-bar">
       <button className="dz-step" aria-label="Passo anterior" disabled={at === 0} onClick={() => jump(at - 1)}><ChevronLeft /></button>

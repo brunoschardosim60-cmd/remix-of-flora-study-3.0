@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import type { VesselStatus } from "./labVessel";
 import type { Pin } from "./labLabels";
+import { defaultCut, fourChambers, interiorName, interiorParts, interiorSpots, spotBase } from "./heartInterior";
 import type { NeedleStage } from "./labNeedle";
 import { GuidedStudy, type PickHandler } from "./GuidedStudy";
 import { guidedRoutes } from "./guidedRoutes";
@@ -64,14 +65,15 @@ import { eyeControl } from "./eyeModel";
 import { mitosisControl, mitosisPhases, phaseAt, phaseMoments } from "./mitosisModel";
 import "./lab.css";
 
-function defaults(s: Specimen): Settings {
+function defaults(s: Specimen, inner = false): Settings {
   return {
     selected: null,
     hidden: [],
     solo: false,
     // O olho abre já cortado ao meio, como nas figuras de livro.
-    cut: s==="eye"?50:s==="cell"||s==="virus"||isBacterium(s)?45:0,
-    axis: 0,
+    // O coração por dentro abre no corte das quatro câmaras.
+    cut: inner ? defaultCut : s==="eye"?50:s==="cell"||s==="virus"||isBacterium(s)?45:0,
+    axis: inner ? fourChambers : 0,
     spread: 0,
     light: 100,
     filled: true,
@@ -137,18 +139,20 @@ export function LabViewer({
   change: (key?: Specimen) => void;
 }) {
   const navigate=useNavigate();
+  const inner = s === "heart" && !vascularHeart;
+  const [spot, setSpot] = useState<number | null>(null);
   const room = useRef(bedside);
   room.current = bedside;
   const canvas = useRef<HTMLCanvasElement>(null),
     lab = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof labEngine> | null>(null);
   const [pins, setPins] = useState<Pin[]>([]);
-  const [names, setNames] = useState<"off" | "all" | "quiz">(isRegion(s)||isMicro(s) ? "all" : "off");
+  const [names, setNames] = useState<"off" | "all" | "quiz">(isRegion(s)||isMicro(s)||inner ? "all" : "off");
   const [exceptions, setExceptions] = useState<number[]>([]);
   const [parts, setParts] = useState<PartInfo[]>([]);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [opt, setOpt] = useState(() => defaults(s));
+  const [opt, setOpt] = useState(() => defaults(s, inner));
   const [inside, setInside] = useState(false);
   const [atom, setAtom] = useState<Atom>();
   const [open, setOpen] = useState(false);
@@ -382,7 +386,8 @@ export function LabViewer({
       setExceptions([]);
       setNames("all");
       setPractice(undefined);
-      patch({ solo: false, cut: 0 });
+      // No coração por dentro o corte fica: cada peça se afasta já aberta.
+      patch({ solo: false, cut: inner ? opt.cut : 0 });
     }
     // A câmera recua na mesma proporção em que as peças se afastam do centro.
     const frame = (spread: number) => 1 + (0.7 * spread) / 60;
@@ -410,7 +415,8 @@ export function LabViewer({
     engine.current?.undo(true);
     engine.current?.seek(0);
     setPractice(undefined);
-    setOpt(defaults(s));
+    setSpot(null);
+    setOpt(defaults(s, inner));
     setQuery("");
     setAtom(undefined);
     engine.current?.focus();
@@ -442,7 +448,7 @@ export function LabViewer({
   }
   const hideZoomOrgan = !bedside && !backLabel && place.level === "orgao";
   return (
-    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided}>
+    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided} data-inner={inner && !inside && !tools ? "" : undefined}>
       <header className="fl-header" data-hide-organ={hideZoomOrgan || undefined}>
         <button
           aria-label={
@@ -778,6 +784,26 @@ export function LabViewer({
               ))}
             </svg>
             {pins.map((p) => {
+              if (inner) {
+                const place = interiorSpots[p.id - spotBase], quiz = names === "quiz" && !exceptions.includes(p.id);
+                const text = quiz ? "?" : place?.name ?? interiorName(parts[p.id]?.raw ?? "");
+                return (
+                  <button
+                    key={p.id}
+                    className="fl-plain"
+                    aria-label={quiz ? "Revelar estrutura" : "Saber mais: " + text}
+                    aria-pressed={place ? spot === p.id - spotBase : opt.selected === p.id}
+                    style={{ top: p.row * 100 + "%", ...(p.left ? { left: "1.5%" } : { right: "9%" }) }}
+                    onClick={() => {
+                      if (quiz) { setExceptions((old) => [...old, p.id]); return; }
+                      setSpot(place ? p.id - spotBase : null);
+                      select(place ? null : p.id);
+                    }}
+                  >
+                    {text}
+                  </button>
+                );
+              }
               const shown = (names === "all") !== exceptions.includes(p.id);
               return (
                 <button
@@ -969,7 +995,7 @@ export function LabViewer({
                   aria-pressed={opt.flow}
                   onClick={() => {
                     setPractice(undefined);
-                    patch({ flow: !opt.flow, cut: 0, spread: 0, solo: false, hidden: [] });
+                    patch({ flow: !opt.flow, cut: opt.cut || defaultCut, axis: opt.cut ? opt.axis : fourChambers, spread: 0, solo: false, hidden: [] });
                   }}
                 >
                   <Droplets />
@@ -1266,6 +1292,15 @@ export function LabViewer({
               </button>
             </div>
             {inside && <div className="fl-reticle" aria-hidden="true" />}
+            {inner && spot !== null && !current && !tools && !inside && (
+              <div className="fl-card">
+                <div>
+                  <strong>{interiorSpots[spot].name}</strong>
+                  <button aria-label="Fechar" onClick={() => setSpot(null)}><X /></button>
+                </div>
+                <small>{interiorSpots[spot].note} <a href={interiorSpots[spot].source[1]} target="_blank" rel="noreferrer">{interiorSpots[spot].source[0]}</a></small>
+              </div>
+            )}
             {current && !guided && !tools && (
               <div className="fl-card">
                 <div>
@@ -1282,6 +1317,9 @@ export function LabViewer({
                 </div>
                 {isMicro(s)&&!hideKey&&<small>{current.raw}</small>}
                 {vascularHeart && !practice && !hideKey && <small>{cardiacPart(current.raw)?.note}</small>}
+                {inner && !practice && !hideKey && interiorParts[current.raw] && (
+                  <small>{interiorParts[current.raw].note} <a href={interiorParts[current.raw].source[1]} target="_blank" rel="noreferrer">{interiorParts[current.raw].source[0]}</a></small>
+                )}
                 {atom && (
                   <small>
                     {elements[atom.element] ?? atom.element} · {atom.name} · {atom.residue} {atom.number} ·{" "}
@@ -1387,7 +1425,7 @@ export function LabViewer({
                 aria-label="Plano de corte"
                 onChange={(e) => patch({ axis: Number(e.target.value) })}
               >
-                {sectionAxes.map((a, i) => (
+                {(inner ? [...sectionAxes, "Quatro câmaras"] : sectionAxes).map((a, i) => (
                   <option value={i} key={a}>
                     {a}
                   </option>
@@ -1402,7 +1440,7 @@ export function LabViewer({
                   aria-label="Corte"
                   max="99"
                   value={opt.cut}
-                  onChange={(e) => patch({ cut: Number(e.target.value), flow: false })}
+                  onChange={(e) => patch({ cut: Number(e.target.value), flow: inner && opt.flow })}
                 />
               </label>
               <label>
