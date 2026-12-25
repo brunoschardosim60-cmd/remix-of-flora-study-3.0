@@ -199,7 +199,8 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   };
   /** Além do recorte a borda passa por trás da parede: quem aparece ali é a parede, sem serrilhado. */
   const wide = cut * 1.22,
-    hide = 0.035 * cut;
+    // Câmara que bate muda de tamanho: ali a borda fica mais atrás, para não furar a parede.
+    hide = (region.features?.some((x) => x.kind === "chamber" && x.squeeze) ? 0.09 : 0.035) * cut;
   const begin = root.clone().addScaledVector(dir, fall);
   const bend = f.bend ? vectorOf(f.bend) : e1;
   const points = f.path ? [begin, ...f.path.map((q) => new T.Vector3(...q))] : growPath(bore, begin, bend, clearance(P, bore));
@@ -209,6 +210,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
     colors = new Float32Array(count * 3),
     depth = new Float32Array(count);
   const near = new T.Color(f.color ?? region.color),
+    around = new T.Color(region.color),
     rim = near.clone().lerp(new T.Color("#c96d68"), 0.28),
     dark = new T.Color("#160707"),
     tint = new T.Color();
@@ -243,7 +245,8 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
       } else p.copy(center).addScaledVector(n1, rho * Math.cos(w)).addScaledVector(n2, rho * Math.sin(w));
       position.set([p.x, p.y, p.z], n * 3);
       depth[n] = a <= funnel ? k * 0.5 : 0.5 + v;
-      tint.copy(near).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
+      // Na borda vale a cor da parede em volta; a cor do ramo só entra no funil.
+      tint.copy(around).lerp(near, a > funnel ? 1 : smooth(sink * 1.6)).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
       if (a > funnel) tint.lerp(dark, f.blind ? 0.2 + 0.4 * smooth(v / 0.6) : 0.45 + 0.52 * smooth((v * long) / r / 2.4));
       // A sombra já começa no funil: olhada de lado, a entrada é só o que se vê do ramo.
       else tint.lerp(dark, (f.blind ? 0.2 : 0.45) * sink ** 2);
