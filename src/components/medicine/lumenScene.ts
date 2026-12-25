@@ -40,6 +40,20 @@ import { lookBehind, riseOf } from "./lumenLook";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
 import { lump, mix, painted, sheet, smooth } from "./lumenShapes";
+import {
+  FUR_BUDGET,
+  FUR_FAR,
+  FUR_NEAR,
+  createFurLayer,
+  createFurScratch,
+  detailedFinger,
+  fillFurRing,
+  furHalf,
+  furMaterial,
+  simpleFinger,
+  updateFurLayer,
+  type VilliFeature,
+} from "./lumenFur";
 
 /** `sign`: placa maior, com uma frase embaixo do nome. `soft`: nome do próprio trecho, mais discreto. */
 export type LumenLabel = { name: string; x: number; y: number; sign?: string; soft?: boolean };
@@ -329,7 +343,8 @@ vec4 tri(sampler2D t) {
       const ring = P.rings[i],
         wall = ringWall(P, i, state, true);
       for (let j = 0; j < cols; j++) {
-        const rho = wall((j / RADIAL) * Math.PI * 2),
+        // Fecha a costura entre j = 0 e j = RADIAL mesmo se o relevo não repetir em 2π.
+        const rho = wall(((j % RADIAL) / RADIAL) * Math.PI * 2),
           k = (i - first) * cols + j,
           a = rho * cos[j],
           b = rho * sin[j];
@@ -406,7 +421,7 @@ vec4 tri(sampler2D t) {
       if (edge) moving = true;
       for (let j = 0; j < cols; j++) {
         const k = (i - from) * cols + j,
-          theta = (j / RADIAL) * Math.PI * 2;
+          theta = ((j % RADIAL) / RADIAL) * Math.PI * 2;
         wallColor(P, i, theta, radius[(i - first) * cols + j], color);
         colors.set([color.r, color.g, color.b], k * 3);
         // Longe de qualquer abertura o valor é bem negativo, para a borda dos triângulos nunca passar de zero.
@@ -974,12 +989,11 @@ vec4 tri(sampler2D t) {
 
   // ───────────── Vilosidades ─────────────
 
-  type Villi = Extract<Feature, { kind: "villi" }>;
-  const villusOf = route.regions.map((r) => r.features?.find((f): f is Villi => f.kind === "villi"));
-  /** Anéis com vilosidades à frente e atrás da câmera. Cada anel tem o seu lugar fixo na lista: ao andar, só os novos são feitos. */
-  const furBack = Math.round(0.9 / P.step),
-    furAhead = Math.round(5.8 / P.step),
-    furRings = furBack + furAhead + 1;
+  const villusOf = route.regions.map((r) => r.features?.find((f): f is VilliFeature => f.kind === "villi"));
+  /** Duas malhas simétricas em volta da câmera: perto (detalhada) e longe (simples, por dentro). */
+  const furNear = furHalf(FUR_NEAR.reach, P.step),
+    furBack = furHalf(FUR_FAR.reach, P.step),
+    furAhead = furBack;
   let perRing = 0;
   P.rings.forEach((ring) => {
     const f = villusOf[ring.region];
@@ -989,76 +1003,22 @@ vec4 tri(sampler2D t) {
     const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
+  const furScratch = createFurScratch();
   const fur = (() => {
     if (!perRing) return;
-    const finger: T.Vector2[] = [];
-    for (let k = 0; k <= 8; k++) finger.push(new T.Vector2(0.5 * (1 - (k / 8) ** 5) ** 0.5 + 0.001, k / 8));
-    const root = new T.Color("#cf8069"),
-      tip = new T.Color("#f7cbb6");
-    const geometry = painted(new T.LatheGeometry(finger, 7), (p, out) => out.copy(root).lerp(tip, p.y));
-    const count = furRings * perRing,
-      mid = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3),
-      along = new T.InstancedBufferAttribute(new Float32Array(count), 1),
-      move = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4);
-    geometry.setAttribute("iMid", mid);
-    geometry.setAttribute("iS", along);
-    geometry.setAttribute("iMove", move);
-    const coat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 });
-    // A onda que aperta a parede leva as vilosidades junto.
-    coat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, clock);
-      shader.vertexShader = ("attribute vec3 iMid;\nattribute float iS;\nattribute vec4 iMove;\n" + waves + shader.vertexShader).replace(
-        "#include <project_vertex>",
-        `vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
-  if (iMove.x != 0.0) mvPosition.xyz += (iMid - instanceMatrix[3].xyz) * squeeze(iS, iMove);
-  mvPosition = modelViewMatrix * mvPosition;
-  gl_Position = projectionMatrix * mvPosition;`,
-      );
-    };
-    const mesh = keep(new T.InstancedMesh(geometry, coat, count), "Vilosidades");
-    mesh.frustumCulled = false;
-    return { mesh, mid, along, move, holds: new Int32Array(furRings).fill(-1) };
+    const camS = { value: 0 };
+    const near = createFurLayer(detailedFinger(), furMaterial(clock, camS, "near", waves), furNear, perRing);
+    const far = createFurLayer(simpleFinger(), furMaterial(clock, camS, "far", waves), furAhead, perRing);
+    keep(near.mesh, "Vilosidades");
+    keep(far.mesh, "Vilosidades");
+    return { near, far, camS };
   })();
-  function tendFur(s: number) {
+  function tendFur(s: number, all = false) {
     if (!fur) return;
-    const here = Math.round(s / P.step),
-      m = new T.Matrix4(),
-      q = new T.Quaternion(),
-      root = new T.Vector3(),
-      inward = new T.Vector3(),
-      size = new T.Vector3();
-    let changed = false;
-    for (let i = here - furBack; i <= here + furAhead; i++) {
-      const slot = ((i % furRings) + furRings) % furRings;
-      if (fur.holds[slot] === i) continue;
-      fur.holds[slot] = i;
-      changed = true;
-      const ring = P.rings[i],
-        f = ring && villusOf[ring.region],
-        first = slot * perRing;
-      const around = f ? Math.round((2 * Math.PI * ring.r) / f.spacing) : 0,
-        wave = f && waveOf(route.regions[ring.region]),
-        wall = f && ringWall(P, i, state, true);
-      for (let k = 0; k < perRing; k++) {
-        const h = hashOf(i, k);
-        if (!f || !wall || k >= around || h > (f.density ?? 1)) {
-          fur.mesh.setMatrixAt(first + k, m.makeScale(0, 0, 0));
-          continue;
-        }
-        const theta = ((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2;
-        pointOn(ring, theta, wall(theta) * 0.996, root).addScaledVector(ring.t, (h - 0.5) * P.step);
-        inward.copy(ring.c).sub(root).normalize().addScaledVector(ring.t, (hashOf(i + 7, k) - 0.5) * 0.5).normalize();
-        q.setFromUnitVectors(up.superior, inward);
-        const wide = f.spacing * 0.76;
-        fur.mesh.setMatrixAt(first + k, m.compose(root, q, size.set(wide, mix(f.length[0], f.length[1], hashOf(k + 3, i)), wide)));
-        fur.mid.setXYZ(first + k, ring.c.x, ring.c.y, ring.c.z);
-        fur.along.setX(first + k, ring.s);
-        if (wave) fur.move.setXYZW(first + k, wave.depth * waveEdge(ring.u), wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed);
-        else fur.move.setXYZW(first + k, 0, 1, 1, 0);
-      }
-    }
-    if (!changed) return;
-    for (const a of [fur.mesh.instanceMatrix, fur.mid, fur.along, fur.move]) a.needsUpdate = true;
+    fur.camS.value = s;
+    const here = Math.round(s / P.step);
+    updateFurLayer(fur.near, here, true, Infinity, (slot, i) => fillFurRing(fur.near, slot, i, P, villusOf, waveOf, state, perRing, hashOf, furScratch));
+    updateFurLayer(fur.far, here, all, FUR_BUDGET, (slot, i) => fillFurRing(fur.far, slot, i, P, villusOf, waveOf, state, perRing, hashOf, furScratch));
   }
 
   // ───────────── O que passa por dentro ─────────────
@@ -1074,11 +1034,11 @@ vec4 tri(sampler2D t) {
       const look = flowLook[mode];
       let geometry: T.BufferGeometry = new T.SphereGeometry(look.radius, 8, 6);
       if (mode === "blood") {
-        // Hemácia: disco bicôncavo, mais fino no centro. Fora de escala, para ser vista dentro do coração.
+        // Hemácia: disco bicôncavo de baixo para cima, mantendo as normais viradas para fora.
         const outline: T.Vector2[] = [];
         for (let k = 0; k <= 12; k++) {
           const x = k / 12;
-          outline.push(new T.Vector2(look.radius * x, look.radius * 0.3 * (0.35 + 1.4 * x * x) * Math.sqrt(1 - x * x) + 0.001));
+          outline.push(new T.Vector2(look.radius * x, -(look.radius * 0.3 * (0.35 + 1.4 * x * x) * Math.sqrt(1 - x * x) + 0.001)));
         }
         for (let k = 12; k >= 0; k--) outline.push(new T.Vector2(outline[k].x, -outline[k].y));
         geometry = new T.LatheGeometry(outline, 18);
@@ -1897,7 +1857,7 @@ vec4 tri(sampler2D t) {
 
     tendWalls(s, sense, landed || !reported, Math.cos(yaw) < 0.6);
     tendSleeves(s);
-    tendFur(s);
+    tendFur(s, landed || !reported);
     flowMotes(dt);
     carryLoad(dt, landed || !reported);
     smallParts();
