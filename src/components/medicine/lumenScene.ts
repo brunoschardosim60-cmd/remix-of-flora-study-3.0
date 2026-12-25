@@ -1211,7 +1211,7 @@ float triBroad(sampler2D t) {
             slit
               ? `// Os lábios têm espessura: a beirada rosada afunda numa sombra fina antes da claridade de fora.
           float open_ = length(vLocal / (uRad * vec2(0.62, 0.8)));
-          vec3 lip = uRim * mix(1.0, 0.5, smoothstep(1.24, 1.0, open_));
+          vec3 lip = uRim * mix(1.0, 0.5, 1.0 - smoothstep(1.0, 1.24, open_));
           vec3 sky = mix(uCenter, uCenter * vec3(0.8, 0.56, 0.44), smoothstep(0.2, 1.0, open_));
           vec3 seen = mix(sky, lip, smoothstep(0.93, 1.05, open_));`
               : "vec3 seen = mix(uCenter, uRim, smoothstep(0.0, 1.0, d));"

@@ -69,7 +69,7 @@ export function outerSkin() {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.4,.2)))*vec3(.92,.80,.78)+vec3(.035,.022,.022),quiet*.86);
       // Ondas de sangue correndo pelo vaso.
       float wave=fract(vFixed.z*48.-skinTime*skinWay);
-      float pulse=smoothstep(0.,.34,wave)*smoothstep(1.,.5,wave)*skinFlow*(1.-vMood.y)*(1.-quiet)*abs(skinWay);
+      float pulse=smoothstep(0.,.34,wave)*(1.-smoothstep(.5,1.,wave))*skinFlow*(1.-vMood.y)*(1.-quiet)*abs(skinWay);
       #include <roughnessmap_fragment>`)
         .replace("#include <metalnessmap_fragment>", "roughnessFactor=mix(roughnessFactor,.40,fatCover);\n#include <metalnessmap_fragment>")
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
