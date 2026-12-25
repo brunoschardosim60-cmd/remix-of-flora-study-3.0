@@ -1,12 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { AcademicHome } from "./AcademicHome";
+import { anatomyDecksForReview } from "./MedicalCards";
 import { emptyAgenda } from "@/lib/academicPlan";
 import { emptyMedicineLearningState, medicineCompetencyProgress } from "@/lib/medicineLearning";
 import { toLocalDateStr } from "@/lib/dateUtils";
 
 const storageKey = "flora.medicine.user.test.agenda";
+function CurrentUrl() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="current-url">{pathname + search}</output>;
+}
 const renderHome = (pending = 0, go = vi.fn()) => render(<MemoryRouter><AcademicHome
   userId="test"
   level="Primeiro semestre"
@@ -16,14 +21,14 @@ const renderHome = (pending = 0, go = vi.fn()) => render(<MemoryRouter><Academic
   go={go}
   open3D={vi.fn()}
   tutor={vi.fn()}
-/></MemoryRouter>);
+/><CurrentUrl /></MemoryRouter>);
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
 
-it("prioriza erros, depois cartões vencidos e abre o atalho Cartões", () => {
+it("prioriza erros e abre o baralho com mais cartões vencidos", async () => {
   const course = crypto.randomUUID();
   const today = toLocalDateStr(new Date());
   localStorage.setItem(storageKey, JSON.stringify({
@@ -45,10 +50,24 @@ it("prioriza erros, depois cartões vencidos e abre o atalho Cartões", () => {
   expect(go).toHaveBeenLastCalledWith("review");
 
   cleanup();
+  const decks = Object.entries(anatomyDecksForReview());
+  const firstDeck = decks[0];
+  const secondDeck = decks[1];
+  if (!firstDeck || !secondDeck) throw new Error("O teste precisa de dois baralhos anatômicos.");
+  localStorage.setItem("flora.medicine.user.test.fsrs-medical-v1", JSON.stringify({
+    [firstDeck[1][0].id]: { due: "2000-01-01T00:00:00.000Z" },
+    [secondDeck[1][0].id]: { due: "2000-01-01T00:00:00.000Z" },
+    [secondDeck[1][1].id]: { due: "2000-01-01T00:00:00.000Z" },
+  }));
   renderHome(0, go);
-  expect(screen.getByRole("heading", { name: "Revise 1 cartão de hoje" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Revise 3 cartões de hoje" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Abrir cartões" }));
-  expect(go).toHaveBeenLastCalledWith("cards");
+  await waitFor(() => {
+    const [path, query] = screen.getByTestId("current-url").textContent!.split("?");
+    expect(path).toBe("/medicina/praticar/cartoes");
+    expect(new URLSearchParams(query).get("deck")).toBe(secondDeck[0]);
+  });
+  expect(go).not.toHaveBeenCalledWith("cards");
 });
 
 describe("montagem do primeiro semestre", () => {

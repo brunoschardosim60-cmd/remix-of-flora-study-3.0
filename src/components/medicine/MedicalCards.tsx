@@ -91,28 +91,46 @@ const baseDecks: Record<string, Flash[]> = {
 const time = (v: CardInput) => new Date(v.due).getTime();
 const key = "fsrs-medical-v1";
 const deckLabel = (name: string) => (name === "Anatomia" ? "Órgãos" : name);
+function medicalDecksForUser(userId: string): Record<string, Flash[]> {
+  const store = medicineStorage(userId);
+  const mine = store.loadMedicineState<Flash[]>("desk-cards-v1", []);
+  const missed = new Set(
+    store.loadMedicineState<{ missedIds?: string[] }[]>("exams-v1", []).flatMap((r) => r.missedIds ?? []),
+  );
+  return {
+    ...baseDecks,
+    "Meus cartões": mine,
+    "Erros de simulados": medicalQuestions
+      .filter((q) => missed.has(q.id))
+      .map((q) => ({
+        id: "exam-" + q.id,
+        question: q.prompt,
+        answer: q.options[q.answer],
+        explain: q.explanation,
+        link: medicalSources[q.sourceId]?.url,
+      })),
+  };
+}
+export function mostOverdueDeckForUser(userId: string, now = Date.now()): string | undefined {
+  const store = medicineStorage(userId);
+  const cards = store.loadMedicineState<Deck>(key, {});
+  let best: string | undefined;
+  let highest = 0;
+  for (const [name, deck] of Object.entries(medicalDecksForUser(userId))) {
+    const overdue = deck.filter((card) => cards[card.id] && time(cards[card.id]) <= now).length;
+    if (overdue > highest) {
+      best = name;
+      highest = overdue;
+    }
+  }
+  return best;
+}
 export function MedicalCards({ userId, personal = false }: { userId: string; personal?: boolean }) {
   const store = medicineStorage(userId);
 
   const [decks, setDecks] = useState<Record<string, Flash[]>>(() => {
-    const mine = store.loadMedicineState<Flash[]>("desk-cards-v1", []);
-    if (personal) return { "Meus cartões": mine } as Record<string, Flash[]>;
-    const missed = new Set(
-      store.loadMedicineState<{ missedIds?: string[] }[]>("exams-v1", []).flatMap((r) => r.missedIds ?? []),
-    );
-    return {
-      ...baseDecks,
-      "Meus cartões": mine,
-      "Erros de simulados": medicalQuestions
-        .filter((q) => missed.has(q.id))
-        .map((q) => ({
-          id: "exam-" + q.id,
-          question: q.prompt,
-          answer: q.options[q.answer],
-          explain: q.explanation,
-          link: medicalSources[q.sourceId]?.url,
-        })),
-    };
+    if (personal) return { "Meus cartões": store.loadMedicineState<Flash[]>("desk-cards-v1", []) };
+    return medicalDecksForUser(userId);
   });
   const [deck, setDeck] = useState(() => {
     if (personal) return "Meus cartões";

@@ -1,4 +1,4 @@
-import {useSearchParams} from "react-router-dom";
+import {useNavigate, useSearchParams} from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Download, Layers, ListChecks, NotebookPen, Pencil, Plus, Search, Sparkles, Stethoscope } from "lucide-react";
 import { addDays, format } from "date-fns";
@@ -21,7 +21,7 @@ const shortcuts = [
   ["questions", "Questões", "Múltipla escolha com fonte", ListChecks],
   ["library", "Biblioteca", "Exames, fichas e referências", Search],
   ["exam", "Simulado", "Prova com tempo marcado", ClipboardCheck],
-  ["osce", "Prova prática (OSCE)", "Caso clínico em etapas", Stethoscope],
+  ["osce", "Prova prática", "Caso clínico em etapas, como na prova OSCE", Stethoscope],
 ] as const;
 type Destination = typeof shortcuts[number][0] | "atlas3d" | "review" | "plan";
 
@@ -38,6 +38,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const [editor, setEditor] = useState<Editor>();
   const [today, setToday] = useState(() => toLocalDateStr(new Date()));
   const [selected, setSelected] = useState(today);
+  const navigate = useNavigate();
   const [params,setParams]=useSearchParams();
   useEffect(()=>{
     const id=params.get("atividade");
@@ -72,7 +73,12 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const exam = upcoming[0];
   const study = entries.find(e => e.date === today && !e.done && e.type === "Estudo");
   const action = pending ? { title: "Retome seus erros", description: pending + (pending === 1 ? " item para revisar" : " itens para revisar") + (weak ? " · Comece por " + weak.label : ""), label: "Abrir revisão", open: () => go("review") }
-    : dueCount > 0 ? { title: dueCount === 1 ? "Revise 1 cartão de hoje" : `Revise ${dueCount} cartões de hoje`, description: dueCount === 1 ? "Um cartão vencido para revisar" : `${dueCount} cartões vencidos para revisar`, label: "Abrir cartões", open: () => go("cards") }
+    : dueCount > 0 ? { title: dueCount === 1 ? "Revise 1 cartão de hoje" : `Revise ${dueCount} cartões de hoje`, description: dueCount === 1 ? "Um cartão vencido para revisar" : `${dueCount} cartões vencidos para revisar`, label: "Abrir cartões", open: () => {
+      void import("./MedicalCards").then(({ mostOverdueDeckForUser }) => {
+        const deck = mostOverdueDeckForUser(userId) ?? "Anatomia";
+        navigate(`/medicina/praticar/cartoes?deck=${encodeURIComponent(deck)}`);
+      }).catch(() => toast.error("Não foi possível abrir os cartões vencidos."));
+    } }
     : study ? { title: study.title, description: course(study) + " · " + study.time + " · " + duration(study.minutes), label:"Estudar com a Flora", open:() => setEditor({kind:"tutor",topic:course(study) + " · " + study.title}) }
     : exam ? { title: "Prepare-se para " + course(exam), description: exam.title + " · " + pretty(exam.date,"dd/MM"), label:"Revisar com a Flora", open:() => setEditor({kind:"tutor",topic:course(exam) + " · " + exam.title}) }
     : resume ? {title:resume.label,description:"Continue de onde parou em " + level.toLowerCase() + ".",label:"Retomar estudo", open:resume.open}
