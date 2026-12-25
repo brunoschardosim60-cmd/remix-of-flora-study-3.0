@@ -12,7 +12,7 @@ export const entrySchema = z.object({
   id: z.string().uuid(), course: z.string().uuid(), title: text, module: z.string().trim().max(80),
   type: z.enum(["Estudo", "Aula", "Prova", "Compromisso"]), date,
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), minutes: z.number().int().min(5).max(720),
-  done: z.boolean(),
+  done: z.boolean(), actualMinutes: z.number().int().min(5).max(600).optional(),
 });
 export const agendaSchema = z.object({
   version: z.literal(1), semester, courses: z.array(courseSchema).max(300), entries: z.array(entrySchema).max(5000),
@@ -36,9 +36,21 @@ export function completedStudyMinutes(agenda: Agenda, days: string[]) {
   const totals = new Map<string, number>();
   for (const e of agenda.entries) {
     if (e.done && e.type === "Estudo" && courses.has(e.course))
-      totals.set(e.date, (totals.get(e.date) ?? 0) + e.minutes);
+      totals.set(e.date, (totals.get(e.date) ?? 0) + (e.actualMinutes ?? e.minutes));
   }
   return days.map(day => totals.get(day) ?? 0);
+}
+
+export function studyDurationSuggestion(agenda: Agenda, days: string[]) {
+  const courses = new Set(agenda.courses.filter(c => c.semester === agenda.semester).map(c => c.id));
+  const daysSet = new Set(days);
+  const shorter = agenda.entries.filter(e =>
+    e.done && e.type === "Estudo" && courses.has(e.course) && daysSet.has(e.date)
+      && e.actualMinutes !== undefined && e.actualMinutes < e.minutes * 0.8);
+  if (shorter.length < 3) return undefined;
+  const planned = Math.round(shorter.reduce((sum, e) => sum + e.minutes, 0) / shorter.length);
+  const actual = Math.round(shorter.reduce((sum, e) => sum + (e.actualMinutes ?? 0), 0) / shorter.length);
+  return `Seus blocos de ${planned} min têm durado cerca de ${actual}. Que tal marcar blocos menores?`;
 }
 
 const ptDuration = (minutes: number) => {

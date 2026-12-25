@@ -1,4 +1,4 @@
-import { completedStudyMinutes, examDraft, weekBalance } from "./academicPlan";
+import { completedStudyMinutes, examDraft, studyDurationSuggestion, weekBalance } from "./academicPlan";
 import { describe, it, expect } from "vitest";
 import { agendaSchema, dailyPlan, emptyAgenda, tutorModes, tutorPrompt, weekDates, weeklyMinutes, type Agenda } from "./academicPlan";
 const today = "2026-12-15";
@@ -11,6 +11,12 @@ describe("Central médica", () => {
     expect(agendaSchema.safeParse({...agenda,semester:12}).success).toBe(true);
     for (const item of [{semester:13},{entries:[entry,entry]},{courses:[]},{entries:[{...entry,date:"2026-02-30"}]}])
       expect(agendaSchema.safeParse({...agenda,...item}).success).toBe(false);
+  });
+  it("aceita itens antigos sem tempo real e limita o tempo estudado", () => {
+    expect(agendaSchema.safeParse(agenda).success).toBe(true);
+    expect(agendaSchema.safeParse({...agenda,entries:[{...entry,actualMinutes:5}]}).success).toBe(true);
+    for (const actualMinutes of [4, 601])
+      expect(agendaSchema.safeParse({...agenda,entries:[{...entry,actualMinutes}]}).success).toBe(false);
   });
   it("prioriza a prova próxima sem alterar o calendário", () => {
     const plan = dailyPlan(agenda,today,8,0,2);
@@ -43,6 +49,22 @@ it("conta somente estudos concluídos na agenda médica do semestre ativo", () =
   const plan: Agenda = { ...agenda, entries: [done, entry, { ...done, type: "Prova" }, { ...done, date: today }] };
   expect(completedStudyMinutes(plan, [entry.date, today])).toEqual([30, 30]);
   expect(completedStudyMinutes({ ...plan, semester: 2 }, [today])).toEqual([0]);
+});
+
+it("soma o tempo real quando informado e mantém o previsto nos itens antigos", () => {
+  const plan: Agenda = {...agenda, entries:[
+    {...entry, done:true, actualMinutes:20},
+    {...entry, id:crypto.randomUUID(), date:today, done:true},
+  ]};
+  expect(completedStudyMinutes(plan, [entry.date, today])).toEqual([20, 30]);
+});
+
+it("sugere blocos menores só após três durações reais mais de 20% menores", () => {
+  const blocks = [0, 1, 2].map(() => ({...entry, id:crypto.randomUUID(), done:true, minutes:50, actualMinutes:30}));
+  expect(studyDurationSuggestion({...agenda, entries:blocks}, [entry.date]))
+    .toBe("Seus blocos de 50 min têm durado cerca de 30. Que tal marcar blocos menores?");
+  expect(studyDurationSuggestion({...agenda, entries:blocks.slice(0, 2)}, [entry.date])).toBeUndefined();
+  expect(studyDurationSuggestion({...agenda, entries:blocks.map(item => ({...item, actualMinutes:40}))}, [entry.date])).toBeUndefined();
 });
 
 describe("saldo da semana e rascunho de prova", () => {

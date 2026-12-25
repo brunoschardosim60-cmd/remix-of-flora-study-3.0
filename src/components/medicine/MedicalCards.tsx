@@ -275,13 +275,13 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
           <span className="ac-caption">
             <Layers /> {deckLabel(deck)}
           </span>
-          <h2>{queue.length} disponíveis</h2>
+          <h2>{queue.length} disponível{queue.length === 1 ? "" : "is"}</h2>
           <p>
-            {decks[deck].length - seen.length} novos · {queue.filter((c) => cards[c.id]).length} para revisar
+            {decks[deck].length - seen.length} novo{decks[deck].length - seen.length === 1 ? "" : "s"} · {queue.filter((c) => cards[c.id]).length} para revisar
           </p>
           <progress max={decks[deck].length || 1} value={seen.length} />
           <p>
-            {seen.length} de {decks[deck].length} cartões vistos
+            {seen.length} de {decks[deck].length} {decks[deck].length === 1 ? "cartão visto" : "cartões vistos"}
           </p>
           <p>
             Relembre antes de revelar a resposta. Sua avaliação determina o próximo intervalo. O histórico

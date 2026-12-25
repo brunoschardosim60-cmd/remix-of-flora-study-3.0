@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import {
   anatomyPositionFor,
   anatomyStructures,
@@ -7,6 +9,12 @@ import {
   preferredAnatomyView,
 } from "@/lib/medicineData";
 import { anatomyDecksForReview } from "./MedicalCards";
+import { MedicalCards } from "./MedicalCards";
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const layerByDeck = {
   Ossos: "skeletal",
@@ -22,6 +30,16 @@ describe("baralhos anatômicos", () => {
   it("preserva a chave de órgãos e os códigos de cartões existentes", () => {
     expect(decks.Anatomia).toBeDefined();
     expect(decks.Anatomia.some((card) => card.id === "atlas-heart")).toBe(true);
+  });
+
+  it("usa o singular quando há um único cartão pessoal", () => {
+    localStorage.setItem("flora.medicine.user.test.desk-cards-v1", JSON.stringify([
+      { id: "um", question: "Pergunta?", answer: "Resposta" },
+    ]));
+    render(createElement(MedicalCards, { userId: "test", personal: true }));
+    expect(screen.getByRole("heading", { name: "1 disponível" })).toBeVisible();
+    expect(screen.getByText("1 novo · 0 para revisar")).toBeVisible();
+    expect(screen.getByText("0 de 1 cartão visto")).toBeVisible();
   });
 
   it("só inclui cada camada quando há pelo menos quatro posições visíveis", () => {

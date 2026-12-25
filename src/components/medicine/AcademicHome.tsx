@@ -5,7 +5,7 @@ import { addDays, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { medicineStorage } from "@/lib/medicineStorage";
-import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, completedStudyMinutes, weekBalance, type Agenda, type Entry } from "@/lib/academicPlan";
+import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, completedStudyMinutes, studyDurationSuggestion, weekBalance, type Agenda, type Entry } from "@/lib/academicPlan";
 import { parseLocalDate, toLocalDateStr } from "@/lib/dateUtils";
 import type { medicineCompetencyProgress } from "@/lib/medicineLearning";
 import { AcademicDialogs, type Editor } from "./AcademicDialogs";
@@ -36,6 +36,8 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const [initial] = useState(() => agendaSchema.safeParse(store.loadMedicineState<unknown>("agenda", emptyAgenda)));
   const [agenda, setAgenda] = useState<Agenda>(initial.success ? initial.data : emptyAgenda);
   const [editor, setEditor] = useState<Editor>();
+  const [measuringEntry, setMeasuringEntry] = useState<string>();
+  const [otherMinutes, setOtherMinutes] = useState("");
   const [today, setToday] = useState(() => toLocalDateStr(new Date()));
   const [selected, setSelected] = useState(today);
   const navigate = useNavigate();
@@ -61,6 +63,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const current = weekDates(today);
   const completed = completedStudyMinutes(agenda, current);
   const total = completed.reduce((sum, minutes) => sum + minutes, 0);
+  const durationSuggestion = studyDurationSuggestion(agenda, current);
   const plan = dailyPlan(agenda,today,hours,total,pending);
   const { courses, entries, upcoming } = plan;
   const week = weekBalance(agenda, today, hours, total);
@@ -98,6 +101,22 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     return true;
   }
   const update = (item: Entry) => commit({...agenda, entries: agenda.entries.map(e => e.id === item.id ? item : e)});
+  const withoutActualMinutes = (item: Entry): Entry => {
+    const copy = {...item};
+    delete copy.actualMinutes;
+    return copy;
+  };
+  function toggleDone(item: Entry) {
+    if (item.done) {
+      if (update({...withoutActualMinutes(item), done:false})) setMeasuringEntry(undefined);
+    } else if (update({...item, done:true})) {
+      setMeasuringEntry(item.type === "Estudo" ? item.id : undefined);
+      setOtherMinutes("");
+    }
+  }
+  function saveActualMinutes(item: Entry, minutes: number) {
+    if (update({...item, actualMinutes:minutes})) setMeasuringEntry(undefined);
+  }
   const add = () => setEditor(courses.length ? { kind:"entry" } : { kind:"course" });
   const firstSteps = !courses.length && !entries.length;
   // Só para quem ainda não tem disciplina nenhuma e está no primeiro semestre.
@@ -175,11 +194,30 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
             {pretty(d,"EEE").slice(0,3)}<b>{pretty(d,"dd")}</b><i className={entries.some(e => e.date === d && !e.done) ? "marked" : ""}/></button>)}</div>
           <div className="ac-row"><span className="ac-caption">{pretty(selected,"d 'de' MMMM 'de' yyyy")}</span><button onClick={add}><Plus/>{courses.length ? "Agendar" : "Criar disciplina"}</button></div>
           {!items.length && <p className="ac-empty">{courses.length ? "Dia livre. Agende uma aula, prova ou bloco de estudo." : "Adicione a primeira disciplina para organizar aulas, provas e estudos."}</p>}
-          {items.map(e => <div className="ac-item" key={e.id}>
-            <button aria-label={(e.done ? "Reabrir " : "Concluir ") + e.title} aria-pressed={e.done} onClick={() => update({...e,done:!e.done})}>{e.done ? <Check/> : <Circle/>}</button>
-            <time>{e.time}</time><button className="ac-detail" onClick={() => setEditor({kind:"entry",item:e})}><strong>{e.title}</strong>
-              <small>{[e.type,course(e),e.module,duration(e.minutes)].filter(Boolean).join(" · ")}</small></button>
-            <button aria-label={"Editar " + e.title} onClick={() => setEditor({kind:"entry",item:e})}><Pencil/></button>
+          {items.map(e => <div className="ac-item-wrap" key={e.id}>
+            <div className="ac-item">
+              <button aria-label={(e.done ? "Reabrir " : "Concluir ") + e.title} aria-pressed={e.done} onClick={() => toggleDone(e)}>{e.done ? <Check/> : <Circle/>}</button>
+              <time>{e.time}</time><button className="ac-detail" onClick={() => setEditor({kind:"entry",item:e})}><strong>{e.title}</strong>
+                <small>{[e.type,course(e),e.module,duration(e.minutes)].filter(Boolean).join(" · ")}</small></button>
+              <button aria-label={"Editar " + e.title} onClick={() => setEditor({kind:"entry",item:e})}><Pencil/></button>
+            </div>
+            {measuringEntry === e.id && <div className="ac-item-measure">
+              <strong>Quanto tempo você estudou?</strong>
+              <div>
+                <button onClick={() => { if (update(withoutActualMinutes(e))) setMeasuringEntry(undefined); }}>
+                  O previsto ({duration(e.minutes)})
+                </button>
+                <button onClick={() => saveActualMinutes(e, Math.max(5, Math.round(e.minutes / 2)))}>Metade</button>
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  const minutes = Number(otherMinutes);
+                  if (Number.isInteger(minutes) && minutes >= 5 && minutes <= 600) saveActualMinutes(e, minutes);
+                }}>
+                  <label>Outro <input aria-label="Minutos estudados" type="number" min={5} max={600} step={1} required value={otherMinutes} onChange={event => setOtherMinutes(event.target.value)} /></label>
+                  <button type="submit">Salvar tempo</button>
+                </form>
+              </div>
+            </div>}
           </div>)}
           {plan.backlog.length>0&&<details className="ac-replan">
             <summary>Reorganizar estudos · {plan.backlog.length} em atraso</summary>
@@ -213,11 +251,12 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
           <div className="ac-row"><h2>Esta semana</h2><button onClick={() => go("plan")}>Meta<Pencil/></button></div>
             <div className="ac-total"><strong>{duration(total)}</strong> de {hours}h</div>
             <p className="ac-week-balance">{week.text}</p>
+            {durationSuggestion && <p className="ac-duration-suggestion">{durationSuggestion}</p>}
             <div className="ac-bars">{current.map((d,i) => <div key={d} title={pretty(d,"dd/MM") + " · " + duration(completed[i])}>
               <span className="sr-only">{duration(completed[i])}</span>
               <div><i style={{height: completed[i] ? Math.max(4,completed[i]/Math.max(...completed,1)*100)+"%" : 0}}/></div>
               {pretty(d,"EEEEE")}</div>)}</div>
-            <p>Duração prevista dos estudos marcados como concluídos na agenda deste semestre.</p>
+            <p>Tempo estudado nos blocos concluídos da agenda deste semestre.</p>
         </section>
         <section className="ac-sheet">
           <div className="ac-row"><h2>Próximas provas</h2><CalendarDays/></div>
