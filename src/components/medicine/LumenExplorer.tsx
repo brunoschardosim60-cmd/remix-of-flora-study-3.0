@@ -5,7 +5,7 @@ import { medicalSources } from "@/lib/medicineData";
 import { cardiac, listedIds, lumenRoutes, placeAt, pumpAt, startAt, type RouteId } from "./lumenRoutes";
 import { flowOf } from "./lumenNames";
 import { lumenScene, type LumenFrame, type LumenPick } from "./lumenScene";
-import { placeLabels, type Box, type LabelMemory } from "./lumenLabels";
+import { cardNamesMatch, placeLabels, type Box, type LabelMemory } from "./lumenLabels";
 import { aboutOf } from "./lumenAbout";
 import { LumenMap } from "./LumenMap";
 import "./lumen.css";
@@ -243,7 +243,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
     if (!stage) return;
     const measure = () => {
       const sr = stage.getBoundingClientRect();
-      const nodes = stage.querySelectorAll<HTMLElement>(".lx-card:not([hidden]), .lx-map, .lx-move, .lx-again, .lx-stage-hint");
+      const nodes = stage.querySelectorAll<HTMLElement>(".lx-card:not([hidden]), .lx-map, .lx-move, .lx-again, .lx-stage-hint, .lx-gas-legend");
       const obstacles: Box[] = [];
       nodes.forEach((node) => {
         const r = node.getBoundingClientRect();
@@ -334,6 +334,10 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
     (text) => textWidth(text, "500 13px system-ui, sans-serif"),
     labelMemory.current,
   );
+  const gasLegend =
+    !!region.features?.some((feature) => feature.kind === "gas") ||
+    (!!region.features?.some((feature) => feature.kind === "alveoli") &&
+      !!region.features?.some((feature) => feature.kind === "sphere"));
   return (
     <div className="lx">
       <header className="lx-top">
@@ -396,6 +400,12 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             </button>
           ))}
         </div>
+        {gasLegend && (
+          <div className="lx-gas-legend" aria-label="Legenda dos gases">
+            <span><i className="oxygen" /> Oxigênio</span>
+            <span><i className="carbon" /> Gás carbônico</span>
+          </div>
+        )}
 
         {!hintInBar && !hintDismissed && !picked && !done && !(winWidth <= 760 && reading) && (
           <div className="lx-stage-hint" aria-live="polite">
@@ -434,10 +444,12 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
           </article>
         )}
         <article className="lx-card" hidden={!!about} aria-live={about ? "off" : "polite"} data-open={reading}>
-          <small>
-            {region.name}
-            {region.scale && <i> · {region.scale}</i>}
-          </small>
+          {(!cardNamesMatch(region.name, title) || region.scale) && (
+            <small>
+              {!cardNamesMatch(region.name, title) && region.name}
+              {region.scale && <i>{cardNamesMatch(region.name, title) ? region.scale : " · " + region.scale}</i>}
+            </small>
+          )}
           <h2>
             <button aria-expanded={reading} onClick={() => setReading(!reading)}>
               {title}
