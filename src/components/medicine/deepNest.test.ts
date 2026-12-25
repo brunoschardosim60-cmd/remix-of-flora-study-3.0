@@ -7,7 +7,7 @@ import { bodyHeight, haltsOf, last } from "./deepStops";
 
 const kinds = Object.keys(recipes) as (keyof typeof recipes)[];
 const routes = kinds.map((kind) => ({ kind, ...recipes[kind]({ radius: 0.003, name: "" }) }));
-const at = (r: (typeof routes)[number], p: number) => nest(p, p > 0 ? heightAt(r.marks, p) : bodyHeight(p, r.marks[0]), r.marks, haltsOf(r.steps));
+const at = (r: (typeof routes)[number], p: number) => nest(p, r.marks, haltsOf(r.steps));
 
 it("a cena de dentro surge aos poucos, e a de fora só sai depois de coberta", () => {
   const wrong: string[] = [];
@@ -18,7 +18,7 @@ it("a cena de dentro surge aos poucos, e a de fora só sai depois de coberta", (
       if (now.outer !== was.outer) {
         // Troca de par: a de dentro já cobria tudo, com o fundo dela.
         if (now.outer !== was.outer + 1 || Math.min(was.birth, was.back) < 0.97 || now.inner) say("trocou antes de cobrir");
-      } else for (const k of ["birth", "back", "match", "soften"] as const) if (now.inner && was.inner && Math.abs(now[k] - was[k]) > 0.09) say(k + " pulou");
+      } else for (const k of ["birth", "back", "match"] as const) if (now.inner && was.inner && Math.abs(now[k] - was[k]) > 0.09) say(k + " pulou");
       if (now.inner && !was.inner && now.birth > 0.05) say("surgiu de repente");
       was = now;
     }

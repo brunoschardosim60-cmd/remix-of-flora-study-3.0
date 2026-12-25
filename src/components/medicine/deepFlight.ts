@@ -550,7 +550,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   }
   /** Põe na tela a posição `at`: a cena de fora cresce sozinha e, com o alvo já enchendo a tela, a de dentro surge no lugar dela. Devolve quem está em destaque. */
   function paint(at: number, pose: Pose, dt: number): { main: number; view: View; inner: boolean; done: number; grown: number } {
-    const now = nest(at, pose.height, hold!.route.marks, halts(), reach), { outer: o, inner: n } = now, late = n ? slot(n)?.shown ?? 0 : 0;
+    const now = nest(at, hold!.route.marks, halts(), reach), { outer: o, inner: n } = now, late = n ? slot(n)?.shown ?? 0 : 0;
     for (const s of slots.values()) s.shown = s.ready ? Math.min(1, s.shown + dt / 0.45) : 0;
     mixer!.frame(o ? 1 : smooth(at / 0.3));
     const inner = n && ready(n) && late > 0 ? viewOf(n, at, pose) : undefined;
@@ -561,7 +561,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const still = o > 0 && at > o, held = still ? poseOf(o) : pose, outer = viewOf(o, still ? o : at, held), left = o ? smooth((at - o + 0.14) / 0.12) : 0;
     const fade = swap?.to.scene === o ? 1 - smooth(swap.k) : 1, birth = inner ? Math.max(now.birth * smooth(late) * fade, gone) : 0;
     const pass: Passage = {
-      at: inner ? centreOf(n!, inner) : o ? aimOf(o, outer) : here.set(0.5, 0.5), birth, back: Math.max(now.back * smooth(late) * fade, gone), match: now.match, soften: now.soften,
+      at: inner ? centreOf(n!, inner) : o ? aimOf(o, outer) : here.set(0.5, 0.5), birth, back: Math.max(now.back * smooth(late) * fade, gone), match: now.match,
       stretch: pose.height / held.height, keep: still ? 3 : 0,
     };
     const over = birth > 0.5, grown = over ? 0 : Math.max(birth, left);
@@ -574,7 +574,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const go = reduced ? 0 : 1, outAt = low <= 0 ? low : low + 0.3 * e * go, inAt = Math.max(0.02, high - 0.4 * (1 - e) * go);
     const outer = viewOf(a, outAt, low <= 0 ? bodyPose() : poseOf(outAt)), pose = poseOf(inAt), inner = viewOf(b, inAt, pose);
     mixer!.frame(a ? 1 : e);
-    mixer!.render(outer, inner, { at: centreOf(b, inner), birth: e, back: go ? smooth((e - 0.4) / 0.5) : e, match: go * (1 - smooth(e / 0.7)), soften: go * 0.03 * smooth(e / 0.6), stretch: 1, keep: 0 });
+    mixer!.render(outer, inner, { at: centreOf(b, inner), birth: e, back: go ? smooth((e - 0.4) / 0.5) : e, match: go * (1 - smooth(e / 0.7)), stretch: 1, keep: 0 });
     return { main: e > 0.5 ? b : a, view: e > 0.5 ? inner : outer, inner: e > 0.5, done: Math.abs(e * 2 - 1), grown: 0 };
   }
   const point = new T.Vector3(), inst = new T.Matrix4();

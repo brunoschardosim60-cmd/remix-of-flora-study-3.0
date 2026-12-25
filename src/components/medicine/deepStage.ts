@@ -99,8 +99,6 @@ export type Nest = {
   outer: number; inner?: number;
   /** De 0 a 1: quanto a de dentro já surgiu, do alvo para as beiradas da tela; o fundo dela entrou; a cor ainda segue a de fora. */
   birth: number; back: number; match: number;
-  /** Desfoque da cena de fora, ampliada além do que ela mostra bem. */
-  soften: number;
 };
 /** Quanto da régua dura a passagem: aproxima cerca de uma vez e meia enquanto uma cena dá lugar à outra. */
 const span = 0.14;
@@ -108,7 +106,7 @@ const span = 0.14;
  * Quais cenas aparecem em `p`. A de fora cresce sozinha até o alvo encher a tela; só então a de dentro surge,
  * no mesmo lugar e no mesmo tamanho, e já cobre tudo na parada dela. Longe do alvo nada da próxima cena aparece.
  */
-export function nest(p: number, height: number, marks: number[], halts: number[], reach: (scene: number) => number = () => usual): Nest {
+export function nest(p: number, marks: number[], halts: number[], reach: (scene: number) => number = () => usual): Nest {
   const count = marks.length - 1;
   for (let n = 0; n < count; n++) {
     // Do corpo para o tecido: assim que o bloco de tecido passa das beiradas da tela. Nas outras: logo antes da parada da cena nova.
@@ -118,9 +116,7 @@ export function nest(p: number, height: number, marks: number[], halts: number[]
     const u = Math.max(0, (p - start) / (end - start));
     return {
       outer: n, inner: u > 0 ? n + 1 : undefined, birth: smooth(u), back: smooth((u - 0.25) / 0.75), match: 1 - smooth((u - 0.3) / 0.7),
-      // Ampliada muito além da marca dela, a cena de fora vai perdendo o foco.
-      soften: n ? 0.02 * smooth((Math.log(marks[n - 1] / height) - 1.6) / 2) : 0,
     };
   }
-  return { outer: count, birth: 0, back: 0, match: 0, soften: 0 };
+  return { outer: count, birth: 0, back: 0, match: 0 };
 }

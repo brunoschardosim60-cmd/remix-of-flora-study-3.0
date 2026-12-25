@@ -14,7 +14,7 @@ export type View = {
 export type Passage = {
   /** Onde o alvo está na tela, de 0 a 1 (y para cima). */
   at: T.Vector2;
-  birth: number; back: number; match: number; soften: number;
+  birth: number; back: number; match: number;
   /** Altura da tela agora sobre a altura em que a de fora é desenhada: abaixo de 1, a imagem pronta ainda cresce. */
   stretch: number;
   /** Por quantos quadros a imagem da cena de fora pode ser reaproveitada. */
@@ -26,7 +26,7 @@ export type Look = { cells: Uint8Array; cols: number; rows: number; eye: T.Persp
 export type Glow = { camera: T.PerspectiveCamera; geometry: T.BufferGeometry; matrix: T.Matrix4; power: number; inner?: boolean; /** Só em volta deste ponto da tela (0 a 1): peça que ocupa a tela toda acende apenas onde se aponta. */ spot?: T.Vector2 };
 type Shot = { scene?: T.Scene; height: number; at: T.Vector2; age: number };
 
-/** Junta duas escalas numa imagem só, com sombra de contato, foco e a passagem de uma para a outra. */
+/** Junta duas escalas numa imagem só, com sombra de contato e a passagem de uma para a outra. */
 export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
   const targets = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {
     samples: software ? 0 : Math.min(4, renderer.capabilities.maxSamples),
@@ -46,7 +46,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       // Reaproveitar a imagem de um quadro atrás: onde o alvo estava nela e quanto ela cresceu desde então.
       placeA: { value: new T.Vector3(0.5, 0.5, 1) }, placeB: { value: new T.Vector3(0.5, 0.5, 1) }, centre: { value: new T.Vector2(0.5, 0.5) },
       focusA: { value: 0 }, focusB: { value: 0 }, bare: { value: false },
-      corner: { value: 1 }, birth: { value: 0 }, backing: { value: 0 }, match: { value: 0 }, tint: { value: false }, soften: { value: 0 },
+      corner: { value: 1 }, birth: { value: 0 }, backing: { value: 0 }, match: { value: 0 }, tint: { value: false },
       aspect: { value: 1 }, tall: { value: 800 }, fine: { value: true }, frame: { value: 1 }, aura: { value: null as T.Texture | null }, shine: { value: 0 }, spot: { value: new T.Vector3() },
     },
     vertexShader: `varying vec2 at; varying vec3 gain;
@@ -67,7 +67,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
     fragmentShader: `varying vec2 at; varying vec3 gain;
       uniform sampler2D colorA, colorB, depthA, depthB, aura; uniform float shine; uniform vec3 spot;
       uniform vec2 clipA, clipB, fogB, centre; uniform vec3 backA, backB, placeA, placeB;
-      uniform float focusA, focusB, aspect, tall, corner, birth, backing, match, soften, frame; uniform bool fine, bare;
+      uniform float focusA, focusB, aspect, tall, corner, birth, backing, match, frame; uniform bool fine, bare;
       float far(sampler2D d, vec2 uv, vec2 c){ return c.x*c.y/mix(c.y,c.x,texture2D(d,uv).x); }
       float shade(float dz){ return smoothstep(.0012,.011,dz)*(1.-smoothstep(.07,.22,dz)); }
       float contact(sampler2D d, vec2 uv, vec2 c){
@@ -77,17 +77,11 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
           sum+=max(0.,shade(a)+shade(b)-shade(-a)-shade(-b)); v=mat2(-.737,.676,-.676,-.737)*v; }
         return 1.-min(.62,sum*.06);
       }
-      float blurOf(float z, float f){ return smoothstep(.55,2.4,abs(z-f)/min(z,f)); }
-      // Uma cena com foco e sombra de contato. \`extra\` borra tudo por igual, em alturas de tela.
-      vec4 layer(sampler2D tex, sampler2D d, vec2 uv, vec2 c, float f, bool plain, float extra){
-        if(!fine||plain&&extra<=0.) return texture2D(tex,uv);
-        float lod=log2(max(1.,extra*tall*.45)), z=far(d,uv,c), own=plain?0.:blurOf(z,f), all=min(1.,extra/.004), wide=.0062+extra;
-        vec4 sum=textureLod(tex,uv,lod); float w=1.; vec2 v=vec2(1.,0.);
-        for(int i=0;i<14;i++){ float r=sqrt((float(i)+.5)/14.); v=mat2(-.7374,.6755,-.6755,-.7374)*v;
-          vec2 to=uv+v*r*wide*vec2(1./aspect,1.); float zi=far(d,to,c), bi=plain?0.:blurOf(zi,f);
-          float k=max(all,smoothstep(r-.25,r+.25,zi<z?bi:min(bi,own)*1.2)); sum+=textureLod(tex,to,lod)*k; w+=k; }
-        vec4 col=sum/w;
-        if(!plain&&all<1.) col.rgb*=mix(contact(d,uv,c),1.,max(own*.8,all));
+      // Longe do ponto olhado a sombra de contato some aos poucos. A imagem fica sempre nítida, sem desfoque.
+      float awayOf(float z, float f){ return smoothstep(.55,2.4,abs(z-f)/min(z,f)); }
+      vec4 layer(sampler2D tex, sampler2D d, vec2 uv, vec2 c, float f, bool plain){
+        vec4 col=texture2D(tex,uv);
+        if(fine&&!plain) col.rgb*=mix(contact(d,uv,c),1.,awayOf(far(d,uv,c),f)*.8);
         return col;
       }
       float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -102,13 +96,13 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
         }
         vec4 color=vec4(0.);
         if(inside<.999||!solid){
-          color=layer(colorA,depthA,placeA.xy+(at-centre)*placeA.z,clipA,focusA,bare,soften);
+          color=layer(colorA,depthA,placeA.xy+(at-centre)*placeA.z,clipA,focusA,bare);
           if(!bare) color+=vec4(backA,1.)*(1.-color.a);
         }
         color=mix(color,vec4(backB,1.),backing);
         float graded=bare?backing:1.;
         if(inside>0.){
-          vec4 b=layer(colorB,depthB,uvb,clipB,focusB,false,0.);
+          vec4 b=layer(colorB,depthB,uvb,clipB,focusB,false);
           b.rgb*=mix(vec3(1.),gain,match);
           // A névoa da cena de dentro termina no que está atrás dela, e não num fundo preto.
           if(solid) b.rgb+=smoothstep(fogB.x,fogB.y,zb)*(color.rgb-backB)*b.a;
@@ -136,7 +130,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
   });
   const plane = new T.Mesh(new T.PlaneGeometry(2, 2), material), camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   plane.frustumCulled = false;
-  // Placa de vídeo lenta: a imagem fica um pouco menor e perde o foco fino, mas o movimento continua liso.
+  // Placa de vídeo lenta: a imagem fica um pouco menor e sem a sombra fina, mas o movimento continua liso.
   let ease = 1, slow = 0;
   function shoot(target: T.WebGLRenderTarget, view: View) {
     // O corte do atlas vale só para o corpo.
@@ -230,7 +224,6 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       // Borrada, a cena de fora não precisa ser refeita a cada quadro: a imagem anterior cresce no lugar.
       layer(0, outer, factor, at, pass?.keep);
       u.placeA.value.z *= pass?.stretch ?? 1;
-      u.soften.value = pass?.soften ?? 0;
       u.birth.value = two ? pass.birth : 0;
       u.backing.value = two ? pass.back : 0;
       u.match.value = two && !software ? pass.match : 0;
