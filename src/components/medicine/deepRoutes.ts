@@ -39,7 +39,7 @@ export const recipes: Record<Kind, Recipe> = {
     tissue: "Músculo do coração", marks: [26e-3, ...muscleMarks.slice(1)], track: open,
     steps: [
       step("Parede do coração", "Por fora, uma capa fina com gordura e os vasos coronários. Por dentro, o músculo que bate.", "As fibras mudam de direção de uma camada para a outra: o coração aperta torcendo.", "openstaxHeart", async () => (await heart()).miocardio(), 0.34),
-      step("Célula do coração", "Curta, ramificada e cheia de mitocôndrias, porque ela nunca para de trabalhar.", "As linhas escuras são os discos intercalares: prendem uma célula na outra e deixam o sinal passar.", "openstaxCardiacTissue", async () => (await heart()).cardiomiocito()),
+      step("Célula do coração", "Curta, se divide em Y e tem o núcleo bem no meio. É cheia de mitocôndrias, porque nunca para de trabalhar.", "As linhas escuras são os discos intercalares: prendem uma célula na outra e deixam o sinal passar.", "openstaxCardiacTissue", async () => (await heart()).cardiomiocito()),
       ...contract,
     ],
   }),
