@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, Vector3, type Object3D } from "three";
 import { pelvisNames } from "./anatomyNameRepair";
+import { soften, weldFacets } from "./atlasSmooth";
 import { slice } from "./gutParts";
 import { tubes } from "./heartVessels";
 
@@ -54,6 +55,7 @@ function lift(mesh: Mesh) {
   mesh.geometry.setAttribute("position", new BufferAttribute(moved, 3));
 }
 
+const round = /^(kidney[.][lr]|suprarenal gland[.][lr]|(left|right) renal (artery|vein)|(anterior|posterior) branch of renal artery[.][lr]|renal pelvis[.][lr]|ureter[.][lr]|abdominal aorta|inferior vena cava [(]abdominal part[)])$/i;
 /** Completa os vasos do rim e separa a pelve renal do ureter. */
 export function joinKidneys(root: Object3D) {
   root.updateMatrixWorld(true);
@@ -75,4 +77,13 @@ export function joinKidneys(root: Object3D) {
     mesh.parent!.add(funnel);
     whole.dispose();
   }
+  // De perto apareciam as quinas dos triângulos: rins, glândulas, vasos e ureteres ficam redondos.
+  root.traverse((object) => {
+    if (!(object instanceof Mesh) || !round.test(String(object.userData.anatomyName))) return;
+    const old = object.geometry;
+    for (const key of Object.keys(old.attributes)) if (key !== "position" && key !== "normal") old.deleteAttribute(key);
+    weldFacets(old, true);
+    object.geometry = soften(old, old.index!.count / 3 < 1000 ? 2 : 1);
+    old.dispose();
+  });
 }
