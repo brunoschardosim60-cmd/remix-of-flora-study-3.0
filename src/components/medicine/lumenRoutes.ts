@@ -88,6 +88,8 @@ export type Feature =
   | { kind: "slit"; at: number; width: number; toward: Dir; long: number; wide: number }
   /** Orifício franzido: a parede converge a partir de `from`, em `count` pregas, até a abertura (`open`, em fração da luz). */
   | { kind: "pucker"; from: number; open: number; count: number; depth: number }
+  /** Parede de túbulo microscópico: um mosaico de células, `around` em cada volta. Achatadas até `flat` (fração do trecho) e cúbicas depois. */
+  | { kind: "cells"; around: number; flat?: number }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }
   /**

@@ -196,6 +196,20 @@ float squeeze(float s, vec4 move) {
 const probe = new T.Vector3(),
   probeColor = new T.Color();
 
+/** Células em cada volta do túbulo naquele anel: poucas e largas onde são achatadas; 0 onde a parede não é um mosaico. */
+const FLAT_AROUND = 9;
+export function cellsOf(P: PreparedRoute, ring: PreparedRoute["rings"][number] | undefined) {
+  const f = ring && P.route.regions[ring.region].features?.find((x): x is Extract<Feature, { kind: "cells" }> => x.kind === "cells");
+  return f ? (ring!.u < (f.flat ?? 0) ? FLAT_AROUND : f.around) : 0;
+}
+/** Dados do mosaico num ponto da parede: relevo, células por volta, fileira e volta. Onde o tipo de célula muda, o relevo some. */
+export function cellRow(P: PreparedRoute, i: number, turn: number): [number, number, number, number] {
+  const ring = P.rings[i],
+    n = cellsOf(P, ring);
+  const same = n && cellsOf(P, P.rings[i - 1] ?? ring) === n && cellsOf(P, P.rings[i + 1] ?? ring) === n;
+  return [same ? 1 : 0, n, ring.s / (n === FLAT_AROUND ? 0.27 : 0.085), turn];
+}
+
 /** Partículas de cada função: tamanho, cor e brilho. */
 const flowLook = {
   air: { radius: 0.006, color: "#dff3ff", emissive: "#6c8fa6", opacity: 0.42, count: 110 },
@@ -294,7 +308,7 @@ export function lumenScene(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clock, exitUniforms);
     shader.vertexShader =
-      "varying vec3 vTri;\nvarying vec3 vTriN;\nattribute float aOpen;\nvarying float vOpen;\nattribute vec3 aMid;\nattribute vec3 aTan;\nattribute float aS;\nattribute vec4 aMove;\n" +
+      "varying vec3 vTri;\nvarying vec3 vTriN;\nattribute float aOpen;\nvarying float vOpen;\nattribute vec3 aMid;\nattribute vec3 aTan;\nattribute float aS;\nattribute vec4 aMove;\nattribute vec4 aCell;\nvarying vec4 vCell;\n" +
       waves +
       shader.vertexShader
         .replace(
@@ -312,10 +326,11 @@ export function lumenScene(
     objectNormal = normalize(flat_ + aTan * (wall * along + slope * dot(arm, flat_)));
   }`,
         )
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTri = position;\n  vOpen = aOpen;\n  if (aMove.x != 0.0) transformed = aMid + (position - aMid) * wall;");
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTri = position;\n  vOpen = aOpen;\n  vCell = aCell;\n  if (aMove.x != 0.0) transformed = aMid + (position - aMid) * wall;");
     const tri = `varying vec3 vTri;
 varying vec3 vTriN;
 varying float vOpen;
+varying vec4 vCell;
 uniform vec3 uExitPos;
 uniform vec3 uExitDir;
 uniform float uExitRad;
@@ -336,6 +351,21 @@ float carpet() {
   float fine = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vTri)));
   return mix(0.45, tuft(vTri.yz) * w.x + tuft(vTri.xz) * w.y + tuft(vTri.xy) * w.z, fine);
 }
+float cellRise = 0.0;
+/** Mosaico de células do túbulo: distância até a divisa (x), até o núcleo (y) e o sorteio de cada célula (z). */
+vec3 cellAt(vec2 p, float n) {
+  vec2 id = floor(p), f = fract(p);
+  float a = 8.0, b = 8.0, who = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)), c = id + g;
+    c.x = mod(c.x, n);
+    vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+    vec2 r = g + vec2(0.25 + 0.5 * mod(c.y, 2.0), 0.5) + (h - 0.5) * 0.42 - f;
+    float d = dot(r, r);
+    if (d < a) { b = a; a = d; who = h.x; } else if (d < b) b = d;
+  }
+  return vec3(sqrt(b) - sqrt(a), sqrt(a), who);
+}
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -349,7 +379,7 @@ float triBroad(sampler2D t) {
 `;
     const bump = T.ShaderChunk.bumpmap_pars_fragment.replace(
       /vec2 dHdxy_fwd\(\) \{[\s\S]*?return vec2\( dBx, dBy \);\s*\}/,
-      "vec2 dHdxy_fwd() { float h = bumpScale * tri( bumpMap ).x; return vec2( dFdx( h ), dFdy( h ) ); }",
+      "vec2 dHdxy_fwd() { float h = bumpScale * tri( bumpMap ).x * (1.0 - 0.8 * vCell.x) + cellRise; return vec2( dFdx( h ), dFdy( h ) ); }",
     );
     shader.fragmentShader = (tri + shader.fragmentShader)
       .replace("#include <bumpmap_pars_fragment>", bump)
@@ -361,7 +391,23 @@ float triBroad(sampler2D t) {
         float network = tissue.b * uVeins;
         if (uBroad > 0.01) network += triBroad(map) * uBroad;
         network *= 1.0 - 0.85 * uVilli;
+        // Num túbulo microscópico a parede é uma camada de células: não há vaso desenhado nela.
+        if (vCell.y > 0.5) network = 0.0;
+        vec3 cellTint = vec3(1.0);
+        vec2 cellP = vec2(vCell.w * floor(vCell.y + 0.5), vCell.z);
+        float cellFine = 1.0 - smoothstep(0.22, 0.75, length(fwidth(cellP)));
+        if (vCell.x > 0.01) {
+          bool thin = vCell.y < 14.0;
+          vec3 cell = cellAt(cellP, floor(vCell.y + 0.5));
+          float body = smoothstep(0.0, thin ? 0.08 : 0.26, cell.x), core = exp(-cell.y * cell.y * (thin ? 16.0 : 9.0));
+          cellRise = vCell.x * cellFine * (thin ? 0.006 * body + 0.02 * core : 0.03 * body * (1.0 - 0.55 * cell.y) + 0.004 * core);
+          vec3 seam = thin ? vec3(0.72, 0.56, 0.52) : vec3(0.62, 0.45, 0.4);
+          cellTint = mix(seam, vec3(1.0 + 0.2 * (cell.z - 0.5)), body);
+          cellTint = mix(cellTint, cellTint * (thin ? vec3(0.86, 0.72, 0.76) : vec3(1.16, 1.12, 1.1)), core * 0.7);
+          cellTint = mix(vec3(1.0), mix(vec3(thin ? 0.95 : 0.9), cellTint, cellFine), vCell.x);
+        }
         diffuseColor.rgb *= 1. + pigment * vec3(.42,.69,.73) - network * vec3(.46,1.,.86);
+        diffuseColor.rgb *= cellTint;
       `)
       // Embaixo das vilosidades com volume a parede tem a cor e o desenho delas: nenhuma falha vira mucosa lisa.
       .replace("#include <color_fragment>", `
@@ -527,6 +573,7 @@ float triBroad(sampler2D t) {
       along = new Float32Array(count),
       move = new Float32Array(count * 4);
     let moving = false;
+    const cells = P.rings.slice(from, to + 1).some((ring) => cellsOf(P, ring)) ? new Float32Array(count * 4) : undefined;
     for (let i = from; i <= to; i++) {
       const ring = P.rings[i],
         region = P.route.regions[ring.region],
@@ -555,6 +602,7 @@ float triBroad(sampler2D t) {
         mid.set([ring.c.x, ring.c.y, ring.c.z], k * 3);
         tan.set([ring.t.x, ring.t.y, ring.t.z], k * 3);
         along[k] = ring.s;
+        if (cells) cells.set(cellRow(P, i, j / RADIAL), k * 4);
         if (edge) move.set(wave ? [edge, wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed] : [edge, 1, 0, 0], k * 4);
       }
     }
@@ -563,6 +611,7 @@ float triBroad(sampler2D t) {
     g.setAttribute("normal", new T.BufferAttribute(normals, 3));
     g.setAttribute("color", new T.BufferAttribute(colors, 3));
     g.setAttribute("aOpen", new T.BufferAttribute(open, 1));
+    if (cells) g.setAttribute("aCell", new T.BufferAttribute(cells, 4));
     if (moving) {
       g.setAttribute("aMid", new T.BufferAttribute(mid, 3));
       g.setAttribute("aTan", new T.BufferAttribute(tan, 3));
@@ -2053,7 +2102,7 @@ float triBroad(sampler2D t) {
       load.bits.forEach((bit, n) => {
         const u = (((bit.at + load.phase) % 1) + 1) % 1,
           at = s + front + u * long;
-        const { a, b, k: part } = ringAt(at),
+        const { a, b, k: between } = ringAt(at),
           region = route.regions[a.region],
           oral = region.id === "labios" || region.id === "cavidade-oral";
         const { half, room } = gapAt(at);
@@ -2062,11 +2111,11 @@ float triBroad(sampler2D t) {
           stretch = Math.min(1.7, full / Math.max(1e-3, fit));
         const edge = smooth(u / 0.1) * smooth((1 - u) / 0.12),
           shown = shown0 * smooth(count - n) * mix(oral ? 1 : edge, 1, now.cluster) * (at < P.length - 0.1 ? 1 : 0);
-        point.copy(a.c).lerp(b.c, part);
+        point.copy(a.c).lerp(b.c, between);
         const [x, y] = bounce(clockNow * (oral ? 1.6 : 1), bit.seed);
         if (oral) {
           // Em cima da língua e entre os molares; a língua joga a comida de um lado para o outro.
-          point.x += x * now.stray * Math.max(0, mix(a.r, b.r, part) * 0.6 - fit);
+          point.x += x * now.stray * Math.max(0, mix(a.r, b.r, between) * 0.6 - fit);
           point.y += -now.sink * half + 0.1 * half * Math.abs(y);
         } else {
           const off = now.stray * Math.max(0, room - fit);
