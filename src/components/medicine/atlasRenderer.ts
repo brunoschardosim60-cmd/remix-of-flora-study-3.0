@@ -401,7 +401,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const {view,growth}=live;
     if(view==="Corpo"){frame("Corpo");return}
     if(growth){
-      focus(implant.position, headroom()*(.052/Math.min(1,freeAspect()))*(view==="Região"?3.6:1.35),new Vector3(0,.15,1));framing=positionView;return;
+      focus(implant.position, headroom()*(.052/Math.min(1,freeAspect()))*(view==="Região"?3.6:view==="Isolar"?1.02:1.35),new Vector3(0,.15,1));framing=positionView;return;
     }
     const area=regionBounds(live);
     if(renalFocus()){
@@ -497,7 +497,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(surface){
       const match=(female||growth)===isHra;
       visible=match && (skin>0 || (active&&!growth)) && view!=="Isolar";
-      if(isHra&&active&&!growth&&view!=="Isolar"){mat=outline;visible=skin>0}
+      if(isHra&&active&&!growth&&view!=="Isolar")visible=skin>0;
       else if(!active||growth)mat=outline;
       else if(view==="Isolar") visible=selectedPart;
     }else if(growth){

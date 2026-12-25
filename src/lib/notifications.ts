@@ -74,7 +74,8 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 // ─── Envia lista de revisões ao SW para monitorar ────────────────────────────
 export async function scheduleReviewNotifications(reviews: ReviewForNotification[]): Promise<void> {
   if (!notificationsSupported()) return;
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg?.active) return;
   reg.active?.postMessage({ type: "SCHEDULE_REVIEW_NOTIFICATIONS", reviews });
 
   // Evita loop de avisos: revisão pendente agora é no máximo diária pelo app.
@@ -113,8 +114,9 @@ function scheduleLocalFallback(reviews: ReviewForNotification[]): void {
   _fallbackTimer = setTimeout(async () => {
     if (!canShowRevisionNotification()) return;
     if (!isWithinDigestWindow()) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg?.active) return;
     markRevisionNotificationShown();
-    const reg = await navigator.serviceWorker.ready;
     const subjects = [...new Set(overdue.map(r => r.materia))].slice(0, 3).join(", ");
     reg.active?.postMessage({
       type: "SHOW_NOTIFICATION",
@@ -135,9 +137,9 @@ export async function notifyOverdueReviews(reviews: ReviewForNotification[]): Pr
   const today = todayKey();
   const overdue = reviews.filter(r => !r.completed && r.scheduled_date <= today);
   if (overdue.length === 0) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg?.active) return;
   markRevisionNotificationShown();
-
-  const reg = await navigator.serviceWorker.ready;
   const subjects = [...new Set(overdue.map(r => r.materia))].slice(0, 3).join(", ");
   reg.active?.postMessage({
     type: "SHOW_NOTIFICATION",
@@ -150,6 +152,7 @@ export async function notifyOverdueReviews(reviews: ReviewForNotification[]): Pr
 // ─── Hook de inicialização (chamar no App.tsx) ────────────────────────────────
 export async function initNotifications(reviews: ReviewForNotification[]): Promise<void> {
   if (!notificationsSupported()) return;
+  if (!(await navigator.serviceWorker.getRegistration())?.active) return;
   const permission = Notification.permission === "default" ? "default" : await requestNotificationPermission();
   if (permission !== "granted") return;
   await scheduleReviewNotifications(reviews);

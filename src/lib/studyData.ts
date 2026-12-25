@@ -460,13 +460,19 @@ export function normalizeSessions(input: unknown): StudySession[] {
     return {
       ...normalized,
       id: normalized.id ?? crypto.randomUUID(),
-      start: normalized.start ?? new Date().toISOString(),
-      end: normalized.end ?? null,
+      start: normalizeSessionTimestamp(normalized.start) ?? new Date().toISOString(),
+      end: normalizeSessionTimestamp(normalized.end),
       durationMs: normalized.durationMs ?? 0,
       topicId: normalized.topicId ?? null,
       subject: normalized.subject ?? null,
     };
   });
+}
+
+export function normalizeSessionTimestamp(value: string | null | undefined): string | null {
+  if (!value) return value ?? null;
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp) ? value : new Date(timestamp).toISOString();
 }
 
 export function getLocalStudyStateSnapshot(): StudyStateSnapshot {

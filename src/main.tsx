@@ -2,10 +2,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import "./styles/focus.css";
-import { initializeAppStorageVersion, repairCorruptedAppStorage } from "./lib/storage";
+import { initializeAppStorageVersion } from "./lib/storage";
 
 initializeAppStorageVersion();
-repairCorruptedAppStorage();
 
 // Recarrega automaticamente quando um chunk dinâmico antigo falha (deploy novo
 // invalida hashes; HTML antigo tenta importar arquivo que não existe mais).
@@ -23,7 +22,7 @@ async function clearBrowserCaches() {
   } catch { /* ignore */ }
 }
 function maybeReloadOnChunkError(message: string) {
-  if (!/Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(message)) {
+  if (!/Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Unable to preload CSS/i.test(message)) {
     return;
   }
   try {

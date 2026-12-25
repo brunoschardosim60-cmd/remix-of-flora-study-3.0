@@ -55,7 +55,7 @@ export function inkBox(paths: ThumbPath[], pad = 24) {
 export function noteTitle(title: string | null | undefined, text: string) {
   const own = (title ?? "").trim();
   if (own.length > 1 && own.toLocaleLowerCase("pt-BR") !== "sem título") return own;
-  const first = text.trim().split(/(?<=[.!?])\s|\n/)[0]?.trim() ?? "";
+  const first = (text.trim().match(/^[^\n]*?[.!?](?=\s)|^[^\n]*/)?.[0] ?? "").trim();
   if (!first) return "Sem título";
   return first.length > 48 ? `${first.slice(0, 47).trimEnd()}…` : first;
 }

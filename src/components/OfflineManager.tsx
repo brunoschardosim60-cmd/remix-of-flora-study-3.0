@@ -35,11 +35,13 @@ function loadOfflineContent(): OfflineContent[] {
   }
 }
 
-function saveOfflineContent(items: OfflineContent[]): void {
+function saveOfflineContent(items: OfflineContent[]): boolean {
   try {
     localStorage.setItem(OFFLINE_KEY, JSON.stringify(items));
+    return true;
   } catch {
     toast.error("Sem espaço suficiente para salvar offline.");
+    return false;
   }
 }
 
@@ -162,8 +164,8 @@ export function OfflineManager() {
       content: item.content,
     };
     const updated = [...offlineContent, newItem];
+    if (!saveOfflineContent(updated)) { setDownloading(null); return; }
     setOfflineContent(updated);
-    saveOfflineContent(updated);
     setAvailable((prev) => prev.filter((a) => a.id !== item.id));
     setDownloading(null);
     toast.success(`"${item.title}" salvo para uso offline!`);
@@ -171,8 +173,8 @@ export function OfflineManager() {
 
   const removeContent = useCallback((id: string) => {
     const updated = offlineContent.filter((c) => c.id !== id);
+    if (!saveOfflineContent(updated)) return;
     setOfflineContent(updated);
-    saveOfflineContent(updated);
     toast.success("Conteúdo removido do armazenamento offline.");
   }, [offlineContent]);
 
@@ -297,7 +299,7 @@ export function OfflineManager() {
                             <span className="text-xs text-muted-foreground">{item.subject}</span>
                           </div>
                         </div>
-                        <Button variant="outline" size="sm" className="shrink-0" disabled={isDownloading} onClick={() => downloadContent(item)}>
+                        <Button variant="outline" size="sm" className="shrink-0" disabled={isDownloading} onClick={() => downloadContent(item)} aria-label={`Baixar ${item.title}`}>
                           {isDownloading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                         </Button>
                       </div>

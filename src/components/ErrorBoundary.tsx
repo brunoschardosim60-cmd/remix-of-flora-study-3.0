@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: unknown) {
     console.error("[ErrorBoundary]", error, info);
-    if (/Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(error?.message || "")) {
+    if (/Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Unable to preload CSS/i.test(error?.message || "")) {
       this.recoverFromStaleModule();
     }
   }

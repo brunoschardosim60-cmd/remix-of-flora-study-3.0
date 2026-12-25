@@ -41,6 +41,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   const { user } = useAuth();
   const executeAction = useFloraActionExecutor(onClose);
   const [messages, setMessages] = useState<FloraMessage[]>([]);
+  const messagesRef = useRef<FloraMessage[]>([]);
+  messagesRef.current = messages;
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isDailySummaryLoading, setIsDailySummaryLoading] = useState(false);
@@ -53,6 +55,9 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   const [threads, setThreads] = useState<Array<{ id: string; title: string; updated_at: string }>>([]);
   const pendingAssistantTextRef = useRef("");
   const assistantFlushTimerRef = useRef<number | null>(null);
+  const partialAssistantRef = useRef(false);
+  const summaryAbortRef = useRef<AbortController | null>(null);
+  const pendingSaveRef = useRef<(() => void) | null>(null);
   const sendAbortRef = useRef<AbortController | null>(null);
   const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/flora-engine`;
 
@@ -69,6 +74,19 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
     });
   }, []);
 
+  const clearAssistantFlush = useCallback((discardPartial: boolean) => {
+    if (assistantFlushTimerRef.current !== null) window.clearTimeout(assistantFlushTimerRef.current);
+    assistantFlushTimerRef.current = null;
+    const pending = pendingAssistantTextRef.current;
+    pendingAssistantTextRef.current = "";
+    const wasPartial = partialAssistantRef.current;
+    partialAssistantRef.current = false;
+    if (discardPartial && wasPartial) {
+      setMessages((prev) => prev[prev.length - 1]?.role === "assistant" ? prev.slice(0, -1) : prev);
+    }
+    return pending;
+  }, []);
+
   // Permite que outras partes do app (ex.: executor de ações) adicionem mensagens no chat
   useEffect(() => {
     const handler = (e: Event) => {
@@ -82,25 +100,26 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
 
   const queueAssistantText = useCallback((content: string) => {
     pendingAssistantTextRef.current = content;
+    partialAssistantRef.current = true;
     if (assistantFlushTimerRef.current !== null) return;
     assistantFlushTimerRef.current = window.setTimeout(flushAssistantText, 60);
   }, [flushAssistantText]);
 
   // Cleanup do timer
   useEffect(() => () => {
-    if (assistantFlushTimerRef.current !== null) {
-      window.clearTimeout(assistantFlushTimerRef.current);
-    }
+    clearAssistantFlush(false);
     sendAbortRef.current?.abort();
-  }, []);
+  }, [clearAssistantFlush]);
 
   // Cancela stream em andamento quando o painel é fechado
   useEffect(() => {
-    if (!isOpen && sendAbortRef.current) {
-      sendAbortRef.current.abort();
+    if (!isOpen) {
+      sendAbortRef.current?.abort();
       sendAbortRef.current = null;
+      clearAssistantFlush(true);
+      setIsSending(false);
     }
-  }, [isOpen]);
+  }, [isOpen, clearAssistantFlush]);
 
   // Objetivo do onboarding (ajusta chips)
   useEffect(() => {
@@ -141,6 +160,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   // Carrega histórico ao abrir / trocar thread
   useEffect(() => {
     if (!isOpen || !user) return;
+    let cancelled = false;
     setChatLoaded(false);
     setMessages([]);
     (async () => {
@@ -148,6 +168,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
         const { data } = await supabase.functions.invoke("flora-engine", {
           body: { action: "load_chat", data: { threadId } },
         });
+        if (cancelled) return;
         if (data?.messages?.length) {
           const loaded: (FloraMessage & { seq?: number; created_at?: string })[] = data.messages.map((m: any) => ({
             role: m.role as "user" | "assistant",
@@ -169,13 +190,14 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
           setMessages(loaded.map(({ role, content, metadata }) => ({ role, content, metadata })));
         }
       } catch { /* silent */ }
-      setChatLoaded(true);
+      if (!cancelled) setChatLoaded(true);
     })();
+    return () => { cancelled = true; };
   }, [isOpen, user, threadId]);
 
   // Resumo diário (1x/dia, só se chat vazio)
   useEffect(() => {
-    if (!isOpen || !chatLoaded || !user || isDailySummaryLoading || messages.length > 0) return;
+    if (!isOpen || !chatLoaded || !user || messagesRef.current.length > 0) return;
     const todayKey = `flora-daily-summary-${user.id}-${toLocalDateStr(new Date())}`;
     if (typeof window !== "undefined") {
       try {
@@ -186,11 +208,19 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
           if (k && k.startsWith("flora-daily-summary-") && k !== todayKey) keysToRemove.push(k);
         }
         keysToRemove.forEach((key) => window.localStorage.removeItem(key));
-        window.localStorage.setItem(todayKey, "1");
       } catch { /* silent */ }
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    controller.signal.addEventListener("abort", () => {
+      cancelled = true;
+      if (summaryAbortRef.current !== controller) return;
+      summaryAbortRef.current = null;
+      clearAssistantFlush(true);
+      setIsDailySummaryLoading(false);
+    });
+    summaryAbortRef.current = controller;
     (async () => {
       setIsDailySummaryLoading(true);
       try {
@@ -205,9 +235,10 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
             action: "recommend",
             data: {
               message: "Me dê um resumo rápido do meu progresso hoje e o que devo focar. Não repita boas-vindas.",
-              history: sanitizeHistory(messages.slice(-5)),
+              history: sanitizeHistory(messagesRef.current.slice(-5)),
             },
           }),
+          signal: controller.signal,
         });
 
         if (!resp.ok || !resp.body || cancelled) return;
@@ -218,7 +249,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
 
         while (!cancelled) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done || cancelled) break;
           buffer += decoder.decode(value, { stream: true });
           let idx: number;
           while ((idx = buffer.indexOf("\n")) !== -1) {
@@ -240,6 +271,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
 
         if (content && !cancelled) {
           const { cleanText } = parseFloraActions(content);
+          clearAssistantFlush(false);
+          try { window.localStorage.setItem(todayKey, "1"); } catch { /* sem armazenamento */ }
           setMessages((prev) => {
             const last = prev[prev.length - 1];
             if (last?.role === "assistant") {
@@ -247,25 +280,35 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
             }
             return [...prev, { role: "assistant", content: cleanText }];
           });
+        } else if (!cancelled) {
+          clearAssistantFlush(true);
         }
-      } catch { /* silent */ }
-      finally { if (!cancelled) setIsDailySummaryLoading(false); }
+      } catch { if (!cancelled) clearAssistantFlush(true); }
+      finally {
+        if (!cancelled) setIsDailySummaryLoading(false);
+        if (summaryAbortRef.current === controller) summaryAbortRef.current = null;
+      }
     })();
 
-    return () => { cancelled = true; setIsDailySummaryLoading(false); };
-  }, [isOpen, chatLoaded, user, CHAT_URL, messages, isDailySummaryLoading, queueAssistantText]);
+    return () => controller.abort();
+  }, [isOpen, chatLoaded, user, CHAT_URL, queueAssistantText, clearAssistantFlush]);
 
-  // Save debounced (2s)
+  // Save debounced (2s). A pergunta é guardada logo; a resposta, só quando estiver completa.
   useEffect(() => {
-    if (!user || messages.length === 0 || !chatLoaded) return;
-    const timer = setTimeout(() => {
+    const unfinished = partialAssistantRef.current && messages[messages.length - 1]?.role === "assistant";
+    const complete = unfinished ? messages.slice(0, -1) : messages;
+    if (!user || complete.length === 0 || !chatLoaded) return;
+    const saveNow = () => {
+      pendingSaveRef.current = null;
       supabase.functions.invoke("flora-engine", {
         body: {
           action: "save_chat",
-          data: { threadId, messages: messages.slice(-100).map((m) => ({ role: m.role, content: m.content, metadata: m.metadata || {} })) },
+          data: { threadId, messages: complete.slice(-100).map((m) => ({ role: m.role, content: m.content, metadata: m.metadata || {} })) },
         },
       }).catch(() => {});
-    }, 2000);
+    };
+    pendingSaveRef.current = saveNow;
+    const timer = setTimeout(saveNow, 2000);
     return () => clearTimeout(timer);
   }, [messages, user, chatLoaded, threadId]);
 
@@ -273,6 +316,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
     const raw = overrideText !== undefined ? overrideText : input;
     if (!raw.trim() || isSending) return;
     const messageToSend = raw.trim();
+    // A pergunta passa na frente do resumo do dia que ainda estiver chegando.
+    summaryAbortRef.current?.abort();
     setMessages((prev) => [...prev, { role: "user", content: messageToSend }]);
     if (overrideText === undefined) setInput("");
     setIsSending(true);
@@ -305,9 +350,11 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
     sendAbortRef.current?.abort();
     const abort = new AbortController();
     sendAbortRef.current = abort;
+    partialAssistantRef.current = true;
 
     try {
       const { data: sessionData } = await supabase.auth.getSession();
+      if (abort.signal.aborted) return;
       const accessToken = sessionData?.session?.access_token;
       if (!accessToken) throw new Error("Sessão expirada. Faça login novamente.");
 
@@ -344,6 +391,7 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
         let buffer = "";
         while (true) {
           const { done, value } = await reader.read();
+          if (abort.signal.aborted) return;
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           let newlineIdx: number;
@@ -366,6 +414,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
         }
       }
 
+      if (abort.signal.aborted) return;
+      clearAssistantFlush(false);
       if (assistantContent) {
         const { cleanText, actions } = parseFloraActions(assistantContent);
         setMessages((prev) => {
@@ -386,26 +436,25 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
       }
     } catch (err) {
       if ((err as any)?.name === "AbortError") {
-        setIsSending(false);
         return;
       }
+      if (abort.signal.aborted) return;
+      clearAssistantFlush(true);
       const msg = err instanceof Error ? err.message : "Tive um problema. Tenta de novo?";
       console.error("Flora chat error:", err);
       setMessages((prev) => [...prev, { role: "assistant", content: msg }]);
     } finally {
-      if (sendAbortRef.current === abort) sendAbortRef.current = null;
-      setIsSending(false);
+      if (sendAbortRef.current === abort) {
+        sendAbortRef.current = null;
+        setIsSending(false);
+      }
     }
-  }, [CHAT_URL, executeAction, input, isSending, messages, queueAssistantText]);
+  }, [CHAT_URL, executeAction, input, isSending, messages, queueAssistantText, clearAssistantFlush]);
 
   const stop = useCallback(() => {
     sendAbortRef.current?.abort();
     sendAbortRef.current = null;
-    if (assistantFlushTimerRef.current !== null) {
-      window.clearTimeout(assistantFlushTimerRef.current);
-      assistantFlushTimerRef.current = null;
-    }
-    const pending = pendingAssistantTextRef.current;
+    const pending = clearAssistantFlush(false);
     if (pending) {
       setMessages((prev) => {
         const last = prev[prev.length - 1];
@@ -415,9 +464,8 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
         return [...prev, { role: "assistant", content: pending + " _(interrompido)_" }];
       });
     }
-    pendingAssistantTextRef.current = "";
     setIsSending(false);
-  }, []);
+  }, [clearAssistantFlush]);
 
   const regenerate = useCallback(async () => {
     if (isSending) return;
@@ -433,9 +481,11 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
   }, [isSending, messages, send]);
 
   const resetChat = useCallback(async () => {
+    pendingSaveRef.current?.();
+    summaryAbortRef.current?.abort();
     sendAbortRef.current?.abort();
     sendAbortRef.current = null;
-    pendingAssistantTextRef.current = "";
+    clearAssistantFlush(true);
     setMessages([]);
     setInput("");
     setIsSending(false);
@@ -448,28 +498,36 @@ export function useFloraChatStream({ isOpen, onClose }: Options) {
         setThreadId(data.thread.id);
       }
     } catch { /* silent */ }
-  }, []);
+  }, [clearAssistantFlush]);
 
   const selectThread = useCallback((id: string | null) => {
     if (id === threadId) return;
+    // O que falta guardar da conversa antiga vai antes da troca.
+    pendingSaveRef.current?.();
+    summaryAbortRef.current?.abort();
     sendAbortRef.current?.abort();
     sendAbortRef.current = null;
-    pendingAssistantTextRef.current = "";
+    clearAssistantFlush(true);
     setInput("");
     setIsSending(false);
     setThreadId(id);
-  }, [threadId]);
+  }, [threadId, clearAssistantFlush]);
 
   const deleteThread = useCallback(async (id: string) => {
     try {
       await supabase.functions.invoke("flora-engine", { body: { action: "delete_thread", data: { threadId: id } } });
       setThreads((prev) => prev.filter((t) => t.id !== id));
       if (threadId === id) {
+        pendingSaveRef.current = null;
+        summaryAbortRef.current?.abort();
+        sendAbortRef.current?.abort();
+        sendAbortRef.current = null;
+        clearAssistantFlush(true);
         setThreadId(null);
         setMessages([]);
       }
     } catch { /* silent */ }
-  }, [threadId]);
+  }, [threadId, clearAssistantFlush]);
 
   const renameThread = useCallback(async (id: string, title: string) => {
     const t = title.trim().slice(0, 60);
