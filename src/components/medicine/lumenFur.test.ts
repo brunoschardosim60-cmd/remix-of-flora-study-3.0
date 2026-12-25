@@ -7,6 +7,7 @@ import {
   createFurLayer,
   createFurScratch,
   detailedFinger,
+  fingerRadius,
   fillFurRing,
   furHalf,
   furRingOrder,
@@ -27,21 +28,21 @@ const hashOf = (a: number, b: number) => {
 };
 
 describe("vilosidades em duas malhas", () => {
-  it("usa dedo simples de ~16 triângulos, da mesma cor e por dentro do detalhado", () => {
+  it("usa dedo simples de 18 triângulos, da mesma cor e por dentro do detalhado", () => {
     const detailed = detailedFinger();
     const simple = simpleFinger();
     const detailedTris = detailed.index!.count / 3;
     const simpleTris = simple.index!.count / 3;
-    expect(detailedTris).toBe(112);
-    expect(simpleTris).toBe(16);
+    expect(detailedTris).toBe(81);
+    expect(simpleTris).toBe(18);
 
-    // Cada ponto do dedo simples cabe dentro do apótema do dedo detalhado (7 lados) naquela altura.
-    const apothem = Math.cos(Math.PI / 7);
+    // Cada ponto do dedo simples cabe dentro do apótema do dedo detalhado (9 lados) naquela altura.
+    const apothem = Math.cos(Math.PI / 9);
     const pos = simple.attributes.position as T.BufferAttribute;
     for (let k = 0; k < pos.count; k++) {
       const y = pos.getY(k);
       const r = Math.hypot(pos.getX(k), pos.getZ(k));
-      const detailedR = 0.5 * (1 - Math.min(1, y) ** 5) ** 0.5 + 0.001;
+      const detailedR = fingerRadius(y) + 0.001;
       expect(y).toBeLessThan(1);
       expect(r).toBeLessThan(detailedR * apothem);
     }

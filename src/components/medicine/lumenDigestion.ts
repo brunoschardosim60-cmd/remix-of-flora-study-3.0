@@ -301,8 +301,8 @@ const smallBowel: Piece = {
       color: "#e2917c",
       up: "anterior",
       features: [
-        // Pregas de até uns 6 mm numa luz de 2,4 cm de largura: as maiores do intestino chegam a 8 mm.
-        { kind: "plicae", count: 17, height: 0.5 },
+        // Pregas de até uns 5 mm numa luz de 2,4 cm de largura: as maiores do intestino chegam a 8 mm.
+        { kind: "plicae", count: 15, height: 0.42 },
         { kind: "villi", length: [0.07, 0.1], spacing: 0.048 },
       ],
     },

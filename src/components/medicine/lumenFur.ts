@@ -44,20 +44,29 @@ const TIP_COLOR = new T.Color("#f7cbb6");
 /** Quantos anéis cabem em cada lado, com 1 anel de folga além do fim da faixa de saída. */
 export const furHalf = (reach: number, step: number) => Math.ceil(reach / step) + 1;
 
-/** Dedo detalhado de perto (112 triângulos): perfil arredondado de 7 lados. */
-export function detailedFinger() {
-  const finger: T.Vector2[] = [];
-  for (let k = 0; k <= 8; k++) finger.push(new T.Vector2(0.5 * (1 - (k / 8) ** 5) ** 0.5 + 0.001, k / 8));
-  return painted(new T.LatheGeometry(finger, 7), (p, out) => out.copy(ROOT_COLOR).lerp(TIP_COLOR, p.y));
+/** Raio do dedo de perto na altura `y`: reto embaixo e com a ponta redonda, como a de um dedo. */
+export const fingerRadius = (y: number) => 0.5 * Math.sqrt(1 - Math.max(0, (Math.min(1, y) - 0.5) / 0.5) ** 2);
+
+/** Gira o perfil e tira os triângulos sem área da ponta, que só pesavam. */
+function finger(profile: T.Vector2[], sides: number, tipY: number) {
+  const body = new T.LatheGeometry(profile, sides),
+    index = body.index!,
+    at = body.attributes.position,
+    kept: number[] = [],
+    tip = (k: number) => at.getY(k) > tipY - 1e-6;
+  for (let k = 0; k < index.count; k += 3) {
+    const t = [index.getX(k), index.getX(k + 1), index.getX(k + 2)];
+    if (t.filter(tip).length < 2) kept.push(...t);
+  }
+  body.setIndex(kept);
+  return painted(body, (p, out) => out.copy(ROOT_COLOR).lerp(TIP_COLOR, p.y / tipY));
 }
 
-/** Dedo simples de longe (16 triângulos): mesma cor, mais fino e um pouco mais baixo, por dentro do detalhado. */
-export function simpleFinger() {
-  const tipY = 0.97;
-  // Topo rombo: com a ponta comprida, de longe a vilosidade parecia um espinho.
-  const profile = [new T.Vector2(0.43, 0), new T.Vector2(0.335, 0.84), new T.Vector2(0.001, tipY)];
-  return painted(new T.LatheGeometry(profile, 4), (p, out) => out.copy(ROOT_COLOR).lerp(TIP_COLOR, p.y / tipY));
-}
+/** Dedo detalhado de perto (81 triângulos): 9 lados e ponta redonda. */
+export const detailedFinger = () => finger([0, 0.5, 0.72, 0.87, 0.96, 1].map((y) => new T.Vector2(fingerRadius(y) + 0.001, y)), 9, 1);
+
+/** Dedo simples de longe (18 triângulos): mesma cor, mais fino e um pouco mais baixo, por dentro do detalhado. Com 4 lados ele parecia um losango. */
+export const simpleFinger = () => finger([new T.Vector2(0.43, 0), new T.Vector2(0.325, 0.84), new T.Vector2(0.001, 0.97)], 6, 0.97);
 
 /** Escala (largura e altura) da vilosidade à distância `dist` da câmera; mesma conta do shader. */
 export function furScale(dist: number, kind: FurKind) {
@@ -228,9 +237,13 @@ export function fillFurRing(
   const wave = waveOf(P.route.regions[ring.region]);
   const wall = ringWall(P, i, state, true);
   /** O anel seguinte diz a inclinação da parede: no flanco de uma prega, a vilosidade fica em pé sobre ela e se alarga para não deixar mucosa nua. */
-  const beyond = P.rings[i + 1]?.region === ring.region ? ringWall(P, i + 1, state, true) : wall;
+  const beyond = P.rings[i + 1]?.region === ring.region ? ringWall(P, i + 1, state, true) : wall,
+    /** E o anterior, a curva: na crista a parede foge por baixo da vilosidade, e a base dela apareceria aberta. */
+    behind = P.rings[i - 1]?.region === ring.region ? ringWall(P, i - 1, state, true) : wall;
   const bald = baldAt(P, i),
-    grown = furGrown(P, i, villusOf);
+    height = furGrown(P, i, villusOf),
+    /** Ao lado de uma sala, a parede se abre numa aba, que já é da sala: nela as microvilosidades somem. */
+    flares = [ring.region - 1, ring.region + 1].some((k) => P.route.regions[k]?.room);
   for (let k = 0; k < perRing; k++) {
     const h = hashOf(i, k);
     if (k >= around || h > (f.density ?? 1) || (bald && bald(((k + hashOf(k, i) * 0.4 + (i & 1) * 0.5) / around) * Math.PI * 2) < 1)) {
@@ -250,13 +263,18 @@ export function fillFurRing(
     tmp.inward.copy(ring.c).sub(tmp.root).normalize().addScaledVector(ring.t, slope * 0.8 + (hashOf(i + 7, k) - 0.5) * 0.35).normalize();
     // Larga ao longo do canal e estreita em volta: folhas encostadas umas nas outras, como um tapete.
     side.crossVectors(ring.t, tmp.inward).normalize();
-    const full = 0.5 + 0.5 * grown;
+    const open = flares ? 1 - smooth((Math.abs(climb) - 0.5) / 0.7) : 1,
+      grown = height * open,
+      full = (0.5 + 0.5 * grown) * Math.min(1, open * 3);
     // Na crista a volta é mais curta: a vilosidade afina e, para não virar espinho, fica mais baixa.
-    const wide = ((2 * Math.PI * rho) / around) * 1.04 * Math.min(tiers, 1.7),
+    const wide = ((2 * Math.PI * rho) / around) * 1.04 * Math.min(tiers, 2),
       // Nunca mais comprida que um dedo achatado: na crista, uma lâmina reta passaria da curva e viraria ponta.
       deep = Math.min(P.step * 1.08 * Math.sqrt(1 + slope * slope) * (tiers > 1 ? 1.35 / tiers : 1), Math.max(P.step * 0.9, 1.5 * wide)),
-      tall = Math.min(mix(f.length[0], f.length[1], hashOf(k + 3, i)), 2.1 * wide);
-    layer.mesh.setMatrixAt(first + k, tmp.m.makeBasis(side, tmp.inward, face.crossVectors(side, tmp.inward)).scale(tmp.size.set(wide * full, tall * grown, deep * full)).setPosition(tmp.root));
+      tall = Math.min(mix(f.length[0], f.length[1], hashOf(k + 3, i)), 2.1 * wide),
+      // A raiz entra na parede, mais fundo onde ela é curva ou íngreme.
+      sink = tall * grown * Math.min(0.9, 0.38 + 0.22 * Math.abs(slope) + 0.5 * Math.abs(climb - (rho - behind(theta)) / P.step));
+    tmp.root.addScaledVector(tmp.inward, -sink);
+    layer.mesh.setMatrixAt(first + k, tmp.m.makeBasis(side, tmp.inward, face.crossVectors(side, tmp.inward)).scale(tmp.size.set(wide * full, tall * grown + sink * 0.85, deep * full)).setPosition(tmp.root));
     layer.mid.setXYZ(first + k, ring.c.x, ring.c.y, ring.c.z);
     layer.along.setX(first + k, ring.s);
     if (wave) layer.move.setXYZW(first + k, wave.depth * waveEdge(ring.u), wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed);
