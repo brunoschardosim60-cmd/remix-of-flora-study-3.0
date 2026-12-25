@@ -306,6 +306,7 @@ export const deepWords: Record<string, Word> = {
   "Glândula lacrimal": ["Faz a lágrima. Fica acima do olho, do lado de fora.", "openstaxSenses"],
 
   // Pulmão
+  "Ducto alveolar": ["Corredor de ar sem parede própria: ele é feito das bocas de vários alvéolos.", "statpearlsLung", "corredor de ar"],
   "Alvéolo": ["Bolsinha de ar com parede finíssima. É aqui que o oxigênio entra no sangue.", "openstaxRespiratoryAnatomy", "bolsinha de ar"],
   "Alvéolos": ["Bolsinhas de ar com parede finíssima. É aqui que o oxigênio entra no sangue.", "openstaxRespiratoryAnatomy", "bolsinhas de ar"],
   "Parede do alvéolo": ["Células bem achatadas sobre uma folha fina. Encostado nela passa um vaso de sangue fininho, o capilar.", "openstaxRespiratoryAnatomy"],

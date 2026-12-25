@@ -1471,6 +1471,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     url: "https://www.ncbi.nlm.nih.gov/books/NBK537307/",
     reviewedAt: "2026-12-25",
   },
+  statpearlsLung: {
+    title: "StatPearls · Histologia do pulmão",
+    organization: "National Center for Biotechnology Information",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK534789/",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsSwallowing: {
     title: "StatPearls · Anatomia da deglutição",
     organization: "National Center for Biotechnology Information",

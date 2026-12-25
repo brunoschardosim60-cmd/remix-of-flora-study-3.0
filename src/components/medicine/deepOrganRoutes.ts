@@ -129,7 +129,7 @@ export const organRecipes = {
   ]),
 
   // ---- Respiração
-  pulmao: lump("Pulmão", "pulmao", ["Pulmão em corte", "Uma esponja de bolsinhas de ar, os alvéolos, com paredes bem finas.", "Os tubos levam o ar, e os vasos correm ao lado deles.", "siuRespiratory"], [
+  pulmao: lump("Pulmão", "pulmao", ["Pulmão em corte", "Uma esponja de bolsinhas de ar, os alvéolos. Vizinhos dividem a mesma parede, bem fina e cheia de capilares.", "Os tubos levam o ar, e os vasos correm ao lado deles.", "siuRespiratory"], [
     scene(105e-6, "Alvéolo", "Uma bolsa de ar cercada de capilares, os vasos de sangue mais finos. Aqui o oxigênio entra no sangue e o gás carbônico sai.", "A célula gordinha solta o surfactante. Essa película forra o alvéolo por dentro e não o deixa murchar.", "openstaxLungs", async () => (await organs()).alveolo()),
     scene(2.2e-6, "Entre o ar e o sangue", "A parede tem meio milésimo de milímetro. O gás atravessa a célula do alvéolo e a do capilar.", "Nada empurra os gases: eles vão de onde há mais para onde há menos.", "openstaxLungs", async () => (await inner()).barreira()),
     ...sized(bright.slice(2), [46e-9, 2.3e-9]),
