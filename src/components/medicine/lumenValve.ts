@@ -128,18 +128,38 @@ export function valveLeaves(v: Valve) {
     );
   const leaves = Array.from({ length: v.f.cusps }, (_, cusp) => build(cusp, 0));
   let built = 0;
+  // Abrir e fechar passa sempre pelas mesmas formas: cada uma é feita uma vez e guardada, e o quadro mistura as duas vizinhas.
+  const STEPS = 20,
+    kept: { at: Float32Array; n: Float32Array }[][] = [];
+  const formOf = (step: number) =>
+    (kept[step] ??= leaves.map((_, cusp) => {
+      const g = build(cusp, step / STEPS),
+        form = { at: g.attributes.position.array as Float32Array, n: g.attributes.normal.array as Float32Array };
+      g.dispose();
+      return form;
+    }));
   return {
     valve: v,
     leaves,
     set(open: number) {
       if (Math.abs(open - built) < 0.004 && !(open !== built && (open === 0 || open === 1))) return;
       built = open;
+      const x = Math.min(STEPS, Math.max(0, open * STEPS)),
+        low = Math.min(STEPS - 1, Math.floor(x)),
+        k = x - low,
+        from = formOf(low),
+        to = formOf(low + 1);
       leaves.forEach((g, cusp) => {
-        const next = build(cusp, open);
-        (g.attributes.position as T.BufferAttribute).copyArray(next.attributes.position.array).needsUpdate = true;
-        (g.attributes.normal as T.BufferAttribute).copyArray(next.attributes.normal.array).needsUpdate = true;
+        const at = g.attributes.position as T.BufferAttribute,
+          normal = g.attributes.normal as T.BufferAttribute,
+          a = from[cusp],
+          b = to[cusp];
+        for (let n = 0; n < at.array.length; n++) {
+          at.array[n] = a.at[n] + (b.at[n] - a.at[n]) * k;
+          normal.array[n] = a.n[n] + (b.n[n] - a.n[n]) * k;
+        }
+        at.needsUpdate = normal.needsUpdate = true;
         g.computeBoundingSphere();
-        next.dispose();
       });
     },
   };

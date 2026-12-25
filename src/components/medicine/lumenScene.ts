@@ -4,6 +4,7 @@ import {
   angleOf,
   bloodPush,
   breathAt,
+  cardiac,
   contraction,
   insideOpening,
   landmarkPoint,
@@ -39,6 +40,7 @@ import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
 import { lookBehind, riseOf } from "./lumenLook";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
+import { closesIn, stepCells, type Barrier, type Cell } from "./lumenCells";
 import { leafAt, leafPoint, valveLeaves, valveReach, valvesOf, type Valve } from "./lumenValve";
 import { blushAt, doorMargin, doorPatch, doorsOf } from "./lumenDoor";
 import { sacWall } from "./lumenSac";
@@ -349,7 +351,7 @@ vec4 tri(sampler2D t) {
         lit = max(vec3(0.0), mix(vec3(dot(lit, vec3(0.2126, 0.7152, 0.0722))), lit, ${vascular ? "1.0" : "1.14"}));
         vec3 wet = max(vec3(0.0), outgoingLight - totalDiffuse);
         float wetPeak = max(wet.r, max(wet.g, wet.b));
-        float shine = 0.15 * (1.0 - exp(-max(0.0, wetPeak - 0.22) / 0.6));
+        float shine = ${vascular ? "0.07" : "0.15"} * (1.0 - exp(-max(0.0, wetPeak - 0.22) / 0.6));
         outgoingLight = lit + mix(diffuseColor.rgb, vec3(1.0), 0.45) * shine;
         #include <opaque_fragment>
       `)
@@ -548,7 +550,54 @@ vec4 tri(sampler2D t) {
     return g;
   }
 
-  type Part = { from: number; to: number; mirror: boolean; meshes: T.Mesh[]; reads: Set<"breath" | "beat" | "gate">; gates: number[]; built: string };
+  /** Só a contração das câmaras mexe neste pedaço: as formas em repouso e apertada são feitas uma vez e misturadas a cada quadro. */
+  type Beating = { still: Float32Array; pull: Partial<Record<"atrial" | "ventricular", Float32Array>> };
+  const beatPeak = { atrial: (cardiac.atrial[0] + cardiac.atrial[1]) / 2, ventricular: (cardiac.ventricular[0] + cardiac.ventricular[1]) / 2 };
+  function beatingShapes(part: Part): Beating {
+    const beat = state.beat,
+      shape = (at: number) => {
+        state.beat = at;
+        const g = buildWall(P, part.from, part.to, true),
+          p = g.attributes.position.array,
+          n = g.attributes.normal.array,
+          all = new Float32Array(p.length + n.length);
+        all.set(p);
+        all.set(n, p.length);
+        g.dispose();
+        return all;
+      };
+    const still = shape(0.9),
+      pull: Beating["pull"] = {};
+    for (const chamber of ["atrial", "ventricular"] as const) {
+      const used = P.rings.slice(part.from, part.to + 1).some((r) => route.regions[r.region].features?.some((f) => f.kind === "chamber" && f.squeeze === chamber));
+      if (!used) continue;
+      const tight = shape(beatPeak[chamber]);
+      pull[chamber] = tight.map((x, k) => x - still[k]);
+    }
+    state.beat = beat;
+    return { still, pull };
+  }
+  const beaten = new Float32Array((SPAN + 1) * (RADIAL + 1) * 6);
+  function beatWall(part: Part, g: T.BufferGeometry) {
+    const { still, pull } = (part.beating ??= beatingShapes(part)),
+      out = beaten.subarray(0, still.length);
+    out.set(still);
+    for (const chamber of ["atrial", "ventricular"] as const) {
+      const move = pull[chamber],
+        k = contraction(state.beat ?? 0.6, chamber);
+      if (move && k) for (let n = 0; n < out.length; n++) out[n] += move[n] * k;
+    }
+    const half = still.length / 2,
+      at = g.attributes.position as T.BufferAttribute,
+      normal = g.attributes.normal as T.BufferAttribute;
+    (at.array as Float32Array).set(out.subarray(0, half));
+    (normal.array as Float32Array).set(out.subarray(half));
+    at.needsUpdate = normal.needsUpdate = true;
+    // O pedaço quase não muda de tamanho: a esfera que o envolve é a mesma, com folga.
+    if (!g.boundingSphere) g.computeBoundingSphere();
+  }
+
+  type Part = { beating?: Beating; from: number; to: number; mirror: boolean; meshes: T.Mesh[]; reads: Set<"breath" | "beat" | "gate">; gates: number[]; built: string };
   const parts: Part[] = [];
   {
     const seam = seamsOf(P);
@@ -624,8 +673,12 @@ vec4 tri(sampler2D t) {
         scene.add(...part.meshes);
         part.built = key;
       } else if (part.reads.size && part.built !== key && b > s - (sense > 0 && !around ? 3 : 12) && a < s + (sense > 0 || around ? 12 : 3)) {
-        buildWall(P, part.from, part.to, true, part.meshes[0].geometry);
-        part.meshes[0].geometry.computeBoundingSphere();
+        const geometry = part.meshes[0].geometry;
+        if (part.reads.size === 1 && part.reads.has("beat")) beatWall(part, geometry);
+        else {
+          buildWall(P, part.from, part.to, true, geometry);
+          geometry.computeBoundingSphere();
+        }
         part.built = key;
       }
     }
@@ -1332,7 +1385,8 @@ vec4 tri(sampler2D t) {
       mesh.frustumCulled = false;
       const motes = Array.from({ length: look.count }, () => ({ s: rand() * P.length, theta: rand() * Math.PI * 2, f: rand() * 0.7, speed: 0.7 + rand() * 0.6, spin: spinner(), bolus: 0.3 + rand() * 0.4 }));
       if (mode === "blood") motes.forEach((_, n) => mesh.setColorAt(n, color.set("#a3121b")));
-      return { mode, mesh, motes };
+      const cells: Cell[] = mode === "blood" ? motes.map((m) => ({ s: m.s, x: 0, y: 0, speed: 0.85 + rand() * 0.3, hold: rand(), show: 0 })) : [];
+      return { mode, mesh, motes, cells };
     });
   // Onde o fluxo pode ser barrado: valvas cardíacas e o esfíncter da ampola.
   const gates = route.regions.flatMap((region) =>
@@ -1410,6 +1464,7 @@ vec4 tri(sampler2D t) {
       }
     }),
   );
+  let strung = "";
   const CHORD_SEGS = 10,
     CHORD_SIDES = 6,
     chordVerts = (CHORD_SEGS + 1) * CHORD_SIDES;
@@ -1574,7 +1629,7 @@ vec4 tri(sampler2D t) {
     for (let k = a; k < b; k++) sum += reach[k];
     return sum / (b - a);
   };
-  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean; filled?: number; hidden?: number })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
+  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean; filled?: number; hidden?: number; looked?: number; walled?: boolean })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
   // O nome do trecho se repete ao longo dele, na parede livre: há sempre algo escrito adiante.
   const named = marks.length;
   for (const region of route.regions) {
@@ -1706,6 +1761,78 @@ vec4 tri(sampler2D t) {
   }
 
 
+  // Parede em repouso, medida uma vez por anel: basta para as hemácias não encostarem nela.
+  const SIDES = 24,
+    calmWalls: (Float32Array | undefined)[] = [],
+    squeezes = route.regions.map((r) => r.features?.find((f): f is Extract<Feature, { kind: "chamber" }> => f.kind === "chamber" && !!f.squeeze)?.squeeze);
+  function calmWall(at: number, theta: number) {
+    const i = Math.max(0, Math.min(P.rings.length - 1, Math.round(at / P.step)));
+    let table = calmWalls[i];
+    if (!table) {
+      const wall = ringWall(P, i, rest, true);
+      table = calmWalls[i] = Float32Array.from({ length: SIDES }, (_, k) => wall((k / SIDES) * Math.PI * 2));
+    }
+    const x = ((theta / (Math.PI * 2) + 2) % 1) * SIDES,
+      k = Math.floor(x) % SIDES,
+      chamber = squeezes[P.rings[i].region];
+    return Math.min(table[k], table[(k + 1) % SIDES]) * (chamber ? 1 - 0.2 * contraction(state.beat ?? 0.6, chamber) : 1);
+  }
+  let spreadCells = true;
+  /** Hemácias: cada uma no seu lugar, sem atravessar outra, a parede ou uma valva fechada. */
+  function flowBlood(stream: (typeof streams)[number], dt: number, lo: number, hi: number) {
+    const { mesh, cells } = stream,
+      beat = state.beat ?? 0,
+      quick = working ? bloodPush(beat) * (slow ? 1.2 : 4) : 0;
+    singleFlow += quick * 0.53 * dt;
+    if (!mesh.visible) return;
+    const barriers: Barrier[] = valves
+      .filter((v) => v.s > lo - 3 && v.s < hi + 3)
+      .map((v) => {
+        const [before, after] = valveReach[v.type],
+          // Com a câmera dentro dela, a valva fica aberta: não há pressa.
+          kept = v.open > 0.8 && valveOpen(beat, v.type) < 0.8;
+        return { s: v.s, before: (before + 0.12) * v.v.r, after: (after + 0.12) * v.v.r, closed: 1 - v.open, left: kept || !working ? Infinity : closesIn(beat, v.type, slow ? 0.3 : 1) };
+      });
+    const radius = flowLook.blood.radius;
+    stepCells(cells, { lo, hi, radius, rand, barriers, wall: calmWall, speed: (at) => quick * Math.min(1, 0.35 + ringAt(at).a.r * 0.7) }, dt, spreadCells);
+    spreadCells = false;
+    cells.forEach((cell, n) => {
+      let pos = cell.s,
+        queued = false;
+      // Hemácias num capilar vão em fila, sem encostar uma na outra.
+      if (n % SINGLE_STRIDE === 0) {
+        const qS = singleFileS(n / SINGLE_STRIDE, SINGLE_COUNT, lo, singleFlow, SINGLE_GAP);
+        if (qS >= lo && qS <= hi) {
+          const qHit = ringAt(qS);
+          if (qHit.a.r < 0.32 && modeAt(qHit.i) === "blood") {
+            pos = qS;
+            queued = true;
+          }
+        }
+      }
+      const { i, a: ring } = ringAt(pos),
+        single = ring.r < 0.32,
+        far = Math.abs(pos - s);
+      let scale = pos >= lo && pos <= hi && modeAt(i) === "blood" ? smooth((far - (single ? 1 : 0.55)) / 0.35) * smooth(Math.min(pos - lo, hi - pos) / 0.3) : 0;
+      // Onde o vaso afina, as soltas somem aos poucos e a fila começa.
+      if (single) scale *= queued ? ((ring.r * 0.74) / radius) * smooth((0.325 - ring.r) / 0.03) : 0;
+      else scale *= cell.show * smooth((ring.r - 0.32) / 0.1);
+      if (single) point.copy(ring.c);
+      else {
+        const theta = Math.atan2(cell.y, cell.x),
+          { a, b, k } = ringAt(pos),
+          rho = calmWall(pos, theta) * Math.hypot(cell.x, cell.y);
+        pointOn(a, theta, rho, point).lerp(pointOn(b, theta, rho, probe), k);
+      }
+      const hide = tuftClip[ring.region];
+      if (hide && ring.u > 0.5 && point.distanceTo(hide.center) > hide.radius) scale = 0;
+      mesh.setMatrixAt(n, m4.compose(point, stream.motes[n].spin, size3.setScalar(scale)));
+      if (scale) mesh.setColorAt(n, color.copy(tints[ring.region][0]).lerp(tints[ring.region][1], ring.u));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
   /** Partículas do trecho em que a câmera está. */
   function flowMotes(dt: number) {
     const sense = viewSense();
@@ -1713,10 +1840,14 @@ vec4 tri(sampler2D t) {
       hi = Math.min(P.length, s + (sense < 0 ? 1.5 : 7));
     const near = modeAt(ringAt(s).i),
       far = modeAt(ringAt(sense < 0 ? lo : hi).i);
-    for (const { mode, mesh, motes } of streams) {
+    for (const stream of streams) {
+      const { mode, mesh, motes } = stream;
       mesh.visible = mode === near || mode === far;
+      if (mode === "blood") {
+        flowBlood(stream, dt, lo, hi);
+        continue;
+      }
       if (!mesh.visible) continue;
-      if (mode === "blood" && working) singleFlow += bloodPush(state.beat ?? 0) * (slow ? 1.2 : 4) * 0.53 * dt;
       motes.forEach((mote, n) => {
         const { a: prevRing } = ringAt(mote.s);
         const region = route.regions[prevRing.region],
@@ -1724,7 +1855,6 @@ vec4 tri(sampler2D t) {
           push = wave?.kind === "peristalsis" ? wave : undefined;
         let speed = 0;
         if (mode === "air") speed = air * 5;
-        else if (mode === "blood") speed = bloodPush(state.beat ?? 0) * (slow ? 1.2 : 4) * Math.min(1, 0.35 + prevRing.r * 0.7);
         else if (mode === "bile") speed = 0.5 + 1.6 * state.voiding;
         else if (mode === "urine") speed = push ? push.speed : region.room ? 0.5 : 1.5;
         else speed = 0.6;
@@ -1732,24 +1862,6 @@ vec4 tri(sampler2D t) {
         let next = mote.s + speed * (push ? 1 : mote.speed) * dt;
         // Uma valva fechada ou o esfíncter em jejum seguram o que chega até eles.
         for (const gate of gates) if (mote.s < gate.s && next >= gate.s - 0.12 && gate.open() < 0.35) next = Math.min(next, Math.max(mote.s, gate.s - 0.12 - mote.f * 0.4));
-        // Diante de uma valva fechada o sangue para antes dos folhetos; o que já passou se afasta deles.
-        let clear = 1,
-          slim = 1;
-        for (const valve of valves) {
-          const [before, after] = valveReach[valve.type],
-            a = (before + 0.22) * valve.v.r,
-            b = (after + 0.2) * valve.v.r,
-            far = next - valve.s;
-          if (far < -a - 2.6 || far > b + 0.3) continue;
-          slim = Math.min(slim, mix(0.8, 1, smooth((Math.abs(far) - 0.4) / 0.6)));
-          const closed = 1 - valve.open;
-          if (closed < 0.25) continue;
-          const wait = valve.s - a - (mote.speed - 0.7) * 4;
-          if (mote.s <= valve.s - a && next > wait) next = Math.max(mote.s, Math.min(next, wait));
-          else if (far < 0 && far > -a) next = mote.s - dt * 2.4 * closed;
-          else if (far >= 0 && far < b) next = mote.s + dt * 2.4 * closed;
-          if (far > -a && far < b) clear = Math.min(clear, mix(1, smooth((far < 0 ? -far / a : far / b) * 1.6 - 0.6), smooth((closed - 0.25) / 0.4)));
-        }
         mote.s = next;
         // Depois de um salto da câmera, as partículas se espalham de novo em volta dela.
         if (mote.s < lo - 1 || mote.s > hi + 1) mote.s = lo + rand() * (hi - lo);
@@ -1764,34 +1876,17 @@ vec4 tri(sampler2D t) {
             if (mote.s < lo) mote.s += w.spacing;
           }
         }
-        // Hemácias num capilar vão em fila, sem encostar uma na outra.
-        let pos = mote.s;
-        let queued = false;
-        if (mode === "blood" && n % SINGLE_STRIDE === 0) {
-          const qS = singleFileS(n / SINGLE_STRIDE, SINGLE_COUNT, lo, singleFlow, SINGLE_GAP);
-          if (qS >= lo && qS <= hi) {
-            const qHit = ringAt(qS);
-            if (qHit.a.r < 0.32 && modeAt(qHit.i) === "blood") {
-              pos = qS;
-              queued = true;
-            }
-          }
-        }
+        const pos = mote.s;
         const { i, a: ring } = ringAt(pos);
-        const single = mode === "blood" && ring.r < 0.32;
         // Na saída as gotas continuam à vista até deixarem o corpo.
-        let scale = Math.abs(pos - s) > (mode === "urine" && route.opensOut && pos > P.length - 1.2 ? 0.2 : 0.7) && pos >= lo && pos <= hi && modeAt(i) === mode ? clear : 0;
-        if (single) scale *= queued && Math.abs(pos - s) > 1.1 ? (ring.r * 0.74) / flowLook.blood.radius : 0;
+        let scale = Math.abs(pos - s) > (mode === "urine" && route.opensOut && pos > P.length - 1.2 ? 0.2 : 0.7) && pos >= lo && pos <= hi && modeAt(i) === mode ? 1 : 0;
         if (mode === "urine") scale *= Math.min(1.4, 0.5 + ring.r) * Math.min(1, Math.abs(pos - s) / 0.9);
-        const f = single ? 0 : mote.f;
-        pointOn(ring, mote.theta, f ? wallRadius(P, i, mote.theta, state) * f * slim : 0, point);
+        pointOn(ring, mote.theta, wallRadius(P, i, mote.theta, state) * mote.f, point);
         const hide = tuftClip[ring.region];
         if (hide && ring.u > 0.5 && point.distanceTo(hide.center) > hide.radius) scale = 0;
-        mesh.setMatrixAt(n, m4.compose(point, mode === "blood" ? mote.spin : still, size3.setScalar(scale)));
-        if (mode === "blood" && scale) mesh.setColorAt(n, color.copy(tints[ring.region][0]).lerp(tints[ring.region][1], ring.u));
+        mesh.setMatrixAt(n, m4.compose(point, still, size3.setScalar(scale)));
       });
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
@@ -2005,7 +2100,10 @@ vec4 tri(sampler2D t) {
     if (tendons) {
       const nearAny = chords.some((c) => Math.abs(P.rings[c.valveRing].s - s) < 12 || Math.abs(P.rings[c.tipRing].s - s) < 12);
       tendons.mesh.visible = nearAny;
-      if (nearAny) {
+      // Com a valva, a câmara e a câmera paradas, os fios já estão no lugar.
+      const pose = [...valves.map((v) => v.open), contraction(state.beat ?? 0.6, "ventricular"), camera.position.x, camera.position.y, camera.position.z].map((x) => x.toFixed(3)).join();
+      if (nearAny && pose !== strung) {
+        strung = pose;
         const { pos, norm, fade } = tendons;
         chords.forEach((c, idx) => {
           const base = idx * chordVerts;
@@ -2145,7 +2243,9 @@ vec4 tri(sampler2D t) {
   }
   /** Nomes das estruturas que a câmera enxerga agora. */
   function visibleNames() {
-    const labels: LumenLabel[] = [];
+    const labels: LumenLabel[] = [],
+      landing = veil > 0;
+    let looks = 0;
     if (!names || (facing > 0 && facing < 1) || veil > 0.3) return labels;
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
@@ -2202,7 +2302,14 @@ vec4 tri(sampler2D t) {
       const walls = parts.filter((c) => P.rings[c.to].s >= lo && P.rings[c.from].s <= hi).flatMap((c) => c.meshes.slice(0, 1));
       // Uma valva no caminho do olhar também tapa: fechada, esconde as cordas; o nome dela mesma não conta.
       const doorsShut = valves.filter((v) => v !== gate && v.meshes[0].visible && v.s > lo - 0.5 && v.s < hi + 0.5).flatMap((v) => v.meshes);
-      if (sight.intersectObjects(together ? [] : [...walls, ...doorsShut], false).some((h) => !inRoom || !throughGap(h))) continue;
+      // Conferir se há parede no meio custa caro: poucos nomes por vez são conferidos de novo, e os outros guardam a última resposta.
+      const old = mark.looked !== undefined && !landing && reported - mark.looked < 700;
+      if (!old || (looks < 2 && reported - mark.looked! > 180)) {
+        looks++;
+        mark.looked = reported;
+        mark.walled = sight.intersectObjects(together ? [] : [...walls, ...doorsShut], false).some((h) => !inRoom || !throughGap(h));
+      }
+      if (mark.walled) continue;
       if (!inRoom && behindRoomWall(mark.point)) continue;
       // Na boca, os dentes escondem o que está atrás. Na mastigação, o nome só volta depois de uma mordida inteira sem ser tapado.
       if (veils.length && P.spans.istmo && mark.s <= P.spans.istmo[1] + 0.5) {
@@ -2327,7 +2434,7 @@ vec4 tri(sampler2D t) {
         facing = back ? 1 : 0;
         yaw = home = pitch = 0;
         picked = undefined;
-        fresh = landed = true;
+        fresh = landed = spreadCells = true;
         leap = undefined;
       }
     } else veil = Math.max(0, veil - dt / 0.35);
@@ -2525,7 +2632,7 @@ vec4 tri(sampler2D t) {
     renderer.toneMappingExposure = 0.95 * (1 - smooth(veil));
     renderer.render(scene, camera);
 
-    if (now - reported > 90) {
+    if (now - reported > 110) {
       reported = now;
       report({ s, length: P.length, stop: P.stop, back: back || facing > 0.5, done: ended() && !leap, air, beat: state.beat ?? 0, labels: visibleNames(), pin: pinned(), behind: Math.cos(yaw) < 0 });
     }
