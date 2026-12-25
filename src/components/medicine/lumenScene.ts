@@ -265,6 +265,8 @@ export function lumenScene(
     uExitRad: { value: exit ? exit.rad : 0 },
     uExitRim: { value: exit ? exit.rim : new T.Color() },
     uExitLip: { value: exit?.slit ? 0.6 : 1.15 },
+    /** Teto da cor da parede: nem a parede colada na lâmpada passa dele. */
+    uTop: { value: vascular ? 0.52 : 0.56 },
   };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -307,6 +309,7 @@ uniform vec3 uExitDir;
 uniform float uExitRad;
 uniform vec3 uExitRim;
 uniform float uExitLip;
+uniform float uTop;
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -338,14 +341,19 @@ vec4 tri(sampler2D t) {
         float facing = dot(normal, toEye);
         if (facing < 0.16) normal = normalize(normal + toEye * (0.16 - facing));
       `)
-      // O brilho forte encosta num teto e puxa para a cor do tecido: a parede perto da lâmpada não vira branco puro.
+      // Luz de endoscópio: a cor do tecido encosta macio num teto, sem virar branco, e o brilho úmido é pequeno.
+      .replace("#include <opaque_fragment>", `
+        vec3 lit = totalDiffuse;
+        float litPeak = max(lit.r, max(lit.g, lit.b));
+        lit *= uTop * (1.0 - exp(-litPeak / uTop)) / max(litPeak, 0.0001);
+        lit = max(vec3(0.0), mix(vec3(dot(lit, vec3(0.2126, 0.7152, 0.0722))), lit, ${vascular ? "1.0" : "1.14"}));
+        vec3 wet = max(vec3(0.0), outgoingLight - totalDiffuse);
+        float wetPeak = max(wet.r, max(wet.g, wet.b));
+        float shine = 0.15 * (1.0 - exp(-max(0.0, wetPeak - 0.22) / 0.6));
+        outgoingLight = lit + mix(diffuseColor.rgb, vec3(1.0), 0.45) * shine;
+        #include <opaque_fragment>
+      `)
       .replace("#include <tonemapping_fragment>", `
-        float peak = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
-        if (peak > 0.5) {
-          vec3 own = diffuseColor.rgb / max(0.001, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
-          float calm = 0.5 + ${vascular ? "0.17" : "0.42"} * (1.0 - exp(-(peak - 0.5) / 0.5));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb / peak, own, ${vascular ? "0.85" : "0.6"} * ${vascular ? "smoothstep(0.45, 1.0, peak)" : "smoothstep(0.5, 1.4, peak)"}) * calm;
-        }
         if (uExitRad > 0.0) {
           vec3 exitDelta = vTri - uExitPos;
           float exitAlong = -dot(exitDelta, uExitDir);
@@ -1555,7 +1563,8 @@ vec4 tri(sampler2D t) {
   // A luz responde ao espaço logo à frente: ao entrar na bexiga ela já abre.
   const span = Math.round(3.6 / P.step);
   const ahead = [1, -1].map((sense) => reach.map((_, i) => Math.max(...(sense > 0 ? reach.slice(i, i + span) : reach.slice(Math.max(0, i - span), i + 1)))));
-  let glow = 0;
+  let glow = 0,
+    murk = 0.1;
   /** Largura média em volta da câmera. */
   const near = (at: number) => {
     const i = ringAt(at).i,
@@ -2482,7 +2491,10 @@ vec4 tri(sampler2D t) {
     glow += (Math.min(1, Math.max(0, (open - 0.7) / 2)) - glow) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     // No coração as câmaras são grandes, mas a valva fechada fica perto da lâmpada: luz de apoio mais fraca.
     const bloody = (region.mode ?? route.mode) === "blood";
-    (scene.fog as T.FogExp2).density = mix(0.12, 0.016, glow) + 0.075 * drowned;
+    // O fundo escurece na medida da largura do espaço: no tubo fino logo adiante, na câmara bem mais longe.
+    const roomy = Math.max(0.35, mix(near(s), open, 0.5));
+    murk += (Math.min(0.4, 0.15 / roomy) - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));
+    (scene.fog as T.FogExp2).density = murk + 0.075 * drowned;
     const gaze = camera.getWorldDirection(probe);
     let closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);
     let valveDim = 0;
