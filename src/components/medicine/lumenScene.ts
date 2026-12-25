@@ -1185,7 +1185,7 @@ float triBroad(sampler2D t) {
     keep(new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
   }
   /** O que se vê de fora pela abertura final: só a claridade. A forma do orifício é da própria parede (`slit` ou `pucker`). */
-  function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color, slit?: Extract<Feature, { kind: "slit" }>) {
+  function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color, slit?: Extract<Feature, { kind: "slit" }>, pucker = false) {
     const mat = new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms: {
@@ -1214,7 +1214,10 @@ float triBroad(sampler2D t) {
           vec3 lip = uRim * mix(1.0, 0.5, 1.0 - smoothstep(1.0, 1.24, open_));
           vec3 sky = mix(uCenter, uCenter * vec3(0.8, 0.56, 0.44), smoothstep(0.2, 1.0, open_));
           vec3 seen = mix(sky, lip, smoothstep(0.93, 1.05, open_));`
-              : "vec3 seen = mix(uCenter, uRim, smoothstep(0.0, 1.0, d));"
+              : pucker
+                // As pregas quase fecham o orifício: um ponto de claridade redondo no fundo, já escuro onde elas começam.
+                ? "vec3 seen = mix(uCenter, uRim * 0.16, smoothstep(0.02, 0.3, d));"
+                : "vec3 seen = mix(uCenter, uRim, smoothstep(0.0, 1.0, d));"
           }
           gl_FragColor = vec4(seen, 1.0);
           #include <tonemapping_fragment>
@@ -1241,7 +1244,7 @@ float triBroad(sampler2D t) {
     // Na fenda ela fica mais longe, para não marcar duas manchas claras no meio dos lábios.
     sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.slit ? 0.32 : exit.rad * 0.45);
     keep(sun);
-    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.glow, exit.rim, exit.slit);
+    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.glow, exit.rim, exit.slit, !!exit.pucker);
   }
   // Borda de trás do septo (vômer), onde as duas cavidades nasais se juntam.
   route.regions.forEach((region, index) => {
