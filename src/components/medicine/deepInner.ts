@@ -1,4 +1,5 @@
 import * as T from "three";
+import { shellUp } from "./deepFibre";
 import { mito, skinLine } from "./deepInside";
 import { Kit, blob, curve, honeycomb, join, matrixOf, mix, packed, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { offset, round, sheet, wool } from "./deepSlice";
@@ -10,6 +11,12 @@ const W = 34, X0 = -24;
 const dots = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [8, 6]) => (items.length ? kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : Math.max(5, Math.round(detail[0] * 0.6)), fine ? detail[1] : Math.max(4, Math.round(detail[1] * 0.6))), kit.matter(color, { soft: 0.6, gloss: 0.2, tone: 0.05, ...look }), items, 6) : undefined);
 /** O miolo da célula: um fundo granulado, cortado reto em x = 0. */
 const flesh = (kit: Kit, color: string, top = 30, low = -34) => kit.add("Citoplasma", slab((u, v, q) => [mix(X0, 0, u), mix(-W, W, v), mix(low, top, q)]), kit.matter(color, { grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5, rough: 0.5 }));
+/** Citoplasma que segue para fora da tela por todos os lados, dividido para poder ser curvado. */
+const wideFlesh = (kit: Kit, color: string) => kit.add("Citoplasma", surface(66, 48, (u, v) => [0, mix(-62, 62, v), mix(-96, 52, u)]), kit.matter(color, { both: true, grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5, rough: 0.5 }));
+/** Quanto a concha das cenas de dentro da célula sobe num ponto. */
+const bend = { from: 19, to: 62, rise: 26 }, sag = (y: number, z: number) => bend.rise * Math.min(2, Math.max(0, (Math.hypot(y, z) - bend.from) / (bend.to - bend.from))) ** 2;
+/** Um tecido que começa na linha `top` e segue para o fundo da tela, dividido para poder ser curvado. */
+const beyond = (kit: Kit, name: string, top: (y: number) => number, color: string, look = {}, x = 0, half = 62) => kit.add(name, surface(60, 70, (u, v) => { const y = mix(-half, half, v); return [x, y, mix(-96, top(y), u)]; }), kit.matter(color, { both: true, soft: 0.5, ...look }));
 /** Poeira fina de proteínas soltas no citoplasma. */
 const dust = (kit: Kit, color: string, count = 900, r = 0.07) => dots(kit, "Citoplasma", Array.from({ length: count }, () => ({ p: [0.0, kit.between(-22, 22), kit.between(-15, 15)] as P3, s: r * (0.5 + kit.rnd()) })), color, {}, [5, 4]);
 /** Uma linha achatada fechada: o corte de uma bolsa. */
@@ -20,8 +27,12 @@ export type Works = "enzima" | "hormonio" | "neuronio" | "muco" | "leite";
 /** Fábrica de proteínas: retículo com ribossomos, Golgi e os pacotes prontos. */
 export function reticulo(kind: Works = "enzima") {
   const kit = start(801 + kind.length), rnd = kit.rnd, sacs: Part[] = [], lumen: Part[] = [], walls: Part[] = [], ribs: Item[] = [], golgi: Part[] = [], golgiIn: Part[] = [], grains: Item[] = [], rims: Part[] = [];
-  flesh(kit, { enzima: "#dba0a2", hormonio: "#e3ab95", neuronio: "#e8b784", muco: "#d9a7a4", leite: "#dda3ab" }[kind]);
+  const tone = { enzima: "#dba0a2", hormonio: "#e3ab95", neuronio: "#e8b784", muco: "#d9a7a4", leite: "#dda3ab" }[kind];
+  wideFlesh(kit, tone);
+  kit.back = new T.Color(tone).multiplyScalar(0.42);
+  kit.haze = 70;
   dust(kit, "#f2cfc2");
+  dots(kit, "Citoplasma", Array.from({ length: 900 }, () => ({ p: [0, kit.between(-40, 40), kit.between(-70, -15)] as P3, s: 0.08 + rnd() * 0.09 })), "#f2cfc2", {}, [5, 4]);
   // Bolsas chatas do retículo, uma sobre a outra, cobertas de ribossomos.
   for (let n = -5; n <= 2; n++) {
     const z0 = n * 2.35, cut = n < -3 ? 0.75 : 1, path = Array.from({ length: 60 }, (_, i): P2 => { const y = mix(-15 * cut - (n % 2) * 1.6, 11 * cut + (n % 3) * 0.9, i / 59); return [y, z0 - 0.5 + 0.55 * Math.sin(y * 0.27 + 0.2 * n) + 0.22 * Math.sin(y * 0.8 + n) - (0.55 * Math.sin(0.2 * n) + 0.22 * Math.sin(n)) * (n === 0 ? 1 : 0)]; }), o = pouch(path, 0.42 + 0.08 * Math.sin(n * 2)), top = o.slice(0, 60);
@@ -32,6 +43,19 @@ export function reticulo(kind: Works = "enzima") {
     for (let i = 1; i < 59; i++) for (const s of [0, 1]) for (let k = 0; k < 2; k++) { const p = o[s ? 119 - i : i], q = o[s ? 118 - i : i + 1], f = rnd(), y = mix(p[0], q[0], f), z = mix(p[1], q[1], f) + (s ? -0.13 : 0.13); if (rnd() < 0.72 && (n || s || Math.abs(y) > 0.5)) ribs.push({ p: [k ? -rnd() * 5 : 0.02, y, z + (k ? 0.02 : 0)], s: 0.125, c: vary("#ffffff", 0.2, rnd) }); }
     if (n === 0) { const at = top.reduce((a, b) => (Math.abs(b[0]) < Math.abs(a[0]) ? b : a)); ribs.push({ p: [0.02, 0, at[1] + 0.12], s: 0.125 }); }
   }
+  // Mais para o fundo da célula fica o núcleo, com outras bolsas do retículo em volta dele.
+  const core: P2 = [-3, -56], big = 25, turnOf = (a: number, r: number): P2 => [core[0] + Math.sin(a) * r, core[1] + Math.cos(a) * r];
+  for (let n = 0; n < 4; n++) for (const [a0, a1] of [[-1.5 + n * 0.1, -0.12 - n * 0.07], [0.1 - n * 0.06, 1.45 - n * 0.12]]) {
+    const o = pouch(Array.from({ length: 46 }, (_, i) => { const a = mix(a0, a1, i / 45); return turnOf(a, big + 2.4 + n * 2.3 + 0.35 * Math.sin(a * 9 + n * 2)); }), 0.44);
+    lumen.push({ g: sheet(o, 0.012) });
+    walls.push(...skinLine(ringOf(o), 0.045));
+    for (let i = 1; i < 91; i++) for (let k = 0; k < 2; k++) if (i !== 45 && i !== 46 && rnd() < 0.8) { const p = o[i], q = o[i + 1], c = o[91 - i], l = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1, f = rnd(); ribs.push({ p: [0.02, mix(p[0], q[0], f) + ((p[0] - c[0]) / l) * 0.13, mix(p[1], q[1], f) + ((p[1] - c[1]) / l) * 0.13], s: 0.13, c: vary("#ffffff", 0.2, rnd) }); }
+  }
+  const disc = (r: number, x: number) => surface(36, 90, (u, v) => { const p = turnOf(v * Math.PI * 2, Math.max(0.01, r * u * (1 + 0.02 * Math.sin(v * Math.PI * 6)))); return [x, p[0], p[1]]; });
+  kit.add("Núcleo da célula", disc(big, 0.4), kit.matter("#a288c4", { both: true, grain: 0.5, tone: 0.12, bump: 0.25, soft: 0.5 }));
+  for (const r of [big, big - 0.55]) kit.joined("Capa do núcleo", [{ g: tube(Array.from({ length: 90 }, (_, k): P3 => { const a = (k / 90) * Math.PI * 2, p = turnOf(a, r * (1 + 0.02 * Math.sin(a * 3))); return [0.44, p[0], p[1]]; }), 0.14, 5, { closed: true }) }], kit.matter("#5e4aa8", { soft: 0.5 }));
+  // O DNA mais apertado encosta na capa e aparece mais escuro.
+  dots(kit, "Núcleo da célula", Array.from({ length: 340 }, () => { const a = rnd() * Math.PI * 2, r = rnd() < 0.6 ? big - 1.4 - rnd() * 1.6 : big * 0.86 * Math.sqrt(rnd()), p = turnOf(a, r); return { p: [0.4, p[0], p[1]] as P3, s: [0.3, 1, 1].map((k) => k * (0.45 + rnd() ** 2 * 1.1)) as P3, c: vary("#ffffff", 0.2, rnd) }; }), "#7656ab", {}, [10, 7]);
   kit.joined("Retículo rugoso", sacs, kit.matter("#8f7fd0", { both: true, soft: 0.6, grain: 2, tone: 0.08 }));
   kit.joined("Luz do retículo", lumen, kit.matter("#f0dcee", { both: true, soft: 0.6, grain: 2 }));
   kit.joined("Retículo rugoso", walls, kit.matter("#5e4aa8", { soft: 0.5 }));
@@ -48,11 +72,13 @@ export function reticulo(kind: Works = "enzima") {
   for (let i = 0; i < 6; i++) grains.push({ p: [-spec.r * 0.4, (i % 2 ? 1 : -1) * (19 + rnd() * 6), kit.between(-12, 10)], s: spec.r * (0.8 + rnd() * 0.2) });
   dots(kit, spec.name, grains, spec.c, { grain: 1.4, gloss: 0.45 }, [24, 18]);
   mito(kit, [0.05, 5, -17], [2.6, 7.4, 2.7], 0.12, 7); mito(kit, [0.05, -11, -18.5], [2.4, 6.4, 2.6], -0.3, 4); mito(kit, [0.05, 18.5, -4], [2.6, 6, 2.6], 1.3, 2);
+  for (const [y, z, l, t, s] of [[24, -20, 6.6, 0.7, 3], [-25, -15, 6, -0.8, 5], [-27, 9, 6.2, 0.4, 6], [27, 12, 5.6, -0.5, 8], [31, -42, 7, 0.2, 9], [-36, -44, 6.6, -0.2, 11]]) mito(kit, [0.05 + sag(y, z), y, z], [2.4, l, 2.5], t, s);
   const r0 = ribs.reduce((a, b) => (Math.hypot(b.p[0], b.p[1], b.p[2]) < Math.hypot(a.p[0], a.p[1], a.p[2]) ? b : a));
   // A chegada cai em cima de um ribossomo.
   const [dy, dz] = [r0.p[1], r0.p[2]];
   for (const o of kit.root.children) { o.position.y -= dy; o.position.z -= dz; }
   for (const m of kit.marks) { m.p[1] -= dy; m.p[2] -= dz; }
+  shellUp(kit, bend.from, bend.to, bend.rise);
   const mark = (name: string, x: number, y: number, z: number) => kit.mark(name, x, y - dy, z - dz);
   mark("Ribossomo", 0.13, dy, dz); mark("Retículo rugoso", 0.06, -3.6, -2.35 - 0.5 + 0.55 * Math.sin(-3.6 * 0.27 - 0.2)); mark("Complexo de Golgi", 0.1, 1.5, 9.4); mark("Mitocôndria", 0.2, 3.4, -17); const g = grains.slice(0, -6).reduce((a, b) => (Math.hypot(b.p[1] - 3, b.p[2] - 17) < Math.hypot(a.p[1] - 3, a.p[2] - 17) ? b : a)); mark(spec.name, g.p[0] + spec.r * 0.9, g.p[1], g.p[2]); mark("Vesícula", 0.5, -11.4, 9); mark("Luz do retículo", 0.02, 3.2, 2.35 - 0.5 + 0.55 * Math.sin(3.2 * 0.27 + 0.2));
   return kit;
@@ -94,8 +120,10 @@ export function cromatina() {
 /** A beira de uma gota de gordura dentro da célula. */
 export function gota(kind: "gordura" | "colesterol" = "gordura") {
   const kit = start(821 + kind.length, "#1a130a"), rnd = kit.rnd, fat = kind === "gordura", R = fat ? 90 : 9.5, rim = (y: number, r = R) => Math.sqrt(Math.max(0, r * r - y * y)) - r, face: P2[] = [], tubes: Part[] = [];
-  flesh(kit, fat ? "#e6a58f" : "#e3b07d");
-  dust(kit, "#f4d3bf", 700);
+  wideFlesh(kit, fat ? "#e6a58f" : "#e3b07d");
+  kit.back = fat ? "#8a6a24" : "#5f4630";
+  kit.haze = 70;
+  if (!fat) dust(kit, "#f4d3bf", 700);
   const own = (r: number, c: P2, full: boolean): P2[] => (full ? round(c, r, 90, 0.004, 2) : [...Array.from({ length: 90 }, (_, i): P2 => { const y = mix(-W, W, i / 89); return [y, rim(y)]; }), [W, -40], [-W, -40]]);
   face.push(...own(R, [0, -R], !fat));
   const oil = kit.matter("#fbd75e", { both: true, soft: 0.85, gloss: 0.9, rough: 0.14, grain: 0.5, tone: 0.05, bump: 0.03 }), film = kit.matter("#b8741f", { soft: 0.5 }), dome = (y: number, z: number, r: number) => surface(14, 40, (u, v) => { const a = u * Math.PI * 0.5, b = v * Math.PI * 2, k = Math.cos(a); return [-Math.sin(a) * r, y + Math.cos(b) * r * k, z + Math.sin(b) * r * k]; });
@@ -121,13 +149,18 @@ export function gota(kind: "gordura" | "colesterol" = "gordura") {
   }
   kit.add("Gota de gordura", dome(0, -R, R * 0.998), oil);
   kit.mark("Gota de gordura", 0.05, 0.6, -3.4); kit.mark("Capa da gota", 0.1, -1.4, rim(-1.4));
+  if (fat) beyond(kit, "Gota de gordura", (y) => rim(y) - 14, "#fbd75e", { soft: 0.85, gloss: 0.9, rough: 0.14, grain: 0.5, tone: 0.05, bump: 0.03 }, 0.12);
+  else for (const [y, z, r] of [[-3, -31, 9.6], [18, -25, 7.6], [-24, -33, 8.6], [9, -51, 10], [31, -44, 8], [-14, -56, 9]] as P3[]) kit.add("Gota de gordura", surface(8, 40, (u, v) => { const a = v * Math.PI * 2, q = Math.max(0.01, u * r); return [0.03, y + Math.cos(a) * q, z + Math.sin(a) * q]; }), oil);
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 
 /** Fígado por dentro: o estoque de glicogênio entre as mitocôndrias. */
 export function glicogenio() {
   const kit = start(831), rnd = kit.rnd, beads: Item[] = [], spots: P2[] = [], tubes: Part[] = [];
-  flesh(kit, "#d99478");
+  wideFlesh(kit, "#d99478");
+  kit.back = "#5b3e32";
+  kit.haze = 70;
   dust(kit, "#f0c3a8", 700);
   mito(kit, [0.05, -9.6, 4.6], [2.8, 6.4, 3.4], 0.4, 2); mito(kit, [0.05, 11.2, 6.2], [2.8, 6.2, 3.2], -0.5, 5); mito(kit, [0.05, 9.8, -8.6], [2.8, 6.8, 3.3], 0.3, 8); mito(kit, [0.05, -11.6, -9.2], [2.8, 6, 3.2], -0.4, 3);
   // Rosetas: cada grão grande é um cacho de grãos menores.
@@ -141,6 +174,11 @@ export function glicogenio() {
   for (const o of kit.root.children) o.position.x -= 0.0;
   kit.mark("Glicogênio", 0.7, 0.3, 0.3); kit.mark("Mitocôndria", 0.2, -7.2, 4.4); const t = tubes[0]?.g; if (t) { t.computeBoundingBox(); const c = t.boundingBox!.getCenter(new T.Vector3()); kit.mark("Retículo liso", 0.2, c.y, c.z); }
   kit.mark("Citoplasma", 0, 3.4, -4.2);
+  // Mais longe, cada cacho é um grumo só.
+  const more: P2[] = [[4, -27], [-22, -24], [25, -22], [-9, -46], [21, -47]];
+  for (const [i, [y, z]] of more.entries()) mito(kit, [0.05 + sag(y, z), y, z], [2.8, 6.4, 3.3], 0.5 * Math.sin(i * 2.3), i + 2);
+  dots(kit, "Glicogênio", honeycomb(46, 34, 1.9, 0.7, rnd).map(([y, z]) => [y, z - 28] as P2).filter(([y, z]) => (z < -14.5 || Math.abs(y) > 23.5) && rnd() < 0.55 && more.every(([a, b]) => Math.hypot((y - a) / 7.4, (z - b) / 4.8) > 1)).map(([y, z]) => ({ p: [0.1, y, z] as P3, s: 0.4 + rnd() * 0.35, c: vary("#ffffff", 0.16, rnd) })), "#f7dfa2", { pebble: [0.24, 1, 0.4] }, [12, 9]);
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 
@@ -178,6 +216,12 @@ export function filtro() {
   for (const o of kit.root.children) o.position.z -= dz;
   kit.mark("Fenda de filtração", 0.1, 0, 0); kit.mark("Pé do podócito", 0.05, pitch / 2, base(2) + 2.8 - dz); kit.mark("Membrana basal", 0.05, -1.4, base(-1.4) - 1.6 - dz); kit.mark("Endotélio com poros", 0.05, 0, low(0) - 0.62 - dz);
   kit.follow("Água", water, 0.1, -2, 4); kit.follow("Ureia", urea, 0.1, 3, 5); kit.follow("Albumina", alb, 0.2, 2, -7);
+  // Embaixo dos furos corre o sangue: o plasma e, logo atrás, uma hemácia.
+  kit.back = "#4b1a18";
+  kit.haze = 70;
+  beyond(kit, "Plasma", (y) => low(y) - 1.2 - dz, "#c9a764", { grain: 0.5, tone: 0.1, bump: 0.05, gloss: 0.3 }, -5);
+  beyond(kit, "Hemácia", (y) => -20 - 0.006 * (y - 3) ** 2, "#b3202c", { grain: 1.4, tone: 0.1, bump: 0.2 }, -1);
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 
@@ -186,7 +230,7 @@ export function filtro() {
 export function barreira(kind: "pulmao" | "placenta" = "pulmao") {
   const baby = kind === "placenta", kit = start(baby ? 857 : 853, baby ? "#1f0a0f" : "#101319"), rnd = kit.rnd, wave = (y: number, k = 1) => 0.5 * k * Math.sin(y * 0.17) + 0.14 * k * Math.sin(y * 0.6 + 1), zero = wave(0, 1);
   // De cima para baixo: ar, filme de surfactante, célula do alvéolo, membrana basal, parede do capilar, plasma e hemácia.
-  const at = baby ? { film: 15.4, cell: 9.8, base: 4.3, wall: 3.3, plasma: 0.9 } : { film: 5.1, cell: 4.5, base: 3.3, wall: 2.2, plasma: 0.9 }, line = (z: number, k = 1) => (y: number) => z + wave(y, k) - zero * k, block = (name: string, hi: (y: number) => number, lo: (y: number) => number, color: string, look = {}) => kit.add(name, slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, 0, u), y, mix(lo(y), hi(y), q)]; }, 1, 110, 1), kit.matter(color, { grain: 1, tone: 0.1, bump: 0.14, soft: 0.55, ...look }));
+  const at = baby ? { film: 15.4, cell: 9.8, base: 4.3, wall: 3.3, plasma: 0.9 } : { film: 5.1, cell: 4.5, base: 3.3, wall: 2.2, plasma: 0.9 }, line = (z: number, k = 1) => (y: number) => z + wave(y, k) - zero * k, block = (name: string, hi: (y: number) => number, lo: (y: number) => number, color: string, look = {}) => kit.add(name, slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, 0, u), y, mix(lo(y), hi(y), q)]; }, 1, 110, name === "Hemácia" ? 60 : 1), kit.matter(color, { grain: 1, tone: 0.1, bump: 0.14, soft: 0.55, ...look }));
   if (baby) {
     // Do lado da mãe: dobrinhas em pé, banhadas pelo plasma, e uma hemácia dela passando.
     const rods: Item[] = [];
@@ -203,7 +247,7 @@ export function barreira(kind: "pulmao" | "placenta" = "pulmao") {
   block("Membrana basal", line(at.base), line(at.wall), "#d9bd7c", { grain: 1.6, tone: 0.2 });
   block("Endotélio", line(at.wall), line(at.plasma), "#ee8e80");
   block("Plasma", line(at.plasma), line(-0.02, 1), "#f3dc9a", { alpha: 0.5, soft: 1 });
-  block("Hemácia", line(-0.02), () => -40, "#b3202c", { grain: 1.4, tone: 0.1, bump: 0.2 });
+  block("Hemácia", line(-0.02), () => -96, "#b3202c", { grain: 1.4, tone: 0.1, bump: 0.2 });
   const edges: Part[] = []; for (const z of [at.cell, at.base, at.wall, at.plasma, -0.02]) edges.push(...skinLine(Array.from({ length: 160 }, (_, i): P3 => { const y = mix(-W, W, i / 159); return [0.04, y, line(z)(y)]; }), 0.045));
   kit.joined("Membrana da célula", edges, kit.matter("#6a2338", { soft: 0.4 }));
   // Camada de surfactante: moléculas em pé, uma ao lado da outra.
@@ -219,6 +263,10 @@ export function barreira(kind: "pulmao" | "placenta" = "pulmao") {
   if (baby) { kit.mark("Microvilosidade", 0.5, 3.1, 13.2); kit.mark("Sangue da mãe", 0.05, -4.2, 18.4); kit.mark("Sinciciotrofoblasto", 0.05, -1.8, line(7.4)(-1.8)); } else { kit.mark("Surfactante", 0.05, 0.7, line(4.85)(0.7) + 0.14); kit.mark("Pneumócito tipo I", 0.05, -0.8, line(3.9)(-0.8) + 0.14); }
   kit.mark("Membrana basal", 0.05, baby ? 2.6 : 0.5, line(mid(at.base, at.wall))(baby ? 2.6 : 0.5) + 0.14); kit.mark("Endotélio", 0.05, -0.6, line(mid(at.wall, at.plasma))(-0.6) + 0.14); kit.mark("Plasma", 0.02, 0.9, line(0.45)(0.9) + 0.14); kit.mark("Hemoglobina", 0.05, 0, 0); kit.mark("Hemácia", 0.05, -1.4, -3.4);
   kit.follow("Oxigênio (O₂)", o2, 0.2, 1.6, 8); kit.follow("Gás carbônico (CO₂)", co2, 0.2, -2.4, 9);
+  kit.back = baby ? "#4a1018" : "#571319";
+  kit.haze = 70;
+  dots(kit, "Hemoglobina", Array.from({ length: 1500 }, () => ({ p: [0.01, kit.between(-40, 40), mix(-10, -72, rnd())] as P3, s: 0.05 + rnd() * 0.05, c: vary("#ffffff", 0.2, rnd) })), "#e04a45", {}, [5, 4]);
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 
@@ -233,47 +281,68 @@ export function discos() {
     plates.push({ g: surface(1, 26, (u, v) => { const a = Math.PI * (0.5 + v), r = R - 0.5; return [Math.cos(a) * r, Math.sin(a) * r, z + mix(-0.15, 0.15, u)]; }) });
     if (Math.abs(n) < 14) for (let i = 0; i < 90; i++) for (const s of [-1, 1]) { const y = kit.between(-R + 0.8, R - 0.8); spots.push({ p: [0.03, y, z + s * 0.15], s: 0.032 }); }
   }
+  // O bastonete é comprido: a pilha segue para fora da tela, dos dois lados.
+  for (let n = -124; n <= 60; n++) if (Math.abs(n) > 34) { const z = n * step; faces.push({ g: sheet(pouch(Array.from({ length: 24 }, (_, i): P2 => [mix(-R + 0.5, R - 0.5, i / 23), z]), 0.17), 0.01), c: vary("#ffffff", 0.06, rnd) }); }
+  kit.back = "#4b2430";
+  kit.haze = 70;
   kit.joined("Disco", plates, kit.matter("#d9657a", { both: true, soft: 0.6, grain: 2 }));
   kit.joined("Disco", faces, kit.matter("#f3b3bb", { both: true, soft: 0.6 }));
   kit.joined("Disco", edges, kit.matter("#a5304c", { soft: 0.5 }));
   dots(kit, "Rodopsina", spots, "#ff9d4a", { glow: 0.15 }, [6, 5]);
-  const skin = (s: number): P3[] => Array.from({ length: 30 }, (_, i): P3 => [0.04, s * (R + 0.15 + 0.05 * Math.sin(i)), mix(-22, 22, i / 29)]);
+  const skin = (s: number): P3[] => Array.from({ length: 30 }, (_, i): P3 => [0.04, s * (R + 0.15 + 0.05 * Math.sin(i)), mix(-78, 38, i / 29)]);
   kit.joined("Membrana da célula", [...skinLine(skin(1), 0.05), ...skinLine(skin(-1), 0.05)], kit.matter("#7a3a58", { soft: 0.5 }));
-  kit.add("Membrana da célula", surface(1, 40, (u, v) => { const a = Math.PI * (0.5 + v); return [Math.cos(a) * (R + 0.2), Math.sin(a) * (R + 0.2), mix(-22, 22, u)]; }), kit.matter("#e0a0a4", { both: true, soft: 0.6 }));
+  kit.add("Membrana da célula", surface(40, 40, (u, v) => { const a = Math.PI * (0.5 + v); return [Math.cos(a) * (R + 0.2), Math.sin(a) * (R + 0.2), mix(-78, 38, u)]; }), kit.matter("#e0a0a4", { both: true, soft: 0.6 }));
   // Os vizinhos ao lado.
-  for (const y of [-22.5, 22.5]) kit.add("Bastonete", surface(1, 40, (u, v) => { const a = v * Math.PI * 2; return [-1 + Math.cos(a) * R, y + Math.sin(a) * R, mix(-22, 22, u)]; }), kit.matter("#d98a86", { both: true, soft: 0.6, grain: 1 }));
+  for (const y of [-45, -22.5, 22.5, 45]) kit.add("Bastonete", surface(40, 40, (u, v) => { const a = v * Math.PI * 2; return [-1 + Math.cos(a) * R, y + Math.sin(a) * R, mix(-78, 38, u)]; }), kit.matter("#d98a86", { both: true, soft: 0.6, grain: 1 }));
   kit.stream("Luz", new T.SphereGeometry(0.16, 10, 8), kit.matter("#fff3a0", { glow: 1, soft: 1 }), [[1.2, 0.4, 24], [0.6, 0.2, 9], [0.12, 0, 0]], 5, 0.16, { spread: 1.2 });
   const own = spots.filter((s) => Math.abs(s.p[1]) < 0.6).reduce((a, b) => (Math.hypot(b.p[1], b.p[2]) < Math.hypot(a.p[1], a.p[2]) ? b : a)), [dy, dz] = [own.p[1], own.p[2]];
   for (const o of kit.root.children) { o.position.y -= dy; o.position.z -= dz; }
   kit.mark("Rodopsina", 0.06, 0, 0); kit.mark("Disco", 0.04, 1.4, step * 2 - dz); kit.mark("Membrana da célula", 0.1, R + 0.2 - dy, 1.6);
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 
 /** Cristais do esmalte: agulhas finas, em feixes que mudam de direção de um prisma para o outro. */
 export function cristais() {
-  const kit = start(863, "#14130f"), rnd = kit.rnd, list: Part[][] = [[], []], hexagon = (y: number, z: number, a: number, b: number): P2[] => Array.from({ length: 6 }, (_, k) => { const t = (k / 6) * 6.2832; return [y + Math.cos(t) * a, z + Math.sin(t) * b]; });
-  // Um prisma para cá, outro virado para lá, e a fronteira entre os dois.
-  for (const side of [0, 1]) for (const [y0, z1] of honeycomb(14, side ? 8 : 13, 0.62, 0.35, rnd)) {
-    const y = y0 - 0.2, z0 = side ? z1 + 15.8 : z1 - 5.6, a = 0.24 + rnd() * 0.08, b = 0.15 + rnd() * 0.04, home = !side && Math.hypot(y0, z0) < 0.36;
-    const g = (() => { const o = hexagon(home ? 0 : y, home ? -b * 0.86 : z0, a, b), cut = home ? 0 : kit.between(-0.9, 0.35), lean = side ? 0.7 : 0.0; return slab((u, v, q) => { const x = mix(-13, cut, u), i = v * 6, k = Math.floor(i) % 6, l = (k + 1) % 6, f = i % 1, c = home ? 0 : y, d = home ? -b * 0.86 : z0; return [x, mix(c, mix(o[k][0], o[l][0], f), 0.02 + 0.98 * q) + 0.04 * Math.sin(x * 0.5 + y), mix(d, mix(o[k][1], o[l][1], f), 0.02 + 0.98 * q) - lean * (x - cut)]; }, 3, 6, 1); })();
-    list[side].push({ g, c: vary("#ffffff", 0.12, rnd) });
+  const kit = start(863, "#7d766a"), rnd = kit.rnd;
+  kit.haze = 62;
+  const corner = Array.from({ length: 6 }, (_, k): P2 => [Math.cos((k / 6) * Math.PI * 2), Math.sin((k / 6) * Math.PI * 2)]), ends = [0, 1].map(() => ({ pos: [] as number[], nor: [] as number[], col: [] as number[] }));
+  /** Um cristal: a ponta cortada, de seis lados, e o corpo que segue para trás. */
+  const rod = (to: number, y: number, z: number, a: number, b: number, cut: number, lean: number, c = new T.Color("#ffffff")) => {
+    const { pos, nor, col } = ends[to], put = (k: number, back: number, n: P3) => { pos.push(cut - back, y + corner[k % 6][0] * a, z + corner[k % 6][1] * b + lean * back); nor.push(...n); col.push(c.r, c.g, c.b); };
+    for (let k = 1; k < 5; k++) for (const q of [0, k, k + 1]) put(q, 0, [1, 0, 0]);
+    for (let k = 0; k < 6; k++) { const m = ((k + 0.5) / 6) * Math.PI * 2, ny = Math.cos(m) / a, nz = Math.sin(m) / b, l = Math.hypot(ny, nz), n: P3 = [0, ny / l, nz / l]; put(k, 3, n); put(k + 1, 3, n); put(k + 1, 0, n); put(k, 3, n); put(k + 1, 0, n); put(k, 0, n); }
+  };
+  // Cada prisma tem uns 5 milésimos de milímetro. Nele os cristais apontam para um lado; na beirada do vizinho, para outro.
+  const wide = 50, edge = (y: number) => 7.7 + 0.25 * Math.sin(y * 0.3 + 1), own = { a: 0.28, b: 0.17 };
+  rod(0, 0, -own.b * 0.86, own.a, own.b, 0, 0);
+  for (const [y, z1] of honeycomb(34, 46, 0.62, 0.3, rnd)) {
+    const z = z1 - 24, side = Math.floor((z - edge(y)) / wide), far = z - edge(y) - side * wide, odd = ((side % 2) + 2) % 2;
+    if (Math.hypot(y, z + own.b) < 0.5 || far < 0.42 || far > wide - 0.02 || Math.abs(y) > 17 + Math.max(0, -z) * 0.3) continue;
+    // As pontas quase se encostam: o esmalte é quase só mineral.
+    rod(odd, y, z, 0.29 + rnd() * 0.07, 0.24 + rnd() * 0.05, kit.between(-0.7, 0.25), odd ? 0 : 0.7, vary("#ffffff", 0.14, rnd));
   }
-  for (const s of [0, 1]) kit.joined("Cristal do esmalte", list[s], kit.matter(s ? "#dfe6ec" : "#f1ecdd", { soft: 0.55, gloss: 0.85, rough: 0.14, grain: 2, tone: 0.05 }));
-  kit.add("Bainha do prisma", slab((u, v, q) => [mix(-13, -0.4, u), mix(-15, 15, v), 7.5 + 0.2 * Math.sin(v * 9) + q * 0.35], 1, 40, 1), kit.matter("#c9a66a", { grain: 1.4, tone: 0.2, soft: 0.5 }));
-  kit.mark("Cristal do esmalte", 0.05, 0.1, -0.1); kit.mark("Bainha do prisma", -0.38, 2, 7.7);
+  for (const s of [0, 1]) kit.add("Cristal do esmalte", (() => { const g = new T.BufferGeometry(); for (const [k, v] of [["position", ends[s].pos], ["normal", ends[s].nor], ["color", ends[s].col]] as [string, number[]][]) g.setAttribute(k, new T.Float32BufferAttribute(v, 3)); return g; })(), kit.matter(s ? "#f1ecdd" : "#dfe6ec", { soft: 0.55, gloss: 0.6, rough: 0.2, grain: 2, tone: 0.05 }));
+  kit.add("Cristal do esmalte", surface(60, 30, (u, v) => [-1.1, mix(-44, 44, v), mix(-74, 26, u)]), kit.matter("#a79d8a", { both: true, soft: 0.4, grain: 2, pebble: [0.62, 0.8, 0.4] }));
+  for (const n of [0, -1]) kit.add("Bainha do prisma", surface(70, 3, (u, v) => { const y = mix(-40, 40, u); return [-0.35, y, edge(y) + n * wide + v * 0.42]; }), kit.matter("#c9a66a", { both: true, grain: 1.4, tone: 0.2, soft: 0.5 }));
+  kit.mark("Cristal do esmalte", 0.05, 0.1, -0.1); kit.mark("Bainha do prisma", -0.3, 2, edge(2) + 0.2);
+  shellUp(kit, 13, 46, 19);
   return kit;
 }
 
 /** Dentro da fibra do cristalino: sem núcleo nem organelas, só proteína transparente. */
 export function cristalinoDentro() {
   const kit = start(877, "#0d1518"), rnd = kit.rnd, seam = (z: number) => 7.4 + 0.6 * Math.sin(z * 0.5) + 1.5 * Math.exp(-(((z - 5) / 1.3) ** 2)) - 1.4 * Math.exp(-(((z + 6) / 1.2) ** 2)), balls: Item[] = [];
-  for (const s of [0, 1]) kit.add("Citoplasma", slab((u, v, q) => { const z = mix(-30, 30, q), y = s ? mix(seam(z) + 0.12, W, v) : mix(-W, seam(z) - 0.12, v); return [mix(X0, 0, u), y, z]; }, 1, 1, 80), kit.matter("#b2d2ae", { grain: 0.8, tone: 0.06, bump: 0.1, soft: 0.8, gloss: 0.5, rough: 0.24, dots: [0.205, 0.22] }));
-  const skin: Part[] = []; for (const s of [-1, 1]) skin.push(...skinLine(Array.from({ length: 120 }, (_, i): P3 => { const z = mix(-24, 24, i / 119); return [0.04, seam(z) + s * 0.11, z]; }), 0.045));
+  for (const s of [0, 1]) kit.add("Citoplasma", slab((u, v, q) => { const z = mix(-96, 40, q), y = s ? mix(seam(z) + 0.12, 60, v) : mix(-60, seam(z) - 0.12, v); return [mix(X0, 0, u), y, z]; }, 1, 26, 150), kit.matter("#b2d2ae", { grain: 0.8, tone: 0.06, bump: 0.1, soft: 0.8, gloss: 0.5, rough: 0.24, dots: [0.205, 0.22] }));
+  const skin: Part[] = []; for (const s of [-1, 1]) skin.push(...skinLine(Array.from({ length: 220 }, (_, i): P3 => { const z = mix(-80, 36, i / 219); return [0.04, seam(z) + s * 0.11, z]; }), 0.045));
   kit.joined("Membrana da célula", skin, kit.matter("#8a4a68", { soft: 0.4 }));
   for (const [y, z] of honeycomb(19, 14, 0.205, 0.3, rnd)) if (Math.abs(y - seam(z)) > 0.26 && rnd() > smooth((Math.hypot(y / 19, z / 14) - 0.4) / 0.55)) balls.push({ p: [0.0, y, z], s: 0.082 + rnd() * 0.014, c: vary("#ffffff", 0.14, rnd) });
   const h = balls.reduce((a, b) => (Math.hypot(b.p[1], b.p[2]) < Math.hypot(a.p[1], a.p[2]) ? b : a)); h.p = [0, 0, 0];
   kit.crowd("Cristalina", (fine) => new T.SphereGeometry(1, fine ? 12 : 5, fine ? 9 : 4), kit.matter("#bfe3c0", { gloss: 0.6, soft: 0.8, tone: 0.05 }), balls, 3);
   kit.mark("Cristalina", 0.09, 0.02, 0.02); kit.mark("Membrana da célula", 0.08, seam(1.6), 1.6);
+  kit.back = "#47584a";
+  kit.haze = 70;
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 
@@ -301,11 +370,12 @@ export function microfibrilas() {
 /** Gel de açúcar e água: o que dá corpo ao humor vítreo e ao líquido da articulação. */
 export function geleia(kind: "vitreo" | "sinovia" | "humor" = "vitreo") {
   const kit = start(881 + kind.length, kind === "sinovia" ? "#1a1408" : "#0b181e"), rnd = kit.rnd, cords: Part[] = [], threads: Part[] = [];
-  if (kind === "vitreo") for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, c: P3 = [-1 - rnd() * 18, kit.between(-24, 24), kit.between(-16, 16)], d: P3 = [0.2 * (rnd() - 0.5), Math.cos(a), Math.sin(a)]; cords.push({ g: tube(curve([-1, -0.4, 0.3, 1].map((k): P3 => [c[0] + d[0] * k * 34, c[1] + d[1] * k * 34 + 0.8 * Math.sin(k * 3 + i), c[2] + d[2] * k * 34 + 0.8 * Math.cos(k * 2 + i)]), 40), 0.075 + rnd() * 0.04, 7), c: vary("#ffffff", 0.14, rnd) }); }
+  if (kind === "vitreo") for (let i = 0; i < 150; i++) { const a = rnd() * 6.283, c: P3 = i < 46 ? [-1 - rnd() * 18, kit.between(-24, 24), kit.between(-16, 16)] : [-1 - rnd() * 18, kit.between(-40, 40), kit.between(-70, 24)], d: P3 = [0.2 * (rnd() - 0.5), Math.cos(a), Math.sin(a)]; cords.push({ g: tube(curve([-1, -0.4, 0.3, 1].map((k): P3 => [c[0] + d[0] * k * 34, c[1] + d[1] * k * 34 + 0.8 * Math.sin(k * 3 + i), c[2] + d[2] * k * 34 + 0.8 * Math.cos(k * 2 + i)]), i < 46 ? 40 : 18), 0.075 + rnd() * 0.04, 7), c: vary("#ffffff", 0.14, rnd) }); }
   if (cords.length) { kit.joined("Fibra de colágeno", cords, kit.matter("#f1f4ee", { soft: 0.7, lines: ["x", 0.3, 0.2] })); }
   const chain = (c: P3, l: number, seed: number, n = 90): P3[] => { let a = seed, b = seed * 1.3, p = c; return Array.from({ length: n }, () => { a += (rnd() - 0.5) * 0.7; b += (rnd() - 0.5) * 0.6; p = [Math.min(0.6, p[0] + Math.sin(b) * l * 0.6), p[1] + Math.cos(a) * l, p[2] + Math.sin(a) * l]; return p; }); };
   if (kind !== "humor") {
     for (let i = 0; i < (kind === "sinovia" ? 190 : 130); i++) threads.push({ g: tube(chain([-rnd() * 16, kit.between(-22, 22), kit.between(-15, 15)], 0.34, i), 0.026, 4, { cap: 0 }), c: vary("#ffffff", 0.2, rnd) });
+    for (let i = 0; i < 260; i++) threads.push({ g: tube(chain([-rnd() * 14, kit.between(-38, 38), kit.between(-66, -12)], 0.9, i, 30), 0.034, 3, { cap: 0 }), c: vary("#ffffff", 0.2, rnd) });
     const own = chain([0, 0, 0], 0.22, 0.4, 70), back = chain([0, 0, 0], 0.22, 3.4, 70).reverse(); threads.push({ g: tube([...back, ...own], 0.028, 7) });
     kit.joined("Ácido hialurônico", threads, kit.matter("#f3c667", { soft: 0.8, glow: 0.12 }));
     kit.mark("Ácido hialurônico", 0.05, 0.02, 0.02);
@@ -315,5 +385,8 @@ export function geleia(kind: "vitreo" | "sinovia" | "humor" = "vitreo") {
   if (kind === "humor") { move("Glicose", "#f7f2e6", 0.075, 260); move("Oxigênio (O₂)", "#ff8a7c", 0.065, 160); }
   move("Proteína dissolvida", "#7fb4e8", 0.12, kind === "humor" ? 26 : 70);
   if (cords.length) { const c = cords[0].g; c.computeBoundingBox(); kit.mark("Fibra de colágeno", -1, 3, 2); const best = cords.map((q) => { const p = q.g.attributes.position, v = new T.Vector3(); let d = 1e9, out = new T.Vector3(); for (let i = 0; i < p.count; i += 5) { v.fromBufferAttribute(p, i); const e = Math.hypot(v.x * 0.7, v.y - 3, v.z - 2); if (e < d) { d = e; out = v.clone(); } } return { d, out }; }).reduce((a, b) => (b.d < a.d ? b : a)); kit.marks[kit.marks.length - 1].p = [best.out.x, best.out.y, best.out.z]; }
+  kit.back = kind === "sinovia" ? "#5b4a26" : "#2f4d58";
+  kit.haze = 80;
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
