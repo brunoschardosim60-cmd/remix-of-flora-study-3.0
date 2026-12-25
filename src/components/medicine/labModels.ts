@@ -27,6 +27,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { heartAnatomyForMeshName } from "@/lib/anatomy3DAssetRegistry";
 import { biologicalMaterial, cuttingSurface, type Finish } from "./labTissue";
+import { interiorHeart, type Interior } from "./heartInterior";
 import {
   parseAtoms,
   groupAtoms,
@@ -48,7 +49,7 @@ export type LabPart = PartInfo & {
   atoms?: Atom[];
 };
 type Translate = (raw: string, layer: "organs", index: number) => string;
-export type LabGroup = { root: Group; items: LabPart[]; bounds: Box3; cardiacFrame?: Matrix4 };
+export type LabGroup = { root: Group; items: LabPart[]; bounds: Box3; cardiacFrame?: Matrix4; interior?: Interior };
 function makeGroup() {
   const root = new Group(),
     items: LabPart[] = [];
@@ -494,5 +495,6 @@ export function loadLab(s: Specimen, translate: Translate, signal: AbortSignal, 
     return Promise.resolve(model.finish());
   }
   if (isMolecule(s)) return molecule(specimens[s][1], signal);
+  if (s === "heart" && !vascularHeart) return interiorHeart(makeGroup(), signal);
   return organ(s, translate, signal, vascularHeart && s === "heart");
 }

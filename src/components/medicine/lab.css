@@ -1236,3 +1236,9 @@
 .fl-mitosis p b { display: block; margin-bottom: 2px; }
 .fl-mitosis small { opacity: 0.75; line-height: 1.35; font-size: 12px; }
 .fl-mitosis small a { color: inherit; text-decoration: underline; }
+/* Coração por dentro no celular: nomes estreitos dos dois lados e botões de zoom deitados embaixo, para nada cobrir a peça. */
+@media(max-width:620px){
+  .fl-lab[data-inner] .fl-labels button.fl-plain{max-width:104px;font-size:11.5px;padding:4px 7px;line-height:1.15;hyphens:auto;overflow-wrap:normal}
+  .fl-lab[data-inner] .fl-labels button.fl-plain[style*="right"]{right:1.5%!important}
+  .fl-lab[data-inner] .fl-tools{flex-direction:row;top:auto;bottom:122px;right:50%;transform:translateX(50%)}
+}

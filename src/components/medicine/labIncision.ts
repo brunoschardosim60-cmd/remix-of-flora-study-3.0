@@ -118,6 +118,9 @@ export function incise(g: BufferGeometry, stroke: Stroke, body = false) {
     norm = Array.from(normal.array);
   const shade = colors ? Array.from(colors.array) : new Array<number>(pos.length).fill(1);
   const targets = morphs.slice(0, morphs.length - (previous ? 1 : 0)).map((m) => Array.from(m.array));
+  // Sombra e película do coração por dentro: acompanham os vértices novos.
+  const film = g.attributes.shade as BufferAttribute | undefined,
+    films = film ? Array.from(film.array) : [];
   const pull = previous ? Array.from(previous.array) : new Array<number>(pos.length).fill(0);
   const indices: number[] = [];
   const edges: [number, number][] = [];
@@ -168,6 +171,7 @@ export function incise(g: BufferGeometry, stroke: Stroke, body = false) {
       pull.push((previous ? val(previous.array, k) : 0) + side * delta.getComponent(k));
       for (const target of targets) target.push(val(target, k));
     }
+    if (film) for (let k = 0; k < 4; k++) films.push(Math.round(MathUtils.lerp(films[a * 4 + k], films[b * 4 + k], t)));
     edgeCache.set(key, idx);
     return idx;
   }
@@ -226,6 +230,7 @@ export function incise(g: BufferGeometry, stroke: Stroke, body = false) {
   next.setAttribute("position", new Float32BufferAttribute(pos, 3));
   next.setAttribute("normal", new Float32BufferAttribute(norm, 3));
   next.setAttribute("color", new Float32BufferAttribute(shade, 3));
+  if (film) next.setAttribute("shade", new BufferAttribute(new Uint8Array(films), 4, true));
   next.morphTargetsRelative = true;
   next.morphAttributes.position = [...targets, pull].map(
     (arr) => new BufferAttribute(new Float32Array(arr), 3),
