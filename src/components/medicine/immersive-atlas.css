@@ -158,7 +158,7 @@
 .ia-lab .ia-inside {margin:8px 0 2px}
 .ia-top .zl {flex-wrap:nowrap}
 .ia-brand {white-space:nowrap}
-@media(max-width:1180px){.ia-lab[data-flight] .ia-top nav:not(.zl) span{display:none}}
+@media(max-width:1180px){.ia-lab[data-flight] .ia-top nav:not(.zl) span{display:none}}
 @media(max-width:1660px){.ia-lab[data-flight] .ia-top nav:not(.zl) span{display:none}}
 @media(max-width:1440px){.ia-top .zl button:not([aria-current=step]) span{display:none}}
 /* Sem espaço, a escada fica só para a viagem; o cartão do órgão já leva até lá. */
@@ -182,8 +182,8 @@
 .ia-more {border-top:1px solid var(--line)}
 .ia-more summary {cursor:pointer;color:var(--sub);font-size:13px;padding:11px 0;list-style-position:inside;min-height:44px;display:flex;align-items:center}
 .ia-more[open] summary {color:var(--mint)}
-.ia-panel .ia-organ[aria-pressed=true] {color:var(--mint)}
-.ia-lab .ia-panel .ia-organ {white-space:normal;text-align:left;gap:8px}
+.ia-panel .ia-organ[aria-pressed=true] {color:var(--mint)}
+.ia-lab .ia-panel .ia-organ {white-space:normal;text-align:left;gap:8px}
 .ia-panel .ia-organ svg {flex-shrink:0}
 .ia-info .ia-line small {color:var(--mint);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
 .ia-info .ia-actions {margin-top:10px}
