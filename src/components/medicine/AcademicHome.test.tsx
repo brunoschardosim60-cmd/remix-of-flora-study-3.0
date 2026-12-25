@@ -4,15 +4,16 @@ import { MemoryRouter } from "react-router-dom";
 import { AcademicHome } from "./AcademicHome";
 import { emptyAgenda } from "@/lib/academicPlan";
 import { emptyMedicineLearningState, medicineCompetencyProgress } from "@/lib/medicineLearning";
+import { toLocalDateStr } from "@/lib/dateUtils";
 
 const storageKey = "flora.medicine.user.test.agenda";
-const renderHome = () => render(<MemoryRouter><AcademicHome
+const renderHome = (pending = 0, go = vi.fn()) => render(<MemoryRouter><AcademicHome
   userId="test"
   level="Primeiro semestre"
   hours={8}
   competencies={medicineCompetencyProgress(emptyMedicineLearningState)}
-  pending={0}
-  go={vi.fn()}
+  pending={pending}
+  go={go}
   open3D={vi.fn()}
   tutor={vi.fn()}
 /></MemoryRouter>);
@@ -20,6 +21,34 @@ const renderHome = () => render(<MemoryRouter><AcademicHome
 afterEach(() => {
   cleanup();
   localStorage.clear();
+});
+
+it("prioriza erros, depois cartões vencidos e abre o atalho Cartões", () => {
+  const course = crypto.randomUUID();
+  const today = toLocalDateStr(new Date());
+  localStorage.setItem(storageKey, JSON.stringify({
+    ...emptyAgenda,
+    courses: [{ id: course, name: "Anatomia", semester: 1, difficulty: "Média" }],
+    entries: [{
+      id: crypto.randomUUID(), course, title: "Estudo de hoje", module: "",
+      type: "Estudo", date: today, time: "09:00", minutes: 50, done: false,
+    }],
+  }));
+  localStorage.setItem("flora.medicine.user.test.fsrs-medical-v1", JSON.stringify({
+    card: { due: "2000-01-01T00:00:00.000Z" },
+  }));
+  const go = vi.fn();
+
+  renderHome(1, go);
+  expect(screen.getByRole("heading", { name: "Retome seus erros" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Abrir revisão" }));
+  expect(go).toHaveBeenLastCalledWith("review");
+
+  cleanup();
+  renderHome(0, go);
+  expect(screen.getByRole("heading", { name: "Revise 1 cartão de hoje" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Abrir cartões" }));
+  expect(go).toHaveBeenLastCalledWith("cards");
 });
 
 describe("montagem do primeiro semestre", () => {

@@ -1,28 +1,39 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { agendaSchema, courseSchema, entrySchema, tutorModes, tutorPrompt, type Agenda, type Course, type Entry } from "@/lib/academicPlan";
+import { agendaSchema, courseSchema, entrySchema, tutorModes, tutorPrompt, examDraft, type Agenda, type Course, type Entry } from "@/lib/academicPlan";
+import { toLocalDateStr } from "@/lib/dateUtils";
 
 export type Editor = { kind: "starter" } | { kind: "course"; item?: Course } | { kind: "entry"; item?: Entry; course?: string }
-  | { kind: "tutor"; topic?: string } | { kind: "backup" };
+  | { kind: "tutor"; topic?: string } | { kind: "exam"; item: Entry } | { kind: "backup" };
 const names = ["Anatomia", "Histologia", "Embriologia", "Fisiologia", "Bioquímica", "Genética", "Imunologia",
   "Microbiologia", "Parasitologia", "Patologia", "Farmacologia", "Semiologia", "Clínica médica", "Pediatria",
   "Ginecologia e obstetrícia", "Cirurgia", "Psiquiatria", "Neurologia", "Saúde coletiva", "Medicina de emergência", "Internato"];
 const starterNames = names.slice(0, 5);
 
-export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, level, weak }: {
+export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, level, weak, windowStart = 8, windowEnd = 20 }: {
   editor: Editor; agenda: Agenda; date: string; level: string; weak?: string; close: () => void;
   commit: (next: Agenda) => boolean; tutor: (prompt: string) => void;
+  windowStart?: number; windowEnd?: number;
 }) {
   const [error, setError] = useState("");
   const [restore, setRestore] = useState<Agenda>();
+  const draft = useMemo(() => editor.kind === "exam"
+    ? examDraft(agenda, editor.item, toLocalDateStr(new Date()), windowStart, windowEnd)
+    : [], [agenda, editor, windowStart, windowEnd]);
+  const [selectedDraft, setSelectedDraft] = useState(() => new Set(draft.map(item => item.id)));
   const courses = agenda.courses.filter(c => c.semester === agenda.semester);
   const entry = editor.kind === "entry" ? editor.item : undefined;
   const course = editor.kind === "course" ? editor.item : undefined;
   const heading = { starter: "Montar meu 1º semestre", course: course ? "Editar disciplina" : "Nova disciplina", entry: entry ? "Editar atividade" : "Nova atividade",
-    tutor: "Estudar com a Flora", backup: "Cópia da agenda" }[editor.kind];
+    tutor: "Estudar com a Flora", exam: "Planejar estudo para a prova", backup: "Cópia da agenda" }[editor.kind];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (editor.kind === "exam") {
+      const next = { ...agenda, entries: [...agenda.entries, ...draft.filter(item => selectedDraft.has(item.id))] };
+      if (commit(next)) close();
+      return;
+    }
     const formData = new FormData(event.currentTarget);
     const data = Object.fromEntries(formData);
     let next: Agenda;
@@ -72,6 +83,9 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
       <DialogTitle>{heading}</DialogTitle>
       <DialogDescription>{editor.kind === "starter" ? "Cada faculdade monta a grade de um jeito. Ajuste para a sua." :
         editor.kind === "tutor" ? "Revise o pedido antes de enviar. A IA pode errar. Confira as fontes com seu professor." :
+        editor.kind === "exam" ? (draft.length
+          ? "Escolha os blocos que você quer adicionar à agenda."
+          : "A prova é hoje ou amanhã, ou não há dia livre antes dela.") :
         "A grade e a agenda ficam neste navegador, separadas por conta. Não inclua dados de pacientes."}</DialogDescription>
       <form className="academic-form" onSubmit={submit}>
         {editor.kind === "starter" && starterNames.map((name, index) => <div key={name} style={{display:"grid",gridTemplateColumns:"minmax(120px, .7fr) minmax(0, 1fr)",gap:8,alignItems:"center"}}>
@@ -97,6 +111,16 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
           <div><label>Horário<input name="time" type="time" defaultValue={entry?.time ?? "09:00"} required /></label>
           <label>Duração em minutos<input name="minutes" type="number" min="5" max="720" required defaultValue={entry?.minutes ?? 30}/></label></div>
         </>}
+        {editor.kind === "exam" && <>
+          {draft.map(item => <label key={item.id} className="ac-exam-draft">
+            <input type="checkbox" checked={selectedDraft.has(item.id)} onChange={event => setSelectedDraft(previous => {
+              const next = new Set(previous);
+              if (event.target.checked) next.add(item.id); else next.delete(item.id);
+              return next;
+            })}/>
+            <span><strong>{item.title}</strong><small>{item.date.split("-").reverse().join("/")} · {item.time} · 50 min</small></span>
+          </label>)}
+        </>}
         {editor.kind === "tutor" && <>
           <label>Modo<select name="mode">{Object.keys(tutorModes).map(m => <option key={m}>{m}</option>)}</select></label>
           <label>Tema<input name="topic" required maxLength={160} defaultValue={editor.topic} /></label>
@@ -116,8 +140,12 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
           {restore && <p>Ao confirmar, você substituirá a grade e a agenda deste navegador por {restore.courses.length} disciplina(s) e {restore.entries.length} atividade(s). Baixe uma cópia antes de prosseguir.</p>}
         </>}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={editor.kind === "backup" && !restore}>{editor.kind === "backup" ? "Confirmar substituição" :
-          editor.kind === "tutor" ? "Preparar pedido" : editor.kind === "starter" ? "Montar meu 1º semestre" : "Salvar"}</button>
+        <button type="submit" disabled={(editor.kind === "backup" && !restore) || (editor.kind === "exam" && !selectedDraft.size)}>
+          {editor.kind === "backup" ? "Confirmar substituição" :
+          editor.kind === "tutor" ? "Preparar pedido" :
+          editor.kind === "exam" ? "Adicionar à agenda" :
+          editor.kind === "starter" ? "Montar meu 1º semestre" : "Salvar"}
+        </button>
       </form>
     </DialogContent>
   </Dialog>;

@@ -5,7 +5,7 @@ import { addDays, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { medicineStorage } from "@/lib/medicineStorage";
-import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, completedStudyMinutes, type Agenda, type Entry } from "@/lib/academicPlan";
+import { agendaSchema, dailyPlan, redistribute, emptyAgenda, weekDates, completedStudyMinutes, weekBalance, type Agenda, type Entry } from "@/lib/academicPlan";
 import { parseLocalDate, toLocalDateStr } from "@/lib/dateUtils";
 import type { medicineCompetencyProgress } from "@/lib/medicineLearning";
 import { AcademicDialogs, type Editor } from "./AcademicDialogs";
@@ -62,6 +62,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const total = completed.reduce((sum, minutes) => sum + minutes, 0);
   const plan = dailyPlan(agenda,today,hours,total,pending);
   const { courses, entries, upcoming } = plan;
+  const week = weekBalance(agenda, today, hours, total);
   const dueCount=Object.values(store.loadMedicineState<Record<string,{due:string}>>("fsrs-medical-v1",{})).filter(c=>new Date(c.due).getTime()<=Date.now()).length;
   const moves=plan.backlog.length?redistribute(agenda,new Date(),windowStart*60,windowEnd*60,hours,total,pending+dueCount):[];
   const items = entries.filter(e => e.date === selected);
@@ -71,6 +72,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const exam = upcoming[0];
   const study = entries.find(e => e.date === today && !e.done && e.type === "Estudo");
   const action = pending ? { title: "Retome seus erros", description: pending + (pending === 1 ? " item para revisar" : " itens para revisar") + (weak ? " · Comece por " + weak.label : ""), label: "Abrir revisão", open: () => go("review") }
+    : dueCount > 0 ? { title: dueCount === 1 ? "Revise 1 cartão de hoje" : `Revise ${dueCount} cartões de hoje`, description: dueCount === 1 ? "Um cartão vencido para revisar" : `${dueCount} cartões vencidos para revisar`, label: "Abrir cartões", open: () => go("cards") }
     : study ? { title: study.title, description: course(study) + " · " + study.time + " · " + duration(study.minutes), label:"Estudar com a Flora", open:() => setEditor({kind:"tutor",topic:course(study) + " · " + study.title}) }
     : exam ? { title: "Prepare-se para " + course(exam), description: exam.title + " · " + pretty(exam.date,"dd/MM"), label:"Revisar com a Flora", open:() => setEditor({kind:"tutor",topic:course(exam) + " · " + exam.title}) }
     : resume ? {title:resume.label,description:"Continue de onde parou em " + level.toLowerCase() + ".",label:"Retomar estudo", open:resume.open}
@@ -204,6 +206,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         <section className="ac-sheet">
           <div className="ac-row"><h2>Esta semana</h2><button onClick={() => go("plan")}>Meta<Pencil/></button></div>
             <div className="ac-total"><strong>{duration(total)}</strong> de {hours}h</div>
+            <p className="ac-week-balance">{week.text}</p>
             <div className="ac-bars">{current.map((d,i) => <div key={d} title={pretty(d,"dd/MM") + " · " + duration(completed[i])}>
               <span className="sr-only">{duration(completed[i])}</span>
               <div><i style={{height: completed[i] ? Math.max(4,completed[i]/Math.max(...completed,1)*100)+"%" : 0}}/></div>
@@ -213,8 +216,12 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         <section className="ac-sheet">
           <div className="ac-row"><h2>Próximas provas</h2><CalendarDays/></div>
           {!exam && <p className="ac-empty">Nenhuma prova agendada neste semestre.</p>}
-          {upcoming.slice(0,3).map(e => <button key={e.id} className="ac-exam" onClick={() => setEditor({kind:"entry",item:e})}>
-            <time>{pretty(e.date,"dd/MM")}</time><span>{course(e)}<small>{e.title} · {e.time}</small></span><ChevronRight/></button>)}
+          {upcoming.slice(0,3).map(e => <div key={e.id} className="ac-exam">
+            <button className="ac-exam-open" onClick={() => setEditor({kind:"entry",item:e})}>
+              <time>{pretty(e.date,"dd/MM")}</time><span>{course(e)}<small>{e.title} · {e.time}</small></span><ChevronRight/>
+            </button>
+            <button className="ac-plan-exam" onClick={() => setEditor({kind:"exam",item:e})}>Planejar estudo</button>
+          </div>)}
         </section>
         <section className="ac-sheet">
           <div className="ac-row"><h2>Desempenho</h2><button onClick={() => go("review")}>Revisar<ArrowRight/></button></div>
@@ -225,6 +232,6 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         </section>
       </div>
     </div>
-    {editor && <AcademicDialogs key={editor.kind} editor={editor} agenda={agenda} close={() => setEditor(undefined)} commit={commit} date={selected} tutor={tutor} level={level} weak={weak?.label}/>}
+    {editor && <AcademicDialogs key={editor.kind + ("item" in editor && editor.item ? editor.item.id : "")} editor={editor} agenda={agenda} close={() => setEditor(undefined)} commit={commit} date={selected} tutor={tutor} level={level} weak={weak?.label} windowStart={windowStart} windowEnd={windowEnd}/>}
   </div>;
 }
