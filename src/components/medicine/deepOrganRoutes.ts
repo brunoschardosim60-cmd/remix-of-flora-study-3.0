@@ -105,8 +105,8 @@ export const organRecipes = {
     scene(85e-6, "Células do ducto", "Um forro de células em fila, coladas umas nas outras. O líquido corre por dentro do canal e não escapa.", "Os vasos passam do outro lado do forro e alimentam as células.", "openstaxEpithelium", async () => (await cells()).epitelio("ducto")),
     sealed, ...membrane,
   ])(o),
-  omento: lump("Omento e mesentério", "omento", ["Omento e mesentério", "Dobras do peritônio, a folha que forra a barriga. Seguram os órgãos e levam os vasos até eles.", "As bolinhas amarelas são células de gordura, agrupadas em volta dos vasos.", "openstaxDigestiveWall"], [
-    scene(145e-6, "Célula de gordura", "Quase toda a célula é uma gota só. O núcleo fica espremido na beirada.", "Ela guarda energia para depois e ajuda a manter o calor do corpo.", "siuConnective", async () => (await organs()).adipocito()),
+  omento: lump("Omento e mesentério", "omento", ["Omento e mesentério", "Dobras do peritônio, a folha que forra a barriga. Levam os vasos até os órgãos, e o omento maior protege como uma capa.", "As bolinhas amarelas são células de gordura, agrupadas em volta dos vasos.", "statpearlsPeritoneum"], [
+    scene(145e-6, "Célula de gordura", "Quase toda a célula é uma gota só. O núcleo fica espremido na beirada.", "Ela guarda energia para depois: a gota amarela é a reserva.", "siuConnective", async () => (await organs()).adipocito()),
     ...lipids,
   ]),
   figado: lump("Fígado", "figado", ["Lóbulos do fígado", "O fígado é feito de lóbulos, blocos de uns seis lados. No meio de cada um passa uma veia.", "O sangue entra pelos cantos, corre entre as células e sai pela veia do meio.", "siuLiver"], [
