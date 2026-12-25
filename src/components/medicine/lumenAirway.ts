@@ -48,7 +48,8 @@ export function oral(dy = 0, dz = 0, swallow = false): Piece {
     regions: [
       { id: "labios", name: "Lábios", color: "#c98580", up: "superior", bare: true, features: [{ kind: "mouth", at: [0, dy, dz], lips: true, swallow }] },
       { id: "cavidade-oral", name: "Boca", color: mucosa, up: "superior", features: [{ kind: "palate" }] },
-      { id: "istmo", name: "Palato mole e úvula", color: mucosa, up: "superior" },
+      // A passagem para o nariz começa logo atrás da borda do palato mole e vai até a parede de trás da faringe.
+      { id: "istmo", name: "Palato mole e úvula", color: mucosa, up: "superior", features: [{ kind: "opening", at: 0.7, width: 0.29, toward: { superior: 1 }, spread: 0.72, depth: 0.12, annex: "nasofaringe" }] },
     ],
     knots: mouthKnots.map((k) => ({ ...k, p: moved(k.p, dy, dz) })),
     stations: [],
@@ -211,7 +212,6 @@ export const throat: Piece = {
       name: "Orofaringe",
       color: mucosa,
       up: "anterior",
-      features: [{ kind: "opening", at: 0.3, width: 0.24, toward: { superior: 1, posterior: 0.35 }, spread: 0.7, depth: 0.4, annex: "nasofaringe" }],
     },
   ],
   knots: [
@@ -220,14 +220,18 @@ export const throat: Piece = {
   ],
   stations: [],
   landmarks: [
-    { name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 }, near: 2.6 },
-    { name: "Coana direita", at: ["orofaringe", 0.27], toward: { superior: 1 }, p: [-0.58, 1.2, 2.4] },
-    { name: "Coana esquerda", at: ["orofaringe", 0.28], toward: { superior: 1 }, p: [0.58, 1.2, 2.4] },
-    { name: "Septo · vômer", at: ["orofaringe", 0.29], toward: { superior: 1 }, p: [0, 1.7, 2.3] },
-    { name: "Óstio da tuba auditiva", at: ["orofaringe", 0.3], toward: { right: 1 }, p: [-0.92, 0.72, 0.6] },
-    { name: "Óstio da tuba auditiva", at: ["orofaringe", 0.31], toward: { left: 1 }, p: [0.92, 0.72, 0.6] },
+    { name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1 }, p: [0, -0.95, 0.1], near: 2.6 },
+    { name: "Palato mole", at: ["orofaringe", 0.27], toward: { superior: 1 }, p: [0.8, -0.98, 1.72], near: 2.6 },
   ],
 };
+/** O que fica acima do palato, na nasofaringe: só interessa a quem segue o ar. */
+const aboveThroat: Landmark[] = [
+  { name: "Coana direita", at: ["orofaringe", 0.27], toward: { superior: 1 }, p: [-0.58, 1.2, 2.4] },
+  { name: "Coana esquerda", at: ["orofaringe", 0.28], toward: { superior: 1 }, p: [0.58, 1.2, 2.4] },
+  { name: "Septo · vômer", at: ["orofaringe", 0.29], toward: { superior: 1 }, p: [0, 1.7, 2.3] },
+  { name: "Óstio da tuba auditiva", at: ["orofaringe", 0.3], toward: { right: 1 }, p: [-0.92, 0.72, 0.6] },
+  { name: "Óstio da tuba auditiva", at: ["orofaringe", 0.31], toward: { left: 1 }, p: [0.92, 0.72, 0.6] },
+];
 /** A nasofaringe vista da boca: sobe atrás do palato mole até as duas coanas, com a luz das narinas ao fundo. */
 export const nasoAnnex: Annex = {
   id: "nasofaringe",
@@ -577,7 +581,7 @@ function airway(entry: Entry, lobe: Lobe): LumenRoute {
   const whole = weld(
     nose
       ? { regions: noseRegions, knots: noseKnots, stations: noseStations, landmarks: noseLandmarks }
-      : weld({ ...mouthInside, stations: oralStations }, piece(throat)),
+      : weld({ ...mouthInside, stations: oralStations }, piece({ ...throat, landmarks: [...throat.landmarks, ...aboveThroat] })),
     { regions: lowerRegions, knots: lowerKnots, stations: [...lowerStations, carina], landmarks: lowerLandmarks },
     { regions: branch.regions, knots: branch.knots, stations: treeStations(side, lobe), landmarks: treeLandmarks(side, lobe) },
   );
