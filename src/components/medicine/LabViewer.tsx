@@ -30,6 +30,7 @@ import {
   Expand,
   Shrink,
   Search,
+  SlidersHorizontal,
   Sun,
   X,
 } from "lucide-react";
@@ -93,6 +94,20 @@ const normalize = (s: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(pointer: coarse)");
+    const update = () => setCoarse(mq.matches);
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  return coarse;
+}
+
 export function LabViewer({
   study, onStudy,
   vascularHeart = false,
@@ -137,6 +152,8 @@ export function LabViewer({
   const [inside, setInside] = useState(false);
   const [atom, setAtom] = useState<Atom>();
   const [open, setOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const coarse = useCoarsePointer();
   const [cuts, setCuts] = useState(0);
   const [eyeState, setEyeState] = useState({ ...eyeControl });
   // A animação da mitose corre no motor; a tela só acompanha a fase atual.
@@ -423,9 +440,10 @@ export function LabViewer({
       (showCardiacPart(part.raw, "coronary") ? 0 : cardiacPart(part.raw)?.vessel ? 1 : 2);
     matches.sort((a, b) => rank(a) - rank(b));
   }
+  const hideZoomOrgan = !bedside && !backLabel && place.level === "orgao";
   return (
     <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided}>
-      <header className="fl-header">
+      <header className="fl-header" data-hide-organ={hideZoomOrgan || undefined}>
         <button
           aria-label={
             backLabel ? "Voltar para " + backLabel : bedside ? "Voltar à consulta" : "Voltar ao atlas"
@@ -438,10 +456,16 @@ export function LabViewer({
         <div className="fl-brand">
           Flora <em>Lab</em>
         </div>
-        {!bedside && !backLabel && (() => {
-          const zoom = zoomContextForLab(s, zoomOrgan);
-          return <ZoomLadder current={zoom.level} organ={zoom.organ} compact onZoom={(level, organ) => navigate(level === "corpo" || !organ ? "/medicina/anatomia/3d" : "?orgao=" + organ + "&escala=" + level)} />;
-        })()}
+        {!bedside && !backLabel && (
+          <ZoomLadder
+            current={place.level}
+            organ={place.organ}
+            compact
+            onZoom={(level, organ) =>
+              navigate(level === "corpo" || !organ ? "/medicina/anatomia/3d" : "?orgao=" + organ + "&escala=" + level)
+            }
+          />
+        )}
         {document.fullscreenEnabled && (
           <button
             aria-label="Alternar tela cheia"
@@ -1283,7 +1307,13 @@ export function LabViewer({
               </div>
             )}
             <div className="fl-hint">
-              {guided ? (opt.selected === null ? "Gire e toque na estrutura" : "Arraste para girar · Use a roda ou a pinça para ampliar") : tools
+              {guided
+                ? opt.selected === null
+                  ? "Gire e toque na estrutura"
+                  : coarse
+                    ? "Arraste para girar · Dois dedos para ampliar"
+                    : "Arraste para girar · Roda do mouse para ampliar"
+                : tools
                 ? extra
                   ? notice ||
                     (opt.aid === "suction"
@@ -1300,7 +1330,9 @@ export function LabViewer({
                   : opt.grip
                     ? notice ||
                       (opt.keep
-                        ? "Puxe a borda e solte o mouse para manter a tração. Use Soltar para relaxar."
+                        ? coarse
+                          ? "Puxe a borda e solte o dedo para manter a tração. Use Soltar para relaxar."
+                          : "Puxe a borda e solte o mouse para manter a tração. Use Soltar para relaxar."
                         : injury
                           ? "Toque no vaso cortado para pinçar ou soltar · Arraste uma borda para afastar o tecido"
                           : "Puxe uma borda com a pinça · Solte para ver o tecido voltar")
@@ -1315,72 +1347,91 @@ export function LabViewer({
                               : "Arraste para cortar · Use a pinça para puxar uma borda · Sangramento ilustrativo"
                           : "Toque na camada para abrir uma janela · Arraste para girar")
                 : inside
-                  ? "Arraste para olhar em volta · Teclas WASD ou roda do mouse para andar · Dá para atravessar as paredes"
+                  ? coarse
+                    ? "Arraste para olhar em volta · Use Avançar e Recuar para andar · Dá para atravessar as paredes"
+                    : "Arraste para olhar em volta · Teclas WASD ou roda do mouse para andar · Dá para atravessar as paredes"
                   : hideKey
                     ? "Toque nos números para revelar ou esconder cada nome"
-                    : "Arraste para girar · Roda ou pinça para ampliar · Toque para identificar"}
+                    : coarse
+                      ? "Arraste para girar · Dois dedos para ampliar · Toque para identificar"
+                      : "Arraste para girar · Roda do mouse para ampliar · Clique para identificar"}
             </div>
           </>
         )}
       </main>
-      <footer className="fl-footer">
-        {inside ? (
+      <footer className="fl-footer" data-open={adjustOpen}>
+        {inside && (
           <div className="fl-walk">
             <strong>Câmera livre</strong>
             <button onClick={() => engine.current?.move(-2)}>Recuar</button>
             <button onClick={() => engine.current?.move(2)}>Avançar</button>
           </div>
-        ) : (
-          <>
-            <select
-              value={opt.axis}
-              aria-label="Plano de corte"
-              onChange={(e) => patch({ axis: Number(e.target.value) })}
-            >
-              {sectionAxes.map((a, i) => (
-                <option value={i} key={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-            <label>
-              <span>
-                Corte <b>{opt.cut}%</b>
-              </span>
-              <input
-                type="range"
-                aria-label="Corte"
-                max="99"
-                value={opt.cut}
-                onChange={(e) => patch({ cut: Number(e.target.value), flow: false })}
-              />
-            </label>
-            <label>
-              <span>
-                Separação <b>{opt.spread}%</b>
-              </span>
-              <input
-                type="range"
-                aria-label="Separação"
-                value={opt.spread}
-                onChange={(e) => patch({ spread: Number(e.target.value), flow: false })}
-              />
-            </label>
-          </>
         )}
-        <label className="fl-light">
-          <span>
-            <Sun /> Luz <b>{opt.light}%</b>
-          </span>
-          <input
-            type="range"
-            aria-label="Luz"
-            min="20"
-            max="200"
-            value={opt.light}
-            onChange={(e) => patch({ light: Number(e.target.value) })}
-          />
-        </label>
+        <button
+          type="button"
+          className="fl-adjust-toggle"
+          aria-expanded={adjustOpen}
+          onClick={() => setAdjustOpen((v) => !v)}
+        >
+          <SlidersHorizontal />
+          {adjustOpen ? "Fechar ajustes" : "Ajustes"}
+          {!adjustOpen && (opt.cut > 0 || opt.spread > 0 || opt.light !== 100) && (
+            <span className="fl-adjust-dot" aria-hidden="true" />
+          )}
+        </button>
+        <div className="fl-footer-controls">
+          {!inside && (
+            <>
+              <select
+                value={opt.axis}
+                aria-label="Plano de corte"
+                onChange={(e) => patch({ axis: Number(e.target.value) })}
+              >
+                {sectionAxes.map((a, i) => (
+                  <option value={i} key={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+              <label>
+                <span>
+                  Corte <b>{opt.cut}%</b>
+                </span>
+                <input
+                  type="range"
+                  aria-label="Corte"
+                  max="99"
+                  value={opt.cut}
+                  onChange={(e) => patch({ cut: Number(e.target.value), flow: false })}
+                />
+              </label>
+              <label>
+                <span>
+                  Separação <b>{opt.spread}%</b>
+                </span>
+                <input
+                  type="range"
+                  aria-label="Separação"
+                  value={opt.spread}
+                  onChange={(e) => patch({ spread: Number(e.target.value), flow: false })}
+                />
+              </label>
+            </>
+          )}
+          <label className="fl-light">
+            <span>
+              <Sun /> Luz <b>{opt.light}%</b>
+            </span>
+            <input
+              type="range"
+              aria-label="Luz"
+              min="20"
+              max="200"
+              value={opt.light}
+              onChange={(e) => patch({ light: Number(e.target.value) })}
+            />
+          </label>
+        </div>
       </footer>
     </div>
   );

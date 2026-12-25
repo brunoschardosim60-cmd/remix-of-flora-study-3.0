@@ -24,6 +24,37 @@ const paces = [1, 2, 0.5];
 const resting: LumenFrame = { s: 0, length: 1, stop: 1, back: false, done: false, air: 0, beat: 0, labels: [], behind: false };
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+type Box = { left: number; top: number; right: number; bottom: number };
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+function textWidth(text: string, font: string) {
+  if (typeof document === "undefined") return text.length * 7;
+  if (measureCtx === undefined) {
+    try {
+      measureCtx = document.createElement("canvas").getContext("2d");
+    } catch {
+      measureCtx = null;
+    }
+  }
+  if (!measureCtx) return text.length * 7;
+  measureCtx.font = font;
+  return Math.ceil(measureCtx.measureText(text).width);
+}
+
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(pointer: coarse)");
+    const update = () => setCoarse(mq.matches);
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  return coarse;
+}
+
 function LumenLayer({ shot, onReady, onFrame, onPick, onFail }: { shot: Shot; onReady: (shot: Shot, engine: Engine) => void; onFrame: (key: number, frame: LumenFrame) => void; onPick: (pick?: LumenPick) => void; onFail: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -52,8 +83,11 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   // Lugar exato onde o outro ramo começa, quando a troca acontece no meio do caminho.
   const landing = useRef<{ start?: string; back: boolean }>();
   const trackBox = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<{ w: number; h: number; obstacles: Box[] }>({ w: 0, h: 0, obstacles: [] });
   const serial = useRef(0);
   const shown = useRef(id);
+  const coarse = useCoarsePointer();
   const [shots, setShots] = useState<Shot[]>(() => [{ key: 0, route: id, start, back: false }]);
   const [live, setLive] = useState<{ key: number; engine: Engine }>();
   const [frame, setFrame] = useState<LumenFrame>(resting);
@@ -71,8 +105,29 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   /** O que a pessoa tocou, e se a viagem estava andando antes. */
   const [picked, setPicked] = useState<LumenPick>();
   const resume = useRef(false);
-  // No celular o cartão começa recolhido para não cobrir a cena; um toque abre o texto.
-  const [reading, setReading] = useState(() => window.innerWidth >= 760);
+  // No celular e no tablet em pé o cartão começa recolhido para mostrar mais da cena; um toque abre o texto.
+  const [reading, setReading] = useState(() => window.innerWidth >= 960 && window.innerWidth >= window.innerHeight);
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const [winWidth, setWinWidth] = useState(() => window.innerWidth);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [, setLayoutTick] = useState(0);
+
+  useEffect(() => {
+    const onResize = () => setWinWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    const el = trackBox.current;
+    if (!el) return;
+    const update = () => setTrackWidth(el.clientWidth);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (shown.current === id) return;
@@ -176,6 +231,44 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const about = picked && aboutOf(route, picked);
   const aboutSource = about && medicalSources[about.about.sourceId];
 
+  const hintText = coarse
+    ? "Toque para saber o que é · Arraste para olhar em volta"
+    : "Toque para saber o que é · Arraste para olhar em volta · Role para andar";
+  const hintInBar = winWidth >= 1020;
+
+  // Mede o palco e os painéis (cartão, mapa, botões) para nenhuma etiqueta cair por cima deles.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = () => {
+      const sr = stage.getBoundingClientRect();
+      const nodes = stage.querySelectorAll<HTMLElement>(".lx-card:not([hidden]), .lx-map, .lx-move, .lx-again, .lx-stage-hint");
+      const obstacles: Box[] = [];
+      nodes.forEach((node) => {
+        const r = node.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          obstacles.push({
+            left: r.left - sr.left,
+            top: r.top - sr.top,
+            right: r.right - sr.left,
+            bottom: r.bottom - sr.top,
+          });
+        }
+      });
+      layoutRef.current = { w: sr.width, h: sr.height, obstacles };
+      setLayoutTick((n) => n + 1);
+    };
+    const raf = requestAnimationFrame(measure);
+    if (typeof ResizeObserver === "undefined") return () => cancelAnimationFrame(raf);
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    stage.querySelectorAll<HTMLElement>(".lx-card, .lx-map, .lx-move").forEach((n) => ro.observe(n));
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [reading, about, ready, done, hintDismissed, hintInBar, region.id, id]);
+
   /** Troca de ramo sem sair do lugar: nariz ou boca, pulmão, lobo, uretra. */
   const switchTo = (next: RouteId) => {
     const place = P && placeAt(P, frame.s);
@@ -191,33 +284,136 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const go = (value: number) => (value > frame.stop ? engine?.seek(whole - value, true) : engine?.seek(value, false));
   const ticks = (() => {
     if (!P) return [];
-    // Largura aproximada da trilha e do nome anterior, em porcentagem da trilha: o nome só aparece se couber.
-    const track = Math.max(160, trackBox.current?.clientWidth ?? window.innerWidth - 700);
-    let free = -1;
+    const track = Math.max(160, trackWidth || trackBox.current?.clientWidth || winWidth - 96);
     const marks = route.regions
       .map((r) => ({ name: r.name, at: P.spans[r.id]?.[0] ?? 0, id: r.id }))
       .filter((t) => t.at <= frame.stop && !t.id.endsWith("-divisao"))
       .map((t) => ({ ...t, now: t.id === region.id && !frame.back, go: () => go(t.at + 0.15) }));
     if (route.roundTrip) marks.push({ name: "Volta", at: frame.stop, id: "volta", now: frame.back, go: () => go(frame.stop + 0.1) });
-    return marks.map((t) => {
-      const pct = (t.at / whole) * 100,
-        wide = ((t.name.length * 6 + 14) / track) * 100,
-        label = pct >= free && pct + wide <= 102;
-      if (label) free = pct + wide;
-      return { ...t, pct, label };
+
+    const font = "500 12px system-ui, sans-serif";
+    const gap = 14;
+    const items = marks.map((t) => {
+      const pct = (t.at / whole) * 100;
+      const x = (pct / 100) * track;
+      const w = textWidth(t.name, font) + 12;
+      return { ...t, pct, x, w, label: false, alignEnd: false, leftPx: x };
     });
-  })();
-  // Afasta nomes que cairiam um sobre o outro.
-  const labels = (() => {
-    const placed: LumenFrame["labels"] = [];
-    for (const l of [...frame.labels].sort((a, b) => a.y - b.y)) {
-      let y = l.y;
-      for (const p of placed) {
-        const signs = p.sign || l.sign,
-          room = signs ? 58 : 22;
-        if (Math.abs(p.x - l.x) < (signs ? 230 : 150) && Math.abs(p.y - y) < room) y = p.y + room;
+
+    const occupied: [number, number][] = [];
+    const fits = (a: number, b: number) => occupied.every(([oa, ob]) => b + gap <= oa || a - gap >= ob);
+
+    const active =
+      items.find((t) => t.now) ??
+      items.reduce<typeof items[number] | undefined>((best, t) => (t.at <= frame.s ? t : best), items[0]);
+    if (active) {
+      active.label = true;
+      if (active.x + active.w > track) {
+        active.alignEnd = true;
+        active.leftPx = Math.max(0, track - active.w);
       }
-      placed.push({ ...l, y });
+      occupied.push([active.leftPx, active.leftPx + active.w]);
+    }
+
+    for (const t of items) {
+      if (t === active) continue;
+      if (t.x >= 0 && t.x + t.w <= track && fits(t.x, t.x + t.w)) {
+        t.label = true;
+        occupied.push([t.x, t.x + t.w]);
+      }
+    }
+    return items;
+  })();
+
+  // Afasta etiquetas que se encostariam ou cairiam sobre o cartão, o mapa ou os botões, mantendo o pontinho no lugar.
+  const labels = (() => {
+    const { w: measuredW, h: measuredH, obstacles } = layoutRef.current;
+    const W = measuredW || winWidth;
+    const H = measuredH || window.innerHeight - 180;
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    type Placed = LumenFrame["labels"][number] & {
+      anchorX: number;
+      anchorY: number;
+      boxLeft: number;
+      boxTop: number;
+      boxW: number;
+      boxH: number;
+      flip: boolean;
+      moved: boolean;
+    };
+    const placed: Placed[] = [];
+    const hits = (a: Box, b: Box, pad: number) =>
+      a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+    const isClear = (left: number, top: number, bw: number, bh: number) => {
+      if (left < 8 || left + bw > W - 8 || top < 8 || top + bh > H - 8) return false;
+      const cand: Box = { left, top, right: left + bw, bottom: top + bh };
+      for (const o of obstacles) if (hits(cand, o, 10)) return false;
+      for (const p of placed)
+        if (hits(cand, { left: p.boxLeft, top: p.boxTop, right: p.boxLeft + p.boxW, bottom: p.boxTop + p.boxH }, 8)) return false;
+      return true;
+    };
+
+    for (const l of [...frame.labels].sort((a, b) => a.y - b.y)) {
+      const flip = !l.sign && l.x > W * 0.6;
+      const boxW = l.sign
+        ? Math.min(220, Math.max(150, W * 0.44))
+        : Math.min(textWidth(l.name, "500 13px system-ui, sans-serif") + 28, W - 20);
+      const boxH = l.sign ? 54 : 28;
+      const baseLeft = l.sign
+        ? clamp(l.x - boxW / 2, 10, Math.max(10, W - boxW - 10))
+        : flip
+          ? clamp(l.x + 6 - boxW, 10, Math.max(10, W - boxW - 10))
+          : clamp(l.x - 6, 10, Math.max(10, W - boxW - 10));
+      const baseTop = clamp(l.y - boxH / 2, 10, Math.max(10, H - boxH - 10));
+
+      let bestLeft = baseLeft;
+      let bestTop = baseTop;
+      let found = isClear(baseLeft, baseTop, boxW, boxH);
+
+      if (!found) {
+        for (let step = 8; step <= 220; step += 8) {
+          if (isClear(baseLeft, baseTop + step, boxW, boxH)) {
+            bestTop = baseTop + step;
+            found = true;
+            break;
+          }
+          if (isClear(baseLeft, baseTop - step, boxW, boxH)) {
+            bestTop = baseTop - step;
+            found = true;
+            break;
+          }
+        }
+      }
+
+      if (!found) {
+        const xCandidates: number[] = [];
+        for (const o of obstacles) {
+          xCandidates.push(clamp(o.right + 12, 10, Math.max(10, W - boxW - 10)));
+          xCandidates.push(clamp(o.left - boxW - 12, 10, Math.max(10, W - boxW - 10)));
+        }
+        let bestDist = Infinity;
+        for (const cx of xCandidates) {
+          for (let step = 0; step <= 140; step += 12) {
+            for (const dy of step === 0 ? [0] : [step, -step]) {
+              const cy = baseTop + dy;
+              if (!isClear(cx, cy, boxW, boxH)) continue;
+              const d = Math.hypot(cx + boxW / 2 - l.x, cy + boxH / 2 - l.y);
+              if (d < bestDist && d <= 240) {
+                bestDist = d;
+                bestLeft = cx;
+                bestTop = cy;
+                found = true;
+              }
+            }
+          }
+        }
+      }
+
+      if (!found) continue;
+      const dotX = flip ? bestLeft + boxW - 6 : bestLeft + 6;
+      const dotY = bestTop + boxH / 2;
+      const moved = !l.sign && Math.hypot(dotX - l.x, dotY - l.y) > 5;
+      placed.push({ ...l, anchorX: l.x, anchorY: l.y, boxLeft: bestLeft, boxTop: bestTop, boxW, boxH, flip, moved });
     }
     return placed;
   })();
@@ -237,10 +433,17 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             </option>
           ))}
         </select>
-        <span className="lx-hint">Toque no que quiser entender · arraste para olhar em volta · role para andar</span>
+        {hintInBar && <span className="lx-hint">{hintText}</span>}
       </header>
 
-      <div className="lx-stage" onWheelCapture={() => setPlaying(false)}>
+      <div
+        className="lx-stage"
+        ref={stageRef}
+        onWheelCapture={() => setPlaying(false)}
+        onPointerDownCapture={() => {
+          if (!hintDismissed) setHintDismissed(true);
+        }}
+      >
         {shots.map((shot, i) => (
           <div key={shot.key} className="lx-shot" data-first={shot.key === 0} style={{ zIndex: i }}>
             <LumenLayer shot={shot} onReady={onReady} onFrame={onFrame} onPick={onPick} onFail={onFail} />
@@ -249,13 +452,39 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
         {failed && <p className="lx-fail">Não foi possível iniciar a visualização 3D neste navegador.</p>}
         {frame.pin && about && <i className="lx-pin" style={{ left: frame.pin.x, top: frame.pin.y }} />}
         <div className="lx-labels">
+          <svg className="lx-leaders" aria-hidden="true">
+            {labels
+              .filter((l) => l.moved)
+              .map((l, i) => {
+                const tx = Math.max(l.boxLeft + 8, Math.min(l.anchorX, l.boxLeft + l.boxW - 8));
+                const ty = l.boxTop + l.boxH / 2;
+                return (
+                  <g key={l.name + i} className={l.soft ? "soft" : undefined}>
+                    <line x1={l.anchorX} y1={l.anchorY} x2={tx} y2={ty} />
+                    <circle cx={l.anchorX} cy={l.anchorY} r="3.5" />
+                  </g>
+                );
+              })}
+          </svg>
           {labels.map((l, i) => (
-            <button key={l.name + i} aria-label={"O que é: " + l.name} onClick={() => onPick(engine?.choose(l.name))} className={[l.x > window.innerWidth * 0.6 && !l.sign ? "flip" : "", l.sign ? "sign" : "", l.soft ? "soft" : "", picked?.name === l.name ? "on" : ""].join(" ").trim() || undefined} style={{ left: l.sign ? `clamp(var(--half), ${l.x}px, calc(100% - var(--half)))` : l.x, top: l.y }}>
+            <button
+              key={l.name + i}
+              aria-label={"O que é: " + l.name}
+              onClick={() => onPick(engine?.choose(l.name))}
+              className={[l.flip ? "flip" : "", l.moved ? "moved" : "", l.sign ? "sign" : "", l.soft ? "soft" : "", picked?.name === l.name ? "on" : ""].join(" ").trim() || undefined}
+              style={{ left: l.boxLeft, top: l.boxTop }}
+            >
               {l.name}
               {l.sign && <small>{l.sign}</small>}
             </button>
           ))}
         </div>
+
+        {!hintInBar && !hintDismissed && !picked && !done && !(winWidth <= 760 && reading) && (
+          <div className="lx-stage-hint" aria-live="polite">
+            {hintText}
+          </div>
+        )}
 
         {about && (
           <article className="lx-card lx-about" aria-live="polite" data-open="true">
@@ -344,7 +573,79 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
           </button>
         </div>
 
-        <div className="lx-foot">
+        {done && (
+          <div className="lx-foot">
+            <button className="lx-again" onClick={() => setPlaying(true)}>
+              <RotateCcw /> Recomeçar
+            </button>
+          </div>
+        )}
+      </div>
+
+      <footer className="lx-bar">
+        <div className="lx-timeline">
+          <button className="lx-play" aria-label={playing ? "Pausar" : "Percorrer"} onClick={() => setPlaying(!playing)}>
+            {playing ? <Pause /> : <Play />}
+          </button>
+          <div className="lx-track" ref={trackBox}>
+            <input
+              type="range"
+              aria-label="Posição no caminho"
+              min={0}
+              max={whole}
+              step={0.01}
+              value={progress}
+              onChange={(e) => {
+                setPlaying(false);
+                go(Number(e.target.value));
+              }}
+            />
+            <div className="lx-ticks">
+              {ticks.map((t) => (
+                <button
+                  key={t.id}
+                  className={t.alignEnd ? "end" : undefined}
+                  title={t.name}
+                  aria-label={"Ir para " + t.name}
+                  aria-current={t.now ? "step" : undefined}
+                  style={t.alignEnd ? { left: `${t.leftPx}px` } : { left: `${t.pct}%` }}
+                  onClick={t.go}
+                >
+                  {t.label ? t.name : ""}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="lx-controls">
+          <button aria-label={`Velocidade da viagem: ${pace}×`} title="Velocidade da viagem" onClick={() => setPace(paces[(paces.indexOf(pace) + 1) % paces.length])}>
+            <FastForward /> {String(pace).replace(".", ",")}×
+          </button>
+          <button aria-pressed={working} title={working ? "Parar o movimento do corpo" : "Ligar o movimento do corpo"} onClick={() => setWorking(!working)}>
+            {pump === "breath" ? <Wind /> : pump === "beat" ? <HeartPulse /> : pump === "meal" ? <Utensils /> : <Waves />}
+            {pump === "meal" ? (working ? "Refeição" : "Jejum") : !working ? "Parado" : pump === "breath" ? (frame.air >= 0 ? "Inspiração" : "Expiração") : pump === "beat" ? phaseName(frame.beat) : "Em movimento"}
+          </button>
+          {pump === "beat" && (
+            <button aria-pressed={slow} title="Câmera lenta do batimento" onClick={() => setSlow(!slow)}>
+              <Gauge /> {slow ? "Lento" : "Real"}
+            </button>
+          )}
+          {region.id === "bexiga" && (
+            <button aria-pressed={full} title={full ? "Voltar a ter pouca urina" : "Encher a bexiga de urina"} onClick={() => setFull(!full)}>
+              <Droplets /> {full ? "Bexiga cheia" : "Encher a bexiga"}
+            </button>
+          )}
+          {food && (
+            <button aria-pressed={liquid} title={liquid ? "Mostrar de novo os pedaços do alimento" : "Esconder os pedaços e ver só o líquido"} onClick={() => setLiquid(!liquid)}>
+              {liquid ? <Droplets /> : <Apple />} {liquid ? "Só líquido" : "Com pedaços"}
+            </button>
+          )}
+          <button aria-pressed={sound} title={sound ? "Desligar o som" : "Ouvir a respiração, o coração, a mastigação e o intestino"} onClick={() => setSound(!sound)}>
+            {sound ? <Volume2 /> : <VolumeX />} Som
+          </button>
+          <button aria-pressed={names} onClick={() => setNames(!names)}>
+            <Tag /> Nomes
+          </button>
           {choice && !done && (
             <div className="lx-switch" role="group" aria-label={choice.label}>
               <span>{choice.label}</span>
@@ -358,67 +659,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
               })}
             </div>
           )}
-          {done && (
-            <button className="lx-again" onClick={() => setPlaying(true)}>
-              <RotateCcw /> Recomeçar
-            </button>
-          )}
         </div>
-      </div>
-
-      <footer className="lx-bar">
-        <button className="lx-play" aria-label={playing ? "Pausar" : "Percorrer"} onClick={() => setPlaying(!playing)}>
-          {playing ? <Pause /> : <Play />}
-        </button>
-        <div className="lx-track" ref={trackBox}>
-          <input
-            type="range"
-            aria-label="Posição no caminho"
-            min={0}
-            max={whole}
-            step={0.01}
-            value={progress}
-            onChange={(e) => {
-              setPlaying(false);
-              go(Number(e.target.value));
-            }}
-          />
-          <div className="lx-ticks">
-            {ticks.map((t) => (
-              <button key={t.id} title={t.name} aria-label={"Ir para " + t.name} aria-current={t.now ? "step" : undefined} style={{ left: `${t.pct}%` }} onClick={t.go}>
-                {t.label ? t.name : ""}
-              </button>
-            ))}
-          </div>
-        </div>
-        <button aria-label={`Velocidade da viagem: ${pace}×`} title="Velocidade da viagem" onClick={() => setPace(paces[(paces.indexOf(pace) + 1) % paces.length])}>
-          <FastForward /> {String(pace).replace(".", ",")}×
-        </button>
-        <button aria-pressed={working} title={working ? "Parar o movimento do corpo" : "Ligar o movimento do corpo"} onClick={() => setWorking(!working)}>
-          {pump === "breath" ? <Wind /> : pump === "beat" ? <HeartPulse /> : pump === "meal" ? <Utensils /> : <Waves />}
-          {pump === "meal" ? (working ? "Refeição" : "Jejum") : !working ? "Parado" : pump === "breath" ? (frame.air >= 0 ? "Inspiração" : "Expiração") : pump === "beat" ? phaseName(frame.beat) : "Em movimento"}
-        </button>
-        {pump === "beat" && (
-          <button aria-pressed={slow} title="Câmera lenta do batimento" onClick={() => setSlow(!slow)}>
-            <Gauge /> {slow ? "Lento" : "Real"}
-          </button>
-        )}
-        {region.id === "bexiga" && (
-          <button aria-pressed={full} title={full ? "Voltar a ter pouca urina" : "Encher a bexiga de urina"} onClick={() => setFull(!full)}>
-            <Droplets /> {full ? "Bexiga cheia" : "Encher a bexiga"}
-          </button>
-        )}
-        {food && (
-          <button aria-pressed={liquid} title={liquid ? "Mostrar de novo os pedaços do alimento" : "Esconder os pedaços e ver só o líquido"} onClick={() => setLiquid(!liquid)}>
-            {liquid ? <Droplets /> : <Apple />} {liquid ? "Só líquido" : "Com pedaços"}
-          </button>
-        )}
-        <button aria-pressed={sound} title={sound ? "Desligar o som" : "Ouvir a respiração, o coração, a mastigação e o intestino"} onClick={() => setSound(!sound)}>
-          {sound ? <Volume2 /> : <VolumeX />} Som
-        </button>
-        <button aria-pressed={names} onClick={() => setNames(!names)}>
-          <Tag /> Nomes
-        </button>
       </footer>
       <p className="lx-note">Modelo feito com medidas de referência das fontes citadas. Não reproduz o exame de um paciente.</p>
     </div>
