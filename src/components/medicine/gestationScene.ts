@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { fetalModel, oval, material, tube } from "./fetalModel";
 import { stage } from "./gestation";
+import { drawToNeck, hornShift, neckTop, placeCervix, uterusSeat } from "./gestationSeat";
 
 export const views = ["Corpo", "Útero", "Bebê", "Cordão"] as const;
 export type GState = {
@@ -55,8 +56,26 @@ export function pregnancyScene(canvas: HTMLCanvasElement, report: (message: stri
   const skin = material("#7fb7b8", 0.14),
     bone = material("#ffe3c0", 0.095);
   const uterine = material("#d67066", 0.14);
-  oval(wall, uterine, [0, 0, 0], [0.95, 1.11, 0.91]);
-  oval(wall, material("#f7b097", 0.13), [0, 0, 0], [0.903, 1.05, 0.87]);
+  // As duas camadas da parede descem até o colo do útero, em forma de pera.
+  const layers = [oval(wall, uterine, [0, 0, 0], [0.95, 1.11, 0.91]), oval(wall, material("#f7b097", 0.13), [0, 0, 0], [0.903, 1.05, 0.87])].map((mesh, i) => {
+    mesh.geometry.dispose();
+    mesh.geometry = new T.SphereGeometry(1, 72, 60).scale(mesh.scale.x, mesh.scale.y, mesh.scale.z);
+    mesh.scale.setScalar(1);
+    return { geo: mesh.geometry, rest: new Float32Array(mesh.geometry.attributes.position.array), reach: i ? 0.94 : 1 };
+  });
+  function fitWall() {
+    const neck = neckTop.clone().sub(unit.position).divideScalar(unit.scale.x), v = new V();
+    for (const { geo, rest, reach } of layers) {
+      const at = geo.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        drawToNeck(v.fromArray(rest, i * 3), neck, reach);
+        at.setXYZ(i, v.x, v.y, v.z);
+      }
+      at.needsUpdate = true;
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+    }
+  }
   // A view-dependent edge follows the actual wall in lateral and oblique views.
   uterine.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -103,6 +122,13 @@ export function pregnancyScene(canvas: HTMLCanvasElement, report: (message: stri
           /skin|compact_bone|_sacrum|_coccyx|mammary_lobes|lactiferous|cervix|Flora_/.test(raw) ||
           (w < 13 && /ovary|fibria|uterine_tube|fallopian/.test(raw)) ||
           (w <= 4 && /uterus/.test(raw));
+        if (/_cervix$/.test(raw)) placeCervix(m, w);
+        // Tubas e ovários sobem com o útero; o ponto de entrada do útero não grávido some.
+        if (/ovary|fibria|uterine_tube|fallopian/.test(raw)) {
+          if (w < 5) m.position.set(0, 0, 0);
+          else if (/abdominal_ostium/.test(raw)) m.visible = false;
+          else hornShift(/left|_L$/.test(raw) ? "L" : "R", w, m.position);
+        }
       }
     });
     if (!surface) return;
@@ -169,11 +195,10 @@ export function pregnancyScene(canvas: HTMLCanvasElement, report: (message: stri
     clear(baby);
     clear(cord);
     movers.length = 0;
-    const progress = Math.max(0, (w - 4) / 36),
-      growth = Math.max(0, (w - 10) / 30);
-    const radius = 0.033 + 0.125 * progress ** 1.28;
-    unit.position.set(-0.012, 0.035 + (radius - 0.033) * 1.09, -0.05 + growth * 0.12);
+    const progress = Math.max(0, (w - 4) / 36);
+    const { radius } = uterusSeat(w, unit.position);
     unit.scale.setScalar(radius);
+    fitWall();
     const child = fetalModel(w);
     baby.add(child);
     const inverted = w >= 32;
@@ -247,10 +272,16 @@ export function pregnancyScene(canvas: HTMLCanvasElement, report: (message: stri
       extent = (r * 1.04) / Math.min(1, aspect);
     }
     if (view === "Útero" && week <= 4) extent = 0.125 / Math.min(1, aspect);
+    // Sobra um lugar embaixo para o colo aparecer inteiro.
+    if (view === "Útero" && week >= 5) {
+      center.y -= r * 0.12;
+      extent *= 1.07;
+    }
     orbit.target.copy(center);
     camera.position
       .copy(center)
-      .addScaledVector(side ? new V(-1, 0.06, 0.05) : new V(0.035, 0.05, 1), extent * 1.67);
+      // No útero já crescido a câmera olha um pouco de baixo: assim o colo, que fica no fundo da pelve, aparece embaixo dele.
+      .addScaledVector(side ? new V(-1, 0.06, 0.05) : new V(0.035, view === "Útero" && week >= 5 ? -0.05 - 0.13 * Math.min(1, (week - 5) / 20) : 0.05, 1), extent * 1.67);
     orbit.update();
     draw();
   }
