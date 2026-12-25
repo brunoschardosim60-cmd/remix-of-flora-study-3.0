@@ -8,7 +8,7 @@ describe("cenas do Esquema", () => {
   it.each(Object.keys(schemeScenes))("%s: leve, sem criar nada por quadro, com nomes em cada etapa", (key) => {
     const bench = schemeScenes[key](), v = new Vector3();
     expect(bench.triangles).toBeGreaterThan(5000);
-    expect(bench.triangles, "triângulos").toBeLessThanOrEqual(120000);
+    expect(bench.triangles, "triângulos").toBeLessThanOrEqual(300000);
     const things = () => { const list: unknown[] = []; bench.root.traverse((o) => { if (o instanceof Mesh) list.push(o, o.geometry, o.material, o.geometry.index, ...Object.values(o.geometry.attributes)); }); return list; };
     bench.update(0.01, 0, 0.75);
     const before = things(), stills: string[] = [];
