@@ -808,6 +808,28 @@
     font-size: 12px;
   }
   .med-layer-name { white-space: normal; }
+  .med-layer-list > button > b,
+  .med-layer-list > button > strong { margin-left: auto; }
+  /* A faixa das camadas tem duas linhas aqui: o desenho encolhe para os pés não irem para trás da barra de baixo. */
+  .med-atlas-shell .med-body-stage { height: clamp(410px, calc(100dvh - 445px), 730px); }
+}
+
+/* Faixa que rola de lado: a beirada esmaece para mostrar que há mais, sem cobrir a última camada. */
+@media (max-width: 699px) {
+  .med-layer-strip { position: relative; }
+  .med-layer-list { padding-right: 22px; }
+  .med-layer-strip::after {
+    position: absolute;
+    top: 5px;
+    right: 10px;
+    bottom: 5px;
+    width: 18px;
+    background: linear-gradient(90deg, transparent, #f7faf8);
+    content: "";
+    pointer-events: none;
+  }
+  .dark .med-layer-strip::after,
+  .black .med-layer-strip::after { background: linear-gradient(90deg, transparent, #131c18); }
 }
 
 .med-app .med-body-modes button { min-height: 44px; }
@@ -2179,19 +2201,6 @@
   .med-atlas-topbar .med-eyebrow { font-size: 12px; letter-spacing: .03em; }
   .med-atlas-topbar h2 { font-size: 15.5px; }
   .med-layer-strip { padding: 5px 10px; }
-  .med-layer-strip { position: relative; }
-  .med-layer-strip::after {
-    position: absolute;
-    top: 5px;
-    right: 10px;
-    bottom: 5px;
-    width: 18px;
-    background: linear-gradient(90deg, transparent, #f7faf8);
-    content: "";
-    pointer-events: none;
-  }
-  .dark .med-layer-strip::after,
-  .black .med-layer-strip::after { background: linear-gradient(90deg, transparent, #131c18); }
   .med-body-stage { height: clamp(380px, calc(100dvh - 396px), 520px); }
   .med-atlas-stage-controls {
     top: 8px;
