@@ -72,7 +72,7 @@ export default function RedacaoTemas() {
   }
 
   return (
-    <div className="min-h-dvh bg-background pb-20 md:pb-6">
+    <div className="touch-page min-h-dvh bg-background pb-20 md:pb-6">
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" aria-label="Voltar" onClick={() => navigate(-1)}>
@@ -85,7 +85,7 @@ export default function RedacaoTemas() {
             <h1 className="text-lg font-semibold leading-tight">Temas de Redação</h1>
             <p className="text-xs text-muted-foreground">{themes.length} temas disponíveis</p>
           </div>
-          <Button size="sm" variant="outline" onClick={() => setCustomOpen(true)} className="gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => setCustomOpen(true)} aria-label="Criar tema personalizado" className="gap-1.5">
             <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Tema personalizado</span>
           </Button>
         </div>

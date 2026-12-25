@@ -105,7 +105,7 @@ export default function SimuladoEnem() {
   }, [finished, questoes, answers]);
 
   return (
-    <div className="min-h-dvh bg-background pb-20 md:pb-6">
+    <div className="touch-page min-h-dvh bg-background pb-20 md:pb-6">
       <header className="border-b border-border bg-card sticky top-0 z-10">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Voltar">
@@ -130,7 +130,7 @@ export default function SimuladoEnem() {
             <p className="text-sm text-muted-foreground">
               Simulado oficial, sem ajuda da Flora. Cronômetro de 5h30 e relatório de pontuação estimada (TRI) ao final.
             </p>
-            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+            <label className="inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={onlyOfficial}

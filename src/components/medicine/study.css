@@ -14,7 +14,7 @@
 .med-app .med-nav-group .med-nav-hub {
   border-radius: 8px;
   font-size: 13px;
-  min-height: 43px;
+  min-height: 44px;
   transition: background 0.16s ease;
 }
 .med-app .med-nav-group.active > .med-nav-hub {
@@ -154,7 +154,7 @@
   border-radius: 8px;
   max-width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 500;
 }
@@ -565,7 +565,7 @@
 @media(max-width:350px){.med-app .med-header-actions{gap:5px}.med-app .med-header-actions .med-level-chip{max-width:108px}}
 
 .flora-shared{display:grid;gap:3px;border-top:1px solid var(--med-line);margin-top:14px;padding-top:12px}
-.flora-shared strong{letter-spacing:.13em;font-size:10px;padding:4px 12px;color:var(--med-muted)}
+.flora-shared strong{letter-spacing:.13em;font-size:12px;padding:4px 12px;color:var(--med-muted)}
 .flora-shared button{display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;border-radius:8px;text-align:left}
 .flora-shared button:hover{background:#638f801a}
 .flora-shared svg,.med-app .flora-app-menu svg{width:16px;height:16px}

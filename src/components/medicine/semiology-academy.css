@@ -105,7 +105,7 @@
 .sem-module-number svg { width: 13px; }
 .sem-phase button > span:nth-child(2) { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
 .sem-phase button strong { color: inherit; font-size:13.5px; }
-.sem-phase button small { overflow: hidden; color: #8a9996; font-size:11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.sem-phase button small { overflow: hidden; color: #8a9996; font-size:12px; text-overflow: ellipsis; white-space: nowrap; }
 .sem-phase button > svg { width: 13px; }
 
 .sem-module-detail { scroll-margin-top: 76px; padding: clamp(22px, 4vw, 44px); }
@@ -187,7 +187,7 @@
 .sem-technique-bank button:disabled { opacity: .4; cursor: default; }
 .sem-technique-bank button > span { grid-row: span 2; width: 7px; height: 100%; min-height: 34px; border-radius: 5px; background: var(--tech-color); }
 .sem-technique-bank strong { font-size:13px; }
-.sem-technique-bank small { margin-top: 3px; color: #7c8d89; font-size:11.5px; line-height: 1.4; }
+.sem-technique-bank small { margin-top: 3px; color: #7c8d89; font-size:12px; line-height: 1.4; }
 .sem-technique-lab .sem-feedback { color: #46655e; background: #eff7f4; }
 .sem-technique-lab .sem-feedback.wrong { color: #795f4d; background: #fff3e9; }
 .sem-vitals-lab details { margin-top: 8px; border: 1px solid var(--sem-line); border-radius: 12px; background: #fbfcfc; }
@@ -209,7 +209,7 @@
 .sem-reasoning-flow > div { display: flex; min-width: 120px; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
 .sem-reasoning-flow > div span { color: #83c5b5; font: 500 21px Georgia, serif; }
 .sem-reasoning-flow > div strong { font-size:13px; }
-.sem-reasoning-flow > div small { color: rgba(255,255,255,.55); font-size:11.5px; }
+.sem-reasoning-flow > div small { color: rgba(255,255,255,.55); font-size:12px; }
 .sem-reasoning-flow > svg { width: 15px; color: rgba(255,255,255,.25); }
 
 .sem-glossary,
@@ -246,7 +246,7 @@
 .sem-soap-form > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 0; border-radius: 11px; background: var(--sem-ink); color: #fff; font-size:13px; font-weight: 800; cursor: pointer; }
 .sem-soap-form > button:disabled { background: #cbd6d3; cursor: not-allowed; }
 .sem-soap-form > button svg { width: 15px; }
-.sem-soap-form > small { align-self: center; color: #82928f; font-size:11.5px; }
+.sem-soap-form > small { align-self: center; color: #82928f; font-size:12px; }
 .sem-record-review { display: flex; gap: 13px; margin-top: 20px; padding: 17px; border: 1px solid #bcded5; border-radius: 14px; background: #edf8f4; color: #3c6d62; }
 .sem-record-review > svg { flex: 0 0 auto; width: 20px; }
 .sem-record-review strong { font-size:13.5px; }
