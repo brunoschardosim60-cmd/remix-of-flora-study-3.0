@@ -85,7 +85,7 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
         editor.kind === "tutor" ? "Revise o pedido antes de enviar. A IA pode errar. Confira as fontes com seu professor." :
         editor.kind === "exam" ? (draft.length
           ? "Escolha os blocos que você quer adicionar à agenda."
-          : "A prova é hoje ou amanhã, ou não há dia livre antes dela.") :
+          : "Não há dia livre para sugerir: a prova está muito perto, ou os dias antes dela já têm estudo marcado para ela.") :
         "A grade e a agenda ficam neste navegador, separadas por conta. Não inclua dados de pacientes."}</DialogDescription>
       <form className="academic-form" onSubmit={submit}>
         {editor.kind === "starter" && starterNames.map((name, index) => <div key={name} style={{display:"grid",gridTemplateColumns:"minmax(120px, .7fr) minmax(0, 1fr)",gap:8,alignItems:"center"}}>

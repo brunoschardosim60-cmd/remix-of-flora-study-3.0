@@ -54,7 +54,7 @@ describe("saldo da semana e rascunho de prova", () => {
     expect(weekBalance(plan, today, 8, 480).state).toBe("beaten");
     expect(weekBalance(plan, today, 8, 330).state).toBe("covered");
     expect(weekBalance({ ...plan, entries: [] }, today, 8, 240).text)
-      .toBe("Faltam 4h para a sua meta e há 0 min marcadas até domingo.");
+      .toBe("Faltam 4h para a sua meta. Nada marcado até domingo ainda.");
   });
 
   it("conta somente os estudos restantes até domingo", () => {
@@ -77,7 +77,11 @@ describe("saldo da semana e rascunho de prova", () => {
       || Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3)) >= 9 * 60)).toBe(true);
     expect(draft[0].title).toBe("Estudar para Avaliação final");
     const distantExam = { ...exam, date: "2027-01-15" };
-    expect(examDraft({ ...plan, entries: [distantExam, busy] }, distantExam, today, 8, 20)).toHaveLength(6);
+    const spread = examDraft({ ...plan, entries: [distantExam, busy] }, distantExam, today, 8, 20).map(item => item.date);
+    expect(spread).toHaveLength(6);
+    expect(new Set(spread).size).toBe(6);
+    expect(spread[0]).toBe("2026-12-25");
+    expect(spread[5]).toBe("2027-01-14");
   });
 
   it("devolve vazio para prova amanhã e evita repetir blocos já criados", () => {

@@ -64,7 +64,7 @@ export function weekBalance(agenda: Agenda, today: string, hours: number, studie
     ? "Meta da semana batida."
     : state === "covered"
       ? "O que está marcado já cobre a sua meta."
-      : `Faltam ${ptDuration(remaining)} para a sua meta e há ${ptDuration(marked)} marcadas até domingo.`;
+      : `Faltam ${ptDuration(remaining)} para a sua meta. ${marked ? `Já marcado até domingo: ${ptDuration(marked)}.` : "Nada marcado até domingo ainda."}`;
   return { state, remainingMinutes: remaining, markedMinutes: marked, text };
 }
 
@@ -80,8 +80,10 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
   if (!course) return [];
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   const asTime = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  // Só as três semanas antes da prova; com mais de 6 dias livres, os blocos ficam espalhados até a véspera.
+  const start = toLocalDateStr(addDays(parseLocalDate(exam.date), -21));
   const draft: Entry[] = [];
-  for (let day = tomorrow; day <= eve && draft.length < 6; day = toLocalDateStr(addDays(parseLocalDate(day), 1))) {
+  for (let day = start > tomorrow ? start : tomorrow; day <= eve; day = toLocalDateStr(addDays(parseLocalDate(day), 1))) {
     if (agenda.entries.some(e => e.course === exam.course && e.type === "Estudo"
       && e.title === `Estudar para ${exam.title}` && e.date === day)) continue;
     const busy = agenda.entries.filter(e => e.date === day)
@@ -102,7 +104,7 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
       cursor = next ? next.end : cursor + 5;
     }
   }
-  return draft;
+  return draft.length > 6 ? Array.from({ length: 6 }, (_, i) => draft[Math.round((i * (draft.length - 1)) / 5)]) : draft;
 }
 
 export function weeklyMinutes(days: string[], rows: { start_at: string; duration_ms: number }[]) {
