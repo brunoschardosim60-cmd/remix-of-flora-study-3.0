@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { anatomyStructures, type AnatomyStructure } from "@/lib/medicineData";
 import { BodyAtlas } from "./BodyAtlas";
@@ -94,5 +94,20 @@ describe("BodyDirections guide in BodyAtlas", () => {
 
     const svgTextBack = Array.from(container.querySelectorAll("svg.bd-svg text")).map((node) => node.textContent);
     expect(svgTextBack).toEqual(["Esquerda", "Direita", "Mediano"]);
+  });
+
+  it("pratica sem desenho antes da resposta e mostra a resposta certa no boneco", () => {
+    const { container } = render(<DirectionsAtlasHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Posições" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Praticar" }));
+
+    expect(container.querySelector("svg.bd-svg")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Opções de resposta" })).getAllByRole("button")[0]);
+
+    expect(screen.getByText(/^(Certo|Errado): /)).toBeInTheDocument();
+    expect(container.querySelector("svg.bd-svg [data-direction], svg.bd-svg [data-plane]")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    expect(container.querySelector("svg.bd-svg")).toBeNull();
   });
 });

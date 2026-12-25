@@ -161,7 +161,7 @@
 
 .bd-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 4px;
   border: 1px solid var(--bd-border);
@@ -390,6 +390,118 @@
 .bd-sides-note strong {
   color: var(--med-ink);
   font-weight: 750;
+}
+
+.bd-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bd-quiz-count,
+.bd-quiz-prompt,
+.bd-quiz-feedback,
+.bd-quiz-summary p {
+  margin: 0;
+  color: var(--med-ink);
+}
+
+.bd-quiz-count {
+  color: var(--med-muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.bd-quiz-prompt {
+  padding: 12px;
+  border: 1px solid var(--bd-border);
+  border-radius: 12px;
+  background: var(--bd-surface-soft);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.bd-quiz-options {
+  display: grid;
+  gap: 7px;
+}
+
+.bd-quiz-option,
+.bd-quiz-next {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border: 1px solid var(--bd-border);
+  border-radius: 11px;
+  background: var(--bd-surface-soft);
+  color: var(--med-ink);
+  font-size: 14px;
+  font-weight: 750;
+  text-align: center;
+  cursor: pointer;
+}
+
+.bd-quiz-option:hover:not(:disabled),
+.bd-quiz-next:hover {
+  border-color: #2f6959;
+}
+
+.bd-quiz-option:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.bd-quiz-feedback {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.bd-quiz-feedback.is-correct {
+  background: #e8f5ef;
+  color: #17613e;
+}
+
+.bd-quiz-feedback.is-incorrect {
+  background: #fff0ef;
+  color: #a32626;
+}
+
+:is(.dark, .black) .bd-quiz-feedback.is-correct {
+  background: #183b2c;
+  color: #a7f3c5;
+}
+
+:is(.dark, .black) .bd-quiz-feedback.is-incorrect {
+  background: #482322;
+  color: #ffc1ba;
+}
+
+.bd-quiz-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bd-quiz-summary p {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.bd-quiz-next {
+  border-color: #2f6959;
+  background: #2f6959;
+  color: #ffffff;
+}
+
+:is(.dark, .black) .bd-quiz-next {
+  border-color: #5ea08b;
+  background: #357462;
 }
 
 /* Tablet em pé (820x1180) e telas médias: boneco grande à esquerda + guia inteiro à direita na 1ª tela */
