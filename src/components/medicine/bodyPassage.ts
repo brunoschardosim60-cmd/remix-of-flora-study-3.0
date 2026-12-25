@@ -5,6 +5,7 @@ import { fitProfile } from "./atlasFit";
 import { throughWall } from "./flowDepth";
 import { smallBowel } from "./gutPath";
 import { setNeighbours } from "./livingAnatomy";
+import { commands, pointsOf, slices } from "./motionPieces";
 import { lump, mix, smooth } from "./lumenShapes";
 
 /**
@@ -150,8 +151,33 @@ function filtrate(all: Piece[]) {
   return kidneys.length ? kidneys : undefined;
 }
 
+/** Da medula ao começo do nervo mediano, pelo plexo braquial, e da ponta da medula ao ciático, pela cauda equina. Lado esquerdo do corpo, em milímetros. */
+const toArm: Spot[] = [[14, 1480, -20], [28, 1466, -16], [44, 1458, -13.5], [57.3, 1449.9, -13.8], [66.5, 1440.2, -18.3], [75.8, 1431.8, -24.5], [84.6, 1421.9, -27.3], [93, 1411.6, -26.8], [99.6, 1406, -23.4], [106.3, 1401.7, -17.1]];
+const toLeg: Spot[] = [[1.9, 1101, -28], [2, 1074, -24.5], [7.3, 1042.5, -20.8], [9.2, 1015.6, -25.5], [20, 993.9, -26.4]];
+type Wire = { side: 1 | -1; points: T.Vector3[]; long: number };
+/** O comando do movimento: do córtex motor ao bulbo, onde cruza de lado, e daí pela medula ao nervo da mão ou do pé do outro lado. */
+export function wires(find: (re: RegExp) => T.Mesh | undefined): Wire[] | undefined {
+  const cord = find(/^lateral corticospinal tract/i);
+  if (!cord) return;
+  const inCord = pointsOf(cord);
+  const list = commands(find).flatMap(({ side, limb, points }): Wire[] => {
+    const to = -side, end = to > 0 ? "l" : "r", nerve = (name: string, n: number) => { const m = find(new RegExp("^" + name + " nerve[.]" + end + "$", "i")); return m ? slices(pointsOf(m), n) : []; };
+    const down = slices(inCord.filter((p) => Math.sign(p.x) === to), 40).filter((p) => p.y > (limb === "braço" ? 1.487 : 1.108));
+    const way = (spots: Spot[]) => mm(spots.map(([x, y, z]) => [x * to, y, z] as const));
+    const rest = limb === "braço" ? [...way(toArm), ...nerve("median", 26)] : [...way(toLeg), ...nerve("sciatic", 20), ...nerve("tibial", 14)];
+    const curve = new T.CatmullRomCurve3([...points, ...down, ...rest], false, "centripetal");
+    curve.arcLengthDivisions = 600;
+    return [{ side, points: curve.getSpacedPoints(400), long: curve.getLength() }];
+  });
+  return list.length ? list : undefined;
+}
+/** Distância entre um sinal e o seguinte (m), quantos passam por volta da linha do tempo e quantas bolinhas tem cada um. */
+const APART = 0.12, PASSES = 30, BEADS = 4;
+
 const PIECES = 9,
-  DOTS = 220;
+  DOTS = 240;
+/** Quantas vezes o caminho do nariz ao pulmão uma bolinha anda em cada inspiração. */
+const BREATH = 1.25;
 /** Marcas dentro dos tubos. A parte tapada por outro órgão fica só como um vulto claro, para não se perder de vista. */
 function marks(geometry: T.BufferGeometry, material: T.Material, faint: T.Color, count: number, key: string) {
   const wall = new T.InstancedBufferAttribute(new Float32Array(count), 1);
@@ -202,7 +228,8 @@ export function bodyPassage() {
     known = "",
     legs: Leg[] | undefined,
     lines: Breath[] | undefined,
-    renal: ReturnType<typeof filtrate>;
+    renal: ReturnType<typeof filtrate>,
+    motor: Wire[] | undefined;
   const p = new T.Vector3(),
     q = new T.Vector3(),
     m = new T.Matrix4(),
@@ -217,9 +244,9 @@ export function bodyPassage() {
     const all = [...parts];
     for (const part of all) fitProfile(part.mesh, part.raw, female);
     setNeighbours(system);
-    if (!["gut", "lung", "kidney"].includes(system)) {
+    if (!["gut", "lung", "kidney", "nerve"].includes(system)) {
       key = known = "";
-      legs = lines = renal = undefined;
+      legs = lines = renal = motor = undefined;
       return;
     }
     const now = [system, female, all.length].join("/");
@@ -230,12 +257,13 @@ export function bodyPassage() {
     legs = system === "gut" ? meal(find) : undefined;
     lines = system === "lung" ? breaths(find) : undefined;
     renal = system === "kidney" ? filtrate(all) : undefined;
+    motor = system === "nerve" ? wires(find) : undefined;
   }
 
   /** `scale`: marcas maiores quando o corpo inteiro está na tela. */
   function tick(t: number, level: number, show: boolean, scale: number) {
     bolus.show(show && !!legs);
-    dots.show(show && (!!lines || !!renal));
+    dots.show(show && (!!lines || !!renal || !!motor));
     passClock.at.w = 0;
     if (key === "gut" && legs) {
       placeOn(legs, t, p);
@@ -264,23 +292,39 @@ export function bodyPassage() {
       }
       bolus.ready();
     } else if (key === "lung" && lines) {
-      // Entra na inspiração e sai na expiração, junto com o movimento dos pulmões.
-      const inward = t < 0.5,
-        go = inward ? smooth(t / 0.46) : 1 - smooth((t - 0.5) / 0.46);
+      // Entra na inspiração e sai na expiração, junto com o movimento dos pulmões: há bolinhas no caminho inteiro o tempo todo,
+      // do nariz aos alvéolos, e na virada elas só param e voltam.
+      const go = (0.5 - 0.5 * Math.cos(2 * Math.PI * t)) * BREATH, inward = smooth(0.5 + 2.4 * Math.sin(2 * Math.PI * t));
       for (let k = 0; k < DOTS; k++) {
         const line = lines[k % lines.length],
           seed = (k * 0.618034) % 1;
-        const u = go * 1.7 - 0.7 * seed;
-        const seen = smooth(u / 0.04) * smooth((1 - u) / 0.05);
+        const u = (go + seed) % 1;
+        const seen = smooth(u / 0.03) * smooth((1 - u) / 0.05);
         along(line.points, u, p);
         // Gira dentro do tubo e só se espalha na ponta, já no meio do pulmão.
-        const swirl = k * 2.4 + t * 12,
+        const swirl = k * 2.4 + go * 5,
           spread = between(line.tube, u) * 0.5 + 0.008 * smooth((u - 0.92) / 0.08);
         p.x += Math.cos(swirl) * spread * (0.3 + 0.7 * seed);
         p.y += Math.sin(swirl * 1.3) * spread * 0.4;
         p.z += Math.sin(swirl) * spread * (0.3 + 0.7 * seed);
-        dots.put(k, m.compose(p, turn.identity(), size.setScalar(Math.max(1e-7, 0.0017 * scale * (0.6 + 0.4 * level) * seen))), tint.set(inward ? "#8fe0ff" : "#c9b8ff"), u > line.inside ? 0.09 : 0.03);
+        dots.put(k, m.compose(p, turn.identity(), size.setScalar(Math.max(1e-7, 0.0017 * scale * (0.6 + 0.4 * level) * seen))), tint.set("#c9b8ff").lerp(other.set("#8fe0ff"), inward), u > line.inside ? 0.09 : 0.03);
       }
+      dots.ready();
+    } else if (key === "nerve" && motor) {
+      let n = 0;
+      // Com o corpo inteiro na tela, o nervo tem um ou dois pontos de largura: o sinal cresce mais que as outras marcas.
+      const grow = Math.max(0.6, (scale / 1.25) ** 4);
+      for (const { side, points, long } of motor)
+        for (let a = 0; a < Math.ceil(long / APART); a++) {
+          const head = (a + ((t * PASSES) % 1)) * APART;
+          for (let k = 0; k < BEADS && n < DOTS; k++) {
+            const u = (head - k * 0.0042) / long;
+            along(points, u, p);
+            const r = 0.0021 * grow * (1 - 0.18 * k) * (0.6 + 0.4 * level) * smooth(u / 0.012) * smooth((1 - u) / 0.012);
+            dots.put(n++, m.compose(p, turn.identity(), size.setScalar(Math.max(1e-7, r))), tint.set(side > 0 ? "#ffe08a" : "#a5ecff"), 0.1);
+          }
+        }
+      for (; n < DOTS; n++) dots.put(n, m.makeScale(0, 0, 0), tint, 0);
       dots.ready();
     } else if (key === "kidney" && renal) {
       let n = 0;

@@ -76,6 +76,14 @@ export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected
   }
   return pins;
 }
+/** `behind`: quem se vê através da parede meio transparente; `front`: a parede. Fica o de trás só se `wanted`. */
+export function keepFront(behind: Uint8Array, front: Uint8Array, wanted: (id: number) => boolean) {
+  for (let k = 0; k < behind.length; k += 4) {
+    if (behind[k] === front[k] && behind[k + 1] === front[k + 1]) continue;
+    if (behind[k + 3] && wanted(behind[k] + 256 * behind[k + 1] - 1)) continue;
+    for (let c = 0; c < 4; c++) behind[k + c] = front[k + c];
+  }
+}
 export function labelPass(
   items: Pick<LabPart, "id" | "mesh" | "system">[],
   renderer: WebGLRenderer,
@@ -98,14 +106,15 @@ export function labelPass(
     scene.add(copy);
     return copy;
   });
-  let bytes = new Uint8Array();
+  let bytes = new Uint8Array(), walls = new Uint8Array();
+  const veiled = (m: Mesh) => m.visible && !!(m.material as MeshStandardMaterial).userData.veil;
   /** Com `free`, a leitura é mais fina (com o corpo inteiro na tela, cada órgão tem poucos pontos) e só vale o que está à vista. */
   function read(selected: number | null | ReadonlySet<number>, free?: FreeArea, groupOf?: (id: number) => number) {
     const el = renderer.domElement,
       w = free ? Math.max(128, Math.min(512, el.clientWidth)) : 128,
       h = Math.max(32, Math.min(2 * w, Math.round((w * el.clientHeight) / (el.clientWidth || 1))));
     target.setSize(w, h);
-    if (bytes.length !== 4 * w * h) bytes = new Uint8Array(w * h * 4);
+    if (bytes.length !== 4 * w * h) { bytes = new Uint8Array(w * h * 4); walls = new Uint8Array(w * h * 4); }
     copies.forEach((c, i) => {
       const m = items[i].mesh;
       c.visible = m.visible && m.layers.isEnabled(0);
@@ -129,6 +138,17 @@ export function labelPass(
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.readRenderTargetPixels(target, 0, 0, w, h, bytes);
+      if (free && items.some(({ mesh }) => veiled(mesh))) {
+        // Outra leitura com a parede meio transparente cheia: o que só se vê através dela leva nome quando é o assunto da etapa.
+        copies.forEach((c, i) => {
+          if (!veiled(items[i].mesh)) return;
+          c.renderOrder = items[i].mesh.renderOrder;
+          c.material.depthWrite = true;
+        });
+        renderer.render(scene, camera);
+        renderer.readRenderTargetPixels(target, 0, 0, w, h, walls);
+        keepFront(bytes, walls, (id) => (typeof selected === "object" && selected ? selected.has(id) : id === selected));
+      }
     } finally {
       renderer.setRenderTarget(previous);
     }

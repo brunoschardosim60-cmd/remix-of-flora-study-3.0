@@ -6,9 +6,9 @@ import type { Part } from "./atlasLayers";
 import type { Pin } from "./labLabels";
 import { everyday, extensions, programs } from "./bodySystems";
 import { placenta } from "./placentalStudy";
-import { bodyGroups, livingEntries, type BodyView } from "./livingAnatomy";
+import { bodyGroups, eyePose, livingEntries, type BodyView } from "./livingAnatomy";
 import { useMotionClock } from "./motionClock";
-import { InsideButton, PinLayer, Schematic, StepCaption, StepText, Timeline } from "./MotionScenes";
+import { InsideButton, NamesSwitch, PinLayer, Schematic, StepCaption, StepText, Timeline, type NamesMode } from "./MotionScenes";
 import { holdAt, insideOf, realPace, stepFocus } from "./motionSteps";
 import { covered } from "./sceneRoom";
 import "./bodyMotion.css";
@@ -84,7 +84,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const [context, setContext] = useState(true);
   const [choice, choose] = useState(0);
   const [pins, setPins] = useState<Pins>([]);
-  const [names, setNames] = useState(true);
+  const [names, setNames] = useState<NamesMode>("all");
   const [blood, setBlood] = useState(true);
   const [bloodInfo, setBloodInfo] = useState(false);
   const [touched, label] = useState("");
@@ -100,8 +100,11 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const flow = cardio && blood;
   // As bolinhas da respiração: também ganham legenda.
   const air = program.key === "lung" && !growth && !testing && view !== "Isolar";
+  // Os sinais que descem do córtex motor, uma cor para cada lado do cérebro.
+  const signal = program.key === "nerve" && !growth && !testing && view !== "Isolar";
+  const dotted = flow || air || signal;
   const schematic = view === "Esquema";
-  const labels = names && !testing && !growth && !schematic;
+  const labels = names !== "off" && !testing && !growth && !schematic;
 
   // Os painéis laterais cobrem parte da cena: a câmera enquadra só o espaço entre eles.
   const leftBox = useRef<HTMLElement>(null);
@@ -127,9 +130,10 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
       const middle = scene.left + scene.width / 2, box = captionBox.current?.getBoundingClientRect();
       const c = box && box.right > middle ? box : undefined;
       const of = [program.key, growth, open, Math.round(scene.width)].join("/");
-      if (tallest.current.of !== of) tallest.current = { of, px: open ? 180 : 0 };
+      const same = tallest.current.of === of, before = tallest.current.px;
+      if (!same) tallest.current = { of, px: open ? 180 : 0 };
       if (c) tallest.current.px = Math.max(tallest.current.px, scene.bottom - c.top);
-      api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, Math.max(bars.bottom, c ? tallest.current.px : 0), bars.top ? bars.top + 8 : 0, ms);
+      api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, Math.max(bars.bottom, c ? tallest.current.px : 0), bars.top ? bars.top + 8 : 0, same && tallest.current.px > before ? 420 : ms);
     };
     measure();
     back.current = false;
@@ -139,7 +143,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     // Ao sair, o espaço volta a ser todo da cena. Fora deste modo, quem mede é o zoom ou o passeio por fora.
     return () => { watch.disconnect(); window.removeEventListener("resize", measure); api.inset(0, 0, 0, 0, 420); };
     // `catalog` muda quando o motor já existe e os arquivos chegam: mede de novo antes de enquadrar.
-  }, [active, away, left, right, engine, engineId, catalog, program, growth, open, view, flow, schematic, loading, bloodInfo, air]);
+  }, [active, away, left, right, engine, engineId, catalog, program, growth, open, view, flow, schematic, loading, bloodInfo, air, signal]);
   // Estruturas da etapa atual que já têm peça na cena.
   const watch = useMemo(
     () => (growth ? [] : (stepFocus[program.key]?.[phase] ?? []).map((name) => entries.findIndex((e) => e.name === name)).filter((i) => groups[i]?.length)),
@@ -193,8 +197,8 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     if (!active) { last.current = ""; return; }
     if (schematic) return;
     const ids = groups.flat().map((p) => p.id);
-    const targets = (following ? watch.flatMap((i) => groups[i]) : groups[selected] ?? []).map((p) => p.id);
-    const signature = [engineId, program.key, view, growth, female, ids.length, view === "Corpo" || view === "Região" ? "" : selected, program.key === "nerve" && following && phase < 2].join("/");
+    const aimed = following ? watch.flatMap((i) => groups[i]) : groups[selected] ?? [], targets = aimed.map((p) => p.id);
+    const signature = [engineId, program.key, view, growth, female, ids.length, view === "Corpo" || view === "Região" ? "" : selected, program.key === "nerve" ? following && phase < 2 : program.key === "vision" && eyePose(aimed.map((p) => p.raw))].join("/");
     const reset = signature !== last.current && !byHand.current;
     byHand.current = false;
     last.current = signature;
@@ -483,9 +487,14 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const hasCaption = !testing && (!right || narrow());
 
   // O que são as bolinhas: o sangue no coração, o ar na respiração.
-  const legend = air ? "Legenda das bolinhas de ar" : "Legenda das cores do sangue";
-  const legendNote = air ? "As bolinhas mostram o caminho do ar, que de verdade não se vê." : "As cores são só do desenho: todo sangue é vermelho.";
-  const legendDots = air ? (
+  const legend = signal ? "Legenda dos sinais do comando" : air ? "Legenda das bolinhas de ar" : "Legenda das cores do sangue";
+  const legendNote = signal ? "A maior parte dos sinais cruza de lado no bulbo: um lado do cérebro move o lado oposto do corpo." : air ? "As bolinhas mostram o caminho do ar, que de verdade não se vê." : "As cores são só do desenho: todo sangue é vermelho.";
+  const legendDots = signal ? (
+    <>
+      <span style={{ color: "#ffd36a" }}><i aria-hidden="true" style={{ background: "#ffd36a" }} />Lado esquerdo do cérebro</span>
+      <span style={{ color: "#8fe0f2" }}><i aria-hidden="true" style={{ background: "#8fe0f2" }} />Lado direito do cérebro</span>
+    </>
+  ) : air ? (
     <>
       <span style={{ color: "#8fe0ff" }}><i aria-hidden="true" style={{ background: "#8fe0ff" }} />Ar entrando</span>
       <span style={{ color: "#c9b8ff" }}><i aria-hidden="true" style={{ background: "#c9b8ff" }} />Ar saindo</span>
@@ -497,7 +506,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     </>
   );
   const bloodLegend = (variant: "bar" | "corner") =>
-    (flow || air) && !schematic ? (
+    dotted && !schematic ? (
       <div className={`mv-blood-key mv-blood-key-${variant}`} role="note" aria-label={legend}>
         <div className="mv-blood-dots">{legendDots}</div>
         <small>{legendNote}</small>
@@ -528,7 +537,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
             </div>
           </>
         )}
-        {!growth && !testing && !schematic && <button className="mv-names" aria-pressed={names} onClick={() => setNames(!names)}>Nomes</button>}
+        {!growth && !testing && !schematic && <NamesSwitch mode={names} onMode={(mode) => { setNames(mode); if (mode === "quiz") run(false); }} />}
       </div>
       {bloodLegend("bar")}
     </>
@@ -537,7 +546,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const overlays = active && (
     <>
       {bloodLegend("corner")}
-      {(flow || air) && !schematic && (
+      {dotted && !schematic && (
         <button
           type="button"
           className="mv-blood-key mv-blood-key-mobile"
@@ -554,7 +563,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
       )}
       {schematic && <Schematic program={program} growth={growth} clock={clock} level={level} pause={() => run(false)} />}
       {labels && (
-        <PinLayer near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
+        <PinLayer key={program.key + names} hide={names === "quiz"} near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
       )}
       {hasCaption && (
         <StepCaption box={captionBox} aside={view === "Corpo"} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} />
@@ -590,6 +599,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const zoomable = active && !schematic && !growth && !testing;
   const hint = loading
     ? "Preparando as estruturas…"
+    : labels && names === "quiz" ? "Toque em cada ? para ver o nome e toque de novo para esconder"
     : (testing && testing.answer === undefined ? "Qual é a estrutura?" : growth ? touched || "Toque no esquema para identificar" : item?.name ?? steps[phase].name) + " · arraste para girar, role para aproximar";
   const credit = specimen ? "Placenta · HRA" : female ? "Corpo feminino · HRA e Z-Anatomy" : "Corpo masculino · Z-Anatomy";
 

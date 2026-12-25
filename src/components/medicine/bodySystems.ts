@@ -504,8 +504,13 @@ export const programs: BodyProgram[] = [
         info: "É a parte colorida do olho. Abre e fecha a pupila e controla quanta luz entra.",
       },
       {
+        name: "Esclera",
+        pattern: "^sclera",
+        info: "É o branco do olho: uma capa resistente que protege o globo e mantém a forma dele.",
+      },
+      {
         name: "Cristalino",
-        pattern: "^lens",
+        pattern: "^lens[.]",
         info: "É a lente do olho. Muda de forma para focar de perto e de longe.",
       },
       {
@@ -754,6 +759,11 @@ export const programs: BodyProgram[] = [
         name: "Reto femoral",
         pattern: "rectus femoris muscle",
         info: "Fica na frente da coxa. Estica o joelho e ajuda a levantar a coxa.",
+      },
+      {
+        name: "Tibial anterior",
+        pattern: "^tibialis anterior muscle",
+        info: "Fica na frente da canela. Levanta a ponta do pé e vira a sola para dentro.",
       },
       {
         name: "Gastrocnêmio",

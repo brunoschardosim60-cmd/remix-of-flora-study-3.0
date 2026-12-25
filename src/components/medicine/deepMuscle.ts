@@ -88,7 +88,7 @@ export const crimp = (x: number) => 3 * (Math.cos((x * TAU) / 110) - 1);
 /** Fibroblastos em fila nos vãos entre as fibras do tendão, em µm. */
 export const tenders = () => Array.from({ length: 220 }, (_, i): P3 => [mix(-200, 860, (Math.floor(i / 8) + 0.4 * toss(i, 0, 12)) / 28), ((i % 8) - 3.5) * 100, LIFT - FIBRE + 21]);
 /** Núcleos da fibra da chegada: distância ao longo dela e lado (0 é a frente). */
-const CORES: P2[] = [[-66, 0.34], [-96, -0.3], [103, 0.5], [-54, 1.08], [34, 1.1], [66, -1.0], [-135, 0.2], [142, -0.2], [-31, -1.12]];
+const CORES: P2[] = [[-66, 0.34], [-96, -0.3], [103, 0.5], [-54, 1.08], [34, 1.1], [66, -1.0], [-135, 0.2], [142, -0.2], [8, 0.87]];
 /** Fiapos ondulados deitados numa superfície. `spot` sorteia o lugar; `turn` é quanto a direção foge de X. */
 export function strays(kit: Kit, count: number, spot: () => P2 | null, lay: (x: number, y: number) => number, { long = 1, thin = 0.01, turn = 1, steps = 22 } = {}) {
   const out: { g: T.BufferGeometry; c: T.Color }[] = [], rnd = kit.rnd;
@@ -214,7 +214,7 @@ export function fibra() {
   const others = cables(0, 3, 4).filter((w) => w.row || w.side), cores: Item[] = CORES.map(([x, a]) => ({ p: at(x * k, a, -0.02), spin: -a }));
   kit.add("Fibra muscular", threads(others.map((w): Thread => ({ at: () => [w.y * k, w.z * k], r: (x) => w.r * k + 0.05 * Math.sin(x * 0.5 + w.side), xs: grid(-45, 45, 18), sides: 30, arc: [-2.2, 2.2], c: vary("#ffffff", 0.16, rnd) }))), kit.matter(red, skin));
   for (const w of others) if (!w.row) for (let i = 0; i < 7; i++) { const a = kit.between(-1.1, 1.1); cores.push({ p: [mix(-22, 22, (i + rnd()) / 7), w.y * k + Math.sin(a) * w.r * k, w.z * k + Math.cos(a) * w.r * k], spin: -a }); }
-  kit.many("Sarcolema", new T.SphereGeometry(1, 14, 8).scale(1.15, 0.42, 0.2), kit.matter("#cf7a6c", { alpha: 0.6, soft: 0.8 }), cores).renderOrder = 2;
+  kit.many("Sarcolema", new T.SphereGeometry(1, 14, 8).scale(1.15, 0.42, 0.2), kit.matter("#cf7a6c", { alpha: 0.46, soft: 0.8 }), cores).renderOrder = 2;
   kit.many("Núcleo da fibra", new T.SphereGeometry(1, 12, 8).scale(0.75, 0.29, 0.15), kit.matter("#6b4aa8", { grain: 5, tone: 0.3, bump: 0.3, soft: 0.6 }), cores);
   // Capilares deitados na fibra, com as hemácias em fila.
   const crest = (y: number, up = 0) => zc + Math.sqrt(Math.max(0, (R + up) ** 2 - y * y));
@@ -223,10 +223,13 @@ export function fibra() {
   lanes.forEach((lane, i) => kit.stream("Hemácia", redCell(0.36, 13, 6), kit.matter("#c5222b", { grain: 3, soft: 0.5, gloss: 0.35 }), lane, 36, 0.011 + i * 0.002, { spread: 0.03 }));
   // Endomísio: fios finos de colágeno por cima da membrana.
   kit.joined("Endomísio", strays(kit, 170, () => { const x = kit.between(-16, 18), y = kit.between(-4.4, 4.4); return Math.abs(y) < 3.7 && x > -4.4 && x < 8 ? null : [x, y]; }, (_, y) => crest(y), { long: 3, thin: 0.018, turn: 0.55, steps: 15 }), kit.matter("#f1d6c9", { soft: 0.5, grain: 5 }));
-  kit.mark("Miofibrila", 0.9, 0, 0.04);
-  kit.mark("Sarcolema", -5.4, -0.9, crest(0.9));
-  kit.mark("Núcleo da fibra", ...(cores[0].p as P3));
-  kit.mark("Mitocôndria", pills[3].p[0], pills[3].p[1], pills[3].p[2]);
+  // Cada nome cai em cima da sua peça e dentro da primeira vista: a miofibrila longe das mitocôndrias, a membrana e o núcleo na beirada da janela.
+  const away = (x: number) => Math.min(...pills.map(({ p }) => Math.hypot(p[0] - x, (p[1] - 0) * 3))), clear = Array.from({ length: 25 }, (_, i) => 0.6 + i * 0.1).sort((a, b) => away(b) - away(a))[0];
+  const power = pills.map(({ p }) => p as P3).sort((a, b) => Math.hypot(a[0] - 2, a[1] + 1.7) - Math.hypot(b[0] - 2, b[1] + 1.7))[0];
+  kit.mark("Miofibrila", clear, 0, r - 0.022);
+  kit.mark("Sarcolema", ...at(-2.3, 0.88, 0.02));
+  kit.mark("Núcleo da fibra", ...at(1, 0.88, 0.13));
+  kit.mark("Mitocôndria", power[0], power[1], power[2] + 0.03);
   kit.mark("Retículo sarcoplasmático", 3.4, 8 * step, bed(8 * step) + 0.07);
   kit.mark("Capilar", 1.2, -4.02, crest(4.02, 0.94));
   return kit;

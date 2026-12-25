@@ -134,9 +134,17 @@ const more: Record<string, Entry[]> = {
       "É a ponta de baixo da medula espinal. O modelo mostra só alguns segmentos.",
     ],
     ["Cauda equina", "^cauda equina", "É o feixe de raízes que continua descendo depois do fim da medula espinal. Vai para as pernas, a bexiga e o intestino."],
+    [
+      "Trato corticoespinal",
+      "^corticospinal tract",
+      "É o feixe de fibras que leva o comando do córtex motor até a medula espinal. No fim do bulbo, a maior parte cruza de lado: por isso o lado esquerdo do cérebro move o lado direito do corpo. Foi desenhado para estudo, com uma cor para cada lado.",
+    ],
+    ["Mesencéfalo", "^midbrain", "É a parte de cima do tronco encefálico. Por ele passam os comandos que descem do cérebro."],
+    ["Ponte", "^pons", "É a parte do meio do tronco encefálico, entre o mesencéfalo e o bulbo."],
     ["Plexo braquial", "brachial plexus", "É uma rede de nervos que sai da medula espinal no pescoço e passa pela axila. Dela nascem os nervos do braço, como o mediano."],
     ["Nervo tibial", "^tibial nerve", "Continua o ciático atrás do joelho. Comanda a batata da perna e a sola do pé."],
   ],
+  vision: [["Pupila", "^lens through pupil", "É a abertura no meio da íris, por onde a luz entra. Parece preta porque dentro do olho é escuro."]],
   bone: [
     [
       "Discos cervicais",
@@ -367,9 +375,19 @@ export function bodyGroups(p: BodyProgram, entries: BodyProgram["parts"], parts:
 const organsAround =
   /^(?:stomach|oesophagus|trachea|jejunum|ileum|caecum|rectum and anal canal|duodenum|liver|gallbladder|pancreas|spleen|urinary bladder|thyroid gland|tongue|right atrium|left atrium|right ventricle|left ventricle|pulmonary trunk|aortic arch|ascending aorta|thoracic aorta|abdominal aorta|superior vena cava)$|^kidney[.]|^ureter[.]|lobe of (?:left|right) lung|^\w+ colon$|^inferior vena cava/i;
 /** Vizinhos que só aparecem num sistema, em vulto, para as peças dele não boiarem: o cérebro em volta do córtex motor, o branco do olho, os ossos atrás dos músculos. */
+export const brainAround = /gyr(?:us|i)\b|lobule|cuneus|vermis|^pons|^midbrain|^(?:lingula|tonsil) of cerebellum|^corpus callosum/i;
+/** Peça de trás do corpo: vista de frente, só aparece pela beirada e não leva nome. */
+export const rearPiece = /gastrocnemius/i;
+/** O contrário: músculo da frente, que por trás só se vê entre os ossos. */
+export const frontPiece = /pectoralis major|rectus (?:abdominis|femoris)|tibialis anterior/i;
+/** Como mostrar o olho: a córnea de lado, a pupila de frente e o que fica por dentro com o olho aberto. */
+export function eyePose(raws: string[]): "lado" | "frente" | "corte" {
+  if (raws.some((raw) => /^(?:lens[.]|retina)/i.test(raw))) return "corte";
+  return raws.length && raws.every((raw) => /^cornea/i.test(raw)) ? "lado" : "frente";
+}
 const neighbours: Record<string, RegExp> = {
-  nerve: /gyr(?:us|i)\b|lobule|cuneus|vermis|^pons|^midbrain|^(?:lingula|tonsil) of cerebellum|^corpus callosum/i,
-  vision: /^sclera|^vitreous body|^optic tract/i,
+  nerve: brainAround,
+  vision: /^optic tract/i,
   muscle:
     /^(?:clavicle|scapula|humerus|ulna|radius|hip bone|sacrum|coccyx|femur|patella|tibia|fibula|calcaneus|talus|atlas|axis|vertebra [ctl]\d+)\b|^\w+ rib(?:[.]|$)|^costal cartilage|sternum$|metacarpal bone|metatarsal bone|phalanx of/i,
 };

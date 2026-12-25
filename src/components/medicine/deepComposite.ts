@@ -194,20 +194,30 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
   }
   // Quem está em cada ponto: cada peça é pintada com o número dela, numa imagem bem pequena.
   const tags: T.ShaderMaterial[] = [];
-  const tagOf = (i: number, side: T.Side) => {
+  /** `cut`: o corte da peça. Sem ele, a tampa já retirada da célula continuava tapando os nomes de dentro. */
+  const tagOf = (i: number, side: T.Side, cut: T.Plane[] | null) => {
     const m = tags[i] ??= new T.ShaderMaterial({
       uniforms: { id: { value: (i + 1) / 255 } },
-      vertexShader: `flat varying int copy; void main(){ copy=-1; vec4 p=vec4(position,1.);
+      clipping: true,
+      vertexShader: `flat varying int copy;
+        #include <clipping_planes_pars_vertex>
+        void main(){ copy=-1; vec4 p=vec4(position,1.);
         #ifdef USE_INSTANCING
           p=instanceMatrix*p; copy=gl_InstanceID;
         #endif
-        gl_Position=projectionMatrix*modelViewMatrix*p; }`,
-      fragmentShader: `uniform float id; flat varying int copy; void main(){
+        vec4 mvPosition=modelViewMatrix*p;
+        #include <clipping_planes_vertex>
+        gl_Position=projectionMatrix*mvPosition; }`,
+      fragmentShader: `uniform float id; flat varying int copy;
+        #include <clipping_planes_pars_fragment>
+        void main(){
+        #include <clipping_planes_fragment>
         if(copy>=0) gl_FragColor=vec4(id,float(copy&255)/255.,float((copy>>8)&255)/255.,1.);
         else { float z=gl_FragCoord.z*255.; vec2 r=vec2(fract(z),fract(z*255.)); gl_FragColor=vec4(id,floor(z)/255.,r.x-r.y/255.,r.y); } }`,
       blending: T.NoBlending,
     });
     m.side = side;
+    m.clippingPlanes = cut;
     return m;
   };
   const probe = new T.Mesh(plane.geometry, test), centre = new T.Vector2(0.5, 0.5);
@@ -255,7 +265,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       const rank = new Map(list.map((m, i) => [m as T.Object3D, i])), cuts = renderer.clippingPlanes;
       view.scene.traverse((o) => {
         const i = rank.get(o);
-        if (i !== undefined) { const mesh = o as T.Mesh, was = mesh.material as T.Material; swap.push([mesh, was]); mesh.material = tagOf(i, was.side); }
+        if (i !== undefined) { const mesh = o as T.Mesh, was = mesh.material as T.Material; swap.push([mesh, was]); mesh.material = tagOf(i, was.side, was.clippingPlanes); }
         else if ((o as T.Mesh).isMesh || (o as T.Points).isPoints || (o as T.Line).isLine || (o as T.Sprite).isSprite) { aside.push([o, o.layers.mask]); o.layers.mask = 0; }
       });
       renderer.clippingPlanes = none;

@@ -6,7 +6,7 @@ import type { MotionClock } from "./motionClock";
 import { processScene } from "./processScene";
 
 /** Etiquetas com linha até a peça, sempre no espaço livre entre os painéis. */
-export function PinLayer({ pins, names, selected, onPick, layout, near }: {
+export function PinLayer({ pins, names, selected, onPick, layout, near, hide = false }: {
   pins: (Pin & { key: string; index: number })[];
   layout: string;
   names: string[];
@@ -14,8 +14,11 @@ export function PinLayer({ pins, names, selected, onPick, layout, near }: {
   onPick: (index: number) => void;
   /** Corpo inteiro: ele é estreito, e os nomes ficam perto dele em vez de irem para as beiradas da cena. */
   near: boolean;
+  /** Testar: cada etiqueta vira "?" e um toque mostra o nome dela. */
+  hide?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const [told, tell] = useState<number[]>([]);
   const [edge, setEdge] = useState({ w: 0, l: 0, r: 0, floor: 1 });
   useLayoutEffect(() => {
     const el = box.current;
@@ -53,13 +56,34 @@ export function PinLayer({ pins, names, selected, onPick, layout, near }: {
           </g>
         ))}
       </svg>
-      {edge.w > 0 && pins.map((p) => (
-        <button key={p.key} aria-pressed={selected === p.index} onClick={() => onPick(p.index)}
-          style={{ top: p.row * edge.floor * 100 + "%", ...(p.left ? { left: edge.l } : { right: edge.r }) }}>
-          {names[p.index]}
-        </button>
-      ))}
+      {edge.w > 0 && pins.map((p, n) => {
+        const secret = hide && !told.includes(p.index);
+        return (
+          <button key={p.key} aria-pressed={secret ? undefined : selected === p.index} data-secret={secret || undefined}
+            aria-label={secret ? `Estrutura ${n + 1}, nome escondido. Toque para ver` : undefined}
+            onClick={() => (secret ? tell([...told, p.index]) : hide ? tell(told.filter((i) => i !== p.index)) : onPick(p.index))}
+            style={{ top: p.row * edge.floor * 100 + "%", ...(p.left ? { left: edge.l } : { right: edge.r }) }}>
+            {secret ? "?" : names[p.index]}
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+/** O que fazer com os nomes: mostrar, esconder atrás de um "?" para se testar, ou tirar. */
+export type NamesMode = "all" | "quiz" | "off";
+const modes: [NamesMode, string][] = [["all", "Nomes"], ["quiz", "Testar"], ["off", "Sem nomes"]];
+export function NamesSwitch({ mode, onMode }: { mode: NamesMode; onMode: (mode: NamesMode) => void }) {
+  return (
+    <>
+      <div className="mv-names mv-names-full" role="group" aria-label="Nomes na cena">
+        {modes.map(([id, text]) => <button key={id} aria-pressed={mode === id} onClick={() => onMode(id)}>{text}</button>)}
+      </div>
+      <select className="mv-names mv-names-compact" aria-label="Nomes na cena" value={mode} onChange={(e) => onMode(e.target.value as NamesMode)}>
+        {modes.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select>
+    </>
   );
 }
 
