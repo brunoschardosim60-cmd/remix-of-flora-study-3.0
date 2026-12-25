@@ -46,7 +46,7 @@ export function journeyScene(
     micro: Awaited<ReturnType<typeof makeMicro>>;
   const chosen = { left: "kidney.l", right: "kidney.r", liver: "liver", spleen: "spleen" };
   const vessel =
-    /vena cava|^aortic arch|aorta$|^pulmonary trunk|pulmonary (artery|vein)$|^(?:left|right) renal artery|^(?:anterior|posterior) branch of renal artery|^splenic artery|hepatic artery|coeliac trunk|femoral (artery|vein)|jugular vein|brachial artery|^common iliac|^external iliac|^great saphenous vein/;
+    /vena cava|^aortic arch|aorta$|^pulmonary trunk|pulmonary (artery|vein)$|^(?:left|right) renal artery|^(?:anterior|posterior) branch of renal artery|^splenic artery|hepatic artery|coeliac trunk|femoral (artery|vein)|jugular vein|brachial artery|^axillary artery|^(?:left|right) (?:subclavian (?:artery|vein)|common carotid artery|brachiocephalic vein)|^brachiocephalic trunk|^common iliac|^external iliac|^great saphenous vein/;
   const heart = /^(left|right) (atrium|ventricle)$/;
   async function load(file: string) {
     const { scene: model } = await loader.loadAsync("/medicine/models/" + file + ".glb");
