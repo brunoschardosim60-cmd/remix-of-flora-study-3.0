@@ -16,7 +16,7 @@ type Words = [title: string, text: string, look: string, source: string];
 type Say = Words | ((name: string) => Words);
 const words = (say: Say, name: string) => (typeof say === "function" ? say(name) : say);
 /** Altura de tela, em milímetros, em que cabe a parede inteira de cada órgão oco. */
-const tall = { estomago: 5.4, delgado: 4.8, grosso: 3.5, vesicula: 2.4, esofago: 4.6, bexiga: 4.9, ureter: 2.7, uretra: 2.8, traqueia: 3.2, bronquio: 3, ducto: 1.6, ductoFirme: 1.6, deferente: 3, tuba: 2.9, utero: 13, coloUtero: 9.6, coloFora: 8.6, vagina: 3.7 } satisfies Partial<Record<Wall, number>>;
+const tall = { estomago: 8.6, delgado: 4.8, grosso: 3.5, vesicula: 2.4, esofago: 4.6, bexiga: 4.9, ureter: 2.7, uretra: 2.8, traqueia: 3.2, bronquio: 3, ducto: 1.6, ductoFirme: 1.6, deferente: 3, tuba: 2.9, utero: 13, coloUtero: 9.6, coloFora: 8.6, vagina: 3.7 } satisfies Partial<Record<Wall, number>>;
 /** Tubos e bolsas: vistos de fora, abrem e mostram as camadas até o lado de dentro. */
 const tube = (tissue: string, kind: keyof typeof tall, say: Say, rest: DeepStep[], at = 0.3): Recipe => ({ name }) => {
   const [title, text, look, source] = words(say, name);
@@ -346,8 +346,8 @@ export const organRecipes = {
   liso: ({ name }) => leaf("Músculo liso", "liso", /sphincter/i.test(name) ? ["Anel de músculo", "É uma válvula de músculo liso. Controla a porta por onde a bile e o suco do pâncreas entram no intestino.", "Quando os nervos mandam, o anel relaxa e a porta abre.", "teachmeBile"] : ["Faixa de músculo do cólon", "Uma das três tênias: fitas de músculo liso que correm ao longo do intestino grosso.", "Elas ficam sempre um pouco apertadas, e é isso que forma os gomos do cólon.", "openstaxIntestines"], smoothMuscle),
   tendao: ({ name }) => measured("Tendão ou ligamento", 12e-3, side, [
     /(extensor|flexor|fibular) retinaculum/i.test(name)
-      ? step("Faixa que segura os tendões", "Uma faixa grossa de colágeno. Ela mantém os tendões no lugar quando a mão ou o pé se mexe.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxAppendicularMuscles", async () => (await muscle()).fasciculo("tendao"))
-      : step("Feixes de colágeno", "Cordas de colágeno, todas na mesma direção. O tendão prende o músculo no osso; o ligamento prende osso com osso.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxConnective", async () => (await muscle()).fasciculo("tendao")),
+      ? step("Faixa que segura os tendões", "Uma faixa grossa de colágeno. Ela mantém os tendões no lugar quando a mão ou o pé se mexe.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxAppendicularMuscles", async () => (await muscle()).fasciculo("tendao"), 0.36)
+      : step("Feixes de colágeno", "Cordas de colágeno, todas na mesma direção. O tendão prende o músculo no osso; o ligamento prende osso com osso.", "As capas claras entre os feixes levam os vasos e os nervos.", "openstaxConnective", async () => (await muscle()).fasciculo("tendao"), 0.36),
     /tendon\b/i.test(name) && !/ligament|retinaculum/i.test(name)
       ? fibroblast("Célula do tendão", "O fibroblasto fica espremido entre as cordas. É ele que fabrica o colágeno.", "Quase tudo é corda, e há poucas células.", "openstaxConnective", "tendao")
       : scene(95e-6, "Célula entre as cordas", "O fibroblasto fica espremido entre as cordas. É ele que fabrica o colágeno.", "Quase tudo é corda, e há poucas células.", "openstaxConnective", async () => (await organs()).tenocito("tendao", "Fibroblasto")),

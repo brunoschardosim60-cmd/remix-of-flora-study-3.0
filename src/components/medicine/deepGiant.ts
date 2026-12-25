@@ -5,7 +5,8 @@ import { Kit, blob, curve, join, matrixOf, mix, slab, smooth, surface, tube, var
 /** Moléculas grandes, inteiras. Unidade: 1 nm. */
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const start = (seed: number, back = "#0b141c", haze = 58) => { const kit = new Kit(seed); kit.unit = 1e-9; kit.haze = haze; kit.back = back; return kit; };
-const drop = (fine = true) => join([{ g: new T.SphereGeometry(0.15, fine ? 9 : 6, fine ? 7 : 4), c: "#e8483d" }, { g: new T.SphereGeometry(0.1, fine ? 7 : 5, fine ? 5 : 3).translate(0.1, 0.08, 0), c: "#f2f5f7" }, { g: new T.SphereGeometry(0.1, fine ? 7 : 5, fine ? 5 : 3).translate(-0.1, 0.08, 0), c: "#f2f5f7" }]);
+const bead = (fine: boolean) => (fine ? new T.SphereGeometry(0.1, 7, 5) : new T.OctahedronGeometry(0.115));
+const drop = (fine = true) => join([{ g: new T.SphereGeometry(0.15, fine ? 9 : 5, fine ? 7 : 4), c: "#e8483d" }, { g: bead(fine).translate(0.1, 0.08, 0), c: "#f2f5f7" }, { g: bead(fine).translate(-0.1, 0.08, 0), c: "#f2f5f7" }]);
 /** Peças soltas que balançam no lugar, como tudo o que está na água. */
 export function drift(kit: Kit, name: string, g: T.BufferGeometry, color: string, items: Item[], amp = 0.35, look = {}) {
   if (!items.length) return undefined;
@@ -17,6 +18,22 @@ const spread = (kit: Kit, count: number, x: P2, y: P2, z: P2, ok: (p: P3) => boo
 /** Água em volta de tudo: de perto, as três bolinhas bem redondas; de longe, mais simples. */
 const sea = (kit: Kit, items: Item[], amp = 0.25) => { const close = (i: Item) => Math.hypot(...i.p) < 6, m = drift(kit, "Água", drop(), "#ffffff", items.filter(close), amp), far = drift(kit, "Água", drop(false), "#ffffff", items.filter((i) => !close(i)), amp); return m ?? far; };
 const water = (kit: Kit, count: number, ok?: (p: P3) => boolean, z: P2 = [-14, 14], x: P2 = [-20, 6]) => { const m = sea(kit, spread(kit, count, x, [-22, 22], z, ok)); if (m) kit.follow("Água", m, 1, 3, 3); return m; };
+const eye: P3 = [0.6403, 0.3429, 0.6873], right: P3 = [0.7317, 0, -0.6816], above: P3 = [-0.2337, 0.9394, -0.2509];
+/** Lugares atrás da chegada, vistos da parada, que enchem a tela inteira (em pé ou deitada): camadas de `near` a `far` de fundura, a uns `step` um do outro. `tall` é a altura da vista. */
+const yonder = (kit: Kit, near: number, far: number, step: number, tall: number, ok: (p: P3) => boolean = () => true): P3[] => {
+  const out: P3[] = [];
+  for (let d = near, n = 0; d <= far; d += step * 0.85, n++) {
+    const h = (tall / 2) * (1 + d / (tall * 1.866)) + step * 0.6;
+    for (let i = -Math.ceil((h * 1.45) / step); i * step <= h * 1.45; i++) for (let j = -Math.ceil(h / step); j * step <= h; j++) {
+      const a = (i + (n % 2) * 0.5 + (kit.rnd() - 0.5) * 0.4) * step, b = (j + (i % 2 ? 0.5 : 0) + (kit.rnd() - 0.5) * 0.4) * step, c = d + (kit.rnd() - 0.5) * step * 0.5, p = [0, 1, 2].map((q) => a * right[q] + b * above[q] - c * eye[q]) as P3;
+      if (ok(p)) out.push(p);
+    }
+  }
+  return out;
+};
+const loosely = (kit: Kit, p: P3, more: Partial<Item> = {}): Item => ({ p, x: [kit.rnd() - 0.5, kit.rnd() - 0.5, kit.rnd() - 0.5], spin: kit.rnd() * 6.28, ...more });
+/** Água do fundo: a mesma molécula, com poucos triângulos. */
+const mist = (kit: Kit, list: P3[]) => kit.many("Água", join([{ g: new T.OctahedronGeometry(0.17), c: "#e8483d" }, { g: new T.OctahedronGeometry(0.11).translate(0.11, 0.09, 0), c: "#f2f5f7" }, { g: new T.OctahedronGeometry(0.11).translate(-0.11, 0.09, 0), c: "#f2f5f7" }]), kit.matter("#ffffff", { soft: 0.7, tone: 0 }), list.map((p) => loosely(kit, p)));
 /** Duas camadas de fosfolipídios com o meio em z = `mid`. */
 export function bilayer(kit: Kit, mid: number, { X = 40, Y = 44, single = false, skip = (_x: number, _y: number): boolean => false, x0 = 0, tint = "#f0a257" } = {}) {
   const heads: Item[] = [], far: Item[] = [], tails: Item[] = [], rnd = kit.rnd, s = 0.82;
@@ -27,8 +44,8 @@ export function bilayer(kit: Kit, mid: number, { X = 40, Y = 44, single = false,
   }
   const tone = kit.matter(tint, { soft: 0.6, grain: 2, tone: 0.06, gloss: 0.25 });
   if (heads.length) kit.crowd("Fosfolipídio", (fine) => new T.SphereGeometry(0.42, fine ? 11 : 7, fine ? 8 : 5), tone, heads, 7);
-  if (far.length) kit.many("Fosfolipídio", new T.SphereGeometry(0.44, 6, 5), tone, far);
-  kit.many("Cauda de gordura", new T.CapsuleGeometry(0.115, 1, 2, 5).rotateZ(Math.PI / 2), kit.matter("#f3dfa0", { soft: 0.5, tone: 0 }), tails);
+  if (far.length) kit.many("Fosfolipídio", new T.SphereGeometry(0.45, 5, 4), tone, far);
+  kit.many("Cauda de gordura", new T.CapsuleGeometry(0.115, 1, 1, 5).rotateZ(Math.PI / 2), kit.matter("#f3dfa0", { soft: 0.5, tone: 0 }), tails);
 }
 /** Uma cadeia de contas ao longo de um caminho. */
 const beads = (path: P3[], count: number, s: number, color: (i: number) => string): Item[] => Array.from({ length: count }, (_, i) => { const f = (i / Math.max(1, count - 1)) * (path.length - 1), j = Math.min(path.length - 2, Math.floor(f)), u = f - j; return { p: [0, 1, 2].map((k) => mix(path[j][k], path[j + 1][k], u)) as P3, s, c: color(i) }; });
@@ -65,6 +82,12 @@ export function ribossomo() {
   bilayer(kit, -14.4, { X: 30, Y: 34, skip: (x, y) => Math.hypot(x + 0.2, y - 1) < 1.9 });
   drift(kit, "Aminoácido", new T.SphereGeometry(0.26, 9, 7), "#ffd76a", spread(kit, 60, [-14, 5], [-26, 26], [16, 26]));
   water(kit, 420, (p) => p[0] > -1 || Math.abs(p[1]) > 13, [-11, 22]);
+  // Embaixo da membrana fica o espaço de dentro do retículo, com proteínas já prontas; do outro lado dele, a membrana de baixo.
+  kit.back = "#7a5236";
+  kit.haze = 70;
+  kit.add("Fosfolipídio", surface(8, 8, (u, v) => [mix(-90, 130, u), mix(-100, 100, v), -58]), kit.matter("#f0a257", { both: true, pebble: [0.82, 1, 0.42], grain: 0.6, tone: 0.1, soft: 0.6 }));
+  kit.many("Proteína dissolvida", blob([2.6, 3, 2.2], 0.2, 4, 12, 8), kit.matter("#c98a7e", { grain: 0.8, tone: 0.16, bump: 0.35, soft: 0.6 }), yonder(kit, 14, 70, 12, 46, (p) => p[2] < -21 && p[2] > -53).map((p) => loosely(kit, p, { c: vary("#ffffff", 0.2, kit.rnd) })));
+  mist(kit, yonder(kit, 8, 44, 5.6, 46, (p) => p[2] < -18 || p[2] > -10 && p[0] < -22));
   kit.mark("Subunidade grande", -1.6, 6.6, -3.2); kit.mark("Subunidade pequena", -3.8, -3.6, 13.8); kit.mark("RNA mensageiro", -1.8, -6.4, 7.3); kit.mark("RNA transportador", -0.4, 3.0, 4.6); kit.mark("Aminoácido", 0.2, 0, 0); kit.mark("Proteína nova", -0.1, 0.1, -7.6); kit.mark("Fosfolipídio", 0.2, -6, -12.4);
   return kit;
 }
@@ -101,11 +124,31 @@ export function nucleossomo() {
   kit.joined("Histona", cores, kit.matter("#ffffff", { grain: 1.1, tone: 0.14, bump: 0.4, soft: 0.6 }));
   kit.joined("Cauda da histona", tails, kit.matter("#ffffff", { soft: 0.6 }));
   kit.joined("Fio de DNA", strands, kit.matter("#f0a45c", { soft: 0.6, gloss: 0.4, tone: 0.04 }));
-  kit.many("Par de bases", new T.CapsuleGeometry(1, 0.6, 3, 7).rotateZ(Math.PI / 2), kit.matter("#ffffff", { soft: 0.6, tone: 0 }), rungs.map((r) => ({ ...r, s: [(r.s as P3)[0] * 0.75, 0.13, 0.13] as P3 })));
+  const rungMat = kit.matter("#ffffff", { soft: 0.6, tone: 0 }), slim = rungs.map((r): Item => ({ ...r, s: [(r.s as P3)[0] * 0.75, 0.13, 0.13] })), close = (r: Item) => Math.hypot(...r.p) < 6;
+  kit.many("Par de bases", new T.CapsuleGeometry(1, 0.6, 3, 7).rotateZ(Math.PI / 2), rungMat, slim.filter(close));
+  kit.many("Par de bases", new T.CylinderGeometry(1, 1, 2.4, 5, 1, true).rotateZ(Math.PI / 2), rungMat, slim.filter((r) => !close(r)));
+  // Atrás há muitos outros carretéis: o núcleo é cheio deles. São os mesmos, com menos triângulos, e o fio segue de um para o outro.
+  const seats = yonder(kit, 17, 56, 15.5, 42).map((p): P3 => [p[0] - R * 0.98 + R, p[1], p[2]]).filter((p) => spools.every((s) => Math.hypot(s.c[0] - p[0], s.c[1] - p[1], s.c[2] - p[2]) > 12.5)), others = seats.map((p) => loosely(kit, p)), turnOf = new T.Matrix4();
+  const plain = join(Array.from({ length: 8 }, (_, k) => { const a = (k % 4) * (Math.PI / 2) + (k > 3 ? 0.5 : 0); return { g: blob([1.75, 1.75, 1.45], 0.2, k, 7, 5).translate((k > 3 ? 1 : -1) * 1.25, Math.cos(a) * 1.55, Math.sin(a) * 1.55), c: tones[k % 4] }; }));
+  // De longe a dupla-hélice é um cordão só, com o sulco marcado pela cor.
+  const cord = (way: P3[]) => { const g = tube(way, 0.92, 5, { cap: 0 }), n = g.attributes.position.count, c = new Float32Array(n * 3), a = new T.Color("#f3ad68"), b = new T.Color("#b8622f"); for (let i = 0; i < n; i++) { const q = a.clone().lerp(b, (Math.floor(i / (n / way.length)) + (i % 5)) % 4 === 0 ? 0.85 : 0); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute("color", new T.BufferAttribute(c, 3)); return g; };
+  kit.many("Histona", plain, kit.matter("#ffffff", { grain: 1.1, tone: 0.14, bump: 0.4, soft: 0.6 }), others);
+  kit.many("Fio de DNA", cord(Array.from({ length: 46 }, (_, i): P3 => { const f = i / 45 - 0.5, a = f * 1.65 * turn; return [f * 1.65 * pitch, Math.cos(a) * R, Math.sin(a) * R]; })), kit.matter("#ffffff", { soft: 0.6, gloss: 0.4, tone: 0.04 }), others);
+  const ends = others.map((o) => { matrixOf(o, turnOf); return [-0.5, 0.5].map((f) => new T.Vector3(f * 1.65 * pitch, Math.cos(f * 1.65 * turn) * R, Math.sin(f * 1.65 * turn) * R).applyMatrix4(turnOf).toArray() as P3); }), ties: Part[] = [];
+  others.forEach((o, i) => {
+    const next = others.map((q, j) => [Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1], q.p[2] - o.p[2]), j]).filter(([, j]) => j > i).sort((a, b) => a[0] - b[0])[0];
+    if (!next || next[0] > 24) return;
+    const a = ends[i][1], b = ends[next[1]][0], out = (p: P3, c: P3, k: number): P3 => [0, 1, 2].map((q) => p[q] + (p[q] - c[q]) * k) as P3, way = curve([a, out(a, o.p, 0.5), out(b, others[next[1]].p, 0.5), b], 18);
+    ties.push({ g: cord(way), c: "#ee9f58" });
+  });
+  kit.joined("Fio de DNA", ties, kit.matter("#ffffff", { soft: 0.6, gloss: 0.4, tone: 0.04 }));
+  kit.back = "#4b3c62";
+  kit.haze = 66;
   // O degrau mais perto da frente vai para a origem.
   const near = rungs.reduce((a, b) => (b.p[0] * 1.4 - Math.hypot(b.p[1], b.p[2]) > a.p[0] * 1.4 - Math.hypot(a.p[1], a.p[2]) ? b : a)).p.slice() as P3;
   for (const o of kit.root.children) o.position.set(-near[0], -near[1], -near[2]);
   water(kit, 520, (p) => p[0] > 0.5 || Math.abs(p[1]) + Math.abs(p[2]) > 13);
+  mist(kit, yonder(kit, 6, 44, 5.8, 42));
   kit.mark("Par de bases", 0.1, 0, 0); kit.mark("Fio de DNA", 0.4, 0.2, 1.0); kit.mark("Histona", -2.2 - near[0] * 0, 1.0, -1.9);
   const h = cores.slice(0, 8).map((c) => { c.g.computeBoundingSphere(); return c.g.boundingSphere!.center.clone().sub(new T.Vector3(...near)); }).sort((a, b) => b.x - a.x)[0]; kit.marks[kit.marks.length - 1].p = [h.x + 1.1, h.y, h.z];
   const tail = tails[0].g; tail.computeBoundingBox(); const tc = tails.slice(0, 8).map((q) => { q.g.computeBoundingBox(); return q.g.boundingBox!.getCenter(new T.Vector3()).sub(new T.Vector3(...near)); }).sort((a, b) => b.x - a.x)[0]; kit.mark("Cauda da histona", tc.x, tc.y, tc.z);
@@ -130,10 +173,16 @@ export function arvore() {
   g.position.set(-tip[0], -tip[1], -tip[2]); kit.root.add(g);
   const skin = kit.matter("#ffffff", { soft: 0.65, gloss: 0.4, tone: 0 }), close = (s: Item) => Math.hypot(s.p[0] - tip[0], s.p[1] - tip[1], s.p[2] - tip[2]) < 6;
   kit.many("Glicose", new T.SphereGeometry(1, 10, 8), skin, sugar.filter(close), g);
-  kit.many("Glicose", new T.SphereGeometry(1, 5, 4), skin, sugar.filter((s) => !close(s)), g);
-  kit.joined("Ligação entre as glicoses", sticks, kit.matter("#c98a3a", { soft: 0.6 }), g);
+  // As do miolo e as do lado de trás ficam escondidas pelas outras: não são desenhadas.
+  const shown = (p: P3) => Math.hypot(...p) > 10.5 && p[0] * eye[0] + p[1] * eye[1] + p[2] * eye[2] > -1.5;
+  kit.many("Glicose", new T.SphereGeometry(1, 5, 4), skin, sugar.filter((s) => !close(s) && shown(s.p)), g);
+  kit.joined("Ligação entre as glicoses", sticks.filter(({ g: s }) => { const p = s.attributes.position, i = p.count >> 1; return shown([p.getX(i), p.getY(i), p.getZ(i)]); }), kit.matter("#c98a3a", { soft: 0.6 }), g);
   // No centro fica a proteína que começou a árvore. Em volta, outras árvores.
   for (const [x, y, z] of [[-34, 24, -14], [-36, -22, 16], [-42, 4, 30], [-40, -10, -32]] as P3[]) kit.add("Glicogênio", blob([15, 15, 15], 0.12, x + y, 40, 30).translate(x, y, z), kit.matter("#efc67a", { pebble: [0.85, 1, 0.4], soft: 0.55 }));
+  for (const p of yonder(kit, 34, 84, 33, 40, (q) => Math.hypot(q[0] + R, q[1], q[2]) > 33 && [[-34, 24, -14], [-36, -22, 16], [-42, 4, 30], [-40, -10, -32]].every((o) => Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) > 27))) kit.add("Glicogênio", blob([15.5, 15.5, 15.5], 0.12, p[0] + p[1], 30, 22).translate(...p), kit.matter("#efc67a", { pebble: [0.85, 1, 0.4], soft: 0.55 }));
+  mist(kit, yonder(kit, 8, 44, 5, 40, (p) => Math.hypot(p[0] + R, p[1], p[2]) > R + 1.5));
+  kit.back = "#86683c";
+  kit.haze = 70;
   // Uma glicose solta sai da ponta quando o corpo precisa de açúcar.
   kit.stream("Glicose solta", new T.SphereGeometry(0.3, 12, 9), kit.matter("#fff3cf", { glow: 0.25, soft: 0.8 }), [[0.4, 0.3, 0.3], [2, 2, 2], [3, 6, 6], [2, 12, 10]], 5, 0.06, { spread: 0.8 });
   water(kit, 420, (p) => Math.hypot(p[0] + R * 0.94, p[1], p[2]) > R + 1);
@@ -151,13 +200,15 @@ export function deposito(kind: "gordura" | "colesterol" = "gordura") {
   for (const [i, s] of seeds.entries()) {
     q.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
     if (i && Math.hypot(...s.p) < 1.1) continue;
+    // O que fica atrás do miolo da gota não aparece: não é desenhado.
+    if (fat && s.p[0] < -5.6) continue;
     const place = (a: P3): P3 => { v.set(...a).applyQuaternion(q); return [Math.min(0.25, s.p[0] + v.x), s.p[1] + v.y, s.p[2] + v.z]; };
     if (fat) { items.push({ p: place([0, 0, 0]), s: 0.3 }); for (const [a, b] of [[-0.4, 1], [0, -1], [0.4, 1]]) { const way = curve([place([a * 0.5, 0, 0]), place([a, b * 0.7, 0.2 * Math.sin(i)]), place([a * 1.5, b * 1.7, 0.4 * Math.cos(i)])], 7); for (let k = 1; k < way.length; k++) { const p0 = way[k - 1], p1 = way[k], d: P3 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]; rods.push({ p: [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], x: d, s: [Math.hypot(...d) * 1.02, 1, 1] }); } } }
     else { const d = v.set(0, 1, 0).applyQuaternion(q).toArray() as P3; items.push({ p: s.p, x: d, s: [0.62, 0.3, 0.16] }); rods.push({ p: [Math.min(0.2, s.p[0] + d[0] * 1.0), s.p[1] + d[1] * 1.0, s.p[2] + d[2] * 1.0], x: d, s: [0.8, 1, 1] }); if (rnd() < 0.7) rods.push({ p: [Math.min(0.2, s.p[0] - d[0] * 1.3), s.p[1] - d[1] * 1.3, s.p[2] - d[2] * 1.3], x: [d[0] + 0.3, d[1], d[2] + 0.2], s: [1.5, 1, 1] }); }
   }
-  kit.many(fat ? "Triglicerídeo" : "Colesterol", new T.SphereGeometry(1, 11, 8), kit.matter(fat ? "#e8553f" : "#f1c33f", { soft: 0.6, gloss: 0.4 }), items);
-  kit.crowd(fat ? "Cauda de gordura" : "Colesterol", (fine) => new T.CapsuleGeometry(0.12, 0.9, fine ? 2 : 1, fine ? 6 : 4).rotateZ(Math.PI / 2), kit.matter(fat ? "#f7dc8c" : "#f7e2a0", { soft: 0.6, tone: 0 }), rods);
-  kit.add("Gota de gordura", slab((u, w, z) => [mix(-18, -7, u), mix(-26, 26, w), mix(-22, top - 2.4, z)]), kit.matter("#d9ac3c", { grain: 0.5, tone: 0.14, soft: 0.6 }));
+  kit.many(fat ? "Triglicerídeo" : "Colesterol", new T.SphereGeometry(1, 11, 7), kit.matter(fat ? "#e8553f" : "#f1c33f", { soft: 0.6, gloss: 0.4 }), items);
+  kit.crowd(fat ? "Cauda de gordura" : "Colesterol", (fine) => (fine ? new T.CapsuleGeometry(0.12, 0.9, 2, 6) : new T.CylinderGeometry(0.12, 0.12, 1.12, 4, 1, true)).rotateZ(Math.PI / 2), kit.matter(fat ? "#f7dc8c" : "#f7e2a0", { soft: 0.6, tone: 0 }), rods);
+  if (!fat) kit.add("Gota de gordura", slab((u, w, z) => [mix(-18, -7, u), mix(-26, 26, w), mix(-22, top - 2.4, z)]), kit.matter("#d9ac3c", { grain: 0.5, tone: 0.14, soft: 0.6 }));
   sea(kit, spread(kit, 420, [-18, 5], [-22, 22], [top + 0.8, top + 13]));
   kit.mark(fat ? "Triglicerídeo" : "Colesterol", 0.25, 0, 0); kit.mark("Fosfolipídio", 0, -1.4, top); if (fat) kit.mark("Cauda de gordura", 0, 1.6, -1.8); kit.mark("Água", 0.5, 1.6, top + 3);
   // A gota segue para o fundo, sempre cheia.
@@ -173,23 +224,30 @@ export function fendaRim() {
   const kit = start(929, "#17130a", 60), rnd = kit.rnd, half = 20, wall: Part[] = [], heads: Item[] = [], lace: Part[] = [], knots: Item[] = [], mesh: Part[] = [];
   // As membranas dos dois pés, dos lados.
   for (const s of [-1, 1]) { kit.add("Pé do podócito", slab((u, v, q) => [mix(-34, 0, u), s * (half + 4.4 + q * 14) + 0.5 * Math.sin(v * 7), mix(-14, 26, v)], 1, 30, 1), kit.matter("#8fc0c9", { grain: 0.6, tone: 0.12, soft: 0.6 })); for (let i = 0; i < 30; i++) for (let j = 0; j < 49; j++) for (const k of [0, 1]) if (i < 3 || k === 0) heads.push({ p: [-i * 0.84 - 0.2, s * (half + k * 4) + 0.5 * Math.sin((j / 48) * 7), -14 + j * 0.84 + (i % 2) * 0.4], c: vary("#ffffff", 0.14, rnd) }); wall.push({ g: slab((u, v, q) => [mix(-26, -0.1, u), s * (half + 0.5 + q * 3) + 0.5 * Math.sin(v * 7), mix(-14, 26, v)], 1, 30, 1) }); }
-  kit.many("Fosfolipídio", new T.SphereGeometry(0.42, 7, 5), kit.matter("#f0a257", { soft: 0.6, gloss: 0.25 }), heads);
+  kit.many("Fosfolipídio", new T.SphereGeometry(0.44, 5, 4), kit.matter("#f0a257", { soft: 0.6, gloss: 0.25 }), heads);
   kit.joined("Cauda de gordura", wall, kit.matter("#f3dfa0", { soft: 0.5, lines: ["z", 0.4, 0.3] }));
   // Nefrina: fios que saem de cada pé e se encontram no meio, como um zíper.
   for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const x = -i * 2.7 - (s > 0 ? 1.3 : 0) - 0.6, w: P3[] = Array.from({ length: 14 }, (_, k) => { const f = k / 13; return [x + 0.9 * Math.sin(f * 5 + i), s * mix(half, -1.6, f), 0.7 * Math.sin(f * 7 + i * 2) + 1.1]; }); lace.push({ g: tube(w, 0.3, 7), c: vary("#ffffff", 0.14, rnd) }); w.forEach((p, k) => k % 2 === 0 && knots.push({ p, s: [0.62, 0.95, 0.62], x: [0, 1, 0], c: vary("#ffffff", 0.14, rnd) })); }
   kit.joined("Membrana da fenda", lace, kit.matter("#d9a53c", { soft: 0.6 }));
   kit.many("Membrana da fenda", new T.SphereGeometry(1, 12, 9), kit.matter("#f0c65a", { soft: 0.65, gloss: 0.3, grain: 1 }), knots);
-  // Embaixo, a membrana basal.
+  // Embaixo, a membrana basal. Na frente de uma das albuminas a malha se abre um pouco: é a que leva o nome.
+  const big: P3 = [-13, -6.5, -34], flat = (p: P3): P2 => { const dot = (q: P3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], s = 1 / (1 - dot(eye) / 97); return [dot(right) * s, dot(above) * s]; }, seat = flat(big), hides = (g: T.BufferGeometry) => { const p = g.attributes.position; for (let i = 0; i < p.count; i += 3) { const q = flat([p.getX(i), p.getY(i), p.getZ(i)]); if (Math.hypot(q[0] - seat[0], q[1] - seat[1]) < 3.6) return true; } return false; };
   for (let i = 0; i < 150; i++) { const a = rnd() * 6.28, b = (rnd() - 0.5) * 1.1, c: P3 = [-rnd() * 26, kit.between(-24, 24), -13 - rnd() * 12], l = 7; mesh.push({ g: tube(curve([[c[0] - Math.sin(b) * l, c[1] - Math.cos(a) * l, c[2] - Math.sin(a) * l * 0.5], [c[0], c[1] + rnd(), c[2] + rnd()], [c[0] + Math.sin(b) * l, c[1] + Math.cos(a) * l, c[2] + Math.sin(a) * l * 0.5]].map((p) => [Math.min(0.4, p[0]), p[1], p[2]] as P3), 12), 0.55, 6), c: vary("#ffffff", 0.18, rnd) }); }
-  kit.joined("Colágeno", mesh, kit.matter("#d9bd7c", { soft: 0.6, grain: 1 }));
+  for (const c of yonder(kit, 4, 60, 6.4, 52, (p) => p[2] < -15 && p[2] > -29 && p[0] > -30)) { const a = rnd() * 6.28, l = 8; mesh.push({ g: tube(curve([[c[0] - Math.cos(a) * l, c[1] - Math.sin(a) * l, c[2] - rnd() * 2], [c[0], c[1] + rnd(), c[2] + rnd()], [c[0] + Math.cos(a) * l, c[1] + Math.sin(a) * l, c[2] - rnd() * 2]], 9), 0.55, 5), c: vary("#ffffff", 0.18, rnd) }); }
+  kit.joined("Colágeno", mesh.filter(({ g }) => !hides(g)), kit.matter("#d9bd7c", { soft: 0.6, grain: 1 }));
   const pass = (name: string, g: T.BufferGeometry, color: string, count: number, look = {}) => { const list = Array.from({ length: count }, (_, i) => ({ y: kit.between(-15, 15), x: kit.between(-14, 0.6), f: (i * 0.618) % 1, w: rnd() * 6 })), m = kit.many(name, g, kit.matter(color, { soft: 0.7, gloss: 0.4, tone: 0, ...look }), list.map(() => ({ p: [0, 0, 0] as P3 }))), mat = new T.Matrix4(); kit.ticks.push((t) => { list.forEach((q, i) => { const z = mix(-24, 26, (t * 0.035 + q.f) % 1); m.setMatrixAt(i, matrixOf({ p: [q.x + 0.4 * Math.sin(t + q.w), q.y + 0.5 * Math.cos(t * 0.8 + q.w), z], x: [Math.sin(q.w + t), Math.cos(q.w), 0.4] }, mat)); }); m.instanceMatrix.needsUpdate = true; }); return m; };
-  const flow = pass("Água", drop(), "#ffffff", 620), urea = join([{ g: new T.SphereGeometry(0.17, 12, 9), c: "#5b6468" }, { g: new T.SphereGeometry(0.15, 10, 8).translate(0, 0.2, 0), c: "#ec4338" }, { g: new T.SphereGeometry(0.16, 10, 8).translate(0.2, -0.12, 0), c: "#4d7df2" }, { g: new T.SphereGeometry(0.16, 10, 8).translate(-0.2, -0.12, 0), c: "#4d7df2" }]);
+  const flow = pass("Água", drop(false), "#ffffff", 620), urea = join([{ g: new T.SphereGeometry(0.17, 12, 9), c: "#5b6468" }, { g: new T.SphereGeometry(0.15, 10, 8).translate(0, 0.2, 0), c: "#ec4338" }, { g: new T.SphereGeometry(0.16, 10, 8).translate(0.2, -0.12, 0), c: "#4d7df2" }, { g: new T.SphereGeometry(0.16, 10, 8).translate(-0.2, -0.12, 0), c: "#4d7df2" }]);
   pass("Ureia", urea, "#ffffff", 60);
+  // Do lado de lá da membrana basal vem o sangue: água e muita albumina, que não passa.
+  kit.back = "#7a5a3a";
+  kit.haze = 66;
+  kit.many("Albumina", blob([3.4, 3.9, 1.8], 0.2, 5, 12, 9), kit.matter("#e8894c", { grain: 0.8, bump: 0.4, soft: 0.6 }), yonder(kit, 22, 76, 13, 52, (p) => p[2] < -34).map((p) => loosely(kit, p, { c: vary("#ffffff", 0.14, rnd) })));
+  mist(kit, yonder(kit, 8, 46, 6, 52, (p) => p[2] < -13 || Math.abs(p[1]) < 18));
   // Uma ureia fica parada na chegada; a albumina, grande, não passa.
   kit.many("Ureia", urea, kit.matter("#ffffff", { soft: 0.7, gloss: 0.4, tone: 0 }), [{ p: [0.7, 0, 0], x: [0.4, 1, 0.2] }]);
-  drift(kit, "Albumina", blob([3.4, 3.9, 1.8], 0.2, 5, 26, 18), "#e8894c", [[-3, -7, -29], [-6, 9, -31], [-14, 0, -30], [-16, -16, -29], [-14, 18, -32]].map((p) => ({ p: p as P3, x: [rnd() - 0.5, 1, rnd() - 0.5] as P3 })), 0.6, { grain: 0.8, bump: 0.4 });
+  drift(kit, "Albumina", blob([3.4, 3.9, 1.8], 0.2, 5, 26, 18), "#e8894c", [big, [-6, 9, -31], [-14, 0, -30], [-16, -16, -29], [-14, 18, -32]].map((p) => ({ p: p as P3, x: [rnd() - 0.5, 1, rnd() - 0.5] as P3 })), 0.6, { grain: 0.8, bump: 0.4 });
   for (const o of kit.root.children) o.position.x -= 0.7;
-  kit.mark("Ureia", 0.1, 0.05, 0); kit.mark("Membrana da fenda", -0.6, -3.2, 1.2); kit.mark("Pé do podócito", -0.7, half + 9, 6); kit.mark("Colágeno", -0.4, -4, -14.5); kit.mark("Albumina", -3, -7, -29);
+  kit.mark("Ureia", 0.1, 0.05, 0); kit.mark("Membrana da fenda", -0.6, -3.2, 1.2); kit.mark("Pé do podócito", -0.7, half + 9, 6); kit.mark("Colágeno", -0.4, -4, -14.5); kit.mark("Albumina", big[0] - 0.7 + 1.6 * eye[0], big[1] + 1.6 * eye[1], big[2] + 1.6 * eye[2]);
   kit.follow("Água", flow, 0, 4, 5);
   return kit;
 }
@@ -201,6 +259,12 @@ export function tireoglobulina() {
   own.forEach((c, i) => { const r: P3 = [4.6, 4.4, 4.2]; lobes.push({ ...lump(c, r, i + 2), c: i % 2 ? "#e7a3b4" : "#d98aa2" }); });
   for (const [x, y, z] of [[-24, 24, 8], [-26, -22, -12], [-30, 4, 26], [-28, -6, -28], [-26, 26, -20], [-30, -28, 20]] as P3[]) for (let k = 0; k < 5; k++) lobes.push({ g: blob([5, 4.8, 4.6], 0.16, k + x, 20, 14).translate(x + (rnd() - 0.5) * 8, y + (k - 2) * 3.6, z + (rnd() - 0.5) * 8), c: k % 2 ? "#c98296" : "#b87088" });
   kit.joined("Tireoglobulina", lobes, kit.matter("#ffffff", { grain: 1, tone: 0.14, bump: 0.45, soft: 0.6, pebble: [1.1, 0.6, 0.28] }));
+  // O coloide é cheio dela: atrás há sempre outra, encostada na vizinha.
+  const twin = join(([[-2.6, 3.6, 0.6], [2.4, 3.2, -1.2], [-2.2, -3.4, -0.8], [2.6, -3.0, 1.4], [0, 0.2, 3.4], [0.3, -0.2, -3.6]] as P3[]).map((c, k) => ({ g: blob([4.4, 4.2, 4], 0.16, k + 3, 9, 6).translate(...c), c: k % 2 ? "#d592a6" : "#c47c94" })));
+  kit.many("Tireoglobulina", twin, kit.matter("#ffffff", { grain: 1, tone: 0.14, bump: 0.45, soft: 0.6, pebble: [1.1, 0.6, 0.28] }), yonder(kit, 15, 70, 13.5, 40, (p) => own.every((c) => Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]) > 11.5)).map((p) => loosely(kit, p, { c: vary("#ffffff", 0.18, rnd) })));
+  mist(kit, yonder(kit, 5, 30, 4.8, 40, (p) => p[0] > -2 || Math.abs(p[1]) > 15));
+  kit.back = "#7d4a5c";
+  kit.haze = 66;
   // Iodos presos na proteína; onde há quatro juntos, o hormônio está pronto.
   for (let i = 0; i < 46; i++) { const c = own[i % own.length], a = rnd() * 6.28, b = Math.acos(rnd() * 1.6 - 0.8); if (Math.sin(b) * Math.cos(a) < -0.1) continue; spots.push({ p: [c[0] + Math.sin(b) * Math.cos(a) * 4.7, c[1] + Math.sin(b) * Math.sin(a) * 4.5, c[2] + Math.cos(b) * 4.3], s: 0.32 }); }
   const t4: Item[] = [[0, 0.32, 0.18], [0, 0.32, -0.2], [0, -0.36, 0.2], [0, -0.36, -0.18]].map((p) => ({ p: p as P3, s: 0.2 }));
@@ -297,9 +361,15 @@ export function hialuronato() {
   const kit = start(967, "#14130b", 56), rnd = kit.rnd, balls: Item[] = [], minus: Item[] = [], chain = (path: P3[], n: number) => { for (const [i, b] of beads(path, n, 0.27, (k) => (k % 2 ? "#f0b64c" : "#f7dc9a")).entries()) { balls.push(b); if (i % 2) minus.push({ p: [b.p[0] + 0.3 * Math.cos(i * 2.2), b.p[1] + 0.1, b.p[2] + 0.34 * Math.sin(i * 2.2)], s: 0.14 }); } };
   chain(curve([[-9, -30, -6], [-5, -18, 2], [-1.4, -8, -1.4], [0, 0, 0], [-1.2, 8, 1.2], [-5, 18, -2], [-8, 30, 6]], 120), 140);
   for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, c: P3 = [-4 - rnd() * 18, kit.between(-20, 20), kit.between(-15, 15)]; chain(curve(Array.from({ length: 7 }, (_, k): P3 => { const f = (k - 3) * 8; return [c[0] + 1.6 * Math.sin(f * 0.3 + i), c[1] + Math.cos(a) * f + 1.8 * Math.sin(f * 0.23 + i), c[2] + Math.sin(a) * f + 1.8 * Math.cos(f * 0.27)]; }), 80), 92); }
+  // Mais ao fundo, as cadeias continuam para todos os lados: cada conta vira um gomo do mesmo fio.
+  const rest: Part[] = yonder(kit, 9, 52, 12, 34).map((c, i) => { const a = rnd() * 6.28, b = (rnd() - 0.5) * 1.6, d: P3 = [Math.sin(b), Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a)], way = curve(Array.from({ length: 6 }, (_, k): P3 => { const f = (k - 2.5) * 7; return [c[0] + d[0] * f + 1.6 * Math.sin(f * 0.3 + i), c[1] + d[1] * f + 1.8 * Math.sin(f * 0.23 + i), c[2] + d[2] * f + 1.8 * Math.cos(f * 0.27 + i)]; }), 62); return { g: tube(way, (k) => 0.2 + 0.09 * Math.cos(k * 61 * Math.PI), 3, { cap: 0 }), c: i % 2 ? "#f0b64c" : "#f7dc9a" }; });
+  kit.joined("Açúcar da cadeia", rest, kit.matter("#ffffff", { soft: 0.65, gloss: 0.35, tone: 0 }));
+  mist(kit, yonder(kit, 3, 42, 4.2, 34));
+  kit.back = "#6f6547";
+  kit.haze = 66;
   kit.crowd("Açúcar da cadeia", (fine) => new T.SphereGeometry(1, fine ? 10 : 6, fine ? 8 : 4), kit.matter("#ffffff", { soft: 0.65, gloss: 0.35, tone: 0 }), balls, 6);
-  kit.many("Carga negativa", new T.SphereGeometry(1, 5, 4), kit.matter("#ef6a5a", { soft: 0.6, glow: 0.2 }), minus);
-  water(kit, 1500, (p) => Math.hypot(p[0], p[2]) > 0.8);
+  kit.many("Carga negativa", new T.OctahedronGeometry(1.15), kit.matter("#ef6a5a", { soft: 0.6, glow: 0.2 }), minus);
+  water(kit, 1100, (p) => Math.hypot(p[0], p[2]) > 0.8);
   kit.mark("Açúcar da cadeia", 0.25, 0, 0); kit.mark("Carga negativa", minus[34].p[0], minus[34].p[1], minus[34].p[2]);
   const m = minus.slice(0, 70).reduce((a, b) => (Math.hypot(b.p[0], b.p[1] - 2, b.p[2]) < Math.hypot(a.p[0], a.p[1] - 2, a.p[2]) ? b : a)); kit.marks[kit.marks.length - 1].p = [...m.p];
   return kit;
@@ -339,6 +409,9 @@ export function fibrilina() {
 export function aguaDoOlho() {
   const kit = start(971, "#0a161d", 50), hexose = join(Array.from({ length: 6 }, (_, k) => ({ g: new T.SphereGeometry(0.14, 9, 7).translate(Math.cos((k / 6) * turn) * 0.2, Math.sin((k / 6) * turn) * 0.2, 0), c: k ? "#5b6468" : "#ec4338" }))), pair = join([{ g: new T.SphereGeometry(0.15, 10, 8).translate(0.09, 0, 0) }, { g: new T.SphereGeometry(0.15, 10, 8).translate(-0.09, 0, 0) }]);
   const all = sea(kit, [{ p: [0, 0, 0], x: [0.2, 1, 0.3] }, ...spread(kit, 3000, [-16, 6], [-20, 20], [-13, 13], (p) => Math.hypot(...p) > 0.5)], 0.18)!, sugar = drift(kit, "Glicose", hexose, "#ffffff", spread(kit, 34, [-10, 3], [-14, 14], [-9, 9], (p) => Math.hypot(...p) > 1.4), 0.3)!, o2 = drift(kit, "Oxigênio (O₂)", pair, "#ff6a5c", spread(kit, 22, [-8, 3], [-14, 14], [-9, 9], (p) => Math.hypot(...p) > 1.4), 0.4)!, na = drift(kit, "Sódio (Na⁺)", new T.SphereGeometry(0.17, 12, 9), "#a36bf0", spread(kit, 60, [-10, 3], [-14, 14], [-9, 9], (p) => Math.hypot(...p) > 1.2), 0.3)!;
+  mist(kit, yonder(kit, 5, 36, 2.3, 17));
+  kit.back = "#4f8294";
+  kit.haze = 44;
   drift(kit, "Proteína dissolvida", blob([2, 2.3, 1.9], 0.2, 4, 24, 16), "#7fb4e8", [{ p: [-9, 10, 3] }, { p: [-13, -11, -5] }], 0.5, { grain: 1, bump: 0.4 });
   kit.follow("Água", all, 0, 0, 0); kit.follow("Glicose", sugar, 0, 2, 1.5); kit.follow("Oxigênio (O₂)", o2, 0, -2, -1.5); kit.follow("Sódio (Na⁺)", na, 0, -2, 2);
   return kit;

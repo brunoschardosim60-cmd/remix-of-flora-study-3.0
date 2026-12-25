@@ -13,7 +13,7 @@ const wet = { grain: 2.6, tone: 0.1, bump: 0.18, rough: 0.4, soft: 0.6, gloss: 0
 export function vesselLane(kit: Kit, path: P3[], r = 0.46, { count = 30, speed = 0.03, name = "Capilar", dark = false } = {}) {
   const lane = curve(path, 70);
   kit.add(name, tube(lane, r, 14, { cap: 0 }), kit.matter("#f0a093", { alpha: 0.4, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.37, 11, 3), kit.matter(dark ? "#9c2036" : "#cb2530", { soft: 0.5, gloss: 0.35 }), lane, count, speed, { spread: Math.max(0.04, r - 0.4) });
+  kit.stream("Hemácia", redCell(0.37, 11, 3), kit.matter(dark ? "#9c2036" : "#cb2530", { soft: 0.5, gloss: 0.35 }), lane, count, speed, { spread: Math.max(0.04, r - 0.4), loose: 0.12 });
   return lane;
 }
 const dots = (kit: Kit, name: string, items: Item[], color: string, detail: [number, number] = [8, 5]) => { if (items.length) ranked(kit, name, (rank) => (rank === 0 ? new T.SphereGeometry(1, ...detail) : rank === 1 ? dome(Math.max(4, Math.round(detail[0] * 0.55)), detail[1] < 5 ? 3 : detail[1] - 1) : dome(3, detail[1] > 5 ? 4 : 3)), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06 }), items); };
@@ -299,7 +299,7 @@ export function glomerulo() {
   for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 2.2 + (i % 5) * 0.72, c: P3 = [-2.2 - (i % 4) * 1.05, Math.cos(a) * q * 1.05, -4.3 + Math.sin(a) * q * 0.95], w = 1.5 + rnd(); loops.push(curve([[c[0], c[1] - w, c[2]], [c[0] + 0.5, c[1] - w * 0.4, c[2] + 0.9], [c[0] + 0.6, c[1] + w * 0.4, c[2] + 0.8], [c[0], c[1] + w, c[2] - 0.2], [c[0] - 0.4, c[1] + w * 0.3, c[2] - 1.0], [c[0] - 0.4, c[1] - w * 0.6, c[2] - 0.9]], 44, true)); shut.push({ g: tube(loops[i], r * (0.85 + rnd() * 0.2), 12, { closed: true }), c: vary("#ffffff", 0.12, rnd) }); }
   kit.joined("Capilar do glomérulo", open, kit.matter("#ee8a7c", { both: true, soft: 0.6, gloss: 0.4, grain: 3, tone: 0.06, holes: [0.09, 0.22, 0.4] }));
   kit.joined("Capilar do glomérulo", shut, kit.matter("#e0605a", { soft: 0.55, gloss: 0.4, grain: 3, tone: 0.08 }));
-  kit.stream("Hemácia", redCell(0.36, 16, 8), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), home, 13, 0.05, { spread: 0.05 });
+  kit.stream("Hemácia", redCell(0.36, 16, 8), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), home, 13, 0.05, { spread: 0.05, loose: 0.12 });
   // Podócito: corpo gordo e pés que abraçam o vaso, um dedo de cada vizinho.
   const podo = (path: P3[], mid: number, side: number, seed: number, plain = false) => {
     const p = path[mid], out = 1.15, c: P3 = [p[0] - 0.25 * side, p[1], p[2] + out];

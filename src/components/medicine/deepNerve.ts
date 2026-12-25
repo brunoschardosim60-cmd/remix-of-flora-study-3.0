@@ -159,7 +159,7 @@ export function axonios(central = false) {
   if (!central) kit.add(rest, threads(Array.from({ length: 240 }, (_, i): Thread => { const y = kit.between(-13, 13), z = kit.between(-3.2, 0) - dip(y), c = kit.between(-22, 22), l = kit.between(2, 5), slope = (rnd() - 0.5) * 0.16; return { at: (x) => [y + slope * (x - c) + wave(x / k) * k + 0.05 * Math.sin(x * 1.7 + i), z + 0.05 * Math.cos(x * 1.3 + i)], r: 0.026, xs: grid(c - l, c + l, 10), sides: 4 }; })), kit.matter("#f3dfcb", { soft: 0.6 }));
   const pipe = put({ y: PIPE * PITCH, z: -1.5 }), lane = line(80, (u) => { const x = mix(-27, 27, u); return [x, ...pipe(x)]; });
   kit.add("Capilar", tube(lane, 0.44, 16, { cap: 0 }), kit.matter("#f0a49a", { alpha: 0.36, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), lane, 32, 0.017, { spread: 0.03 });
+  kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), lane, 32, 0.017, { spread: 0.03, loose: 0.12 });
   const own = put(list.find((w) => !w.row && !w.side)!), sheath = own(2.3), wire = axis(3.2);
   kit.mark("Bainha de mielina", 2.3, sheath[0] + 0.1, sheath[1] + 0.51);
   kit.mark("Nó de Ranvier", 0, 0, 0);

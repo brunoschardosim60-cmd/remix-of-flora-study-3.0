@@ -191,7 +191,7 @@ export function epiderme(kind: Skin | "unha" = "fina") {
     for (const [z, r, s] of [[zb - 1.95, 0.46, 0], [zb - 4.3, 0.62, 2], [zb - 7.2, 0.8, 4], [zb - 12.5, 0.8, 1], [zb - 19, 0.8, 3]]) {
       const lane = curve([-18, -9, -1, 8, 18].map((y, i): P3 => [0.22, y, z + 0.34 * Math.sin(i * 1.9 + s)]), 60);
       kit.add("Capilar", tube(lane, r, 14), kit.matter("#ee9a8e", { alpha: 0.42, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-      kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 32, 0.02, { spread: 0.08 + (r - 0.46) });
+      kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 32, 0.02, { spread: 0.08 + (r - 0.46), loose: 0.12 });
     }
     kit.mark("Corneócito (célula morta)", 0, 0.6, 0.05);
     kit.mark("Leito da unha", 0.1, 2.2, floor - 1.6);
@@ -201,7 +201,7 @@ export function epiderme(kind: Skin | "unha" = "fina") {
   }
   const lane = curve([[0.3, 4.1, zb - 9], [0.25, 4, zb - 4], [0.2, 4.4, zb - 1.75 + 0.5], [0.2, 5.4, zb - 1.55 + 0.5], [0.25, 5.9, zb - 4], [0.3, 5.9, zb - 9]], 60);
   kit.add("Capilar da papila", tube(lane, 0.5, 14), kit.matter("#ee9a8e", { alpha: 0.42, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 24, 0.035, { spread: 0.08 });
+  kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 24, 0.035, { spread: 0.08, loose: 0.12 });
   kit.mark("Corneócito (célula morta)", 0, 0.6, 0.05);
   kit.mark("Camada granulosa", 0.1, -1.2, zs[1]);
   kit.mark("Camada espinhosa", 0.1, 1.2, zs[2] - 2.4 + wave(1.2, -3));
