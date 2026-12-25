@@ -552,19 +552,21 @@ export function alveolo() {
 export function adipocito() {
   const kit = start(521, "#8d6424"), rnd = kit.rnd, R = 4.6, balls: Part[] = [], cores: Item[] = [];
   const seats: P3[] = [[-0.2, 0, -R], [-3.4, 8.7, -3.2], [-2.8, -8.9, -4.6], [-4.6, 4.2, 4.1], [-4.8, -4.6, 4.4], [-4, 4.6, -12.2], [-3.6, -4.8, -12.6], [-9.5, 0.4, -0.4], [-10, 9.4, 4.6], [-10, -9.6, 3.6], [-5, 13.2, 5.4], [-5, -13.6, 4.9], [-11, 4.6, -7.6], [-11, -4.4, -8], [-4.6, -13.6, -13.4], [-4.4, 13.4, -12.8], [-5.4, -17.6, -4.4], [-4.8, 17.6, -3.8], [-11, 0.2, -16]];
-  seats.forEach((c, i) => { if (i) balls.push({ g: blob([R * 0.98, R * (0.98 + rnd() * 0.06), R], 0.035, i, 34, 24).translate(...c), c: vary("#ffffff", 0.08, rnd) }); if (i && i < 7) cores.push({ p: [c[0] + R * 0.55, c[1] + (i % 2 ? -1 : 1) * R * 0.6, c[2] + R * 0.62], x: [0, 1, i % 2 ? 0.8 : -0.8], s: [0.55, 0.24, 0.3] }); });
+  seats.forEach((c, i) => { if (i) balls.push({ g: blob([R * 0.98, R * (0.98 + rnd() * 0.06), R], 0.035, i, 34, 24).translate(...c), c: vary("#ffffff", 0.08, rnd) }); if (i && i < 7) cores.push({ p: [c[0] + R * 0.51, c[1] + (i % 2 ? -1 : 1) * R * 0.556, c[2] + R * 0.575], x: [0, 1, i % 2 ? 0.8 : -0.8], s: [0.6, 0.22, 0.24] }); });
   kit.joined("Célula de gordura", balls, kit.matter("#f3c75c", { soft: 0.75, gloss: 0.55, rough: 0.26, grain: 0.6, tone: 0.05, bump: 0.05 }));
   // A da frente está cortada: a capa de citoplasma é uma casca fina em volta da gota.
   const [x, cy, cz] = [0, 0, -R], shell = (r: number) => surface(26, 26, (u, v) => { const a = u * Math.PI, b = Math.PI * (0.5 + v); return [x + Math.sin(a) * Math.cos(b) * r, cy + Math.sin(a) * Math.sin(b) * r, cz + Math.cos(a) * r]; }), disc = (r: number, d: number, dome = 0) => surface(8, 60, (u, v) => { const a = v * Math.PI * 2; return [d + dome * (1 - u * u), cy + Math.cos(a) * r * u, cz + Math.sin(a) * r * u]; });
   kit.add("Citoplasma", shell(R), kit.matter("#eebf6a", { both: true, soft: 0.7, gloss: 0.5 }));
   kit.add("Citoplasma", disc(R, 0), kit.matter("#e79f8c", { both: true, grain: 3, tone: 0.1, soft: 0.5 }));
   kit.add("Gota de gordura", disc(R - 0.17, 0.012, 0.18), kit.matter("#fbdc7c", { both: true, soft: 0.85, gloss: 0.9, rough: 0.14, grain: 0.4, tone: 0.05, bump: 0.03 }));
-  const a0 = 2.5, nuc: Item = { p: [0.05, cy + Math.cos(a0) * (R - 0.02), cz + Math.sin(a0) * (R - 0.02)], x: [0, -Math.sin(a0), Math.cos(a0)], s: [0.72, 0.24, 0.24] };
-  kit.add("Citoplasma", sheet(round([nuc.p[1], nuc.p[2]], 0.62, 20, 0.05, 2), 0.02), kit.matter("#e79f8c", { both: true, soft: 0.5 }));
+  const a0 = 2.5, nuc: Item = { p: [0.07, cy + Math.cos(a0) * (R - 0.27), cz + Math.sin(a0) * (R - 0.27)], x: [0, -Math.sin(a0), Math.cos(a0)], s: [0.8, 0.17, 0.17] };
+  // O núcleo fica achatado, sempre por dentro da membrana: ali a faixa de citoplasma engrossa para o lado da gota.
+  const pad = [...Array.from({ length: 21 }, (_, i): P2 => { const a = a0 + mix(-0.36, 0.36, i / 20); return [cy + Math.cos(a) * R * 0.999, cz + Math.sin(a) * R * 0.999]; }), ...Array.from({ length: 21 }, (_, i): P2 => { const f = i / 10 - 1, a = a0 - 0.36 * f, r = R - 0.15 - 0.42 * Math.cos((f * Math.PI) / 2) ** 2; return [cy + Math.cos(a) * r, cz + Math.sin(a) * r]; })];
+  kit.add("Citoplasma", sheet(pad, 0.055), kit.matter("#e79f8c", { both: true, soft: 0.5 }));
   nuclei(kit, [nuc, ...cores]);
   mitos(kit, Array.from({ length: 40 }, (_, i): Item => { const a = (i / 40) * 6.283 + rnd() * 0.1; return { p: [0.02, cy + Math.cos(a) * (R - 0.085), cz + Math.sin(a) * (R - 0.085)], x: [0, -Math.sin(a), Math.cos(a)], s: 0.045 }; }).filter((i) => Math.hypot(i.p[1], i.p[2]) > 0.25));
   vesselLane(kit, [[0.2, -15, 1.4], [0.1, -7.6, 1.0], [0.0, -4.7, 0.2], [-0.4, -4.9, -4], [-0.6, -4.6, -8.2], [-0.8, -1, -10.4], [-0.6, 6, -9.6], [-0.4, 14, -10]], 0.5, { count: 60 });
-  wool(kit, "Colágeno", 60, () => { const a = rnd() * 6.283; return [Math.cos(a) * (R + 0.4), cz + Math.sin(a) * (R + 0.4)]; }, { long: 1.3, thin: 0.05, color: "#f6e3cd", swirl: 6, x: -0.2 });
+  wool(kit, "Colágeno", 60, () => { const a = rnd() * 6.283; return [Math.cos(a) * (R + 0.6), cz + Math.sin(a) * (R + 0.6)]; }, { long: 0.85, thin: 0.05, color: "#f6e3cd", swirl: 6, x: -0.2 });
   kit.mark("Gota de gordura", 0.2, 0.6, cz + 1.6); kit.mark("Citoplasma", 0.02, 1.1, cz + Math.sqrt((R - 0.08) ** 2 - 1.21)); kit.mark("Núcleo da célula", 0.3, nuc.p[1], nuc.p[2]); kit.mark("Capilar", 0.5, -4.85, -2.4);
   // Atrás destas há sempre outras células de gordura.
   kit.add("Célula de gordura", slab((u, v, q) => [mix(-20, -12.5, u), mix(-34, 30, v), mix(-15.6, 24, q)]), kit.matter("#dcae49", { pebble: [9, 1, 0.55], soft: 0.6, gloss: 0.4, rough: 0.35, grain: 0.6, tone: 0.06 }));

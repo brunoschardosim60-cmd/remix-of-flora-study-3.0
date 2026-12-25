@@ -22,21 +22,21 @@ function dress(g: T.BufferGeometry, radius: (a: number) => number, out: 1 | -1) 
   }
   return g;
 }
-/** Uma camada da parede com uma janela na frente: os dois lados e a beirada cortada. `half` é a meia abertura em cada ponto do comprimento. */
-function coat(whole: number[], open: number[], nv: number, half: (x: number) => number, inner: (a: number) => number, outer: (a: number) => number) {
+/** Uma camada da parede com uma janela na frente: os dois lados e a beirada cortada. `half` é a abertura de cada lado (1 em cima, -1 embaixo) em cada ponto do comprimento. */
+function coat(whole: number[], open: number[], nv: number, half: (x: number, s?: number) => number, inner: (a: number) => number, outer: (a: number) => number) {
   const at = (x: number, a: number, r: number): P3 => [x, Math.sin(a) * r, Math.cos(a) * r], on = (xs: number[], u: number) => xs[Math.round(u * (xs.length - 1))];
-  const skin = (radius: (a: number) => number, out: 1 | -1) => dress(surface(whole.length - 1, nv, (u, v) => { const x = on(whole, u), h = half(x), a = mix(h, TAU - h, out > 0 ? 1 - v : v); return at(x, a, radius(a)); }), radius, out);
+  const skin = (radius: (a: number) => number, out: 1 | -1) => dress(surface(whole.length - 1, nv, (u, v) => { const x = on(whole, u), a = mix(half(x), TAU - half(x, -1), out > 0 ? 1 - v : v); return at(x, a, radius(a)); }), radius, out);
   return {
     skins: [skin(outer, 1), skin(inner, -1)],
-    rims: [1, -1].map((s) => surface(open.length - 1, 2, (u, w) => { const x = on(open, u), a = s * half(x); return at(x, a, mix(inner(a), outer(a), s > 0 ? 1 - w : w)); })),
-    lid: dress(surface(open.length - 1, 20, (u, v) => { const x = on(open, u), h = half(x), a = mix(h, -h, v); return at(x, a, outer(a)); }), outer, 1),
+    rims: [1, -1].map((s) => surface(open.length - 1, 2, (u, w) => { const x = on(open, u), a = s * half(x, s); return at(x, a, mix(inner(a), outer(a), s > 0 ? 1 - w : w)); })),
+    lid: dress(surface(open.length - 1, 20, (u, v) => { const x = on(open, u), a = mix(half(x), -half(x, -1), v); return at(x, a, outer(a)); }), outer, 1),
   };
 }
-/** O tecido em volta do vaso: um leito frouxo, com gordura, colágeno e vasos pequenos, que segue para fora da tela. O eixo do vaso passa em Y = `oy`, Z = `top`; `side` é onde o vaso encosta no leito. */
-function bed(kit: Kit, radius: number, oy: number, top: number, side: number, dura: boolean) {
+/** O tecido em volta do vaso: um leito frouxo, com gordura, colágeno e vasos pequenos, que segue para fora da tela. O eixo do vaso passa em Y = `oy`, Z = `top`; `side` é onde o vaso encosta no leito, e `dip` é quanto o leito se afasta embaixo, onde o corte desce mais. */
+function bed(kit: Kit, radius: number, oy: number, top: number, side: number, dura: boolean, dip = 0) {
   const rnd = kit.rnd, fat = 50e-6 / radius, loose = fat > 0.06, far = (x: number, y: number) => Math.max(0, Math.hypot(x * 0.8, y) - 7);
   // Aqui `y` conta a partir do eixo do vaso.
-  const soil = (x: number, y: number) => top - 1.15 * smooth((side + 0.12 - Math.abs(y)) / 0.55) + 0.03 * far(x, y) ** 2
+  const soil = (x: number, y: number) => top - 1.15 * smooth((side + 0.12 + (y < 0 ? dip : 0) - Math.abs(y)) / 0.55) + 0.03 * far(x, y) ** 2
     + smooth((Math.abs(y) - side) / 1.7) * ((dura ? 0.1 : 0.22) + 0.15 * Math.sin(x * 0.55 + y * 0.8) + 0.12 * Math.sin(y * 1.3 - x * 0.35 + 2) + 0.04 * Math.sin(x * 2.1 + y * 1.7));
   const pale = new T.Color(dura ? "#e6d9c4" : "#e7b9a8"), red = new T.Color(dura ? "#c9a78c" : "#bd675d"), gold = new T.Color(dura ? "#efe6d4" : "#e9c48c");
   kit.add(dura ? "Dura-máter" : "Tecido conjuntivo", shade(surface(84, 120, (u, v) => { const x = mix(-20, 20, u), s = mix(1, -1, v), y = 17 * s * Math.abs(s) ** 0.6; return [x, y + oy, soil(x, y)]; }), (x, q) => {
@@ -142,18 +142,22 @@ function brew(kit: Kit, look: Look, tint: string, cell: number, long = 1, shore 
   return { skin: m, pour: (gone: number) => { const n = Math.floor(gone / step); own.uCell.value.z = n % 65536; own.uCell.value.w = gone / step - n; } };
 }
 
+/** Onde a viagem faz a primeira parada: na aorta mais perto, para as folhas elásticas aparecerem uma a uma; na veia com valva mais longe, para a valva caber na tela. */
+export const firstStop = (kind: Vessel, valve = false) => (kind === "aorta" ? 0.4 : valve ? 0.28 : 0.34);
 /** Tecido: o vaso inteiro, deitado no tecido em volta, com uma janela na frente. Uma unidade é o raio de fora do vaso. */
 export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind === "veia", valve = kind === "veia", sinus = false, lymph = false } = {}) {
   const kit = new Kit(17), rnd = kit.rnd, vein = kind === "veia";
   kit.unit = radius;
   kit.haze = 9;
   kit.back = lymph ? "#2b2110" : sinus ? "#2a2119" : poor ? "#28151a" : "#2e1512";
-  // Raios de cada camada, de fora para dentro.
-  const [r1, r2, r3, r4] = lymph ? [1, 0.94, 0.9, 0.885] : vein ? [1, 0.9, 0.845, 0.83] : kind === "aorta" ? [1, 0.965, 0.865, 0.85] : [1, 0.87, 0.67, 0.645];
+  // Raios de cada camada, de fora para dentro. A de dentro é só uma película. Na artéria a do meio é a mais grossa; na veia, a de fora.
+  const [r1, r2, r3, r4] = lymph ? [1, 0.94, 0.9, 0.885] : vein ? [1, 0.9, 0.862, 0.854] : kind === "aorta" ? [1, 0.95, 0.82, 0.811] : [1, 0.9, 0.69, 0.68];
+  // Na primeira parada o vaso grande não cabe inteiro: nele a câmera olha para a beirada de baixo, onde a parede aparece melhor.
+  const view = 14 * (150e-6 / (14 * radius)) ** firstStop(kind, valve && !lymph), big = view < 1.6;
   // A veia é frouxa: a luz é grande e irregular. A artéria mantém a forma redonda.
   const warp = (a: number) => (vein ? 1 + 0.1 * Math.cos(2 * a + 0.6) + 0.05 * Math.cos(3 * a + 1.9) + 0.025 * Math.sin(5 * a) : 1);
   // A viagem segue até o sangue que corre encostado no forro de baixo, 70 µm acima dele: a cena de dentro começa nesse mesmo lugar.
-  const sink = r4 * (valve ? 0.42 : 0.34), gap = Math.min(70e-6 / radius, 0.3), site = new T.Group(), body = new T.Group(), lid = new T.Group();
+  const sink = r4 * (lymph ? 0.42 : valve ? 0.82 : 0.34), gap = Math.min(70e-6 / radius, 0.3), site = new T.Group(), body = new T.Group(), lid = new T.Group();
   const lining = (a: number): [number, number] => [Math.sin(a) * r4 * warp(a), Math.cos(a) * r4 * warp(a)];
   // É o ponto do forro que olha para cima e um pouco para nós, com a mesma inclinação do forro da cena de dentro.
   let foot = -2, match = -1;
@@ -163,9 +167,10 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
   kit.root.add(site);
   site.add(body);
   body.add(lid);
-  // Janela: cada camada abre um pouco menos que a de fora. Nas pontas dela as camadas aparecem uma por uma, e o vaso segue inteiro dos dois lados.
-  const x0 = valve ? 0.55 : 0.1, bend = 0.95, long = valve ? [3.35, 3, 2.62] : [2.8, 2.4, 2], wide = [1.6, 1.46, 1.32];
-  const gate = (k: number) => (x: number) => { const q = Math.min(1, (long[k] - Math.abs(x - x0)) / bend); return q <= 0 ? 0 : wide[k] * Math.sqrt(1 - (1 - q) ** 2); };
+  // Janela: nas pontas dela as camadas aparecem uma por uma, e o vaso segue inteiro dos dois lados. Em cima e embaixo o corte é quase reto, para cada camada ter no corte a grossura certa.
+  // No vaso grande o corte de baixo desce até perto do sangue: o forro não parece uma camada grossa.
+  const x0 = valve ? 0.55 : 0.1, bend = 0.95, long = valve ? [3.35, 3, 2.62] : [2.8, 2.4, 2], wide = lymph ? [1.6, 1.46, 1.32] : valve ? [1.3, 1.28, 1.27] : [1.5, 1.475, 1.46], base = Math.min(vein ? 2.2 : 2.02, -foot - 0.14), low = big ? [base + 0.03, base + 0.01, base] : wide;
+  const gate = (k: number) => (x: number, s = 1) => { const q = Math.min(1, (long[k] - Math.abs(x - x0)) / bend); return q <= 0 ? 0 : (s > 0 ? wide : low)[k] * Math.sqrt(1 - (1 - q) ** 2); };
   const open = (k: number, tip = 9, mid = 14) => { const d = range(0, Math.PI / 2, tip).map((t) => bend * (1 - Math.cos(t))), a = x0 - long[k], b = x0 + long[k]; return [...d.map((q) => a + q), ...range(a + bend, b - bend, mid).slice(1, -1), ...d.map((q) => b - q).reverse()]; };
   const looks: [string, string, Look, string][] = vein
     ? [["Túnica externa", "#a88199", { lines: ["x", 0.016, 0.16], grain: 3, tone: 0.1, bump: 0.2, soft: 0.6, gloss: 0.25, rough: 0.4 }, "#c7a3b4"], ["Túnica média", "#b8635f", { lines: ["o", 0.02, 0.35], grain: 5, soft: 0.5 }, "#c4736d"], ["Endotélio", "#e59d95", { grain: 14, soft: 0.7, gloss: 0.35, rough: 0.42, pebble: [24e-6 / radius, 0.18, 0.1] }, "#f3bdb2"]]
@@ -180,14 +185,14 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     const { skins, rims, lid: cover } = coat(whole, open(k), k === 2 ? 98 : 72, gate(k), (a) => i * warp(a) + (k === 2 && !vein ? 0.006 * Math.sin(a * 14) : 0), (a) => o * warp(a));
     // Na artéria, o lado de fora da camada de dentro é a folha elástica.
     if (k === 2 && !vein) { kit.add("Membrana elástica interna", skins[0], gold, body); kit.add(name, skins[1], floor, body); } else if (floor !== skin) skins.forEach((g, j) => kit.add(name, g, j ? floor : skin, body)); else kit.joined(name, skins.map((g) => ({ g })), skin, body);
-    kit.joined(name, rims.map((g) => ({ g })), kit.matter(edge, { lines: ["x", k === 1 ? 0.018 : 0.03, k === 1 ? 0.34 : 0.16], grain: 8, tone: 0.1, bump: 0.15, soft: 0.45 }), body);
+    kit.joined(name, rims.map((g) => ({ g })), kit.matter(edge, { lines: ["x", k === 1 ? 0.018 : 0.03, k !== 1 ? 0.16 : kind === "aorta" ? 0.08 : 0.34], grain: 8, tone: 0.1, bump: 0.15, soft: 0.45 }), body);
     kit.add(name, cover, kit.matter(color, { ...look, both: true }), lid);
   });
   if (!vein) {
-    // Folhas elásticas vistas no corte: uma na artéria comum, muitas na artéria grande.
-    const line = (r: number, thin: number, wavy: number, turn: number) => [1, -1].map((s) => ({ g: tube(open(1, 16, 70).slice(1, -1).map((x): P3 => { const a = s * (gate(1)(x) - 0.012), q = r + wavy * Math.sin(x * 34 + turn); return [x, Math.sin(a) * q, Math.cos(a) * q]; }), thin, 4, { cap: 0 }) }));
-    kit.joined("Membrana elástica interna", line(r3 + 0.004, kind === "aorta" ? 0.004 : 0.008, 0.005, 0), gold, body);
-    if (kind === "aorta") kit.joined("Lâminas elásticas", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].flatMap((q) => line(mix(r3, r2, q), 0.0022, 0.0016, q * 40)), gold, body);
+    // Folhas elásticas vistas no corte: uma na artéria comum, dezenas na aorta.
+    const line = (r: number, thin: number, wavy: number, turn: number) => [1, -1].map((s) => ({ g: tube(open(1, 16, 70).slice(1, -1).map((x): P3 => { const a = s * (gate(1)(x, s) - 0.012), q = r + wavy * Math.sin(x * 34 + turn); return [x, Math.sin(a) * q, Math.cos(a) * q]; }), thin, 4, { cap: 0 }) }));
+    kit.joined("Membrana elástica interna", line(r3 + 0.003, kind === "aorta" ? 0.002 : 0.006, kind === "aorta" ? 0.001 : 0.005, 0), gold, body);
+    if (kind === "aorta") kit.joined("Lâminas elásticas", range(0.05, 0.97, 27).flatMap((q) => line(mix(r3, r2, q), 0.0012, 0.0005, q * 2)), gold, body);
   }
   // Colágeno frouxo e os vasinhos que alimentam a própria parede.
   const left = x0 - long[0] - 0.12, right = x0 + long[0] + 0.12, wool: { g: T.BufferGeometry; c?: T.Color }[][] = [[], []];
@@ -210,7 +215,7 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     kit.joined("Vasos da parede", [...feed(a, 0.017, -11, left), ...feed(a, 0.017, right, 11)], kit.matter(color, m), body);
     kit.joined("Vasos da parede", feed(a, 0.017, left, right), kit.matter(color, m), lid);
   }
-  bed(kit, radius, oy, oz, vein ? 1.12 : 1.02, sinus);
+  bed(kit, radius, oy, oz, vein ? 1.12 : 1.02, sinus, big ? 0.15 : 0);
 
   // Sangue: de longe é um rio liso, com riscos que correm; de perto aparecem as células, do tamanho real nas duas distâncias.
   const cell = 3.75e-6 / radius, deep = 60e-6 / radius, wave = 3, stretch = 7, tint = poor ? "#8e1f2f" : "#c8232c";
@@ -245,11 +250,11 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     const nu = 14, nv = 22, silk = kit.matter("#ffffff", { both: true, soft: 0.6, grain: 8, gloss: 0.4, tone: 0.1, bump: 0.2, lines: ["x", 0.045, 0.2] }), low = new T.Color("#d4917f"), high = new T.Color("#fde3d5");
     const flaps = [1, -1].map((side) => {
       const at = (u: number, v: number, open: number): P3 => {
-        const a = mix(0.42, 1, v) * Math.PI, r = r4 * warp(Math.atan2(side * Math.sin(a), Math.cos(a))) * 0.99, s = Math.sin(a), z = Math.cos(a) * r;
+        const a = mix(lymph ? 0.42 : 0.41, 1, v) * Math.PI, r = r4 * warp(Math.atan2(side * Math.sin(a), Math.cos(a))) * 0.99, s = Math.sin(a), z = Math.cos(a) * r;
         const free = mix(0.03, 0.82, open) * s * r, belly = Math.sin(u * Math.PI) * s * (0.16 * (1 - open) + 0.06);
-        return [2 - 1.35 * s * (1 - u) + 0.1 * u * s - 0.34 * u * u * Math.sin(v * Math.PI), side * (mix(s * r, free, u ** 1.25) + belly * r), z];
+        return [lymph ? 2 - 1.35 * s * (1 - u) + 0.1 * u * s - 0.34 * u * u * Math.sin(v * Math.PI) : 1.42 - s * (1 - u) + 0.1 * u * s - 0.22 * u * u * Math.cos((v * Math.PI) / 2) ** 2, side * (mix(s * r, free, u ** 1.25) + belly * r), z];
       };
-      if (side < 0) hinge = at(0.55, 0.06, 0.45);
+      if (side < 0 === lymph) hinge = at(0.55, lymph ? 0.06 : 0.14, lymph ? 0.45 : 0.6);
       const g = surface(nu, nv, (u, v) => at(u, v, 1)), dye = new Float32Array((nu + 1) * (nv + 1) * 3);
       for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) low.clone().lerp(high, (i / nu) ** 1.6).toArray(dye, (i * (nv + 1) + j) * 3);
       g.setAttribute("color", new T.BufferAttribute(dye, 3));
@@ -293,17 +298,17 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
   });
   opening(kit, lid, right + 0.1, left - 0.1);
   // Nomes na beirada cortada, que fica de frente para quem olha.
-  const lip = (name: string, k: number, x: number, r: number, s = 1, a = gate(k)(x)) => kit.pin(name, body, x, s * Math.sin(a) * r * warp(s * a), Math.cos(a) * r * warp(s * a) + 0.012);
-  // Na primeira parada cabem a beirada de cima e o sangue. O vaso grande não cabe inteiro: nele a câmera olha para a beirada de baixo, onde a parede aparece melhor.
-  const view = 14 * (150e-6 / (14 * radius)) ** 0.34, big = view < 1.6, s0 = big ? -1 : 1, aim = big ? (0.36 * view - 0.99) / 0.94 : Math.min(0.3, Math.max(0, (0.83 - 0.37 * view) / 0.94));
-  kit.middle = [0, oy + aim, oz - sink];
+  const lip = (name: string, k: number, x: number, r: number, s = 1, a = gate(k)(x, s)) => kit.pin(name, body, x, s * Math.sin(a) * r * warp(s * a), Math.cos(a) * r * warp(s * a) + 0.012);
+  // Na primeira parada cabem a beirada de cima e o sangue; na veia, também a valva.
+  const s0 = big ? -1 : 1, on = valve && !lymph ? 1.9 : 0, aim = big ? (0.36 * view - 0.99) / 0.94 : Math.min(0.3, Math.max(0, (0.83 - 0.37 * view) / 0.94));
+  kit.middle = [valve && !lymph ? 1.05 : 0, oy + aim, oz - sink];
   if (sinus) lip("Dura-máter", 0, 0.5, (r1 + r2) / 2, s0);
-  else { lip("Túnica externa", 0, big ? 0.02 : -0.55, (r1 + r2) / 2, s0); lip("Túnica média", 1, 0.2, (r2 + r3) / 2, s0); }
+  else { lip("Túnica externa", 0, on || (big ? 0.02 : -0.55), (r1 + r2) / 2, s0); lip("Túnica média", 1, on ? 2.4 : 0.2, (r2 + r3) / 2, s0); }
   if (!vein) lip("Membrana elástica interna", 1, big ? 0.66 : -0.45, r3 + 0.004, -1);
   if (kind === "aorta") lip("Lâminas elásticas", 1, big ? 0.42 : 0.35, (r2 + r3) / 2, -1);
-  lip(looks[2][0], 2, big ? -0.3 : vein && !lymph ? 0.3 : lymph ? -0.05 : 0.75, r4 * 0.99, -1, wide[2] + (big ? 0.4 : 0.22));
+  lip(looks[2][0], 2, big ? -0.3 : vein && !lymph ? 0.3 : lymph ? -0.05 : 0.75, r4 * 0.99, -1, low[2] + (big ? 0.12 : 0.1));
   const pool = aim + (big ? 0.3 : 0.05);
-  kit.pin(lymph ? "Linfa" : "Sangue", site, -0.42, pool, level(pool) + 0.03);
+  kit.pin(lymph ? "Linfa" : "Sangue", site, on ? 1.5 : -0.42, on ? -0.25 : pool, level(on ? -0.25 : pool) + 0.03);
   if (hinge) kit.pin(flap, body, ...hinge);
   if (radius > 6e-4 && !lymph) kit.pin("Vasos da parede", body, left - 0.35, Math.sin(0.33) * warp(0.33) * 1.02, Math.cos(0.33) * warp(0.33) * 1.02);
   return kit;

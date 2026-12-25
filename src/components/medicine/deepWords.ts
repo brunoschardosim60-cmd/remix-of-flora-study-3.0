@@ -79,7 +79,7 @@ export const deepWords: Record<string, Word> = {
   "Túnica externa": ["Capa de fora do vaso, de colágeno. Prende o vaso no lugar.", "openstaxVessels", "capa de fora"],
   "Túnica média": ["Camada de músculo liso. Aperta ou relaxa e muda a largura do vaso.", "openstaxVessels", "camada de músculo"],
   "Membrana elástica interna": ["Folha elástica entre a camada de dentro e o músculo. É bem visível nas artérias de tamanho médio.", "leedsArteries", "folha que estica"],
-  "Lâminas elásticas": ["Folhas elásticas da parede: a artéria estica com o batimento e volta.", "openstaxVessels", "folhas que esticam"],
+  "Lâminas elásticas": ["Folhas elásticas da parede: a artéria estica com o batimento e volta. Na aorta da barriga são umas trinta.", "aortaReview", "folhas que esticam"],
   "Músculo liso": ["Músculo sem listras, que trabalha sem a gente mandar.", "openstaxSmoothMuscle", "músculo sem listras"],
   "Colágeno": ["A proteína mais abundante do corpo. Dá resistência aos tecidos.", "pdbCollagen"],
   "Vasos da parede": ["Vasos fininhos que alimentam a parede dos vasos grandes.", "openstaxVessels", "vasos de sangue"],
@@ -306,6 +306,7 @@ export const deepWords: Record<string, Word> = {
   "Glândula lacrimal": ["Faz a lágrima. Fica acima do olho, do lado de fora.", "openstaxSenses"],
 
   // Pulmão
+  "Ducto alveolar": ["Corredor de ar sem parede própria: ele é feito das bocas de vários alvéolos.", "statpearlsLung", "corredor de ar"],
   "Alvéolo": ["Bolsinha de ar com parede finíssima. É aqui que o oxigênio entra no sangue.", "openstaxRespiratoryAnatomy", "bolsinha de ar"],
   "Alvéolos": ["Bolsinhas de ar com parede finíssima. É aqui que o oxigênio entra no sangue.", "openstaxRespiratoryAnatomy", "bolsinhas de ar"],
   "Parede do alvéolo": ["Células bem achatadas sobre uma folha fina. Encostado nela passa um vaso de sangue fininho, o capilar.", "openstaxRespiratoryAnatomy"],
@@ -340,6 +341,7 @@ export const deepWords: Record<string, Word> = {
   "Polpa branca": ["Ilhas de células de defesa em volta das artérias pequenas.", "openstaxImmune", "defesa do baço"],
   "Polpa vermelha": ["A parte cheia de hemácias. É aqui que o sangue é filtrado.", "openstaxImmune", "filtra o sangue"],
   "Centro germinativo": ["Onde os linfócitos B se multiplicam.", "openstaxImmune", "fábrica de defesas"],
+  "Cordão do baço": ["Malha de fibras entre os sinusoides. Prende as hemácias velhas, e os macrófagos as engolem.", "statpearlsSpleen", "malha que filtra"],
   "Sinusoide do baço": ["Vaso largo, de parede cheia de aberturas. O sangue passa devagar por ele.", "openstaxVessels", "vaso largo e furado"],
   "Fibra reticular": ["Fio fino de colágeno. Muitos formam uma rede que apoia as células.", "openstaxConnective", "rede de apoio"],
   "Córtex do timo": ["A casca, lotada de linfócitos jovens.", "openstaxImmune"],

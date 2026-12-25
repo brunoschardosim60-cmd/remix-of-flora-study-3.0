@@ -57,7 +57,7 @@ const padded: Wall[] = ["estomago", "delgado", "grosso", "esofago", "bexiga", "u
 /** Os nomes mais úteis para quem começa, na ordem: na tela cabem poucos. Os outros vêm depois. */
 /** No estômago o texto fala dos furinhos e das três camadas de músculo: esses nomes vêm primeiro. */
 const stomachOrder = ["Glândula do estômago", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Submucosa", "Muscular da mucosa", "Serosa", "Mucosa"];
-const order = ["Mucosa", "Epitélio", "Camada que descama", "Camada que fica", "Miométrio", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Músculo cruzado", "Músculo liso", "Músculo estriado", "Cartilagem hialina", "Osso", "Serosa", "Adventícia", "Perimétrio", "Submucosa", "Vilosidade", "Glândula do estômago", "Prega da tuba", "Artéria espiral", "Lâmina própria", "Gordura", "Muscular da mucosa", "Plexo nervoso"];
+const order = ["Mucosa", "Cílio", "Epitélio", "Camada que descama", "Camada que fica", "Miométrio", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Músculo cruzado", "Músculo liso", "Músculo estriado", "Cartilagem hialina", "Osso", "Serosa", "Adventícia", "Perimétrio", "Submucosa", "Vilosidade", "Glândula do estômago", "Prega da tuba", "Artéria espiral", "Lâmina própria", "Gordura", "Muscular da mucosa", "Plexo nervoso"];
 
 /** Enrola em volta do espaço de dentro tudo o que fica atrás do corte (x < 0), como a parede de um tubo de raio `R`. A face do corte não muda. */
 function roll(parent: T.Object3D, R: number) {
@@ -179,6 +179,14 @@ export function parede(kind: Wall = "estomago") {
     kit.mark("Camada que fica", 0.01, 1.5, under(0, 1.5) + 0.17);
   } else kit.add("Lâmina própria", sheet([...base, ...low], 0.004), kit.matter(flesh, { both: true, grain: 8, tone: 0.12, bump: 0.2, soft: 0.45, lines: ["y", 0.04, 0.16] }));
   kit.add("Epitélio", band(rim, base, 0.006), kit.matter(skin, { both: true, grain: 14, tone: 0.12, bump: 0.15, soft: 0.4 }));
+  // No caminho do ar o forro tem uma franja de cílios, com uma película de muco por cima.
+  if (spec.plates || spec.bone) {
+    const tips = offset(rim, -0.009);
+    kit.add("Cílio", band(tips, rim, 0.007), kit.matter("#f9e4da", { both: true, grain: 30, soft: 0.6, gloss: 0.3, lines: ["z", 0.0016, 0.3] }));
+    kit.add("Muco", band(offset(rim, -0.015), tips, 0.008), kit.matter("#cfe3e6", { both: true, soft: 0.7, gloss: 0.8, rough: 0.2, grain: 12 }));
+    kit.mark("Mucosa", 0.01, 0.5, under(0, 0.5) + spec.mucosa * 0.5);
+    kit.mark("Cílio", 0.012, -0.45, top(0, -0.45) + 0.005);
+  }
   // Núcleos das células, do tamanho certo, perto da chegada.
   const cores: Item[] = [], cups: Item[] = [], cup = kind === "grosso" ? 0.34 : spec.villi ? 0.12 : kind === "traqueia" || kind === "nasal" || kind === "bronquio" ? 0.16 : 0;
   walk(rim, 0.0062 * k, (p, n) => {
@@ -250,17 +258,28 @@ export function parede(kind: Wall = "estomago") {
   });
   if (spec.plates) {
     // Cartilagem: anéis em C na traqueia, placas soltas no brônquio.
-    const rings = spec.plates === "aneis", list: { g: T.BufferGeometry; c: T.Color }[] = [], front: typeof list = [], seat: Item[] = [], half = rings ? 1.75 : 1.2, th = rings ? 0.55 : 0.34, mid = -th - 0.12;
+    const rings = spec.plates === "aneis", list: { g: T.BufferGeometry; c: T.Color }[] = [], front: typeof list = [], rind: typeof list = [], seat: Item[] = [], den: Item[] = [], half = rings ? 1.75 : 1.2, th = rings ? 0.55 : 0.34, mid = -th - 0.12;
     for (let n = -3; n <= 3; n++) {
       const y0 = n * (rings ? 4.7 : 3.1) + (rings ? 0 : 0.5 * Math.sin(n * 3)), z0 = deep(0, y0) + mid + (rings ? 0 : 0.12 * Math.sin(n * 2.2)), o = { at: [y0, z0] as P2, r: Array.from({ length: 56 }, (_, k) => { const a = (k / 56) * Math.PI * 2, c = Math.abs(Math.cos(a)) / half, s = Math.abs(Math.sin(a)) / th; return 1 / (c ** 3.4 + s ** 3.4) ** (1 / 3.4); }) };
       list.push({ g: strand(o, -2.4, 0.004, { dome: 0.012 }), c: vary("#ffffff", 0.05, rnd) });
       front.push({ g: strand(o, 0.004, 2.4, { dome: 0.012 }), c: vary("#ffffff", 0.05, rnd) });
-      for (const [a, b] of honeycomb(half * 0.9, th * 0.82, 0.085, 0.6, rnd)) if ((Math.abs(a) / half) ** 3.4 + (Math.abs(b) / th) ** 3.4 < 0.75) seat.push({ p: [0.012, y0 + a, z0 + b], s: [0.004, 0.017, 0.011], c: vary("#ffffff", 0.3, rnd) });
+      rind.push({ g: strand({ at: o.at, r: o.r.map((r) => r + 0.045) }, -2.4, 0.001, { dome: 0 }), c: vary("#ffffff", 0.05, rnd) });
+      // No miolo as células são redondas e ficam em grupinhos, os grupos isógenos; perto da capa são achatadas e ficam sozinhas.
+      if (Math.abs(n) < 2) for (const [a, b] of honeycomb(half, th, rings ? 0.105 : 0.09, 0.6, rnd)) {
+        const deepness = (Math.abs(a) / half) ** 3.4 + (Math.abs(b) / th) ** 3.4, tint = vary("#ffffff", 0.25, rnd);
+        if (deepness > 0.93) continue;
+        if (deepness > 0.5) { const up = (Math.abs(a) / half) ** 2.4 / half > (Math.abs(b) / th) ** 2.4 / th; seat.push({ p: [0.016, y0 + a, z0 + b], s: up ? [0.003, 0.005, 0.012] : [0.003, 0.012, 0.005], c: tint }); continue; }
+        const count = 2 + Math.floor(rnd() * 3), turn = rnd() * Math.PI, ring = count === 2 ? 0.0105 : count === 3 ? 0.0125 : 0.0145;
+        den.push({ p: [0.0135, y0 + a, z0 + b], s: [0.0025, ring + 0.017, ring + 0.017], c: tint });
+        for (let i = 0; i < count; i++) { const t = turn + (i / count) * Math.PI * 2; seat.push({ p: [0.0165, y0 + a + Math.cos(t) * ring, z0 + b + Math.sin(t) * ring], s: [0.003, 0.0088, 0.0088], c: tint }); }
+      }
     }
     const gel = { grain: 2.4, tone: 0.05, bump: 0.06, rough: 0.34, soft: 0.6, gloss: 0.35 };
     kit.joined("Cartilagem hialina", list, kit.matter("#c9dbe3", gel));
     kit.joined("Cartilagem hialina", front, kit.matter("#c9dbe3", gel), lid);
-    kit.many("Condrócito", new T.SphereGeometry(1, 5, 3), kit.matter("#6f7fb0", { soft: 0.5 }), seat);
+    kit.joined("Pericôndrio", rind, kit.matter("#dcb7a8", { grain: 5, tone: 0.1, soft: 0.5 }));
+    kit.many("Matriz da cartilagem", new T.SphereGeometry(1, 9, 4).rotateZ(Math.PI / 2), kit.matter("#a9bfdc", { soft: 0.6 }), den);
+    kit.many("Condrócito", new T.SphereGeometry(1, 7, 4).rotateZ(Math.PI / 2), kit.matter("#5b64a4", { soft: 0.5 }), seat);
     kit.mark("Cartilagem hialina", 0.02, -0.7 * near, deep(0, -0.7 * near) + mid);
     z = th * 2 + 0.25;
     layer(rings ? "Tecido conjuntivo" : "Tecido conjuntivo", under2(z), deep, "#efc9ba", { grain: 4, tone: 0.12, bump: 0.25, soft: 0.45, lines: ["y", 0.07, 0.2] });
@@ -270,21 +289,39 @@ export function parede(kind: Wall = "estomago") {
     kit.mark("Osso", 0.02, -1.6 * near, deep(0, -1.6 * near) - 0.7);
     z = 1.5;
   }
-  const out = 0.16;
-  layer(spec.coat, under2(z + out), under2(z), /Serosa|Perim/.test(spec.coat) ? "#f0cdbf" : "#efd3b8", { grain: 3, tone: 0.1, bump: 0.12, rough: 0.28, soft: 0.55, gloss: /Serosa|Perim/.test(spec.coat) ? 0.4 : 0.15, lines: ["y", 0.05, 0.12] });
-  kit.mark(spec.coat, 0.02, 0.4 * near, under2(z + out / 2)(0, 0.4 * near));
+  // A adventícia é tecido frouxo: não acaba numa linha, mistura-se com o que há em volta.
+  // A serosa é a última camada: os vasos e a gordura da parede ficam por dentro dela, num tecido fino.
+  const loose = spec.coat === "Adventícia", bag = spec.coat === "Serosa" ? 0.38 * Math.max(0.45, near) : 0, out = bag ? 0.07 : 0.16, size = Math.max(0.45, near);
+  const ridge = (x: number, y: number) => (bag ? [[3.4, 0.24], [4.2, 0.3]].reduce((a, [q, r]) => Math.max(a, 1.5 * r * size * Math.exp(-(((y - q - 0.5 * Math.sin(x * 0.45)) / (1.25 * r * size)) ** 2))), 0) : 0);
+  if (bag) {
+    const lo: Depth = (x, y) => under2(z + bag)(x, y) - ridge(x, y);
+    layer("Tecido conjuntivo", lo, under2(z), "#efc4b0", { grain: 4, tone: 0.12, bump: 0.25, soft: 0.5, lines: ["y", 0.06, 0.24] });
+    const room = bag * 0.4, fat: { g: T.BufferGeometry; c: T.Color }[] = [];
+    for (let y = -5.4; y < 5.4; y += kit.between(0.5, 1.3) * size) {
+      if ([-1.25, 1.25, 1.75].some((q) => Math.abs(y - q * size) < 0.62 * size) || ridge(0, y) > 0.05) continue;
+      const long = kit.between(0.26, 0.5) * size, at: P2 = [y, under2(z + bag * 0.5)(0, y)];
+      fat.push({ g: strand({ at, r: Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2; return 1 / Math.hypot(Math.cos(a) / long, Math.sin(a) / room); }) }, -0.6, 0.004, { dome: 0.1 }), c: vary("#ffffff", 0.1, rnd) });
+    }
+    kit.joined("Gordura", fat, kit.matter("#f7d47e", { pebble: [0.09 * k, 0.7, 0.24], soft: 0.7, gloss: 0.08, rough: 0.68, grain: 1.2, tone: 0.1 }));
+    z += bag;
+  }
+  const outer: Depth = (x, y) => under2(z + out)(x, y) - ridge(x, y), belly: Depth = (x, y) => under2(z)(x, y) - ridge(x, y);
+  layer(spec.coat, outer, belly, /Serosa|Perim/.test(spec.coat) ? bag ? "#fbe6dc" : "#f0cdbf" : loose ? "#e6b6a3" : "#efd3b8", { grain: 3, tone: 0.1, bump: 0.12, rough: 0.28, soft: 0.55, gloss: /Serosa|Perim/.test(spec.coat) ? 0.4 : 0.15, lines: ["y", 0.05, loose ? 0.24 : 0.12] });
+  kit.mark(spec.coat, 0.02, 0.4 * near, under2(z + (loose ? 0.4 * near : out / 2))(0, 0.4 * near));
   // No estômago cabem na tela a face de dentro, com os furinhos das glândulas, e as três camadas de músculo.
-  kit.middle = [0, 0, kind === "estomago" ? -2.45 : under2(z + out)(0, 0) / 2];
+  kit.middle = [0, 0, kind === "estomago" ? -2.45 : under2(z + out)(0, 0) / 2 + (kind === "traqueia" ? 0.62 : 0)];
 
   // Vasos: os maiores correm por fora e na submucosa e mandam ramos para dentro.
+  // Onde há serosa eles correm logo por dentro dela e fazem um relevo.
+  const sit = (r: number) => (bag ? r * 0.96 : -r * 0.55);
   const pipe = (y: number, r: number, color: string, name: string) => {
-    const run = (x0: number, x1: number) => tube(Array.from({ length: 26 }, (_, i): P3 => { const x = mix(x0, x1, i / 25); return [x, y + 0.5 * Math.sin(x * 0.45), under2(z + out)(x, y) - r * 0.55]; }), r, 12), m = kit.matter(color, { gloss: 0.6, soft: 0.45, rough: 0.3 });
-    kit.joined(name, [{ g: run(-13, 0.01) }, ...[-9.5, -5.4].map((x, i) => ({ g: tube(curve([[x, y + 0.5 * Math.sin(x * 0.45), under2(z + out)(x, y) - r * 0.5], [x + 0.7, y - 1.5, under2(z + out)(x, y - 1.5) - r * 0.4], [x + 1.6, y - 3 - i * 0.4, under2(z + out)(x, y - 3) - r * 0.1], [x + 2, y - 4.4, under2(z + out)(x, y - 4.4) + 0.12]], 22), (k) => r * (0.5 - 0.3 * k), 8) }))], m);
+    const run = (x0: number, x1: number) => tube(Array.from({ length: 26 }, (_, i): P3 => { const x = mix(x0, x1, i / 25); return [x, y + 0.5 * Math.sin(x * 0.45), outer(x, y) + sit(r)]; }), r, 12), m = kit.matter(color, { gloss: 0.6, soft: 0.45, rough: 0.3 });
+    kit.joined(name, [{ g: run(-13, 0.01) }, ...[-9.5, -5.4].map((x, i) => ({ g: tube(curve([[x, y + 0.5 * Math.sin(x * 0.45), outer(x, y) + sit(r)], [x + 0.7, y - 1.5, outer(x, y - 1.5) + (bag ? r * 0.3 : -r * 0.4)], [x + 1.6, y - 3 - i * 0.4, outer(x, y - 3) + (bag ? r * 0.2 : -r * 0.1)], [x + 2, y - 4.4, outer(x, y - 4.4) + 0.12]], 22), (k) => r * (0.5 - 0.3 * k), 8) }))], m);
     kit.add(name, run(0, 13), m, lid);
   };
-  if (!spec.bone) { pipe(3.4, 0.24, "#d8463d", "Artéria"); pipe(4.2, 0.3, "#5d4a8c", "Veia"); }
-  const skirt = under2(z + out), size = Math.max(0.45, near), beads = spec.bone ? [] : [{ y: 1.25 * near, r: 0.17 * size, vein: false }, { y: 1.25 * near + 0.5 * size, r: 0.21 * size, vein: true }];
-  vessels(kit, beads.map(({ y, r, vein }) => ({ at: [y, skirt(0, y) - r * 0.8] as P2, r, vein, back: [[-3, y + 0.7, skirt(0, y + 0.7) - r * 0.6], [-1, y + 0.1, skirt(0, y + 0.1) - r * 0.7]] as P3[] })));
+  if (!spec.bone) { const s = bag ? size : 1; pipe(3.4, 0.24 * s, "#d8463d", "Artéria"); pipe(4.2, 0.3 * s, "#5d4a8c", "Veia"); }
+  const skirt = outer, thin2 = bag ? 0.62 : 1, beads = spec.bone ? [] : [{ y: 1.25 * near, r: 0.17 * size * thin2, vein: false }, { y: 1.25 * near + 0.5 * size, r: 0.21 * size * thin2, vein: true }], drop = (r: number, f: number) => (bag ? out + bag * 0.5 : -r * f);
+  vessels(kit, beads.map(({ y, r, vein }) => ({ at: [y, skirt(0, y) + drop(r, 0.8)] as P2, r, vein, back: [[-3, y + 0.7, skirt(0, y + 0.7) + drop(r, 0.6)], [-1, y + 0.1, skirt(0, y + 0.1) + drop(r, 0.7)]] as P3[] })));
   const cuts: { at: P2; r: number; vein?: boolean }[] = [], n = spec.vessels ?? 10;
   for (let i = 0; i < n; i++) { const y = -5.4 + (10.8 * (i + 0.2 + rnd() * 0.4)) / n, r = (spec.vessels ? 0.05 : 0.06) + rnd() * 0.05, room = thin(0, y) - deep(0, y); cuts.push(spec.sub ? { at: at(0.3 + 0.4 * rnd(), y), r: Math.min(r, room * 0.3), vein: i % 2 > 0 } : { at: [y, top(0, y) - spec.skin - spec.mucosa * (0.45 + 0.4 * rnd())], r: Math.min(r, spec.mucosa * 0.16), vein: i % 2 > 0 }); }
   vessels(kit, cuts);
@@ -327,14 +364,14 @@ export function parede(kind: Wall = "estomago") {
   roll(kit.root, R);
 
   // O que fica em volta do órgão: tecido frouxo e, onde há, gordura. Chega junto com o corte; no começo a capa ainda é vista de fora.
-  const beside = new T.Group(), serous = /Serosa|Perim/.test(spec.coat), edge = (y: number) => skirt(0, y) - (serous ? 0.09 : 0), fat = padded.includes(kind);
+  const beside = new T.Group(), serous = /Serosa|Perim/.test(spec.coat), edge = (y: number) => skirt(0, y) - (bag ? 0.16 * size : serous ? 0.09 : 0), fat = padded.includes(kind);
   kit.root.add(beside);
   kit.lids.push((open) => { beside.visible = open > 0.02; beside.scale.x = Math.max(1e-3, open); beside.position.x = -13 * (1 - open); });
   const bed = (lo: (y: number) => number, hi: (y: number) => number, x: number) => slab((u, v, w) => { const y = mix(-W, W, v); return [mix(-13, x, u), y, mix(lo(y), hi(y), w)]; }, 1, 110, 1);
   kit.add("Tecido conjuntivo", bed((y) => edge(y) - 34, edge, -0.02), kit.matter("#e2ae9c", { rough: 0.85, grain: 1.8, tone: 0.18, bump: 0.3, soft: 0.5, lines: ["y", 0.1, 0.24] }), beside);
   // Entre dois órgãos da barriga sobra só uma fresta molhada; o vizinho também tem a sua capa lisa.
   if (serous) kit.add("Peritônio", bed((y) => edge(y) - 0.07, edge, 0), kit.matter("#f3d5c8", { grain: 3, tone: 0.08, soft: 0.6, gloss: 0.7, rough: 0.28 }), beside);
-  const roof = (y: number) => edge(y) - 0.14 - 0.55 * smooth((1.4 - Math.abs(y - 3.8)) / 0.5) - (spec.bone ? 0 : 0.36 * size * smooth((0.75 * size - Math.abs(y - 1.25 * near - 0.25 * size)) / (0.3 * size)));
+  const roof = (y: number) => edge(y) - 0.14 - (bag ? 0 : 0.55 * smooth((1.4 - Math.abs(y - 3.8)) / 0.5)) - (spec.bone || bag ? 0 : 0.36 * size * smooth((0.75 * size - Math.abs(y - 1.25 * near - 0.25 * size)) / (0.3 * size)));
   if (fat) {
     const lobes = packed(honeycomb(W, 11, 1.95, 0.75, rnd).map(([y, q]): P2 => [y, edge(y) - 11.2 + q]), 1.4, { n: 14, gap: 0.09, soft: 2 }).filter((o) => o.at[1] < roof(o.at[0]) - 0.3);
     for (const o of lobes) o.r = o.r.map((r, i) => { const a = (i / o.r.length) * Math.PI * 2; let q = r; while (q > 0.1 && o.at[1] + Math.sin(a) * q > roof(o.at[0] + Math.cos(a) * q)) q -= 0.05; return q; });
@@ -346,6 +383,10 @@ export function parede(kind: Wall = "estomago") {
     const y = kit.between(-W, W), a = (rnd() - 0.5) * 1.7, l = kit.between(0.5, 1.5) * Math.max(0.6, near), d = 0.25 + 9 * rnd() ** 1.5, q = roof(y) - d * 1.5, w = 0.12 * (rnd() - 0.5);
     return { g: tube(curve([[0, y - Math.cos(a) * l, q - Math.sin(a) * l], [0.02, y, q + w], [0, y + Math.cos(a) * l, q + Math.sin(a) * l]].map(([x, u, v]): P3 => [x, u, Math.min(v, roof(u))]), 7), kit.between(0.008, 0.026) * Math.max(0.5, near), 4, { cap: 0 }), c: vary("#ffffff", 0.18, rnd) };
   }), kit.matter("#f7ddd0", { rough: 0.75, soft: 0.6, grain: 6 }), beside);
+  if (loose) kit.joined("Colágeno", Array.from({ length: 170 }, (_, i) => {
+    const y = kit.between(-5.5, 5.5), l = kit.between(0.25, 0.9) * Math.max(0.6, near), a = (rnd() - 0.5) * 1.1, d = kit.between(-out, 0.75 * near), w = 0.09 * near;
+    return { g: tube(curve(Array.from({ length: 6 }, (_, k): P3 => { const f = k / 5 - 0.5, v = y + Math.cos(a) * l * f * 2; return [0.012, v, Math.min(edge(v) + out - 0.02, edge(v) - d + Math.sin(a) * l * f * 2 + w * Math.sin(f * 7 + i))]; }), 12), kit.between(0.006, 0.016) * Math.max(0.5, near), 4, { cap: 0 }), c: vary("#ffffff", 0.2, rnd) };
+  }), kit.matter("#f3d3c4", { rough: 0.8, soft: 0.6, grain: 6 }), beside);
   const spot = -1.25 * near, rank = (name: string) => { const i = (kind === "estomago" ? stomachOrder : order).indexOf(name); return i < 0 ? order.length : i; };
   if (!fat && !spec.bone && spec.coat !== "Tecido conjuntivo") kit.mark("Tecido conjuntivo", 0.03, spot, edge(spot) - 1.1 * near);
   kit.marks.sort((a, b) => rank(a.name) - rank(b.name));
