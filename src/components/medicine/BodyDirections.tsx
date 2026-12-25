@@ -1,8 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { AtlasView } from "@/lib/medicineData";
+import {
+  answerDirectionsQuiz,
+  createDirectionsQuiz,
+  nextDirectionsQuizQuestion,
+} from "@/lib/directionsQuiz";
 import "./body-directions.css";
 
-export type GuideTab = "direcoes" | "cortes";
+export type GuideTab = "direcoes" | "cortes" | "praticar";
 
 export type DirectionId =
   | "superior"
@@ -42,6 +47,8 @@ export interface DirectionsState {
   tab: GuideTab;
   direction: DirectionId;
   plane: PlaneId;
+  practiceKind: "direction" | "plane";
+  practiceAnswered: boolean;
 }
 
 export const ANATOMICAL_POSITION_TEXT =
@@ -174,17 +181,36 @@ export function useBodyDirections() {
     tab: "direcoes",
     direction: "superior",
     plane: "sagital",
+    practiceKind: "direction",
+    practiceAnswered: false,
   });
 
   return {
     open,
     state,
     toggle: () => setOpen((value) => !value),
-    setTab: (tab: GuideTab) => setState((current) => ({ ...current, tab })),
+    setTab: (tab: GuideTab) =>
+      setState((current) => ({
+        ...current,
+        tab,
+        practiceAnswered: current.tab === "praticar" && tab === "praticar" ? false : current.practiceAnswered,
+      })),
     setDirection: (direction: DirectionId) =>
-      setState((current) => ({ ...current, tab: "direcoes", direction })),
+      setState((current) => ({
+        ...current,
+        tab: current.tab === "praticar" ? "praticar" : "direcoes",
+        direction,
+        practiceKind: "direction",
+        practiceAnswered: current.tab === "praticar",
+      })),
     setPlane: (plane: PlaneId) =>
-      setState((current) => ({ ...current, tab: "cortes", plane })),
+      setState((current) => ({
+        ...current,
+        tab: current.tab === "praticar" ? "praticar" : "cortes",
+        plane,
+        practiceKind: "plane",
+        practiceAnswered: current.tab === "praticar",
+      })),
   };
 }
 
@@ -212,11 +238,28 @@ export function BodyDirectionsPanel({
   onSelectDirection,
   onSelectPlane,
 }: BodyDirectionsPanelProps) {
+  const [quiz, setQuiz] = useState(() => createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES, () => 0));
+  const [quizStarted, setQuizStarted] = useState(false);
+  const question = quiz.questions[quiz.index];
   const activeDirection =
     ANATOMICAL_DIRECTIONS.find((item) => item.id === state.direction) ?? ANATOMICAL_DIRECTIONS[0];
   const activePlane =
     ANATOMICAL_PLANES.find((item) => item.id === state.plane) ?? ANATOMICAL_PLANES[0];
   const activeItem = state.tab === "direcoes" ? activeDirection : activePlane;
+
+  const restartQuiz = () => {
+    setQuiz(createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES));
+    setQuizStarted(true);
+    onSelectTab("praticar");
+  };
+
+  const openPractice = () => {
+    if (!quizStarted) {
+      setQuiz(createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES));
+      setQuizStarted(true);
+    }
+    onSelectTab("praticar");
+  };
 
   return (
     <aside className="bd-panel" aria-label="Guia de posições e cortes anatômicos">
@@ -239,9 +282,72 @@ export function BodyDirectionsPanel({
         >
           Cortes
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={state.tab === "praticar"}
+          className={state.tab === "praticar" ? "active" : ""}
+          onClick={openPractice}
+        >
+          Praticar
+        </button>
       </div>
 
-      {state.tab === "direcoes" ? (
+      {state.tab === "praticar" ? (
+        quiz.index >= quiz.questions.length || !question ? (
+          <div className="bd-quiz-summary" aria-live="polite">
+            <p>Você acertou {quiz.firstPassCorrect} de 8</p>
+            <button type="button" className="bd-quiz-next" onClick={restartQuiz}>
+              Praticar de novo
+            </button>
+          </div>
+        ) : (
+          <section className="bd-quiz" aria-label="Pergunta de prática">
+            <p className="bd-quiz-count">
+              Pergunta {quiz.index + 1}{quiz.index < 8 ? " de 8" : " (revisão)"}
+            </p>
+            <p className="bd-quiz-prompt">
+              <small>{question.ask}</small>
+              {question.prompt}
+            </p>
+            <div className="bd-quiz-options" role="group" aria-label="Opções de resposta">
+              {question.options.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className="bd-quiz-option"
+                  data-right={(quiz.answered !== null && option.id === question.id) || undefined}
+                  disabled={quiz.answered !== null}
+                  onClick={() => {
+                    setQuiz((current) => answerDirectionsQuiz(current, option.id));
+                    if (question.kind === "direction") onSelectDirection(question.id);
+                    else onSelectPlane(question.id);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {quiz.answered !== null && (
+              <p className={`bd-quiz-feedback ${quiz.answered ? "is-correct" : "is-incorrect"}`} role="status">
+                {quiz.answered ? "Certo" : "Errado"}: {question.answer}. <span>{question.example}</span>
+              </p>
+            )}
+            {quiz.answered !== null && (
+              <button
+                type="button"
+                className="bd-quiz-next"
+                onClick={() => {
+                  setQuiz((current) => nextDirectionsQuizQuestion(current));
+                  onSelectTab("praticar");
+                }}
+              >
+                Próxima
+              </button>
+            )}
+          </section>
+        )
+      ) : state.tab === "direcoes" ? (
         <div className="bd-choices bd-choices-directions" role="group" aria-label="Direções anatômicas">
           {ANATOMICAL_DIRECTIONS.map((item) => {
             const isActive = item.id === state.direction;
@@ -284,17 +390,19 @@ export function BodyDirectionsPanel({
         </div>
       )}
 
-      <div className="bd-card" data-axis={activeItem.axis} aria-live="polite">
-        <div className="bd-card-head">
-          <span className="bd-card-dot" aria-hidden="true" />
-          <h3>{activeItem.label}</h3>
-          <span className="bd-card-hint">{activeItem.shortHint}</span>
+      {state.tab !== "praticar" && (
+        <div className="bd-card" data-axis={activeItem.axis} aria-live="polite">
+          <div className="bd-card-head">
+            <span className="bd-card-dot" aria-hidden="true" />
+            <h3>{activeItem.label}</h3>
+            <span className="bd-card-hint">{activeItem.shortHint}</span>
+          </div>
+          <p className="bd-card-sentence">{activeItem.sentence}</p>
+          <p className="bd-card-example">
+            <strong>Exemplo:</strong> <span>{activeItem.example}</span>
+          </p>
         </div>
-        <p className="bd-card-sentence">{activeItem.sentence}</p>
-        <p className="bd-card-example">
-          <strong>Exemplo:</strong> <span>{activeItem.example}</span>
-        </p>
-      </div>
+      )}
 
       <p className="bd-sides-note">
         <strong>{view === "anterior" ? "Frente (D · E)" : "Costas (E · D)"}:</strong>{" "}
@@ -332,6 +440,7 @@ export function computeSvgMetrics(
 
 export function BodyDirectionsOverlay({ state, view, zoom = 1 }: BodyDirectionsOverlayProps) {
   const uid = useId().replace(/:/g, "");
+  const waiting = state.tab === "praticar" && !state.practiceAnswered;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [metrics, setMetrics] = useState<SvgMetrics>({ invScale: 1, stageLeft: 0, stageRight: 400 });
 
@@ -355,15 +464,17 @@ export function BodyDirectionsOverlay({ state, view, zoom = 1 }: BodyDirectionsO
     const stage = svg.closest(".med-body-stage");
     if (stage) observer.observe(stage);
     return () => observer.disconnect();
-  }, [zoom]);
+  }, [zoom, waiting]);
+  if (waiting) return null;
 
   const activeDirection =
     ANATOMICAL_DIRECTIONS.find((item) => item.id === state.direction) ?? ANATOMICAL_DIRECTIONS[0];
   const activePlane =
     ANATOMICAL_PLANES.find((item) => item.id === state.plane) ?? ANATOMICAL_PLANES[0];
 
+  const showDirection = state.tab === "direcoes" || (state.tab === "praticar" && state.practiceKind === "direction");
   const label =
-    state.tab === "direcoes"
+    showDirection
       ? `Setas indicando a direção ${activeDirection.label} no corpo (${view === "anterior" ? "vista de frente" : "vista de costas"})`
       : `Plano de corte ${activePlane.label} sobre o corpo (${view === "anterior" ? "vista de frente" : "vista de costas"})`;
 
@@ -394,7 +505,7 @@ export function BodyDirectionsOverlay({ state, view, zoom = 1 }: BodyDirectionsO
         </linearGradient>
       </defs>
 
-      {state.tab === "direcoes" ? (
+      {showDirection ? (
         <DirectionGraphic direction={state.direction} view={view} metrics={metrics} />
       ) : (
         <PlaneGraphic plane={state.plane} view={view} uid={uid} metrics={metrics} />

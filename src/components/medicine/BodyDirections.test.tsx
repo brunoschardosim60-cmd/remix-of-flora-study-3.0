@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { anatomyStructures, type AnatomyStructure } from "@/lib/medicineData";
 import { BodyAtlas } from "./BodyAtlas";
@@ -98,6 +98,21 @@ describe("BodyDirections guide in BodyAtlas", () => {
     expect(svgTextBack).toEqual(["Esquerda", "Direita", "Mediano"]);
   });
 
+  it("pratica sem desenho antes da resposta e mostra a resposta certa no boneco", () => {
+    const { container } = render(<DirectionsAtlasHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Posições" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Praticar" }));
+
+    expect(container.querySelector("svg.bd-svg")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Opções de resposta" })).getAllByRole("button")[0]);
+
+    expect(screen.getByText(/^(Certo|Errado): /)).toBeInTheDocument();
+    expect(container.querySelector("svg.bd-svg [data-direction], svg.bd-svg [data-plane]")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    expect(container.querySelector("svg.bd-svg")).toBeNull();
+  });
+
   it("mantém todos os textos do SVG com pelo menos 12 px na tela no tablet e no celular", () => {
     const sizes = [
       { label: "tablet", width: 370, height: 648 },
@@ -118,13 +133,14 @@ describe("BodyDirections guide in BodyAtlas", () => {
       const pxPerUnit = Math.min(width / 400, height / 700);
       expect(computeSvgMetrics({ width, height, left: 90 }).invScale).toBeCloseTo(1 / pxPerUnit, 4);
 
+      const practice = { practiceKind: "direction" as const, practiceAnswered: false };
       const cases = [
         { tab: "direcoes" as const, direction: "anterior" as const, plane: "sagital" as const },
         { tab: "direcoes" as const, direction: "superficial" as const, plane: "sagital" as const },
         { tab: "cortes" as const, direction: "superior" as const, plane: "coronal" as const },
       ];
       for (const state of cases) {
-        const { container, unmount } = render(<BodyDirectionsOverlay state={state} view="anterior" />);
+        const { container, unmount } = render(<BodyDirectionsOverlay state={{ ...practice, ...state }} view="anterior" />);
         const texts = Array.from(container.querySelectorAll("svg.bd-svg text"));
         expect(texts.length, label).toBeGreaterThan(0);
         for (const node of texts) {
