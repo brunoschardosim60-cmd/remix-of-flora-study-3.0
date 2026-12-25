@@ -55,6 +55,8 @@ import {
   createFurScratch,
   detailedFinger,
   fillFurRing,
+  baldAt,
+  furGrown,
   furHalf,
   furMaterial,
   simpleFinger,
@@ -202,12 +204,21 @@ export function cellsOf(P: PreparedRoute, ring: PreparedRoute["rings"][number] |
   const f = ring && P.route.regions[ring.region].features?.find((x): x is Extract<Feature, { kind: "cells" }> => x.kind === "cells");
   return f ? (ring!.u < (f.flat ?? 0) ? FLAT_AROUND : f.around) : 0;
 }
-/** Dados do mosaico num ponto da parede: relevo, células por volta, fileira e volta. Onde o tipo de célula muda, o relevo some. */
-export function cellRow(P: PreparedRoute, i: number, turn: number): [number, number, number, number] {
+/**
+ * Desenho da parede naquele anel, por volta: relevo, células por volta, fileira e volta.
+ * Onde há vilosidades o segundo número é negativo: quanto a parede embaixo delas mostra o tapete. Onde o tipo de célula muda, o relevo some.
+ */
+export function skinRing(P: PreparedRoute, i: number, villusOf: (VilliFeature | undefined)[]): ((turn: number) => [number, number, number, number]) | undefined {
   const ring = P.rings[i],
     n = cellsOf(P, ring);
-  const same = n && cellsOf(P, P.rings[i - 1] ?? ring) === n && cellsOf(P, P.rings[i + 1] ?? ring) === n;
-  return [same ? 1 : 0, n, ring.s / (n === FLAT_AROUND ? 0.27 : 0.085), turn];
+  if (villusOf[ring.region]) {
+    const grown = furGrown(P, i, villusOf),
+      bald = baldAt(P, i);
+    return (turn) => [0, -grown * (bald ? smooth((bald(turn * Math.PI * 2) - 0.86) / 0.2) : 1), 0, turn];
+  }
+  if (!n) return;
+  const same = cellsOf(P, P.rings[i - 1] ?? ring) === n && cellsOf(P, P.rings[i + 1] ?? ring) === n;
+  return (turn) => [same ? 1 : 0, n, ring.s / (n === FLAT_AROUND ? 0.27 : 0.085), turn];
 }
 
 /** Partículas de cada função: tamanho, cor e brilho. */
@@ -291,8 +302,8 @@ export function lumenScene(
     uVeins: { value: vascular ? 0.12 : 0.5 },
     /** Vasos grandes e ramificados, só no intestino grosso. */
     uBroad: { value: 0 },
-    /** Tapete de vilosidades desenhado na parede do intestino delgado, embaixo das que têm volume. */
-    uVilli: { value: 0 },
+    /** Tamanho das vilosidades pintadas na parede, embaixo das que têm volume. */
+    uPile: { value: route.magnify ?? 1 },
   };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -339,16 +350,16 @@ uniform float uExitLip;
 uniform float uTop;
 uniform float uVeins;
 uniform float uBroad;
-uniform float uVilli;
+uniform float uPile;
 float tuft(vec2 p) {
-  vec2 g = p / 0.052;
+  vec2 g = p / (0.052 * uPile);
   g.y += 0.5 * mod(floor(g.x), 2.0);
   return 1.0 - smoothstep(0.12, 0.62, length(fract(g) - 0.5));
 }
 float carpet() {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
-  float fine = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vTri)));
+  float fine = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vTri)) / uPile);
   return mix(0.45, tuft(vTri.yz) * w.x + tuft(vTri.xz) * w.y + tuft(vTri.xy) * w.z, fine);
 }
 float cellRise = 0.0;
@@ -390,7 +401,8 @@ float triBroad(sampler2D t) {
         float pigment = tissue.g - .5;
         float network = tissue.b * uVeins;
         if (uBroad > 0.01) network += triBroad(map) * uBroad;
-        network *= 1.0 - 0.85 * uVilli;
+        float furWall = clamp(-vCell.y, 0.0, 1.0);
+        network *= 1.0 - 0.85 * furWall;
         // Num túbulo microscópico a parede é uma camada de células: não há vaso desenhado nela.
         if (vCell.y > 0.5) network = 0.0;
         vec3 cellTint = vec3(1.0);
@@ -412,7 +424,7 @@ float triBroad(sampler2D t) {
       // Embaixo das vilosidades com volume a parede tem a cor e o desenho delas: nenhuma falha vira mucosa lisa.
       .replace("#include <color_fragment>", `
         #include <color_fragment>
-        if (uVilli > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.5, 0.21, 0.15), vec3(0.9, 0.52, 0.4), carpet()), 0.95 * uVilli);
+        if (furWall > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.5, 0.21, 0.15), vec3(0.9, 0.52, 0.4), carpet()), 0.95 * furWall);
       `)
       .replace("#include <roughnessmap_fragment>", `
         #include <roughnessmap_fragment>
@@ -573,7 +585,8 @@ float triBroad(sampler2D t) {
       along = new Float32Array(count),
       move = new Float32Array(count * 4);
     let moving = false;
-    const cells = P.rings.slice(from, to + 1).some((ring) => cellsOf(P, ring)) ? new Float32Array(count * 4) : undefined;
+    const furs = P.route.regions.map((r) => r.features?.find((f): f is VilliFeature => f.kind === "villi")),
+      cells = P.rings.slice(from, to + 1).some((ring) => furs[ring.region] || cellsOf(P, ring)) ? new Float32Array(count * 4) : undefined;
     for (let i = from; i <= to; i++) {
       const ring = P.rings[i],
         region = P.route.regions[ring.region],
@@ -586,6 +599,7 @@ float triBroad(sampler2D t) {
         calm = ports.length ? ringWall(P, i, rest, true) : undefined;
       const edge = wave ? wave.depth * waveEdge(ring.u) : breath ? breath * smooth(ring.u / 0.3) : 0;
       if (edge) moving = true;
+      const skin = cells && skinRing(P, i, furs);
       for (let j = 0; j < cols; j++) {
         const k = (i - from) * cols + j,
           theta = ((j % RADIAL) / RADIAL) * Math.PI * 2;
@@ -602,7 +616,7 @@ float triBroad(sampler2D t) {
         mid.set([ring.c.x, ring.c.y, ring.c.z], k * 3);
         tan.set([ring.t.x, ring.t.y, ring.t.z], k * 3);
         along[k] = ring.s;
-        if (cells) cells.set(cellRow(P, i, j / RADIAL), k * 4);
+        if (skin) cells!.set(skin(j / RADIAL), k * 4);
         if (edge) move.set(wave ? [edge, wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed] : [edge, 1, 0, 0], k * 4);
       }
     }
@@ -1427,8 +1441,9 @@ float triBroad(sampler2D t) {
 
   const villusOf = route.regions.map((r) => r.features?.find((f): f is VilliFeature => f.kind === "villi"));
   /** Duas malhas simétricas em volta da câmera: perto (detalhada) e longe (simples, por dentro). */
-  const furNear = furHalf(FUR_NEAR.reach, P.step),
-    furBack = furHalf(FUR_FAR.reach, P.step),
+  const furZoom = route.magnify ?? 1,
+    furNear = furHalf(FUR_NEAR.reach * furZoom, P.step),
+    furBack = furHalf(FUR_FAR.reach * furZoom, P.step),
     furAhead = furBack;
   let perRing = 0;
   P.rings.forEach((ring) => {
@@ -1443,8 +1458,8 @@ float triBroad(sampler2D t) {
   const fur = (() => {
     if (!perRing) return;
     const camS = { value: 0 };
-    const near = createFurLayer(detailedFinger(), furMaterial(clock, camS, "near", waves), furNear, perRing);
-    const far = createFurLayer(simpleFinger(), furMaterial(clock, camS, "far", waves), furAhead, perRing);
+    const near = createFurLayer(detailedFinger(), furMaterial(clock, camS, "near", waves, furZoom), furNear, perRing);
+    const far = createFurLayer(simpleFinger(), furMaterial(clock, camS, "far", waves, furZoom), furAhead, perRing);
     keep(near.mesh, "Vilosidades");
     keep(far.mesh, "Vilosidades");
     return { near, far, camS };
@@ -1466,7 +1481,7 @@ float triBroad(sampler2D t) {
         if (layer.along.getX(idx) < -1e5) continue;
         layer.mesh.getMatrixAt(idx, furScratch.m);
         furScratch.root.setFromMatrixPosition(furScratch.m);
-        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.3)) {
+        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.1)) {
           layer.mesh.setMatrixAt(idx, furScratch.m.makeScale(0, 0, 0));
           layer.along.setX(idx, -1e6);
           layer.move.setXYZW(idx, 0, 1, 1, 0);
@@ -2755,11 +2770,11 @@ float triBroad(sampler2D t) {
     exitUniforms.uVeins.value += (veins - exitUniforms.uVeins.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     const broad = /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto)/.test(region.id) ? 0.85 : 0;
     exitUniforms.uBroad.value += (broad - exitUniforms.uBroad.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
-    const furry = villusOf[ringAt(s).a.region] ? 1 : 0;
-    exitUniforms.uVilli.value += (furry - exitUniforms.uVilli.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     // O fundo escurece na medida da largura do espaço: no tubo fino logo adiante, na câmara bem mais longe.
     const roomy = Math.max(0.35, mix(near(s), open, 0.5));
-    murk += (Math.min(0.4, 0.15 / roomy) - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));
+    // No ducto liso e comprido não há relevo que explique um fundo preto: ali se vê a parede até a curva.
+    const clear = (region.mode ?? route.mode) === "bile" ? 0.42 : region.features?.some((f) => f.kind === "cells") ? 0.65 : 1;
+    murk += (Math.min(0.4, 0.15 / roomy) * clear - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     (scene.fog as T.FogExp2).density = murk + 0.075 * drowned;
     const gaze = camera.getWorldDirection(probe);
     let closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);

@@ -322,8 +322,8 @@ const smallBowel: Piece = {
       color: "#e2a996",
       up: "anterior",
       features: [
-        { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.09, spread: 0.5, color: "#efd3bf", bald: true },
-        { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.08, spread: 0.45, color: "#efd3bf", bald: true },
+        { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.13, spread: 0.5, color: "#efd3bf", bald: true, frill: 9 },
+        { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.12, spread: 0.45, color: "#efd3bf", bald: true, frill: 9 },
         { kind: "villi", length: [0.05, 0.06], spacing: 0.068, density: 0.75 },
       ],
     },

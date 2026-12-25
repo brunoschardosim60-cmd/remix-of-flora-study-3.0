@@ -179,6 +179,8 @@ export type LumenRoute = {
   outside?: boolean;
   /** O fim do trajeto dá para fora do corpo. */
   opensOut?: boolean;
+  /** Quantas vezes o trajeto inteiro foi ampliado (`enlarge`). */
+  magnify?: number;
   /** Chegando ao fim, a câmera se vira e volta pelo mesmo caminho. */
   roundTrip?: boolean;
   /** Pontos em que a câmera vira a cabeça enquanto passa. `turn` em radianos, `width` em centímetros; `back` é a fração na volta. */
@@ -980,6 +982,11 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
   if (prev?.room && ring.r < 0.6) {
     const deep = ring.s - P.spans[region.id][0];
     out.multiplyScalar(1 - 0.66 * smooth((deep + 0.08) / 0.18) * (1 - smooth((ring.u - 0.68) / 0.3)));
+  }
+  // O ureter que chega à bexiga: os dois óstios têm de parecer iguais, com o fundo na sombra.
+  if (P.route.regions[ring.region + 1]?.id === "bexiga" && ring.r < 0.6) {
+    const deep = P.spans[region.id][1] - ring.s;
+    out.multiplyScalar(1 - 0.6 * smooth((deep + 0.08) / 0.18) * (1 - smooth((0.55 - ring.u) / 0.3)));
   }
   const shade = Math.min(1.05, Math.max(0.62, rho / Math.max(1e-3, ring.r * (ring.aspect > 1 ? 1.4 : 1))));
   return out.multiplyScalar(0.8 + 0.2 * shade);

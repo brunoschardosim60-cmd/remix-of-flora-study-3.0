@@ -59,10 +59,12 @@ export function enlarge<R extends Piece>(route: R, k: number, scale: string): R 
     if (f.kind === "bore") return { ...f, radius: f.radius * k, length: f.length * k, ...(f.lip ? { lip: f.lip * k } : {}), ...(f.path ? { path: f.path.map(big) } : {}) };
     if (f.kind === "mound") return { ...f, height: f.height * k };
     if (f.kind === "chamber") return { ...f, radius: f.radius * k };
+    if (f.kind === "villi") return { ...f, length: [f.length[0] * k, f.length[1] * k], spacing: f.spacing * k };
     return f;
   };
   return {
     ...route,
+    magnify: k,
     regions: route.regions.map((r) => ({ ...r, scale: r.scale ?? scale, features: r.features?.map(grown) })),
     knots: route.knots.map((n) => ({ ...n, p: big(n.p), r: n.r * k })),
     landmarks: route.landmarks.map((m) => ({ ...m, ...(m.p ? { p: big(m.p) } : {}), ...(m.depth ? { depth: m.depth * k } : {}) })),
