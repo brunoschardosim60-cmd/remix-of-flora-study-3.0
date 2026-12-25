@@ -183,10 +183,10 @@ const noseStations: Station[] = [
 ];
 const noseLandmarks: Landmark[] = [
   { name: "Pelos do vestíbulo", at: ["vestibulo", 0.45], toward: { inferior: 1 } },
-  { name: "Concha inferior", at: ["cavidade-nasal", 0.56], toward: { right: 1, inferior: 0.8 }, depth: 0.14 },
-  { name: "Concha média", at: ["cavidade-nasal", 0.66], toward: { right: 1, superior: 0.15 }, depth: 0.14 },
-  { name: "Concha superior", at: ["cavidade-nasal", 0.78], toward: { right: 1, superior: 0.95 }, depth: 0.14 },
-  { name: "Septo nasal", at: ["cavidade-nasal", 0.62], toward: { left: 1 }, depth: 0.12 },
+  { name: "Concha inferior", at: ["cavidade-nasal", 0.72], toward: { right: 1, inferior: 0.8 }, depth: 0.14 },
+  { name: "Concha média", at: ["cavidade-nasal", 0.76], toward: { right: 1, superior: 0.15 }, depth: 0.14 },
+  { name: "Concha superior", at: ["cavidade-nasal", 0.8], toward: { right: 1, superior: 0.95 }, depth: 0.14 },
+  { name: "Septo nasal", at: ["cavidade-nasal", 0.74], toward: { left: 1 }, depth: 0.12 },
   // Coanas e nasofaringe só aparecem quando a câmera se aproxima do fundo do nariz.
   { name: "Coana direita", at: ["coanas", 0.03], toward: { right: 1 }, depth: 0.42, near: 2.4 },
   { name: "Coana esquerda", at: ["coanas", 0.03], toward: { left: 1 }, depth: 0.42, near: 2.4 },

@@ -1441,7 +1441,7 @@ vec4 tri(sampler2D t) {
     if (!span || region.bare || region.room || region.id.endsWith("-divisao")) continue;
     // Em tubos finos e curvos o nome discreto se repete mais perto, para não sumir atrás da curva.
     const midRing = P.rings[Math.min(P.rings.length - 1, Math.round((span[0] + span[1]) / 2 / P.step))];
-    const stepLen = Math.min(6, Math.max(2.6, midRing.r * 7));
+    const stepLen = Math.min(6, Math.max(1.5, midRing.r * 5));
     const long = span[1] - span[0],
       times = Math.max(1, Math.round(long / stepLen));
     for (let k = 0; k < times; k++) {
@@ -1455,7 +1455,7 @@ vec4 tri(sampler2D t) {
         });
       const best = spots.sort((a, b) => b.score - a.score)[0];
       // Um trecho curto que já tem o próprio nome escrito não precisa de outro.
-      if (best.score > 0.25 && !marks.some((m) => m.name === region.name && Math.abs(m.s - best.s) < Math.min(3, stepLen * 0.7))) marks.push({ ...best.mark, s: best.s, point: best.point, soft: true });
+      if (best.score > 0.25 && !marks.some((m) => m.name === region.name && Math.abs(m.s - best.s) < Math.min(1.6, stepLen * 0.65))) marks.push({ ...best.mark, s: best.s, point: best.point, soft: true });
     }
   }
   const sight = new T.Raycaster();
@@ -1652,6 +1652,20 @@ vec4 tri(sampler2D t) {
   /** O alimento à frente da câmera: pedaços que se mastigam, se juntam num bolo, se desfazem e engrossam de novo. */
   function carryLoad(dt: number, snap: boolean) {
     if (!load) return;
+    const lastRing = P.rings.length - 1;
+    // Menor raio real da parede numa janela longitudinal e angular, para nada cruzar pregas nem haustros.
+    const clearWall = (idx: number, theta: number, reachRings: number, spreadTheta: number) => {
+      let minR = Infinity;
+      const half = Math.floor(reachRings / 2);
+      const offsets = reachRings > 1 ? [-reachRings, -half, 0, half, reachRings] : reachRings === 1 ? [-1, 0, 1] : [0];
+      for (const di of offsets) {
+        const ri = Math.max(0, Math.min(lastRing, idx + di));
+        const wall = ringWall(P, ri, state);
+        minR = Math.min(minR, wall(theta));
+        if (spreadTheta > 0) minR = Math.min(minR, wall(theta - spreadTheta), wall(theta + spreadTheta));
+      }
+      return minR;
+    };
     const { i: hereAt, a: here } = ringAt(s);
     const place = regionAt(ringAt(Math.min(P.stop, s + (regionAt(hereAt).bare ? 0 : 1.2))).i),
       want = place.cargo;
@@ -1724,23 +1738,24 @@ vec4 tri(sampler2D t) {
         }
         const wide = mix(fit, ball * 0.62 * bit.big, now.cluster);
         let scaleR = wide * mix(stretch, 1, 0.5);
-        if (!oral && !region.bare && !region.room && shown > 0.01) {
+        const nearExit = !!exit && !load.clear && at > P.length - exit.rad * 1.4;
+        if (!oral && !region.bare && !region.room && shown > 0.01 && !nearExit) {
           // Mantém o conteúdo inteiro dentro da luz real do tubo, sem cruzar pregas nem haustros.
           const { i: ri, a: ra } = ringAt(at);
           way.copy(point).sub(ra.c);
           way.addScaledVector(ra.t, -way.dot(ra.t));
           const dist = way.length(),
             theta = dist > 1e-4 ? angleOf(ra, way) : 0;
-          const wall = Math.min(
-            wallRadius(P, ri, theta, state),
-            wallRadius(P, Math.max(0, ri - 1), theta, state),
-            wallRadius(P, Math.min(P.rings.length - 1, ri + 1), theta, state),
-          );
-          scaleR = Math.min(scaleR, Math.max(0.01, wall * 0.72));
-          const limit = Math.max(0, wall - scaleR * 1.22);
+          const reachRings = Math.min(8, Math.max(1, Math.ceil((scaleR * 1.18) / P.step)));
+          const wall = clearWall(ri, theta, reachRings, 0.45);
+          const ringFn = ringWall(P, ri, state);
+          let ringMin = wall;
+          for (let j = 0; j < 6; j++) ringMin = Math.min(ringMin, ringFn((j / 6) * Math.PI * 2));
+          scaleR = Math.min(scaleR, Math.max(0.01, ringMin * 0.72));
+          const limit = Math.max(0, wall - scaleR * 1.24);
           if (dist > limit && dist > 1e-4) point.addScaledVector(way, (limit - dist) / dist);
         }
-        load.mesh.setMatrixAt(n, m4.compose(point, roll, size3.setScalar(scaleR * shown)));
+        load.mesh.setMatrixAt(n, m4.compose(point, roll, size3.setScalar(nearExit ? 0 : scaleR * shown)));
         load.mesh.setColorAt(n, color.copy(load.tint).multiplyScalar(bit.shade).lerp(bit.origin, mixed));
       });
       load.mesh.instanceMatrix.needsUpdate = true;
@@ -1763,18 +1778,14 @@ vec4 tri(sampler2D t) {
         const { i, a } = ringAt(drop.s),
           region = route.regions[a.region];
         // No intestino grosso e canal anal o conteúdo já está firme: sem fios achatados que atravessam a parede.
-        const dry = !load.clear && /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto|canal-anal)$/.test(region.id);
-        const nearExit = !!route.opensOut && drop.s > P.length - 0.6;
-        const alive = region.cargo && !region.bare && !(onWall && dry) && !nearExit && Math.abs(drop.s - s) > 0.6 ? smooth(wet * load.drops - n) : 0;
+        const dry = !load.clear && /^(ceco|ascendente|flexura-(direita|esquerda)|transverso|descendente|sigmoide|reto|canal-anal)$/.test(region.id);
+        const noDrops = !load.clear && region.id === "canal-anal";
+        const nearExit = !!route.opensOut && drop.s > P.length - (exit ? Math.max(0.6, exit.rad * 2.8) : 0.6);
+        const alive = region.cargo && !region.bare && !(onWall && dry) && !noDrops && !nearExit && Math.abs(drop.s - s) > 0.6 ? smooth(wet * load.drops - n) : 0;
         const wide = (0.012 + 0.013 * Math.min(2.6, a.r)) * drop.big * mix(1, 1.35, juicy);
-        const rWall = alive
-          ? Math.min(
-              wallRadius(P, i, drop.theta, state),
-              wallRadius(P, Math.max(0, i - 1), drop.theta, state),
-              wallRadius(P, Math.min(P.rings.length - 1, i + 1), drop.theta, state),
-            )
-          : 0;
-        const radial = alive ? (onWall ? Math.max(0, rWall - wide * 0.45) : Math.min(rWall * 0.86 * Math.sqrt(drop.f), Math.max(0, rWall - wide * 1.4))) : 0;
+        const reachRings = alive && onWall ? Math.min(4, Math.max(1, Math.ceil((wide * 4.5) / P.step))) : 1;
+        const rWall = alive ? clearWall(i, drop.theta, reachRings, onWall ? 0.25 : 0.15) : 0;
+        const radial = alive ? (onWall ? Math.max(0, rWall - wide * 0.55) : Math.min(rWall * 0.84 * Math.sqrt(drop.f), Math.max(0, rWall - wide * 1.45))) : 0;
         pointOn(a, drop.theta, radial, point);
         if (onWall) {
           // Fio achatado contra a parede, comprido no sentido em que escorre.
@@ -1792,36 +1803,35 @@ vec4 tri(sampler2D t) {
     if (load.rest) {
       const step = 0.17,
         first = Math.floor((s - (sense < 0 ? 9 : 3)) / step),
-        reachOf = s + now.front + long * 0.6;
+        reachOf = s + now.front + long * 0.6,
+        tailCut = exit ? Math.max(0.55, exit.rad * 3.0) : 0.55;
       for (let n = 0; n < load.crumbs; n++) {
         const id = first + n,
           at = id * step,
           slot = ((id % load.crumbs) + load.crumbs) % load.crumbs;
         const { i, a } = ringAt(at),
           region = route.regions[a.region],
-          tailFade = route.opensOut ? smooth((P.length - 0.55 - at) / 0.35) : 1,
-          stay = at > 0 && at < P.length - 0.2 && hashOf(id, 3) < (region.cargo?.trace ?? 0) ? smooth((reachOf - at) / 0.8) * smooth(Math.abs(at - s) / 0.35) * tailFade : 0;
+          tailFade = route.opensOut ? smooth((P.length - tailCut - at) / 0.4) : 1,
+          stay = at > 0 && at < P.length - 0.2 && hashOf(id, 3) < (region.cargo?.trace ?? 0) ? smooth((reachOf - at) / 0.8) * smooth((Math.abs(at - s) - 0.35) / 0.35) * tailFade : 0;
         if (!stay) {
           load.rest.setMatrixAt(slot, m4.makeScale(0, 0, 0));
           continue;
         }
         const theta = hashOf(id, 11) * Math.PI * 2,
-          wide = Math.min(0.17, a.r * 0.075) * (0.45 + hashOf(id, 17));
-        const rWall = Math.min(
-          wallRadius(P, i, theta, state),
-          wallRadius(P, Math.max(0, i - 1), theta, state),
-          wallRadius(P, Math.min(P.rings.length - 1, i + 1), theta, state),
-        );
+          wide = Math.min(0.14, a.r * 0.065) * (0.45 + hashOf(id, 17));
+        const reachRings = Math.min(4, Math.max(1, Math.ceil((wide * 1.4) / P.step)));
+        const spreadTheta = Math.min(0.45, (wide * 1.25) / Math.max(0.15, a.r));
+        const rWall = clearWall(i, theta, reachRings, spreadTheta);
         // Encosta por dentro da parede sem cruzar a mucosa nem as pregas.
-        const fit = Math.min(wide, Math.max(0, rWall * 0.25));
+        const fit = Math.min(wide, Math.max(0, rWall * 0.18));
         if (fit < 0.004) {
           load.rest.setMatrixAt(slot, m4.makeScale(0, 0, 0));
           continue;
         }
-        pointOn(a, theta, Math.max(0, rWall - fit * 0.72), point);
+        pointOn(a, theta, Math.max(0, rWall - fit * 0.92), point);
         way.copy(a.c).sub(point).normalize();
         roll.setFromUnitVectors(up.superior, way).multiply(turned.setFromAxisAngle(up.superior, hashOf(id, 23) * 6.28));
-        load.rest.setMatrixAt(slot, m4.compose(point, roll, size3.set(fit, fit * 0.55, fit * (1 + 0.35 * hashOf(id, 31))).multiplyScalar(stay * now.show)));
+        load.rest.setMatrixAt(slot, m4.compose(point, roll, size3.set(fit, fit * 0.48, fit * (0.9 + 0.25 * hashOf(id, 31))).multiplyScalar(stay * now.show)));
         load.rest.setColorAt(slot, color.copy(load.tints[a.region]).multiplyScalar(0.95 + 0.4 * hashOf(id, 29)));
       }
       load.rest.instanceMatrix.needsUpdate = true;
@@ -2012,6 +2022,38 @@ vec4 tri(sampler2D t) {
       // O nome do trecho só entra onde sobra espaço.
       if (mark.soft && labels.some((l) => mark.name.startsWith(l.name) || (Math.abs(l.x - x) < 190 && Math.abs(l.y - y) < 42))) continue;
       labels.push({ name: mark.name, x, y, sign: back || sense < 0 ? undefined : mark.sign, soft: mark.soft });
+    }
+    // Em trechos curvos sem nenhum marco à vista, posiciona o nome discreto do trecho num ponto visível logo à frente.
+    if (!labels.length) {
+      const dirs: Dir[] = ["superior", "left", "right", "anterior", "posterior", "inferior"];
+      for (const dist of [0.85, 1.25, 0.55, 1.75, 0.35]) {
+        const probeS = s + dist * sense;
+        if (probeS <= 0 || probeS >= P.length) continue;
+        const ri = Math.min(P.rings.length - 1, Math.max(0, Math.round(probeS / P.step)));
+        const ring = P.rings[ri],
+          reg = route.regions[ring.region];
+        if (reg.bare || reg.room || reg.id.endsWith("-divisao")) continue;
+        const lo = Math.min(s, ring.s) - 0.5,
+          hi = Math.max(s, ring.s) + 0.5;
+        const walls = parts.filter((c) => P.rings[c.to].s >= lo && P.rings[c.from].s <= hi).flatMap((c) => c.meshes.slice(0, 1));
+        for (const d of dirs) {
+          if (Math.abs(ring.t.dot(up[d])) > 0.72) continue;
+          const theta = angleOf(ring, up[d]);
+          const rho = wallRadius(P, ri, theta, state);
+          const pt = pointOn(ring, theta, rho * 0.92, new T.Vector3());
+          toward.copy(pt).sub(camera.position);
+          const far = toward.length();
+          if (far < 0.25 || toward.dot(gaze) <= 0) continue;
+          const proj = pt.clone().project(camera);
+          if (proj.z > 1 || Math.abs(proj.x) > 0.84 || Math.abs(proj.y) > 0.82) continue;
+          sight.set(camera.position, toward.normalize());
+          sight.near = 0.02;
+          sight.far = far * 0.94;
+          if (sight.intersectObjects(walls, false).length) continue;
+          labels.push({ name: reg.name, x: ((proj.x + 1) / 2) * w, y: ((1 - proj.y) / 2) * h, soft: true });
+          return labels;
+        }
+      }
     }
     return labels;
   }
@@ -2383,7 +2425,10 @@ vec4 tri(sampler2D t) {
     /** Escolhe uma estrutura pelo nome escrito na tela. */
     choose(name: string): LumenPick | undefined {
       const mark = marks.filter((m) => m.name === name).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
-      if (!mark) return;
+      if (!mark) {
+        const reg = route.regions.find((r) => r.name === name);
+        return reg ? { name: reg.name, region: reg.id } : undefined;
+      }
       const region = route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region];
       picked = { name: mark.name, region: region.id, point: mark.point };
       return { name: mark.name, region: region.id };

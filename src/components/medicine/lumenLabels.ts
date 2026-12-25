@@ -98,7 +98,14 @@ export function placeLabels<L extends Label>(
       if (avoidCross && !l.sign) {
         const tx = clamp(l.x, left + 8, left + boxW - 8);
         const ty = top + boxH / 2;
-        if (placed.some((p) => lineHitsBox(l.x, l.y, tx, ty, { left: p.boxLeft, top: p.boxTop, right: p.boxLeft + p.boxW, bottom: p.boxTop + p.boxH }))) return false;
+        if (
+          placed.some(
+            (p) =>
+              lineHitsBox(l.x, l.y, tx, ty, { left: p.boxLeft, top: p.boxTop, right: p.boxLeft + p.boxW, bottom: p.boxTop + p.boxH }) ||
+              (p.moved && lineHitsBox(p.anchorX, p.anchorY, clamp(p.anchorX, p.boxLeft + 8, p.boxLeft + p.boxW - 8), p.boxTop + p.boxH / 2, box)),
+          )
+        )
+          return false;
       }
       return isClear(left, top, boxW, boxH, extra) && !!(at = [left, top, f]);
     };
@@ -119,11 +126,17 @@ export function placeLabels<L extends Label>(
       if (!l.sign && hitRightEdge) {
         const leftMost = clamp(Math.min(l.x + 6, hitRightEdge.left - 12) - boxW, 10, maxLeft);
         for (let step = 0; step <= 80 && !at; step += 12)
-          if (!attempt(leftMost, baseTop + step, true, 0, true)) attempt(leftMost, baseTop - step, true, 0, true);
+          for (let sx = 0; sx <= 36 && !at; sx += 12) {
+            const left = clamp(leftMost - sx, 10, maxLeft);
+            if (!attempt(left, baseTop + step, true, 0, true)) attempt(left, baseTop - step, true, 0, true);
+          }
       } else if (!l.sign && hitLeftEdge) {
         const rightMost = clamp(Math.max(l.x - 6, hitLeftEdge.right + 12), 10, maxLeft);
         for (let step = 0; step <= 80 && !at; step += 12)
-          if (!attempt(rightMost, baseTop + step, false, 0, true)) attempt(rightMost, baseTop - step, false, 0, true);
+          for (let sx = 0; sx <= 36 && !at; sx += 12) {
+            const left = clamp(rightMost + sx, 10, maxLeft);
+            if (!attempt(left, baseTop + step, false, 0, true)) attempt(left, baseTop - step, false, 0, true);
+          }
       }
 
       // Quando várias placas disputam o centro, abre primeiro para os lados livres em vez de empilhar no meio.
