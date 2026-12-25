@@ -127,6 +127,8 @@ export type Knot = { p: Vec; r: number; region: string; aspect?: number; cut?: b
 export type Annex = { id: string; regions: Region[]; knots: Knot[]; open?: boolean; lamp?: number };
 export type Station = {
   at: [string, number];
+  /** Quanto antes de chegar o cartão já troca para esta parada. */
+  lead?: number;
   title: string;
   text: string;
   observe: string;
@@ -135,7 +137,7 @@ export type Station = {
   back?: { title?: string; text?: string; sourceId?: string };
 };
 /** `sign`: placa maior, lida de longe, com esta frase embaixo do nome. */
-export type Landmark = { name: string; at: [string, number]; toward: Combo; depth?: number; sign?: string; /** Lugar exato, quando não está na parede do tubo. */ p?: Vec };
+export type Landmark = { name: string; at: [string, number]; toward: Combo; depth?: number; sign?: string; /** O nome só aparece a esta distância: antes disso, outra coisa cobre o lugar. */ near?: number; /** Lugar exato, quando não está na parede do tubo. */ p?: Vec };
 export type Branch = { name: string; toward: Dir; angle: number; length: number; /** No fim do ramo se vê a luz do dia (as narinas). */ light?: boolean };
 /** Escolha de caminho sem sair do lugar, oferecida entre `from` e `until`. `forward`: só na ida. */
 export type Switch = { label: string; from?: [string, number]; until: [string, number]; forward?: boolean; options: { label: string; route: RouteId; on?: boolean }[] };

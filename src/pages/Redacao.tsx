@@ -598,7 +598,7 @@ export default function Redacao() {
   })();
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="touch-page min-h-dvh bg-background">
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-4 sm:py-6">
         {/* Header */}
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -651,6 +651,7 @@ export default function Redacao() {
                   onClick={() => setSidebarOpen(false)}
                   className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition"
                   title="Recolher painel"
+                  aria-label="Recolher painel"
                 >
                   <PanelLeftClose className="h-4 w-4" />
                 </button>

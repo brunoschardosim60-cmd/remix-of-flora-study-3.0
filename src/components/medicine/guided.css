@@ -183,7 +183,7 @@
     order: 0;
   }
   .fl-lab .fl-pick:has(.fg-start) button {
-    font-size: 11px;
+    font-size: 12px;
     padding: 0 6px;
   }
   .med-app .fl-lab[data-guided="true"] {

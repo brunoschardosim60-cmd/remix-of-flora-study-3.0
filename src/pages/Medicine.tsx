@@ -495,10 +495,10 @@ function MedicineWorkspace({ userId }: { userId: string }) {
   };
   const hasSyncError = cloudSyncError && Boolean(session);
   return (
-    <div className={`med-app ${focusMode ? "med-focus" : ""} ${section !== "atlas3d" ? "med-with-bar" : ""}`}>
+    <div className={`med-app ${focusMode ? "med-focus" : ""} ${section !== "atlas3d" ? "med-with-bar med-touch-common" : ""}`}>
       <header className="med-header">
         <button className="med-back" onClick={() => navigate("/")} aria-label="Voltar ao Flora Study"><ArrowLeft /></button>
-        <button className="med-brand" onClick={() => go("home")}><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Área médica</small></div></button>
+        <button className="med-brand" onClick={() => go("home")} aria-label="Abrir início de Medicina"><span><HeartPulse /></span><div><strong>Flora Medicina</strong><small>Área médica</small></div></button>
         <div className="med-header-context"><span>Ambiente educacional</span><strong>{NAV.find((item) => item.id === section)?.label}</strong></div>
         <div className="med-header-actions">
           <button className={`med-focus-toggle ${focusMode ? "active" : ""}`} onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Sair do modo foco" : "Entrar no modo foco"}><PanelLeftClose /></button>

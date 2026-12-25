@@ -25,7 +25,7 @@ export default function SharedDesk() {
         .sort((a, b) => a.score - b.score)[0]?.label
     : undefined;
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main className="touch-page min-h-screen bg-background text-foreground">
       <nav className="flex flex-wrap items-center gap-4 border-b bg-card px-4 py-3 text-sm font-medium">
         <FloraMenu compact />
         <Link to="/notebooks">Meus cadernos</Link>

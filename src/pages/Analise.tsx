@@ -437,7 +437,7 @@ export default function Analise() {
   ];
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="touch-page min-h-dvh bg-background">
       <div className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
 
         {/* Header */}
@@ -456,12 +456,12 @@ export default function Analise() {
 
         {/* Tabs + Period filter */}
         <div className="mb-5 flex flex-col sm:flex-row gap-2">
-          <div className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1 flex-1">
+          <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1 flex-1">
             {TABS.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-all min-w-[90px] ${
+                className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all min-w-[90px] ${
                   activeTab === tab.id
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"

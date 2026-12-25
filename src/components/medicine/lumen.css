@@ -26,8 +26,9 @@
 .lx-top {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 16px;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 14px;
   background: #0b1112;
   border-bottom: 1px solid #1d2a2a;
   min-width: 0;
@@ -35,7 +36,11 @@
 .lx-back {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
   background: none;
   border: 0;
   color: var(--lx-dim) !important;
@@ -54,7 +59,8 @@
   background: #142021;
   border: 1px solid #2b3d3d;
   border-radius: 8px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 0 12px;
   font-size: 13px;
 }
 .lx-hint {
@@ -62,8 +68,26 @@
   color: var(--lx-dim);
   font-size: 12px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.lx-stage-hint {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 16px;
+  z-index: 41;
+  width: fit-content;
+  max-width: calc(100% - 28px);
+  margin-inline: auto;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(11, 17, 18, 0.84);
+  border: 1px solid #253535;
+  color: var(--lx-dim);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
 }
 .lx-stage {
   position: relative;
@@ -115,22 +139,52 @@
   inset: 0;
   pointer-events: none;
 }
+.lx-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.lx-leaders line {
+  stroke: rgba(248, 223, 171, 0.72);
+  stroke-width: 1.25;
+}
+.lx-leaders circle {
+  fill: #f8dfab;
+  stroke: rgba(5, 3, 4, 0.78);
+  stroke-width: 1.5;
+}
+.lx-leaders g.soft line {
+  stroke: rgba(159, 179, 173, 0.55);
+}
+.lx-leaders g.soft circle {
+  fill: #9fb3ad;
+}
 .lx-labels button {
   position: absolute;
-  transform: translate(-6px, -50%);
-  padding: 3px 8px 3px 14px;
+  padding: 5px 10px 5px 16px;
   border-radius: 999px;
-  background: rgba(8, 12, 12, 0.72);
-  border: 1px solid rgba(248, 223, 171, 0.55);
+  background: rgba(8, 12, 12, 0.78);
+  border: 1px solid rgba(248, 223, 171, 0.58);
   color: #f8dfab;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.25;
   white-space: nowrap;
-  max-width: 46vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: calc(100% - 20px);
   pointer-events: auto;
   cursor: pointer;
   text-align: left;
+}
+.lx-labels button::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
 }
 .lx-labels button:hover,
 .lx-labels button:focus-visible,
@@ -140,8 +194,8 @@
 }
 /* Nome do próprio trecho: mais discreto que o das estruturas. */
 .lx-labels button.soft:not(.on, :hover, :focus-visible) {
-  border-color: rgba(238, 244, 241, 0.28);
-  background: rgba(8, 12, 12, 0.5);
+  border-color: rgba(238, 244, 241, 0.3);
+  background: rgba(8, 12, 12, 0.56);
   color: #d6e2de;
 }
 .lx-labels button.soft::before {
@@ -172,7 +226,7 @@
 .lx-labels button::before {
   content: "";
   position: absolute;
-  left: 4px;
+  left: 5px;
   top: 50%;
   width: 6px;
   height: 6px;
@@ -181,24 +235,30 @@
   background: #f8dfab;
 }
 .lx-labels button.flip {
-  transform: translate(calc(-100% + 6px), -50%);
-  padding: 3px 14px 3px 8px;
+  padding: 5px 16px 5px 10px;
 }
 .lx-labels button.flip::before {
   left: auto;
-  right: 4px;
+  right: 5px;
+}
+.lx-labels button.moved {
+  padding: 5px 10px;
+}
+.lx-labels button.moved::before {
+  display: none;
 }
 /* Placas da carina: lidas de longe, com a diferença entre os dois lados. */
 .lx-labels button.sign {
-  transform: translate(-50%, -50%);
+  max-width: 220px;
   padding: 7px 14px;
   border-radius: 12px;
   border-color: var(--lx-mint);
-  background: rgba(8, 16, 15, 0.86);
+  background: rgba(8, 16, 15, 0.88);
   color: var(--lx-ink);
   font-size: 15px;
   font-weight: 600;
   text-align: center;
+  white-space: normal;
 }
 .lx-labels button.sign::before {
   display: none;
@@ -206,7 +266,7 @@
 .lx-labels button.sign small {
   display: block;
   color: var(--lx-mint);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 .lx-card {
@@ -214,7 +274,7 @@
   left: 16px;
   top: 16px;
   width: min(340px, calc(100% - 32px));
-  padding: 14px 16px;
+  padding: 12px 16px;
   background: var(--lx-panel);
   border: 1px solid #253535;
   border-radius: 12px;
@@ -222,8 +282,8 @@
 }
 .lx-card small {
   color: var(--lx-mint);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .lx-card small i {
@@ -233,14 +293,15 @@
   text-transform: none;
 }
 .lx-card h2 {
-  margin: 4px 0 6px;
+  margin: 2px 0 6px;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 500;
 }
 .lx-card h2 button {
   display: flex;
   width: 100%;
+  min-height: 44px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -282,8 +343,10 @@
   margin-bottom: 8px;
 }
 .lx-card.lx-about h2 button {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   flex: none;
   justify-content: center;
   border-radius: 50%;
@@ -299,7 +362,7 @@
 }
 .lx-about dt {
   color: var(--lx-mint);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -331,12 +394,13 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  min-height: 44px;
   margin: 8px 0 4px;
-  padding: 5px 10px 5px 7px;
+  padding: 6px 12px 6px 10px;
   border: 1px solid #2b3d3d;
   border-radius: 999px;
   background: rgba(20, 32, 33, 0.8);
-  font-size: 12px;
+  font-size: 12.5px;
   text-align: left;
   cursor: pointer;
 }
@@ -355,7 +419,7 @@
 }
 .lx-card .lx-observe b {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--lx-mint);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -488,7 +552,7 @@
 }
 .lx-map-name small {
   display: block;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--lx-dim);
 }
@@ -519,6 +583,17 @@
   align-items: center;
   justify-content: space-between;
 }
+.lx-atlas header button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #2b3d3d;
+  border-radius: 999px;
+  background: #142021;
+  cursor: pointer;
+}
 .lx-atlas h2 {
   margin: 0;
   font-size: 19px;
@@ -531,10 +606,11 @@
 .lx-atlas nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .lx-atlas nav button {
-  padding: 5px 11px;
+  min-height: 44px;
+  padding: 6px 14px;
   font-size: 13px;
   border-radius: 999px;
 }
@@ -573,7 +649,8 @@
 }
 .lx .lx-atlas ol button {
   width: 100%;
-  padding: 7px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 0;
   border-left: 3px solid #2b3d3d;
   border-radius: 0 8px 8px 0;
@@ -591,7 +668,7 @@
 }
 .lx-atlas p {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--lx-dim);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -608,30 +685,30 @@
 }
 .lx-move {
   position: absolute;
-  right: 16px;
-  top: 322px;
+  right: 20px;
+  bottom: 24px;
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 .lx-move button {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  height: 38px;
-  padding: 0 14px 0 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px 0 12px;
   border-radius: 999px;
   font-size: 13px;
   border: 1px solid #2b3d3d;
   background: var(--lx-panel);
   cursor: pointer;
 }
-/* Sobre a cena: a escolha de ramo e, no fim, o recomeço. */
+/* Sobre a cena: no fim do caminho, o botão de recomeço. */
 .lx-foot {
   position: absolute;
   left: 16px;
   right: 16px;
-  top: 16px;
   bottom: 18px;
   display: flex;
   flex-direction: column;
@@ -643,42 +720,12 @@
 .lx-foot > * {
   pointer-events: auto;
 }
-/* Em cima, entre o cartão e o mapa, para não tampar o que está no caminho (úvula, carina). */
-.lx-switch {
-  order: -1;
-  margin-bottom: auto;
-  transform: translateX(43px);
-  max-width: calc(100% - 590px);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 4px 4px 14px;
-  background: var(--lx-panel);
-  border: 1px solid #2f4747;
-  border-radius: 999px;
-  font-size: 13px;
-}
-.lx-switch span {
-  color: var(--lx-dim);
-  margin-right: 6px;
-}
-.lx-switch button {
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  cursor: pointer;
-}
-.lx-switch button[aria-pressed="true"] {
-  background: var(--lx-mint);
-  color: #0b1112;
-  font-weight: 600;
-}
 .lx-again {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 22px;
+  min-height: 44px;
+  padding: 10px 22px;
   border: 0;
   border-radius: 999px;
   background: var(--lx-mint);
@@ -688,17 +735,32 @@
 }
 .lx-bar {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px 6px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 16px 6px;
   background: #0b1112;
   border-top: 1px solid #1d2a2a;
 }
-.lx-bar > button {
+.lx-timeline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.lx-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lx-controls > button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 7px 12px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid #2b3d3d;
   background: #142021;
@@ -706,77 +768,140 @@
   font-size: 13px;
   white-space: nowrap;
 }
-.lx-bar > button[aria-pressed="true"] {
+.lx-controls > button[aria-pressed="true"] {
   border-color: var(--lx-mint);
   color: var(--lx-mint) !important;
 }
-.lx-bar .lx-play {
-  width: 38px;
-  height: 38px;
-  padding: 0;
+.lx-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 0 0 12px;
+  background: #142021;
+  border: 1px solid #2b3d3d;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.lx-switch span {
+  color: var(--lx-dim);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.lx-switch button {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lx-switch button[aria-pressed="true"] {
+  background: var(--lx-mint);
+  color: #0b1112;
+  font-weight: 600;
+}
+.lx-bar .lx-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 999px;
   background: var(--lx-mint);
   color: #0b1112 !important;
   border: 0;
+  cursor: pointer;
 }
 .lx-track {
   position: relative;
   flex: 1;
   min-width: 0;
-  padding-bottom: 18px;
+  padding-bottom: 26px;
 }
 .lx-track input {
+  display: block;
   width: 100%;
+  height: 44px;
+  margin: 0;
   accent-color: var(--lx-mint);
+  cursor: pointer;
 }
 .lx-ticks {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 16px;
+  height: 26px;
+  pointer-events: none;
 }
 .lx-ticks button {
   position: absolute;
-  transform: translateX(-2px);
-  padding: 0 0 0 5px;
+  top: 0;
+  padding: 8px 0 0 6px;
   border: 0;
   border-left: 1px solid #3b5a54;
   background: none;
   color: var(--lx-dim) !important;
-  font-size: 10.5px;
+  font-size: 12px;
+  line-height: 16px;
   white-space: nowrap;
   cursor: pointer;
-  max-width: 110px;
-  min-width: 8px;
-  height: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  height: 24px;
+  pointer-events: auto;
+}
+.lx-ticks button.end {
+  border-left: 0;
+  border-right: 1px solid #3b5a54;
+  padding: 8px 6px 0 0;
 }
 .lx-ticks button:empty {
+  top: 0;
+  width: 6px;
   height: 5px;
-  bottom: 9px;
+  padding: 0;
 }
 .lx-ticks button[aria-current="step"] {
-  border-left-color: var(--lx-mint);
+  border-color: var(--lx-mint);
   color: var(--lx-ink) !important;
+  font-weight: 600;
 }
 .lx-note {
   margin: 0;
   padding: 0 16px 8px;
   background: #0b1112;
   color: #6f837e;
-  font-size: 11px;
+  font-size: 12px;
+}
+@media (max-width: 960px) and (min-width: 761px) {
+  .lx-card {
+    width: min(296px, calc(100% - 290px));
+  }
 }
 @media (max-width: 760px) {
-  .lx-hint,
-  .lx-ticks {
+  .lx-hint {
     display: none;
   }
+  .lx-stage-hint {
+    left: 12px;
+    right: 12px;
+    bottom: 108px;
+    max-width: calc(100% - 24px);
+  }
   .lx .lx-map {
-    left: 10px;
+    left: 14px;
     right: auto;
-    top: 62px;
+    top: 16px;
     grid-template: "view" auto / 88px;
     padding: 4px;
     border-radius: 10px;
@@ -805,15 +930,12 @@
     padding: 8px;
     font-size: 13px;
   }
-  .lx-track {
-    padding-bottom: 0;
-  }
   .lx-card {
     top: auto;
     bottom: 10px;
     left: 10px;
-    width: calc(100% - 70px);
-    max-height: 42%;
+    width: calc(100% - 20px);
+    max-height: 44%;
     overflow: auto;
     padding: 10px 12px;
   }
@@ -824,13 +946,16 @@
     font-size: 12.5px;
   }
   .lx-move {
-    right: 10px;
-    top: 12px;
-    transform: none;
+    right: 14px;
+    top: 16px;
+    bottom: auto;
+    gap: 10px;
   }
   .lx-move button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
     justify-content: center;
   }
@@ -844,30 +969,33 @@
   .lx-about dl {
     font-size: 13.5px;
   }
-  .lx-switch {
-    order: 0;
-    margin-bottom: 0;
-    transform: none;
-    max-width: none;
-  }
   .lx-foot {
-    bottom: auto;
-    top: 12px;
-    left: 10px;
-    right: 58px;
+    bottom: 88px;
+    left: 12px;
+    right: 12px;
   }
   .lx-bar {
-    flex-wrap: wrap;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 8px 10px 6px;
   }
-  .lx-bar .lx-track {
-    order: -1;
-    flex-basis: 100%;
+  .lx-controls {
+    gap: 6px;
+  }
+  .lx-controls > button {
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .lx-switch {
+    padding-left: 10px;
+    font-size: 12.5px;
+  }
+  .lx-switch button {
+    padding: 0 12px;
+    font-size: 12.5px;
   }
   .lx-top {
-    gap: 10px;
-    padding: 8px 10px;
+    gap: 8px;
+    padding: 6px 10px;
   }
   .lx-brand {
     font-size: 18px;
@@ -880,7 +1008,7 @@
     --half: 86px;
   }
   .lx-labels button {
-    font-size: 11px;
+    font-size: 13px;
   }
   /* O lado (direito ou esquerdo) é o que importa na placa: ela quebra a linha em vez de cortar. */
   .lx-labels button.sign {
@@ -890,6 +1018,9 @@
     font-size: 13.5px;
     line-height: 1.25;
     white-space: normal;
+  }
+  .lx-note {
+    padding: 0 10px 8px;
   }
 }
 

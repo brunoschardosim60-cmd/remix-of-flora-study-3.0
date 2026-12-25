@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { goBackOrHome } from "@/lib/goBackOrHome";
 import { ArrowLeft, Sparkles, Brain, Target, Zap, MessageSquare } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,10 +65,10 @@ export default function Flora() {
   const totalXp = achievements.reduce((sum, a) => sum + (a.value || 0), 0);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="touch-page min-h-screen bg-background">
       <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 rounded-lg hover:bg-muted" aria-label="Voltar">
+          <button onClick={() => goBackOrHome(navigate)} className="p-2 rounded-lg hover:bg-muted" aria-label="Voltar">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2">
@@ -85,17 +86,17 @@ export default function Flora() {
               <div className="rounded-xl bg-muted/30 border border-border/40 p-3">
                 <Brain className="w-4 h-4 text-primary mb-1" />
                 <div className="text-xl font-heading font-semibold">{memories.length}</div>
-                <div className="text-[11px] text-muted-foreground">memórias ativas</div>
+                <div className="text-xs text-muted-foreground">memórias ativas</div>
               </div>
               <div className="rounded-xl bg-muted/30 border border-border/40 p-3">
                 <MessageSquare className="w-4 h-4 text-primary mb-1" />
                 <div className="text-xl font-heading font-semibold">{decisions.length}</div>
-                <div className="text-[11px] text-muted-foreground">decisões recentes</div>
+                <div className="text-xs text-muted-foreground">decisões recentes</div>
               </div>
               <div className="rounded-xl bg-muted/30 border border-border/40 p-3">
                 <Zap className="w-4 h-4 text-primary mb-1" />
                 <div className="text-xl font-heading font-semibold">{totalXp}</div>
-                <div className="text-[11px] text-muted-foreground">XP total</div>
+                <div className="text-xs text-muted-foreground">XP total</div>
               </div>
             </div>
 
@@ -108,7 +109,7 @@ export default function Flora() {
                 <div className="space-y-1.5">
                   {memories.map((m) => (
                     <div key={m.id} className="p-2.5 rounded-lg bg-muted/30 border border-border/40">
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-medium">{KIND_LABEL[m.kind] || m.kind}</span>
                         {m.subject && <span>• {m.subject}</span>}
                         <span className="ml-auto">confiança {Math.round(m.confidence * 100)}%</span>
@@ -129,7 +130,7 @@ export default function Flora() {
                 <div className="space-y-1.5">
                   {decisions.map((d) => (
                     <div key={d.id} className="p-2.5 rounded-lg bg-muted/30 border border-border/40">
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-medium">{d.decision_type}</span>
                         <span>{new Date(d.created_at).toLocaleDateString("pt-BR")}</span>
                         {d.accepted === true && <span className="text-emerald-500 ml-auto">aceita</span>}

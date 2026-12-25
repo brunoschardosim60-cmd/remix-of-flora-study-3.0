@@ -53,10 +53,10 @@ export default function Pricing() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="touch-page min-h-dvh bg-background text-foreground">
       <header className="border-b border-border/60 sticky top-0 bg-background/80 backdrop-blur z-10">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          <Link to="/" className="flex min-h-11 items-center gap-2 pr-3 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeft className="w-4 h-4" /> Voltar
           </Link>
           <span className="font-heading font-bold">StudyFlow · Planos</span>

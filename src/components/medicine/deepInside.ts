@@ -2,6 +2,13 @@ import * as T from "three";
 import { Kit, blob, curve, honeycomb, matrixOf, mix, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { sheet } from "./deepSlice";
 
+/** Pinta cada ponto de uma malha pela posição dele. */
+export function shade(g: T.BufferGeometry, color: (x: number, y: number, z: number) => T.Color) {
+  const p = g.attributes.position, out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const c = color(p.getX(i), p.getY(i), p.getZ(i)); out.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute("color", new T.BufferAttribute(out, 3));
+  return g;
+}
 /** Membrana em corte: duas linhas escuras com um miolo claro, seguindo um caminho no plano YZ. Unidade: 100 nm. */
 export function skinLine(path: P3[], thick = 0.035) {
   const sides = [-1, 1].map((s) => tube(path.map((p, i): P3 => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[1] - a[1], b[2] - a[2]) || 1; return [p[0], p[1] + ((b[2] - a[2]) / l) * s * thick, p[2] - ((b[1] - a[1]) / l) * s * thick]; }), thick * 0.62, 5));
