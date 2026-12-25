@@ -1,5 +1,5 @@
 import * as T from "three";
-import { grid, opening, sleeve, threads, type Thread } from "./deepMuscle";
+import { grid, opening, sleeve, strays, threads, toss, type Thread } from "./deepMuscle";
 import { join, Kit, blob, curve, matrixOf, mix, redCell, smooth, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
@@ -25,7 +25,7 @@ const PIPE = -3, PITCH = 11.6;
 type Wire = { y: number; z: number; r: number; node: number; row: number; side: number };
 /** Os axônios em volta da chegada: `wide` para cada lado e `rows` camadas para o fundo, num feixe de raio `bulge`. O sorteio é sempre o mesmo: a vizinhança se repete de uma cena para a outra. */
 function wires(wide: number, rows: number, bulge: number) {
-  const n = Math.ceil(wide / PITCH), list: Wire[] = [], toss = (i: number, j: number, q: number) => { const v = Math.sin(i * 127.1 + j * 311.7 + q * 74.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
+  const n = Math.ceil(wide / PITCH), list: Wire[] = [];
   for (let row = 0; row < rows; row++) for (let side = -n; side <= n; side++) {
     if (!row && side === PIPE) continue;
     const own = !row && !side, y = own ? 0 : (side + (row % 2) * 0.5 + (toss(side, row, 1) - 0.5) * 0.26) * PITCH;
@@ -39,17 +39,6 @@ function wires(wide: number, rows: number, bulge: number) {
     if (d < 14) a.r = Math.min(a.r, (b.side || b.row ? d / 2 : d - OWN) - 0.25);
   }
   return list;
-}
-/** Fiapos ondulados deitados numa superfície. `spot` sorteia o lugar; `turn` é quanto a direção foge de X. */
-function strays(kit: Kit, count: number, spot: () => P2 | null, lay: (x: number, y: number) => number, { long = 1, thin = 0.01, turn = 1, steps = 22 } = {}) {
-  const out: Part[] = [], rnd = kit.rnd;
-  for (let i = 0; i < count; i++) {
-    const p = spot();
-    if (!p) continue;
-    const a = (rnd() - 0.5) * 2 * turn, l = long * (0.5 + rnd()), w = rnd() * TAU, b = l * (0.02 + 0.05 * rnd()), r = thin * (0.6 + 0.8 * rnd()), up = r * (0.4 + 1.4 * rnd());
-    out.push({ g: tube(line(steps, (k) => { const q = (k - 0.5) * l, m = b * Math.sin(k * 8 + w), x = p[0] + q * Math.cos(a) - m * Math.sin(a), y = p[1] + q * Math.sin(a) + m * Math.cos(a); return [x, y, lay(x, y) + up]; }), r, 5, { cap: 0 }), c: vary("#ffffff", 0.16, rnd) });
-  }
-  return out;
 }
 const myelin: Look = { soft: 0.7, gloss: 0.4, rough: 0.34, grain: 1.4, tone: 0.05, bump: 0.08 }, cream = "#f7ebbd", amber = "#d99b35";
 
