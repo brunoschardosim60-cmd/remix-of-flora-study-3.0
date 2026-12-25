@@ -751,7 +751,8 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
         g = f.height * r * smooth(u / 0.1);
       shapes.push((theta, rho) => {
         const phase = (((base + 0.08 * Math.sin(2 * theta)) % 1) + 1) % 1;
-        return rho - g * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 10 * (0.55 + 0.45 * Math.sin(1.5 * theta + s));
+        // Só voltas inteiras no ângulo: com 1,5 a prega não fechava e abria um rasgo na costura do tubo.
+        return rho - g * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 6 * (0.55 + 0.45 * Math.sin(2 * theta + s));
       });
     } else if (f.kind === "haustra") {
       const phase = ((((s - s0) / ((s1 - s0) / f.count)) % 1) + 1) % 1;

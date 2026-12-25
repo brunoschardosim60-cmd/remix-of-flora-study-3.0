@@ -40,6 +40,12 @@ describe("Por dentro · cada viagem é um tubo só", () => {
     const at = route.stations.map((s) => P.sAt(...s.at));
     expect(at).toEqual([...at].sort((a, b) => a - b));
     for (const mark of route.landmarks) expect(Number.isFinite(landmarkPoint(P, mark, still).point.length()), mark.name).toBe(true);
+    // O contorno fecha a volta: a costura do tubo não vira rasgo.
+    const open = P.rings.filter((ring, i) => {
+      const wall = ringWall(P, i, still);
+      return Math.abs(wall(0) - wall(Math.PI * 2 - 1e-6)) > 0.01;
+    });
+    expect(open.map((ring) => route.regions[ring.region].id)).toEqual([]);
     let broken = 0;
     P.rings.forEach((_, i) => {
       const wall = ringWall(P, i, still);

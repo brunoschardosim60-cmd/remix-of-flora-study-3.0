@@ -159,7 +159,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
           { kind: "sphincter", at: 0.6, width: 0.16, closed: 0.75 },
         ],
       },
-      { id: "duodeno", name: "Duodeno", color: "#d9a07e", up: "anterior", features: [{ kind: "plicae", count: 9, height: 0.14 }] },
+      { id: "duodeno", name: "Duodeno", color: "#d9a07e", up: "anterior", features: [{ kind: "plicae", count: 32, height: 0.14 }] },
     ],
     knots: [
       { p: [-5.2, 4.6, 0.6], r: 0.22, region: "hepatico-direito" },
@@ -172,9 +172,14 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { p: [-2.3, -3.4, -0.3], r: 0.32, region: "coledoco" },
       { p: [-2.4, -4.3, -0.3], r: 0.38, region: "ampola" },
       { p: [-2.9, -4.8, 0.0], r: 0.3, region: "ampola" },
-      { p: [-3.6, -5.2, 0.4], r: 1.2, region: "duodeno" },
-      { p: [-3.9, -6.9, 0.6], r: 1.3, region: "duodeno" },
-      { p: [-3.8, -8.9, 0.5], r: 1.3, region: "duodeno" },
+      { p: [-3.7, -5.3, 0.4], r: 1.15, region: "duodeno" },
+      { p: [-4.6, -6.8, 0.6], r: 1.3, region: "duodeno" },
+      { p: [-4.7, -8.9, 0.5], r: 1.3, region: "duodeno" },
+      // O duodeno continua: desce e vira para a esquerda, além de onde a câmera para.
+      { p: [-4.0, -10.9, 0.4], r: 1.3, region: "duodeno" },
+      { p: [-2.0, -12.0, 0.3], r: 1.3, region: "duodeno" },
+      { p: [0.6, -12.2, 0.4], r: 1.25, region: "duodeno" },
+      { p: [3.6, -11.6, 0.6], r: 1.2, region: "duodeno" },
     ],
     stations: [
       {
@@ -206,7 +211,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         sourceId: "openstaxLiver",
       },
       {
-        at: ["duodeno", 0.15],
+        at: ["duodeno", 0.04],
         title: "Duodeno",
         text: "A bile e o suco do pâncreas chegam ao duodeno. Quando você come, a vesícula aperta e manda para cá a bile que guardou.",
         observe: "Olhe para trás: a saída da ampola fica na parede do duodeno.",
@@ -219,7 +224,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Ducto pancreático principal", at: ["ampola", 0.1], toward: { left: 1, posterior: 0.3 }, depth: 0.2 },
       { name: "Esfíncter da ampola", at: ["ampola", 0.6], toward: { anterior: 1 } },
     ],
-    stop: ["duodeno", 0.5],
+    stop: ["duodeno", 0.16],
   }, 1.7, "ampliado"),
 
 };
