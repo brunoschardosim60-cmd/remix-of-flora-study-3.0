@@ -55,6 +55,32 @@ function lift(mesh: Mesh) {
   mesh.geometry.setAttribute("position", new BufferAttribute(moved, 3));
 }
 
+/**
+ * No arquivo os ureteres atravessam a artéria ilíaca por dentro. Na anatomia eles cruzam pela frente dela, na entrada da pelve, e
+ * só então descem para trás, do lado de dentro. Cada linha: altura (mm), quanto vem para a frente e quanto vai para o meio do corpo.
+ */
+const crossings: Record<string, number[][]> = {
+  "Ureter.l": [[-262, 0, 0], [-270, 3.4, 0], [-278, 6, 0], [-286, 7.4, 0], [-294, 9.6, 0], [-302, 9.6, 0], [-310, 8.8, 0], [-318, 8.4, 0], [-326, 8, 0], [-334, 9.6, 1], [-342, 14, 3], [-350, 18.6, 5], [-358, 19.4, 7], [-366, 16, 7.5], [-374, 11.4, 6], [-382, 6.5, 4], [-390, 2.6, 2], [-398, 0, 0]],
+  "Ureter.r": [[-286, 0, 0], [-294, 1.6, 0], [-302, 3, 0], [-310, 4, 0], [-318, 6.2, 0], [-326, 7.4, 0], [-334, 9.6, 1], [-342, 12.4, 3], [-350, 15, 5], [-358, 14.6, 6], [-366, 11.6, 6], [-374, 7, 5], [-382, 3.3, 3], [-390, 1, 1], [-398, 0, 0]],
+};
+export function crossing(raw: string, y: number): [number, number] {
+  const rows = crossings[raw], k = rows.findIndex((row) => row[0] <= y);
+  if (k <= 0) return [0, 0];
+  const [a, b] = [rows[k - 1], rows[k]], t = (a[0] - y) / (a[0] - b[0]);
+  return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function cross(mesh: Mesh, raw: string) {
+  mesh.updateWorldMatrix(true, false);
+  const { position } = mesh.geometry.attributes, back = mesh.matrixWorld.clone().invert(), v = new Vector3(), moved = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+    const [front, inward] = crossing(raw, (v.y - 1.3) * 1000);
+    v.z += front / 1000;
+    v.x -= (Math.sign(v.x) * inward) / 1000;
+    v.applyMatrix4(back).toArray(moved, i * 3);
+  }
+  mesh.geometry.setAttribute("position", new BufferAttribute(moved, 3));
+}
 const round = /^(kidney[.][lr]|suprarenal gland[.][lr]|(left|right) renal (artery|vein)|(anterior|posterior) branch of renal artery[.][lr]|renal pelvis[.][lr]|ureter[.][lr]|abdominal aorta|inferior vena cava [(]abdominal part[)])$/i;
 /** Completa os vasos do rim e separa a pelve renal do ureter. */
 export function joinKidneys(root: Object3D) {
@@ -74,6 +100,7 @@ export function joinKidneys(root: Object3D) {
     funnel.userData = { ...mesh.userData, anatomyName: pelvisNames[raw] };
     funnel.name = pelvisNames[raw].replace(/ /g, "_");
     grow(funnel, tubes(pelvis.tube, 24));
+    cross(mesh, raw);
     mesh.parent!.add(funnel);
     whole.dispose();
   }

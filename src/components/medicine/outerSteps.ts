@@ -259,6 +259,7 @@ export const kidneySteps: Step[] = [
     source: "kenhubKidney", second: "teachmeKidney", fat: false,
     view: { dir: [-0.24, 0.6, 0.86], mid: [50, -190, -10], high: 92 },
     names: ["Veia renal esquerda", "Artéria renal esquerda", "Pelve renal", "Hilo renal"],
+    points: { "Veia renal esquerda": [40, -192, 0] },
   },
   {
     id: "sangue", short: "Sangue", title: "O sangue que vem ser filtrado",

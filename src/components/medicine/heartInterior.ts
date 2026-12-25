@@ -23,10 +23,9 @@ const centre = place(47.5, 427.1, -48.6);
 const teach = ["TeachMeAnatomy · Câmaras do coração", "https://teachmeanatomy.info/thorax/organs/heart/atria-ventricles/"] as const;
 const valves = ["TeachMeAnatomy · Valvas do coração", "https://teachmeanatomy.info/thorax/organs/heart/heart-valves/"] as const;
 const gray = ["Gray, Anatomia do corpo humano · O coração", "https://theodora.com/anatomy/the_heart.html"] as const;
-const pearls = ["StatPearls (NCBI) · Músculos papilares do coração", "https://www.ncbi.nlm.nih.gov/books/NBK557802/"] as const;
 type Source = readonly [string, string];
 export type InteriorPart = { name: string; short?: string; group?: string; note: string; source: Source; color: string; finish: Finish; meat: string };
-const papillary = "Cone de músculo que nasce na parede do ventrículo. ";
+const papillary = "Músculo preso pela base na parede do ventrículo. ";
 const pull = "Aperta junto com o ventrículo e segura as cordas para a valva não virar para o átrio.";
 const cords = "Fios que ligam a borda dos folhetos à ponta dos músculos papilares.";
 export const interiorParts: Record<string, InteriorPart> = {
@@ -41,11 +40,11 @@ export const interiorParts: Record<string, InteriorPart> = {
   VH_F_pulmonary_valve: { name: "Valva pulmonar", color: "#e9cdb0", finish: "leaflet", meat: "#ecd6bd", source: valves, note: "Três válvulas em meia-lua na saída do ventrículo direito para o tronco pulmonar. Fecha quando os ventrículos relaxam." },
   VH_F_chordae_mitral: { name: "Cordas tendíneas da mitral", short: "Cordas tendíneas", group: "cordas", color: "#f0dfc8", finish: "leaflet", meat: "#ecd6bd", source: gray, note: cords },
   VH_F_chordae_tricuspid: { name: "Cordas tendíneas da tricúspide", short: "Cordas tendíneas", group: "cordas", color: "#f0dfc8", finish: "leaflet", meat: "#ecd6bd", source: gray, note: cords },
-  VH_F_papillary_muscle_of_heart_antlat: { name: "Músculo papilar anterolateral", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#b0524a", source: pearls, note: papillary + pull },
-  VH_F_papillary_muscle_of_heart_posmed: { name: "Músculo papilar posteromedial", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#b0524a", source: pearls, note: papillary + pull },
-  VH_F_papillary_muscle_of_heart_ant: { name: "Músculo papilar anterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#a8504a", source: pearls, note: "O maior dos três do ventrículo direito; nasce na parede da frente. " + pull },
-  VH_F_papillary_muscle_of_heart_pos: { name: "Músculo papilar posterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#a8504a", source: pearls, note: "Um dos três do ventrículo direito; nasce na parede de baixo. " + pull },
-  VH_F_papillary_muscle_of_heart_med: { name: "Músculo papilar medial", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#a8504a", source: pearls, note: "O menor dos três do ventrículo direito; nasce no septo. " + pull },
+  VH_F_papillary_muscle_of_heart_antlat: { name: "Músculo papilar anterolateral", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#b0524a", source: teach, note: papillary + pull },
+  VH_F_papillary_muscle_of_heart_posmed: { name: "Músculo papilar posteromedial", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#b0524a", source: teach, note: papillary + pull },
+  VH_F_papillary_muscle_of_heart_ant: { name: "Músculo papilar anterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#a8504a", source: teach, note: "Fica no ventrículo direito, preso pela base na parede. " + pull },
+  VH_F_papillary_muscle_of_heart_pos: { name: "Músculo papilar posterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#a8504a", source: teach, note: "Fica no ventrículo direito, preso pela base na parede. " + pull },
+  VH_F_papillary_muscle_of_heart_med: { name: "Músculo papilar medial", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#a8504a", source: teach, note: "Fica no ventrículo direito, preso pela base na parede. " + pull },
   VH_F_moderator_band: { name: "Banda moderadora", color: "#9b4544", finish: "endocardium", meat: "#a8504a", source: teach, note: "Ponte de músculo do septo à parede da frente do ventrículo direito. Leva o ramo direito do sistema elétrico do coração." },
   VH_F_aorta: { name: "Aorta", color: "#b8564a", finish: "intima", meat: "#d89a83", source: valves, note: "Sai do ventrículo esquerdo. As duas artérias coronárias nascem logo acima da valva aórtica." },
   VH_F_pulmonary_trunk: { name: "Tronco pulmonar", color: "#4c6ba6", finish: "intima", meat: "#a9a6bd", source: valves, note: "Sai do ventrículo direito, logo depois da valva pulmonar." },

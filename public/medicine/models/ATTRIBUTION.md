@@ -104,7 +104,7 @@ Os arquivos em `draco/` são os decodificadores distribuídos com Three.js e usa
 - Alterações neste projeto: somente renomeação do arquivo; centralização, escala, materiais, transparência, corte, destaque e seleção são aplicados em tempo de execução. A geometria original não foi simplificada nem remodelada.
 - SHA-256 do arquivo usado: `9AFDFB2CCF926869813582CFE150DCE8CB28377417A968A4F29A5B8DC060428B`.
 
-O coração NIH é carregado apenas ao abrir a anatomia interna. Ele complementa, sem substituir, `zanatomy-organ-heart-v1.glb`: o modelo Z-Anatomy mantém a parede externa, aorta, coronárias direitas e veias cavas; o modelo HRA fornece as estruturas internas realmente segmentadas.
+Este arquivo ficou como base do `flora-heart-interior-v2.glb`, que é o carregado ao abrir a anatomia interna. Ele complementa, sem substituir, `zanatomy-organ-heart-v1.glb`: o modelo Z-Anatomy mantém a parede externa, aorta, coronárias direitas e veias cavas; o modelo HRA fornece as estruturas internas realmente segmentadas.
 
 ## Órgãos de referência HRA adicionados ao atlas completo
 

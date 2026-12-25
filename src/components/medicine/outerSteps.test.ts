@@ -6,7 +6,7 @@ import { airPart, hilum, lobePart, lungArtery, lungName, lungVein, segments, seg
 import { feederTint, feederView, outerTours, readingTime, type OuterOrgan } from "./outerSteps";
 
 const organs = Object.keys(outerTours) as OuterOrgan[];
-const vascular = index.vascular as string[], viscera = index.organs as string[], bones = index.skeletal as string[];
+const vascular = index.vascular as string[], viscera = index.organs as string[], bones = [...index.skeletal, ...index.muscular] as string[];
 /** Nome de cada peça do modelo que aparece no passeio. Nas coronárias o nome vem do ramo; aqui basta o da peça. */
 const branchNames: Record<string, string[]> = {
   "Right coronary artery": ["Artéria coronária direita", "Ramos para o ventrículo direito", "Ramo marginal direito"],

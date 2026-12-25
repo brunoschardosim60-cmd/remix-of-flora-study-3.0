@@ -106,13 +106,13 @@ export const anatomy3DAssets = {
   },
   heartInterior: {
     id: "heart-interior",
-    path: "/medicine/models/nih-hra-heart-interior-v1.glb",
+    path: "/medicine/models/flora-heart-interior-v2.glb",
     loadMode: "organ",
     sourceId: "nihHraHeart3D",
     license: "CC BY 4.0",
-    expectedMinimumBytes: 1_700_000,
-    meshCount: 14,
-    triangleCount: 85_914,
+    expectedMinimumBytes: 1_300_000,
+    meshCount: 24,
+    triangleCount: 429_226,
   },
   brainDetailed: {
     id: "brain-detailed",
