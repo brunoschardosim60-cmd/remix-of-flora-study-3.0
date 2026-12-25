@@ -102,8 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!isMounted) return;
 
-      if (event === "SIGNED_IN") {
+      if (event === "SIGNED_IN" || event === "PASSWORD_RECOVERY") {
         handleUserSwitch(nextSession?.user?.id ?? null);
+      }
+
+      // O link de "Esqueci minha senha" pode abrir em qualquer página: leva sempre para a senha nova.
+      if (event === "PASSWORD_RECOVERY" && window.location.pathname !== "/reset-password") {
+        window.history.replaceState({}, "", "/reset-password");
+        window.dispatchEvent(new PopStateEvent("popstate"));
       }
 
       // If we get a SIGNED_OUT or TOKEN_REFRESHED with no session, clear stale data

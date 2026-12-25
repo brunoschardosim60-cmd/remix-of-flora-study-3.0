@@ -1,27 +1,18 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookOpen, Lock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
-}
+import { authErrorMessage, isExpiredLink } from "@/lib/authErrors";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [expired] = useState(() => isExpiredLink(window.location.hash));
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (hash.includes("type=recovery")) {
-      // Supabase handles session from the hash automatically
-    }
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +23,7 @@ export default function ResetPassword() {
       toast.success("Senha atualizada com sucesso!");
       navigate("/");
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "Erro ao atualizar senha"));
+      toast.error(authErrorMessage(error, "Não deu para trocar a senha agora. Tente de novo em instantes."));
     } finally {
       setLoading(false);
     }
@@ -48,19 +39,26 @@ export default function ResetPassword() {
           <h1 className="font-heading text-2xl font-bold">Nova senha</h1>
         </div>
         <div className="glass-card rounded-2xl p-6">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">Nova senha</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input id="password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="new-password" className="pl-10" minLength={6} required />
-              </div>
+          {expired ? (
+            <div className="space-y-4 text-center">
+              <p className="text-sm text-muted-foreground">Este link venceu ou já foi usado. Cada link vale uma vez só.</p>
+              <Button asChild className="w-full"><Link to="/forgot-password">Pedir outro link</Link></Button>
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Atualizar senha
-            </Button>
-          </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="password">Nova senha</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input id="password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="new-password" className="pl-10" minLength={6} required />
+                </div>
+              </div>
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Atualizar senha
+              </Button>
+            </form>
+          )}
         </div>
       </div>
     </div>

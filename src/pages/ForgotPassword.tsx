@@ -6,10 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookOpen, Mail, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
-}
+import { authErrorMessage } from "@/lib/authErrors";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -27,7 +24,7 @@ export default function ForgotPassword() {
       setSent(true);
       toast.success("Email de recuperação enviado!");
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "Erro ao enviar email"));
+      toast.error(authErrorMessage(error, "Não deu para enviar o e-mail agora. Tente de novo em instantes."));
     } finally {
       setLoading(false);
     }
@@ -46,7 +43,7 @@ export default function ForgotPassword() {
         <div className="glass-card rounded-2xl p-6 space-y-4">
           {sent ? (
             <p className="text-sm text-center text-muted-foreground">
-              Enviamos um link de recuperação para <strong>{email}</strong>. Verifique sua caixa de entrada.
+              Enviamos um link de recuperação para <strong>{email}</strong>. Abra a mensagem e toque no link. Se não achar, olhe também a caixa de spam.
             </p>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">

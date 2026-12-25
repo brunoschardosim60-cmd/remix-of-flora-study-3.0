@@ -22,7 +22,7 @@ async function clearBrowserCaches() {
   } catch { /* ignore */ }
 }
 function maybeReloadOnChunkError(message: string) {
-  if (!/Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(message)) {
+  if (!/Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Unable to preload CSS/i.test(message)) {
     return;
   }
   try {
