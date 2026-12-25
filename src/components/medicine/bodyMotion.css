@@ -10,18 +10,19 @@
 .ia-lab .mv-pickers select:disabled {opacity:.5}
 
 /* Vistas do corpo, no lugar das regiões do modo Explorar. */
-.mv-views-full {display:flex;align-items:center;gap:2px}
+.mv-views-full,.mv-growth-views {display:flex;align-items:center;gap:2px}
 .mv-views-compact {display:none;align-items:center}
 .mv-views-compact select {height:44px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);font:550 13px system-ui,sans-serif;padding:0 12px}
 .mv-views .mv-names {border-left:1px solid var(--line);border-radius:0 7px 7px 0;margin-left:4px}
 .mv-views .mv-tag {padding:6px 12px;font:600 12.5px system-ui,sans-serif;color:var(--mint)}
 
-/* Legenda das bolinhas de sangue: no tablet deitado fica no canto inferior esquerdo; no tablet em pé e celular fica na subbarra acima da cena, sem cobrir nada. */
+/* Legenda das bolinhas de sangue: no tablet deitado fica no canto inferior esquerdo; no tablet em pé fica na subbarra acima da cena; no celular vira botão compacto de uma linha dentro da cena. */
 .mv-blood-key {display:flex;flex-direction:column;gap:4px;padding:7px 12px;border-radius:10px;background:var(--plate);border:1px solid var(--line)}
 .mv-blood-key-corner {position:absolute;left:16px;bottom:48px;z-index:2;box-shadow:0 8px 22px #04141840;max-width:min(340px,calc(100% - 24px));pointer-events:none}
 .ia-scene[data-mv-left] .mv-blood-key-corner {left:272px}
 .mv-blood-key-bar {display:none;align-items:center;text-align:center;background:#081519;flex-basis:100%;order:5}
-.ia-lab .ia-tools.ia-tools-inline {display:none}
+.ia-lab .mv-blood-key.mv-blood-key-mobile {display:none}
+.ia-lab .mv-blood-help {width:14px;height:14px;color:var(--sub);flex-shrink:0}
 .mv-blood-dots {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;font:600 12.5px/1.3 system-ui,sans-serif}
 .mv-blood-dots span {display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .mv-blood-dots i {width:10px;height:10px;border-radius:50%;flex:0 0 10px}
@@ -157,22 +158,40 @@
  .ia-lab .mv-pins button {font-size:12px;padding:4px 8px;max-width:136px}
 }
 @media(max-width:600px){
+ .med-app .ia-lab[data-motion] .ia-top {padding:4px 6px;gap:4px 6px}
+ .med-app .ia-lab[data-motion] .ia-top nav button {min-height:44px;padding:2px 6px}
+ .med-app .ia-lab[data-motion] .ia-top .ia-mode {flex:0 0 100%;padding:2px}
+ .med-app .ia-lab[data-motion] .ia-top .ia-mode button {min-height:44px;font-size:12.5px}
+ .ia-lab[data-motion] .ia-top .mv-pickers {order:10;flex:1 1 0;width:auto;min-width:0}
+ .ia-lab[data-motion] .mv-pickers select {width:100%;padding:0 8px;font-size:12.5px}
+ .ia-lab[data-motion] .ia-top .ia-subbar {order:11;flex:1 1 0;width:auto;min-width:0;border-top:0;padding:0;gap:4px;flex-wrap:nowrap;justify-content:stretch}
+ .ia-lab[data-motion] .mv-views {width:100%;flex:1 1 0;min-width:0;padding:0;border:0;background:none;gap:4px;overflow:visible}
  .mv-views-full {display:none}
- .mv-views-compact {display:flex}
- .mv-views-compact select {width:94px;padding:0 6px;font-size:12.5px}
- .mv-views .mv-names {padding:0 8px}
+ .mv-views-compact {display:flex;flex:1 1 0;min-width:0}
+ .mv-views-compact select {width:100%;min-width:0;padding:0 8px;font-size:12.5px}
+ .ia-lab[data-motion] .mv-views .mv-names {flex:0 0 auto;min-height:44px;padding:0 9px;margin-left:0;border:1px solid var(--line);border-radius:8px;background:#132a31;font-size:12.5px}
+ .ia-lab[data-motion] .mv-views .mv-names[aria-pressed=true] {background:#193b39;border-color:#97ead066;color:var(--mint)}
+ .mv-growth-views {width:100%;flex:1 1 0;min-width:0;gap:4px}
+ .ia-lab[data-motion] .mv-growth-views button {flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:#132a31;color:var(--ice);font-size:12px}
+ .ia-lab[data-motion] .mv-growth-views button[aria-pressed=true] {background:#193b39;border-color:#97ead066;color:var(--mint)}
  .ia-lab[data-motion] .ia-tools.ia-tools-float {display:none}
- .ia-lab[data-motion] .ia-tools.ia-tools-inline {position:static;transform:none;display:flex;flex-direction:row;align-items:center;gap:0;padding:2px;background:#081519;box-shadow:none}
- .ia-lab .ia-bottom.mv-bottom {flex-wrap:wrap;gap:6px 10px;padding:8px 10px}
- .ia-lab .ia-bottom.mv-bottom .mv-time {order:1;flex:1 1 100%}
- .ia-lab .ia-bottom.mv-bottom .mv-transport {order:2}
- .ia-lab .ia-bottom.mv-bottom .mv-speed {order:3;margin-left:auto}
- .ia-scene .mv-caption,.ia-scene[data-mv-left] .mv-caption,.ia-scene[data-mv-right] .mv-caption {padding:8px 12px 10px;bottom:62px}
- .ia-lab .mv-told p {margin:2px 0 6px;font-size:12.5px;line-height:1.4}
- .mv-look {flex-wrap:wrap;gap:5px}
- .mv-look small {white-space:nowrap}
- .ia-lab .mv-look button {min-height:44px;padding:0 10px;font-size:12px}
- .mv-blood-key-bar {padding:4px 8px;gap:2px 8px}
- .mv-blood-dots {gap:4px 10px;font-size:12px}
- .ia-lab .mv-blood-key small {font-size:12px}
+ .ia-lab .mv-blood-key.mv-blood-key-bar {display:none}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile {display:flex;flex-direction:column;align-items:center;gap:4px;position:absolute;top:4px;left:50%;transform:translateX(-50%);z-index:2;width:max-content;max-width:calc(100% - 16px);min-height:44px;padding:6px 10px;border-radius:10px;background:var(--plate);border:1px solid var(--line);white-space:normal;text-align:center;color:var(--ice)}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile .mv-blood-dots {flex-wrap:nowrap;gap:8px;font-size:12px}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile .mv-blood-dots span {gap:5px}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile .mv-blood-dots i {width:8px;height:8px;flex:0 0 8px}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile small {font-size:12px;line-height:1.35}
+ .ia-lab .ia-bottom.mv-bottom {flex-wrap:nowrap;gap:6px;padding:5px 8px}
+ .ia-lab .ia-bottom.mv-bottom .mv-transport {order:0;flex:0 0 auto;gap:0}
+ .ia-lab .ia-bottom.mv-bottom .mv-transport button,.ia-lab .ia-bottom.mv-bottom .mv-transport .mv-play {width:44px;height:44px}
+ .ia-lab .ia-bottom.mv-bottom .mv-time {order:0;flex:1 1 0;min-width:0;padding:0;gap:2px}
+ .ia-lab .ia-bottom.mv-bottom .mv-time small {font-size:12px;line-height:1.15;white-space:normal}
+ .ia-lab .ia-bottom.mv-bottom .mv-speed {order:0;flex:0 0 auto;margin-left:0;min-width:48px;padding:0 6px;font-size:12.5px}
+ .ia-lab[data-motion] .ia-views {bottom:6px;padding:2px}
+ .ia-scene .mv-caption,.ia-scene[data-mv-left] .mv-caption,.ia-scene[data-mv-right] .mv-caption {padding:6px 12px 6px;bottom:58px}
+ .ia-lab .mv-told p {margin:2px 0 6px;font-size:12.5px;line-height:1.38}
+ .mv-look {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;-webkit-overflow-scrolling:touch}
+ .mv-look::-webkit-scrollbar {display:none}
+ .mv-look small {flex:0 0 auto;white-space:nowrap}
+ .ia-lab .mv-look button {flex:0 0 auto;min-height:44px;padding:0 10px;font-size:12px}
 }

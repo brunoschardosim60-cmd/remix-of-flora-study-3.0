@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useNavigate, type SetURLSearchParams } from "react-router-dom";
 import {
-  Activity, ArrowUpRight, Box, ChevronLeft, ChevronRight, Dna, ExternalLink, Focus, ListOrdered, ListTree,
-  Pause, Play, SlidersHorizontal, X,
+  Activity, ArrowUpRight, Box, ChevronLeft, ChevronRight, CircleHelp, Dna, ExternalLink, Focus, ListOrdered, ListTree,
+  Orbit, Pause, Play, SlidersHorizontal, X,
 } from "lucide-react";
 import type { createAtlas } from "./atlasRenderer";
 import type { Part } from "./atlasLayers";
@@ -22,6 +22,7 @@ type Pins = (Pin & { key: string })[];
 export type MotionView = BodyView | "Esquema";
 const allPrograms = [...programs, ...extensions, placenta];
 const narrow = () => window.innerWidth <= 820;
+const shortPhone = () => window.innerWidth <= 600 && (window.innerWidth <= 380 || window.innerHeight <= 700);
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Uma volta completa, em segundos: cinco por etapa, para dar tempo de ler enquanto acontece. */
 const lap = { function: 20, growth: 26 };
@@ -45,13 +46,15 @@ type Options = {
   away: boolean;
   params: URLSearchParams;
   setParams: SetURLSearchParams;
+  spinning?: boolean;
+  onToggleSpin?: () => void;
 };
 
 /**
  * Modo "Em movimento" do atlas: o mesmo corpo 3D, com os sistemas funcionando.
  * Devolve as peças da tela (cabeçalho, painéis sobre a cena e linha do tempo) para o atlas encaixar.
  */
-export function useBodyMotion({ engine, engineId, catalog, loading, away, params, setParams }: Options) {
+export function useBodyMotion({ engine, engineId, catalog, loading, away, params, setParams, spinning, onToggleSpin }: Options) {
   const navigate = useNavigate();
   const sistema = motionKey(params);
   const active = !!sistema;
@@ -78,7 +81,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const jump = (step: number) => { run(false); setFollow(true); slide(holdAt(step)); };
 
   // Corpo: vista, cortes, nomes e prática.
-  const [view, setView] = useState<MotionView>("Região");
+  const [view, setView] = useState<MotionView>(() => (growth ? "Isolar" : "Região"));
   const [slice, setSlice] = useState(0);
   const [skin, setSkin] = useState(18);
   const [context, setContext] = useState(true);
@@ -86,11 +89,12 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const [pins, setPins] = useState<Pins>([]);
   const [names, setNames] = useState(true);
   const [blood, setBlood] = useState(true);
+  const [bloodInfo, setBloodInfo] = useState(false);
   const [touched, label] = useState("");
   const [quiz, setQuiz] = useState<{ options: number[]; answer?: number; hits: number; total: number }>();
   const [left, setLeft] = useState<"structures" | "settings" | null>(null);
   const [right, setRight] = useState(() => !narrow());
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !shortPhone());
 
   const entries = useMemo(() => livingEntries(program, female), [program, female]);
   const groups = useMemo(() => bodyGroups(program, entries, catalog), [program, entries, catalog]);
@@ -113,7 +117,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
       const ms = back.current ? 420 : 0;
       const place = document.querySelector<HTMLElement>(".ia-lab .ia-scene");
       if (!place) return;
-      const scene = place.getBoundingClientRect(), bars = covered(place, ".ia-views,.ia-coach,.ia-tools");
+      const scene = place.getBoundingClientRect(), bars = covered(place, ".ia-views,.ia-coach,.ia-tools,.mv-blood-key-mobile");
       // No celular os painéis cobrem a cena por cima; só os laterais contam.
       const side = (el: HTMLElement | null) => {
         const r = el?.getBoundingClientRect();
@@ -136,7 +140,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     // Ao sair, o espaço volta a ser todo da cena. Fora deste modo, quem mede é o zoom ou o passeio por fora.
     return () => { watch.disconnect(); window.removeEventListener("resize", measure); api.inset(0, 0, 0, 0, 420); };
     // `catalog` muda quando o motor já existe e os arquivos chegam: mede de novo antes de enquadrar.
-  }, [active, away, left, right, engine, engineId, catalog, program, growth, open, view, flow, schematic, loading]);
+  }, [active, away, left, right, engine, engineId, catalog, program, growth, open, view, flow, schematic, loading, bloodInfo]);
   // Estruturas da etapa atual que já têm peça na cena.
   const watch = useMemo(
     () => (growth ? [] : (stepFocus[program.key]?.[phase] ?? []).map((name) => entries.findIndex((e) => e.name === name)).filter((i) => groups[i]?.length)),
@@ -178,11 +182,11 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   useEffect(() => {
     if (!active) return;
     seek(0.04); respond(undefined); adjust(75); run(!still()); setFollow(true);
-    setPins([]); setQuiz(undefined);
+    setPins([]); setQuiz(undefined); setBloodInfo(false);
     setSlice(program.key === "kidney" && !growth ? 48 : 0); choose(0); label("");
     const next = wanted.current;
     wanted.current = undefined;
-    setView((v) => (specimen ? "Região" : next ?? (v === "Esquema" || (v === "Corpo" && !growth) ? v : "Região")));
+    setView((v) => (specimen ? "Região" : growth ? "Isolar" : next ?? (v === "Esquema" || v === "Corpo" ? v : "Região")));
   }, [active, program, growth, female, specimen, seek, run]);
 
   const last = useRef("");
@@ -350,6 +354,21 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
             onClick={() => route(family === "repro" ? "repro" : program.key, false, false)}>Homem</button>
         </div>
       </div>
+      {!schematic && (
+        <div className="mv-profile-group mv-camera-group">
+          <span className="mv-field-label">Câmera</span>
+          <div className="mv-seg" role="group" aria-label="Câmera">
+            {onToggleSpin && (
+              <button aria-pressed={!!spinning} onClick={onToggleSpin}>
+                {spinning ? <Pause /> : <Orbit />}{spinning ? "Pausar giro" : "Girar"}
+              </button>
+            )}
+            <button onClick={() => engine.current?.positionView()}>
+              <Focus />Centrar
+            </button>
+          </div>
+        </div>
+      )}
       {cardio && (
         <>
           <label className="mv-check"><input type="checkbox" checked={blood} onChange={(e) => setBlood(e.target.checked)} /> Mostrar o sangue</label>
@@ -475,8 +494,13 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
 
   const subbar = active && (
     <>
-      <div className="ia-regions mv-views" role="group" aria-label="Vista">
-        {testing ? <span className="mv-tag">Identificação 3D</span> : (
+      <div className={"ia-regions mv-views" + (growth ? " mv-views-growth" : "")} role="group" aria-label="Vista">
+        {testing ? <span className="mv-tag">Identificação 3D</span> : growth ? (
+          <div className="mv-growth-views">
+            <button aria-pressed={view === "Isolar"} onClick={() => show("Isolar")}>De perto</button>
+            <button aria-pressed={view === "Ampliar"} onClick={() => show("Ampliar")}>No útero</button>
+          </div>
+        ) : (
           <>
             <div className="mv-views-full">
               {views.map((mode) => (
@@ -485,12 +509,11 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
                 </button>
               ))}
             </div>
-            <label className="mv-views-compact">
-              <span className="sr-only">Enquadramento</span>
+            <div className="mv-views-compact">
               <select aria-label="Enquadramento" value={view} onChange={(e) => show(e.target.value as MotionView)}>
                 {views.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
               </select>
-            </label>
+            </div>
           </>
         )}
         {!growth && !testing && !schematic && <button className="mv-names" aria-pressed={names} onClick={() => setNames(!names)}>Nomes</button>}
@@ -502,6 +525,22 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const overlays = active && (
     <>
       {bloodLegend("corner")}
+      {flow && !schematic && (
+        <button
+          type="button"
+          className="mv-blood-key mv-blood-key-mobile"
+          aria-expanded={bloodInfo}
+          aria-label="Legenda das cores do sangue"
+          onClick={() => setBloodInfo((v) => !v)}
+        >
+          <span className="mv-blood-dots">
+            <span className="mv-red"><i aria-hidden="true" />Rico em oxigênio</span>
+            <span className="mv-blue"><i aria-hidden="true" />Pobre em oxigênio</span>
+            <CircleHelp className="mv-blood-help" aria-hidden="true" />
+          </span>
+          {bloodInfo && <small>As cores são só do desenho: todo sangue é vermelho.</small>}
+        </button>
+      )}
       {schematic && <Schematic program={program} growth={growth} clock={clock} level={level} pause={() => run(false)} />}
       {labels && (
         <PinLayer near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />

@@ -111,7 +111,17 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   /** Leva a câmera de volta ao passo do passeio por fora. */
   const tour = useRef<()=>void>();
   // Modo "Em movimento": o mesmo corpo, com os sistemas funcionando (`?sistema=`).
-  const motion = useBodyMotion({ engine: api, engineId, catalog, loading: pending>0, away: close===2, params, setParams });
+  const motion = useBodyMotion({
+    engine: api,
+    engineId,
+    catalog,
+    loading: pending>0,
+    away: close===2,
+    params,
+    setParams,
+    spinning: spin,
+    onToggleSpin: () => setSpin(s => !s),
+  });
   const system = motion.active;
   const sinks = useRef(motion);
   sinks.current = motion;
@@ -439,12 +449,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       {document.fullscreenEnabled && <button className="ia-full" aria-label={full?"Sair da tela cheia":"Tela cheia"} onClick={()=>{if(full)void document.exitFullscreen();else void lab.current?.requestFullscreen().catch(()=>{});}}>{full?<Minimize/>:<Maximize/>}</button>}
       {!travelling && !diving && !touring && !pathology && (
         <div className="ia-subbar">
-          {system ? (
-            <>
-              {motion.subbar}
-              {!motion.schematic && <div className="ia-tools ia-tools-inline">{toolsButtons}</div>}
-            </>
-          ) : (
+          {system ? motion.subbar : (
             <>
               <div className="ia-regions">
                 <div className="ia-regions-full">
