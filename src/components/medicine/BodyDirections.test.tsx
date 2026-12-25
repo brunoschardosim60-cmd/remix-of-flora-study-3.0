@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { anatomyStructures, type AnatomyStructure } from "@/lib/medicineData";
 import { BodyAtlas } from "./BodyAtlas";
 import {
@@ -24,6 +24,9 @@ function DirectionsAtlasHarness() {
     />
   );
 }
+
+// A tela do Atlas é grande: com o computador cheio, percorrer todas as direções passa de 5 segundos.
+vi.setConfig({ testTimeout: 20000 });
 
 describe("BodyDirections guide in BodyAtlas", () => {
   it("esconde os pontos do atlas ao ligar Posições e devolve todos ao desligar", () => {

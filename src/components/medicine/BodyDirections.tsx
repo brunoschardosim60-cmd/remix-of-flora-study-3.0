@@ -466,6 +466,22 @@ function SvgPill({
   );
 }
 
+/** Direção que sai da tela (ponto, a ponta da seta) ou entra nela (cruz, as penas da seta). */
+function DepthMark({ toward, color }: { toward: boolean; color: string }) {
+  const arm = 34 * Math.SQRT1_2;
+  return (
+    <g data-depth={toward ? "sai" : "entra"}>
+      <circle cx={200} cy={218} r={34} fill={color} fillOpacity={0.14} stroke="var(--bd-halo)" strokeWidth={6} />
+      <circle cx={200} cy={218} r={34} fill="none" stroke={color} strokeWidth={3} />
+      {toward
+        ? <circle cx={200} cy={218} r={11} fill={color} stroke="var(--bd-halo)" strokeWidth={3} />
+        : ([1, -1] as const).map((side) => (
+          <line key={side} x1={200 - arm} y1={218 - arm * side} x2={200 + arm} y2={218 + arm * side} stroke={color} strokeWidth={4} strokeLinecap="round" />
+        ))}
+    </g>
+  );
+}
+
 function SideProfileInset({
   mode,
   color,
@@ -676,114 +692,21 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
       );
     }
 
-    case "anterior": {
-      const color = AXIS_COLOR.depth;
-      const facingFront = view === "anterior";
-      return (
-        <g data-direction="anterior">
-          <circle
-            cx={200}
-            cy={218}
-            r={34}
-            fill={color}
-            fillOpacity={facingFront ? "0.14" : "0.06"}
-            stroke="var(--bd-halo)"
-            strokeWidth={5}
-            strokeDasharray={facingFront ? undefined : "6 5"}
-          />
-          <circle
-            cx={200}
-            cy={218}
-            r={34}
-            fill="none"
-            stroke={color}
-            strokeWidth={2.4}
-            strokeDasharray={facingFront ? undefined : "6 5"}
-          />
-          <circle cx={200} cy={218} r={11} fill={color} fillOpacity={facingFront ? "0.95" : "0.4"} stroke="var(--bd-halo)" strokeWidth={3} />
-          <SvgArrow
-            x1={200}
-            y1={182}
-            x2={200}
-            y2={140}
-            color={color}
-            width={4}
-            head={13}
-            dashed={!facingFront}
-          />
-          <SvgArrow
-            x1={200}
-            y1={254}
-            x2={200}
-            y2={296}
-            color={color}
-            width={4}
-            head={13}
-            dashed={!facingFront}
-          />
-          <SvgPill
-            x={200}
-            y={324}
-            text={facingFront ? "Frente · lado visível" : "Frente · do outro lado"}
-            accent={color}
-          />
-          <SideProfileInset mode="anterior" color={color} />
-        </g>
-      );
-    }
-
+    case "anterior":
     case "posterior": {
       const color = AXIS_COLOR.depth;
-      const facingBack = view === "posterior";
+      const front = direction === "anterior",
+        toward = front === (view === "anterior");
       return (
-        <g data-direction="posterior">
-          <circle
-            cx={200}
-            cy={218}
-            r={34}
-            fill={color}
-            fillOpacity={facingBack ? "0.14" : "0.06"}
-            stroke="var(--bd-halo)"
-            strokeWidth={5}
-            strokeDasharray={facingBack ? undefined : "6 5"}
-          />
-          <circle
-            cx={200}
-            cy={218}
-            r={34}
-            fill="none"
-            stroke={color}
-            strokeWidth={2.4}
-            strokeDasharray={facingBack ? undefined : "6 5"}
-          />
-          <circle cx={200} cy={218} r={11} fill={color} fillOpacity={facingBack ? "0.95" : "0.4"} stroke="var(--bd-halo)" strokeWidth={3} />
-          <SvgArrow
-            x1={200}
-            y1={182}
-            x2={200}
-            y2={140}
-            color={color}
-            width={4}
-            head={13}
-            dashed={!facingBack}
-          />
-          <SvgArrow
-            x1={200}
-            y1={254}
-            x2={200}
-            y2={296}
-            color={color}
-            width={4}
-            head={13}
-            dashed={!facingBack}
-          />
+        <g data-direction={direction}>
+          <DepthMark toward={toward} color={color} />
           <SvgPill
             x={200}
-            y={324}
-            text={facingBack ? "Costas · lado visível" : "Costas · atrás do corpo"}
+            y={280}
+            text={`${front ? "Frente" : "Costas"} · ${toward ? "vem na sua direção" : "do outro lado"}`}
             accent={color}
           />
-          <SideProfileInset mode="posterior" color={color} />
+          <SideProfileInset mode={front ? "anterior" : "posterior"} color={color} />
         </g>
       );
     }
