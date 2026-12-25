@@ -1,4 +1,4 @@
-import { completedStudyMinutes } from "./academicPlan";
+import { completedStudyMinutes, examDraft, weekBalance } from "./academicPlan";
 import { describe, it, expect } from "vitest";
 import { agendaSchema, dailyPlan, emptyAgenda, tutorModes, tutorPrompt, weekDates, weeklyMinutes, type Agenda } from "./academicPlan";
 const today = "2026-12-15";
@@ -43,4 +43,54 @@ it("conta somente estudos concluídos na agenda médica do semestre ativo", () =
   const plan: Agenda = { ...agenda, entries: [done, entry, { ...done, type: "Prova" }, { ...done, date: today }] };
   expect(completedStudyMinutes(plan, [entry.date, today])).toEqual([30, 30]);
   expect(completedStudyMinutes({ ...plan, semester: 2 }, [today])).toEqual([0]);
+});
+
+describe("saldo da semana e rascunho de prova", () => {
+  it("mostra meta batida, coberta e faltando", () => {
+    const plan: Agenda = { ...agenda, entries: [
+      { ...entry, date: "2026-12-16", minutes: 150, done: false },
+      { ...entry, date: "2026-12-17", minutes: 150, done: false },
+    ] };
+    expect(weekBalance(plan, today, 8, 480).state).toBe("beaten");
+    expect(weekBalance(plan, today, 8, 330).state).toBe("covered");
+    expect(weekBalance({ ...plan, entries: [] }, today, 8, 240).text)
+      .toBe("Faltam 4h para a sua meta. Nada marcado até domingo ainda.");
+  });
+
+  it("conta somente os estudos restantes até domingo", () => {
+    const sundayPlan: Agenda = { ...agenda, entries: [
+      { ...entry, date: "2026-12-20", minutes: 30, done: false },
+      { ...entry, date: "2026-12-21", minutes: 90, done: false },
+    ] };
+    expect(weekBalance(sundayPlan, "2026-12-20", 8, 0).markedMinutes).toBe(30);
+  });
+
+  it("não repete blocos e respeita ocupação, véspera e limite", () => {
+    const exam = { ...entry, id: crypto.randomUUID(), date: "2026-12-20", type: "Prova", title: "Avaliação final" } as const;
+    const busy = { ...entry, id: crypto.randomUUID(), date: "2026-12-16", time: "08:00", minutes: 60, type: "Estudo" } as const;
+    const plan: Agenda = { ...agenda, entries: [exam, busy] };
+    const draft = examDraft(plan, exam, today, 8, 20);
+    expect(draft).toHaveLength(4);
+    expect(draft.every(item => item.date >= "2026-12-16" && item.date <= "2026-12-19")).toBe(true);
+    expect(draft.every(item => item.minutes === 50 && item.type === "Estudo")).toBe(true);
+    expect(draft.every(item => item.date !== busy.date
+      || Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3)) >= 9 * 60)).toBe(true);
+    expect(draft[0].title).toBe("Estudar para Avaliação final");
+    const distantExam = { ...exam, date: "2027-01-15" };
+    const spread = examDraft({ ...plan, entries: [distantExam, busy] }, distantExam, today, 8, 20).map(item => item.date);
+    expect(spread).toHaveLength(6);
+    expect(new Set(spread).size).toBe(6);
+    expect(spread[0]).toBe("2026-12-25");
+    expect(spread[5]).toBe("2027-01-14");
+  });
+
+  it("devolve vazio para prova amanhã e evita repetir blocos já criados", () => {
+    const exam = { ...entry, id: crypto.randomUUID(), date: "2026-12-16", type: "Prova", title: "Avaliação" } as const;
+    expect(examDraft({ ...agenda, entries: [exam] }, exam, today, 8, 20)).toEqual([]);
+
+    const tomorrowExam = { ...exam, date: "2026-12-20" };
+    const existing = { ...entry, id: crypto.randomUUID(), course: a, date: "2026-12-16", type: "Estudo", title: "Estudar para Avaliação" } as const;
+    const draft = examDraft({ ...agenda, entries: [tomorrowExam, existing] }, tomorrowExam, today, 8, 20);
+    expect(draft.some(item => item.date === existing.date)).toBe(false);
+  });
 });

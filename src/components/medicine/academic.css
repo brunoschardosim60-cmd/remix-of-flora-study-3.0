@@ -98,12 +98,21 @@
 .academic .ac-tutor:hover { box-shadow:inset 0 0 0 1px currentColor }
 .ac-exam svg,.ac-tutor svg { margin-left:auto }
 .ac-exam time { background:var(--blush); color:var(--rose); padding:7px; border-radius:6px }
+.academic .ac-exam { display:flex; flex-direction:column; align-items:stretch }
+.academic .ac-exam-open { width:100%; justify-content:flex-start; border-radius:0; text-align:left; color:var(--ink) }
+.academic .ac-plan-exam { align-self:flex-end; min-height:44px; margin-top:4px }
+.academic-form .ac-exam-draft { display:flex; grid-template-columns:none; flex-direction:row; align-items:center; gap:12px; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:8px }
+.academic-form .ac-exam-draft input { flex:0 0 22px; width:22px; min-width:0; height:22px; min-height:0; margin:0; accent-color:var(--accent) }
+.academic-form .ac-exam-draft span { flex:1; min-width:0 }
+.academic-form .ac-exam-draft strong,
+.academic-form .ac-exam-draft small { display:block }
 .ac-local,.ac-preference { padding-bottom:0; flex-wrap:wrap; font-size:12px; color:var(--soft) }
 .ac-preference { justify-content:start; margin-top:24px }
 .ac-sheet summary { cursor:pointer; font-weight:650 }
 .ac-sheet summary small { display:inline; margin-left:10px }
 .ac-total { margin:10px 0; color:var(--soft) }
 .ac-total strong { color:var(--ink); font-size:28px; font-weight:600; letter-spacing:-.03em }
+.ac-week-balance { margin:8px 0 12px }
 .ac-bars { display:flex; gap:9px; margin-bottom:12px; text-align:center; font-size:12px; color:var(--soft) }
 .ac-bars>div { flex:1 }
 .ac-bars>div>div { display:flex; align-items:end; height:54px; border-radius:5px; background:var(--wash); margin-bottom:4px }
