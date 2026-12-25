@@ -73,11 +73,11 @@ describe("órgão isolado no atlas", () => {
     expect(inOrgan("lungs", "Trachea")).toBe(true);
     expect(inOrgan("lungs", "Pleura")).toBe(false);
   });
-  it("leva com os rins o que passa pelo hilo, a aorta, a cava e as suprarrenais, mas não o ureter inteiro", () => {
+  it("leva com os rins o que passa pelo hilo, a aorta, a cava, o começo do ureter e as suprarrenais", () => {
     expect(inOrgan("kidneys", "Kidney.l")).toBe(true);
-    for (const raw of ["Left renal artery", "Right renal vein", "Anterior branch of renal artery.l", "Suprarenal gland.r", "Abdominal aorta", "Inferior vena cava (abdominal part)"])
+    for (const raw of ["Left renal artery", "Right renal vein", "Anterior branch of renal artery.l", "Suprarenal gland.r", "Abdominal aorta", "Inferior vena cava (abdominal part)", "Renal pelvis.l", "Ureter.l"])
       expect(inOrgan("kidneys", raw)).toBe(true);
-    for (const raw of ["Ureter.l", "Inferior suprarenal artery.l", "Splenic artery", "Thoracic aorta"]) expect(inOrgan("kidneys", raw)).toBe(false);
+    for (const raw of ["Inferior suprarenal artery.l", "Splenic artery", "Thoracic aorta"]) expect(inOrgan("kidneys", raw)).toBe(false);
   });
 
   it("o coração isolado vem com os vasos que entram e saem dele", () => {

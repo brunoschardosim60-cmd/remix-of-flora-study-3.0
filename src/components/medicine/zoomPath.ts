@@ -241,11 +241,11 @@ const organExtra: Partial<Record<OrganKey, RegExp>> = {
   // câmaras pareciam peças soltas (aorta cortada, átrios sem as veias cavas e pulmonares).
   heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,
   lungs: /trachea|\bbronch/i,
-  // Rins com o que entra e sai pelo hilo (artérias, veias e pelve), a aorta e a veia cava de onde esses vasos
-  // saem e chegam, e as glândulas suprarrenais em cima.
-  kidneys: /\brenal (artery|vein)|branch of renal artery|suprarenal gland|renal pelvis|abdominal aorta|inferior vena cava \(abdominal/i,
+  // Rins com o que entra e sai pelo hilo (artérias, veias, pelve e o começo do ureter), a aorta e a veia cava de onde
+  // esses vasos saem e chegam, e as glândulas suprarrenais em cima. O desenho corta o ureter logo abaixo (`cutShort`).
+  kidneys: /\brenal (artery|vein)|branch of renal artery|suprarenal gland|renal pelvis|^ureter[.]|abdominal aorta|inferior vena cava \(abdominal/i,
 };
-const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i, kidneys: /ureter/i,
+const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i,
   // Os feixes que descem pela medula espinal não são o encéfalo: com eles, ele abria minúsculo.
   brain: /spino(thalamic|cerebellar) tract/i };
 export function inOrgan(key: OrganKey, raw: string) {

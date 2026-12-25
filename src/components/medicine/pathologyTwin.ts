@@ -170,6 +170,8 @@ const alter: Record<TwinKind, (pieces: Piece[], center: Vector3, size: Vector3, 
 /** Peças que ficam fora da comparação: a medula espinal some do lado do encéfalo, para o órgão não ficar minúsculo. */
 export const twinSkip: Partial<Record<TwinKind, RegExp>> = {
   brain: /spinal cord|medula espinal|spinothalamic|spinocerebellar|\btract\b|branch to|tentorium|falx|cauda equina|filum terminale|nerve|nervo|ganglion|gânglio/i,
+  // Lado a lado cabem só os rins e os vasos deles.
+  kidney: /^ureter|^renal pelvis/i,
 };
 
 /** Monta a cópia doente das peças, já deslocada para a direita do órgão sadio. */

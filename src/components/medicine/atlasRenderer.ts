@@ -14,6 +14,7 @@ import {heartWall,lookColors,paleTrunk} from "./organLook";
 import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
+import { joinKidneys } from "./renalParts";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, MeshBasicMaterial, Box3, DirectionalLight, DoubleSide, HemisphereLight,
@@ -287,7 +288,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   function fitGroup() {
     const area = new Box3();
-    for (const id of group ?? []) { const p = records.get(id); if (p && p.mesh.visible) area.expandByObject(p.mesh); }
+    for (const id of group ?? []) { const p = records.get(id); if (p && p.mesh.visible && !cutShort(p.raw)) area.expandByObject(p.mesh); }
     if (twin) area.expandByObject(twin);
     if (area.isEmpty()) return;
     const size = area.getSize(new Vector3());
@@ -339,7 +340,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   function home() {
     if (base) return base;
     const alone = live ? (live.key === "placenta" ? subset : undefined) : isolated ? [current] : group, box = new Box3();
-    for (const id of alone ?? []) { const m = records.get(id)?.mesh; if (m?.visible) box.expandByObject(m); }
+    for (const id of alone ?? []) { const p = records.get(id); if (p?.mesh.visible && !cutShort(p.raw)) box.expandByObject(p.mesh); }
     if (!box.isEmpty()) {
       const size = box.getSize(new Vector3());
       return base = { center: box.getCenter(new Vector3()), height: headroom()*Math.max(.02,size.y,size.z,size.x/freeAspect())*1.7 };
@@ -616,7 +617,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(view!=="Isolar"&&/amnion|umbilical_cord|chorionic_plate/.test(raw)&&!(view==="Ampliar"&&selectedPart))mat=contextMat;
     }
     if(key==="kidney"&&!growth){
-      if(/^kidney[.]|^ureter[.]/i.test(raw))visible=false;
+      if(/^kidney[.]|^ureter[.]|^renal pelvis[.]/i.test(raw))visible=false;
       if(view==="Região"&&/kidney_capsule|hilum_of_kidney/.test(raw))mat=contextMat;
     }
     // Cortadas do fígado, estas veias viram dois tocos abertos embaixo do coração.
@@ -722,6 +723,19 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     mat.clippingPlanes![0].constant = -cut;
     return mat;
   }
+  // No órgão isolado o ureter é só o começo: acaba na altura em que a aorta da peça acaba, e não conta no enquadramento.
+  const cutShort = (raw: string) => !!group && !isolated && /^ureter[.]/i.test(raw);
+  const starts = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+  function beginning(base: MeshStandardMaterial) {
+    let mat = starts.get(base);
+    if (!mat) {
+      mat = base.clone();
+      mat.side = DoubleSide;
+      mat.clippingPlanes = [new Plane(new Vector3(0, 1, 0), -1.03)];
+      starts.set(base, mat);
+    }
+    return mat;
+  }
   // Conta cada vez que o que está à vista muda: quem mira uma peça confere de novo.
   let paints = 0;
   const softened = new Set<Mesh>();
@@ -766,6 +780,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       }
       if (parted.has(id) && !isolated) part.mesh.visible=false;
       const mat = ghost ? outline : !isolated && id===current ? selected : part.base;
+      if (cutShort(part.raw)) { part.mesh.material = beginning(mat); continue; }
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
       updated.add(mat);
@@ -803,6 +818,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(hra&&!own)root.position.set(.009,.846,.060);
       // Ceco, íleo, sigmoide e reto: separados e com o nome certo.
       if(file==="organs")cutGut(root);
+      // Veias renais até o hilo e a pelve renal com nome próprio.
+      if(file==="organs"||file==="cardiovascular")joinKidneys(root);
       // Vasos do coração que o modelo não traz.
       if(file==="cardiovascular")for(const {raw,geometry} of heartVessels()){
         const mesh=new Mesh(geometry,new MeshStandardMaterial());
