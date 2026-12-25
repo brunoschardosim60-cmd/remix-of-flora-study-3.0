@@ -20,9 +20,11 @@ export type Bore = {
   reach: number;
   ring: number;
   inside: (p: T.Vector3) => number;
-  wall: (ring: number, theta: number) => number;
+  state: FlowState;
 };
 const RADIAL = 96;
+/** Até onde, ao longo do caminho, o tubo de uma abertura fica à mostra. Além disso as curvas já o escondem. */
+export const SLEEVE_SIGHT = 14;
 
 /** Parede sem as ondas, que a placa de vídeo aplica por conta própria. */
 const kept = new WeakMap<PreparedRoute, Map<number, (theta: number) => number>>();
@@ -53,7 +55,7 @@ export function boresOf(P: PreparedRoute, state: FlowState): Bore[] {
           else hi = mid;
         }
         const mean = (room.radii[0] + room.radii[1] + room.radii[2]) / 3;
-        return [{ f, region, root: center.addScaledVector(out, lo), dir: out, cut: Math.max(f.radius * 1.4, mean * 0.05), reach: mean, ring: i, inside: (p) => insideRoom(room, p), wall: (k, a) => wallRadius(P, k, a, state) }];
+        return [{ f, region, root: center.addScaledVector(out, lo), dir: out, cut: Math.max(f.radius * 1.4, mean * 0.05), reach: mean, ring: i, inside: (p) => insideRoom(room, p), state }];
       }
       const theta = angleOf(ring, vectorOf(f.toward)),
         rho = wallRadius(P, i, theta, state);
@@ -77,7 +79,7 @@ export function boresOf(P: PreparedRoute, state: FlowState): Bore[] {
         arm.copy(p).sub(P.rings[best].c);
         return wallRadius(P, best, angleOf(P.rings[best], arm), state) - Math.sqrt(Math.max(0, arm.lengthSq() - arm.dot(P.rings[best].t) ** 2));
       };
-      return [{ f, region, root: pointOn(ring, theta, rho), dir, cut, reach: rho, ring: i, inside, wall: (k, a) => wallRadius(P, k, a, state) }];
+      return [{ f, region, root: pointOn(ring, theta, rho), dir, cut, reach: rho, ring: i, inside, state }];
     }),
   );
 }
@@ -90,6 +92,64 @@ export function insideBore(bore: Bore, p: T.Vector3) {
   // A parede do outro lado do tubo também cruza o eixo da abertura: só vale a deste lado.
   if (along < -bore.reach * 0.8) return -1;
   return (bore.cut - Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along))) / bore.cut;
+}
+
+/** Mede a folga entre um tubo que passa por um ponto e a parede dos outros trechos (negativa: atravessou). */
+function clearance(P: PreparedRoute, { f, ring: from, reach, root, state }: Bore) {
+  const home = P.rings[from].region,
+    r = f.radius * 1.08,
+    band = r + 0.1;
+  const near = P.rings.flatMap((ring, i) =>
+    i % 2 || P.route.regions[ring.region].room || Math.abs(i - from) * P.step > SLEEVE_SIGHT || (ring.region === home && Math.abs(i - from) * P.step < reach * 1.3) || ring.c.distanceTo(root) > f.length * 1.4 + ring.r * 2 + band
+      ? []
+      : [{ ring, wide: ring.r * 2 + band, wall: ringWall(P, i, state, true) }],
+  );
+  const arm = new T.Vector3();
+  return (p: T.Vector3) => {
+    let room = f.length;
+    for (const { ring, wide, wall } of near) {
+      const along = arm.copy(p).sub(ring.c).dot(ring.t);
+      if (Math.abs(along) > band) continue;
+      const away = arm.addScaledVector(ring.t, -along).length();
+      if (away - wide > room) continue;
+      room = Math.min(room, away - wall(angleOf(ring, arm)) - Math.sqrt(Math.max(0, band * band - along * along)));
+    }
+    return room;
+  };
+}
+/**
+ * O caminho do tubo cresce aos poucos: segue a curva pedida, desvia da parede dos outros trechos
+ * e para onde não cabe mais. Nunca fica menor que uma boca de túnel (umas duas larguras).
+ */
+function growPath(bore: Bore, begin: T.Vector3, bend: T.Vector3, room: (p: T.Vector3) => number) {
+  const { f, dir } = bore,
+    step = f.radius * 0.5,
+    path = [begin.clone()],
+    way = dir.clone(),
+    want = new T.Vector3(),
+    probe = new T.Vector3();
+  for (let gone = 0; gone < f.length; gone += step) {
+    const at = path[path.length - 1],
+      side = new T.Vector3(way.y, way.z, -way.x).cross(way).normalize(),
+      other = new T.Vector3().crossVectors(way, side);
+    want.copy(dir).lerp(bend, smooth(gone / (f.length * 0.7))).normalize();
+    let best = -Infinity,
+      pick = way.clone(),
+      free = 0;
+    for (const tilt of [0, 0.17, 0.36])
+      for (let k = 0; k < (tilt ? 10 : 1); k++) {
+        const a = (k / 10) * Math.PI * 2,
+          turn = way.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(side, Math.sin(tilt) * Math.cos(a)).addScaledVector(other, Math.sin(tilt) * Math.sin(a));
+        const next = room(probe.copy(at).addScaledVector(turn, step)),
+          later = room(probe.copy(at).addScaledVector(turn, step * 4)),
+          score = Math.min(next, f.radius * 0.5) * 3 + Math.min(later, f.radius) * 2 + turn.dot(want) * f.radius * 0.8;
+        if (score > best) [best, pick, free] = [score, turn, next];
+      }
+    if (free < 0 && gone > f.radius * 2.2) break;
+    way.copy(pick);
+    path.push(at.clone().addScaledVector(way, step));
+  }
+  return path;
 }
 
 /** O tubo da abertura: a borda acompanha a parede, afunda num funil arredondado e segue pela curva. */
@@ -122,81 +182,9 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   const wide = cut * 1.22,
     hide = 0.035 * cut;
   const begin = root.clone().addScaledVector(dir, fall);
-  const path = f.path?.map((q) => new T.Vector3(...q));
-  const openingRegion = P.rings[bore.ring].region,
-    collisionRings = P.rings.flatMap((ring, i) => {
-      if (i % 2 !== 0 || P.route.regions[ring.region].room || (ring.region === openingRegion && Math.abs(i - bore.ring) * P.step < bore.reach * 1.3)) return [];
-      return [{ ring, i, radius: ring.r * 2 }];
-    });
-  const maxRadius = collisionRings.reduce((max, entry) => Math.max(max, entry.radius), 0),
-    cellSize = Math.max(1, (maxRadius * 2 + r + 0.1) * 2),
-    cells = new Map<string, typeof collisionRings>();
-  const cellKey = (x: number, y: number, z: number) => `${Math.floor(x / cellSize)},${Math.floor(y / cellSize)},${Math.floor(z / cellSize)}`;
-  for (const entry of collisionRings) {
-    const key = cellKey(entry.ring.c.x, entry.ring.c.y, entry.ring.c.z),
-      cell = cells.get(key);
-    if (cell) cell.push(entry);
-    else cells.set(key, [entry]);
-  }
-  const makeCurve = (bend: T.Vector3) =>
-    new T.CatmullRomCurve3(
-      path
-        ? [begin, ...path]
-        : [
-            begin,
-            begin.clone().addScaledVector(dir, f.length * 0.16).addScaledVector(bend, f.length * 0.12),
-            begin.clone().addScaledVector(dir, f.length * 0.4).addScaledVector(bend, f.length * 0.5),
-            begin.clone().addScaledVector(dir, f.length * 0.58).addScaledVector(bend, f.length),
-          ],
-      false,
-      "centripetal",
-    );
-  const hitsWall = (curve: T.CatmullRomCurve3) => {
-    const point = new T.Vector3(),
-      radial = new T.Vector3(),
-      samples = Math.max(tube * 2, 96);
-    for (let sample = 1; sample <= samples; sample++) {
-      const v = sample / samples;
-      curve.getPointAt(v, point);
-      const [cx, cy, cz] = [Math.floor(point.x / cellSize), Math.floor(point.y / cellSize), Math.floor(point.z / cellSize)];
-      for (let xCell = cx - 1; xCell <= cx + 1; xCell++)
-        for (let yCell = cy - 1; yCell <= cy + 1; yCell++)
-          for (let zCell = cz - 1; zCell <= cz + 1; zCell++)
-            for (const { ring, i, radius } of cells.get(`${xCell},${yCell},${zCell}`) ?? []) {
-              const x = point.x - ring.c.x,
-                y = point.y - ring.c.y,
-                z = point.z - ring.c.z,
-                along = x * ring.t.x + y * ring.t.y + z * ring.t.z,
-                clearance = ring.r * 0.08;
-              if (Math.abs(along) > r + clearance + 0.1) continue;
-              const radialSq = x * x + y * y + z * z - along * along,
-                broad = radius + r + clearance + 0.1;
-              if (radialSq > broad * broad) continue;
-              radial.set(x, y, z).addScaledVector(ring.t, -along);
-              const wall = bore.wall(i, angleOf(ring, radial));
-              if (radial.length() < wall + clearance + r) return Math.max(0, (sample - 2) / samples);
-            }
-    }
-    return 1;
-  };
-  let curve: T.CatmullRomCurve3, endAt: number;
-  curve = makeCurve(f.bend ? vectorOf(f.bend) : e1);
-  endAt = hitsWall(curve);
-  if (!path && curve.getLength() * endAt < r * 2) {
-    let bestLength = curve.getLength() * endAt;
-    for (let k = 0; k < 8; k++) {
-      const angle = (k / 8) * Math.PI * 2,
-        bend = e1.clone().multiplyScalar(Math.cos(angle)).addScaledVector(e2, Math.sin(angle)),
-        candidate = makeCurve(bend),
-        safeAt = hitsWall(candidate),
-        safeLength = candidate.getLength() * safeAt;
-      if (safeLength > bestLength) {
-        curve = candidate;
-        endAt = safeAt;
-        bestLength = safeLength;
-      }
-    }
-  }
+  const bend = f.bend ? vectorOf(f.bend) : e1;
+  const points = f.path ? [begin, ...f.path.map((q) => new T.Vector3(...q))] : growPath(bore, begin, bend, clearance(P, bore));
+  const curve = new T.CatmullRomCurve3(points, false, "centripetal");
   const count = (rows + 1) * (cols + 1);
   const position = new Float32Array(count * 3),
     colors = new Float32Array(count * 3),
@@ -209,16 +197,16 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
     n2 = e2.clone(),
     way = dir.clone();
   const center = new T.Vector3(),
-    long = curve.getLength() * endAt;
+    long = curve.getLength();
   for (let a = 0; a <= rows; a++) {
     const v = a <= funnel ? 0 : (a - funnel) / tube;
     if (a > funnel) {
-      const next = curve.getTangentAt(v * endAt).normalize(),
+      const next = curve.getTangentAt(v).normalize(),
         turn = new T.Quaternion().setFromUnitVectors(way, next);
       n1 = n1.clone().applyQuaternion(turn);
       n2 = n2.clone().applyQuaternion(turn);
       way = next;
-      curve.getPointAt(v * endAt, center);
+      curve.getPointAt(v, center);
     }
     const k = Math.min(1, a / funnel),
       rho = a <= funnel ? r + (wide - r) * (1 - Math.sin((k * Math.PI) / 2)) : r * (f.blind && v > 0.8 ? Math.sqrt(Math.max(0, 1 - ((v - 0.8) / 0.2) ** 2)) : 1) * (f.folds ? 1 - f.folds * Math.max(0, Math.sin(v * long * 7)) ** 2 : 1);
@@ -237,7 +225,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
       position.set([p.x, p.y, p.z], n * 3);
       depth[n] = a <= funnel ? k * 0.5 : 0.5 + v;
       tint.copy(near).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
-      if (a > funnel) tint.lerp(dark, (f.blind ? 0.55 + 0.45 * smooth((v - 0.7) / 0.3) : 0.97 + 0.03 * smooth((v - 0.7) / 0.3)) * smooth((v - 0.04) / 0.62));
+      if (a > funnel) tint.lerp(dark, (f.blind ? 0.55 : 0.97) * smooth((v - 0.04) / 0.62));
       colors.set([tint.r, tint.g, tint.b], n * 3);
     }
   }
@@ -273,5 +261,5 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   }
   g.setIndex(index);
   g.computeVertexNormals();
-  return { geometry: g, end: curve.getPointAt(endAt), radius: mix(r, r * 1.05, 1), at: P.rings[bore.ring].s };
+  return { geometry: g, end: curve.getPointAt(1), radius: mix(r, r * 1.05, 1), at: P.rings[bore.ring].s };
 }

@@ -32,7 +32,7 @@ import {
   type Region,
   type Room,
 } from "./lumenRoutes";
-import { boreSleeve, boresOf, insideBore } from "./lumenBore";
+import { boreSleeve, boresOf, insideBore, SLEEVE_SIGHT } from "./lumenBore";
 import { insideRoom, roomSwell, stretched, urineLevel } from "./lumenRoom";
 import { contentName, partAt, readName } from "./lumenNames";
 import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
@@ -652,7 +652,7 @@ vec4 tri(sampler2D t) {
   function tendSleeves(s: number) {
     for (const { o, a, b } of stays) o.visible = s > a - 28 && s < b + 28;
     for (const sleeve of sleeves) {
-      sleeve.mesh.visible = Math.abs(sleeve.at - s) < 28;
+      sleeve.mesh.visible = Math.abs(sleeve.at - s) < SLEEVE_SIGHT;
       if (!sleeve.mesh.visible || !sleeve.chamber || !sleeve.loose || !sleeve.pull) continue;
       const k = contraction(state.beat ?? 0.6, sleeve.chamber.squeeze!);
       if (Math.abs(k - sleeve.built) < 0.01) continue;
@@ -1781,11 +1781,8 @@ vec4 tri(sampler2D t) {
   }
 
   const ended = () => (route.roundTrip ? back && s <= floor + 0.06 : s >= P.stop - 0.06);
-  // Quem abre já perto do fim fica parado lá até apertar o botão.
-  let atEnd = ended();
   /** Vai para outro ponto: perto, a câmera anda até lá; longe, a imagem escurece e reabre no lugar novo. */
   function goTo(value: number, wantBack = back) {
-    atEnd = false;
     const to = Math.max(floor, Math.min(P.stop, value)),
       turn = !!route.roundTrip && wantBack;
     hold = 0;
@@ -2021,7 +2018,6 @@ vec4 tri(sampler2D t) {
   );
   canvas.addEventListener("pointercancel", release, on);
   const nudge = (delta: number) => {
-    atEnd = false;
     playing = false;
     drive = 0;
     target = Math.max(floor, Math.min(P.stop, target + delta * (back ? -1 : 1)));
@@ -2041,11 +2037,6 @@ vec4 tri(sampler2D t) {
     seek: goTo,
     step: nudge,
     play(on: boolean) {
-      if (on && atEnd) {
-        playing = false;
-        return;
-      }
-      atEnd = false;
       playing = on;
       if (on && ended()) goTo(floor, false);
     },

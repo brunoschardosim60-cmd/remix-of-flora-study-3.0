@@ -1,6 +1,6 @@
 import * as T from "three";
 import { describe, expect, it } from "vitest";
-import { boreSleeve, boresOf } from "./lumenBore";
+import { boreSleeve, boresOf, SLEEVE_SIGHT } from "./lumenBore";
 import { angleOf, lumenRoutes, prepareRoute, ringWall, type FlowState } from "./lumenRoutes";
 
 /**
@@ -26,6 +26,9 @@ const folds: Record<string, number> = {
 };
 /** Aberturas cujo tubo ainda atravessa a parede de outro trecho, e de quais. */
 const tubes: Record<string, string[]> = {
+  // Na água a câmera entra no átrio por baixo e o caminho dobra em cima destas duas aberturas.
+  "atrio-direito@0.30": ["tricuspide"],
+  "atrio-direito@0.78": ["atrio-direito"],
 };
 
 const state = { breath: 0.4, voiding: 1, beat: 0.6, time: 0 } as FlowState;
@@ -61,7 +64,8 @@ describe.each(Object.keys(lumenRoutes).filter((id) => !id.startsWith("via-aerea-
       for (let n = 14 * 45; n < position.count; n += 5)
         for (let i = 0; i < P.rings.length; i += 2) {
           const ring = P.rings[i], region = regionOf(i);
-          if (region.room || (Math.abs(i - bore.ring) * P.step < bore.reach * 1.3 && ring.region === P.rings[bore.ring].region)) continue;
+          // Trechos longe demais no caminho nunca aparecem junto com este tubo.
+          if (region.room || Math.abs(i - bore.ring) * P.step > SLEEVE_SIGHT || (Math.abs(i - bore.ring) * P.step < bore.reach * 1.3 && ring.region === P.rings[bore.ring].region)) continue;
           p.fromBufferAttribute(position, n).sub(ring.c);
           const along = p.dot(ring.t);
           if (Math.abs(along) > 0.1) continue;
