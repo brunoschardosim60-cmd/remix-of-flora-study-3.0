@@ -352,7 +352,8 @@ export function cristalinoDentro() {
   kit.joined("Membrana da célula", skin, kit.matter("#8a4a68", { soft: 0.4 }));
   for (const [y, z] of honeycomb(19, 14, 0.205, 0.3, rnd)) if (Math.abs(y - seam(z)) > 0.26 && rnd() > smooth((Math.hypot(y / 19, z / 14) - 0.4) / 0.55)) balls.push({ p: [0.0, y, z], s: 0.082 + rnd() * 0.014, c: vary("#ffffff", 0.14, rnd) });
   const h = balls.reduce((a, b) => (Math.hypot(b.p[1], b.p[2]) < Math.hypot(a.p[1], a.p[2]) ? b : a)); h.p = [0, 0, 0];
-  kit.crowd("Cristalina", (fine) => new T.SphereGeometry(1, fine ? 12 : 5, fine ? 9 : 4), kit.matter("#bfe3c0", { gloss: 0.6, soft: 0.8, tone: 0.05 }), balls, 3);
+  const clear = kit.matter("#bfe3c0", { gloss: 0.6, soft: 0.8, tone: 0.05 }), away = (b: Item) => { const d = Math.hypot(b.p[1], b.p[2]); return d < 0.7 ? 0 : d < 3 ? 1 : 2; };
+  for (const [k, g] of [[0, new T.SphereGeometry(1, 14, 10)], [1, dome(7, 9)], [2, dome(3, 4)]] as const) kit.many("Cristalina", g, clear, balls.filter((b) => away(b) === k));
   kit.mark("Cristalina", 0.09, 0.02, 0.02); kit.mark("Membrana da célula", 0.08, seam(1.6), 1.6);
   kit.back = "#47584a";
   kit.haze = 70;
@@ -366,17 +367,18 @@ export function microfibrilas() {
   // A superfície do feixe é curva; os fiozinhos correm em Z, lado a lado, com nós a cada pedaço.
   const lay = (x: number, y: number, end: number, sides: number, front: boolean) => {
     const a = rnd() * 6.3, w = front ? 0.012 : 0.03, at = (z: number): P3 => [x + w * Math.sin(z * 0.5 + a) - w * Math.sin(a), y + w * Math.sin(z * 0.37 + a * 2) - w * Math.sin(a * 2), z];
-    wires.push({ g: tube(Array.from({ length: 7 }, (_, k) => at(mix(-26, end, k / 6))), 0.055, sides, { cap: 0.5 }), c: vary("#ffffff", 0.16, rnd) });
+    wires.push({ g: tube(Array.from({ length: 7 }, (_, k) => at(mix(-26, end, k / 6))), 0.055, sides, { cap: sides > 4 ? 0.5 : 0 }), c: vary("#ffffff", 0.16, rnd) });
     if (front) for (let z = -8.96 + (Math.round(y * 6) % 3) * 0.08; z < end - 0.1; z += 0.56) knots.push({ p: at(z), s: [0.082, 0.082, 0.072] });
   };
   for (const [y, q] of honeycomb(6.4, 2.2, 0.17, 0.2, rnd)) {
     const x = q - 2.2 + arc(y) - 0.06;
     if (Math.hypot(x + 0.055, y) < 0.15) continue;
-    lay(x, y, kit.between(0.5, 2.4), x > arc(y) - 0.4 ? 6 : 4, x > arc(y) - 0.42 && Math.abs(y) < 5);
+    lay(x, y, kit.between(0.5, 2.4), x < arc(y) - 0.4 || Math.abs(y) > 4.4 ? 3 : Math.abs(y) < 1 ? 6 : 5, x > arc(y) - 0.42 && Math.abs(y) < 5);
   }
   lay(-0.08, 0, 11, 14, true);
   kit.joined("Microfibrila", wires, kit.matter("#d6e2e8", { soft: 0.7, gloss: 0.35, rough: 0.35, grain: 3, tone: 0.05 }));
-  dots(kit, "Microfibrila", knots, "#a9c9e0", { gloss: 0.35 }, [10, 7]);
+  const bead = kit.matter("#a9c9e0", { soft: 0.6, gloss: 0.35, tone: 0.06 }), reach = (i: Item) => { const d = Math.hypot(...i.p); return d < 1.2 ? 0 : d < 5 ? 1 : 2; };
+  for (const [k, w, h] of [[0, 10, 7], [1, 8, 4], [2, 6, 3]]) { const list = knots.filter((i) => reach(i) === k); if (list.length) kit.many("Microfibrila", new T.SphereGeometry(1, w, h), bead, list); }
   kit.mark("Microfibrila", 0, 0, 0.28);
   return kit;
 }
