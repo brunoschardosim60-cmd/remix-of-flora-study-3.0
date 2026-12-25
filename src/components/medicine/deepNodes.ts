@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Kit, blob, curve, honeycomb, mix, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { band, offset, round, sheet, vessels, type Depth } from "./deepSlice";
+import { beyond } from "./deepInside";
 import { bench, type Part } from "./deepSolid";
 
 /** Linfonodo e tonsila em corte, e a linfa que corre entre eles. */
@@ -22,19 +23,20 @@ function follicles(b: Bench, list: { at: P2; r: number }[], name: string) {
 function swarm(b: Bench, paint: (p: P2) => string, reach = 0.5) {
   const cells: Item[] = [];
   for (const [y, z] of honeycomb(reach + 0.05, reach, 0.0082, 0.45, b.rnd)) if (b.near([y, z], reach) && b.inside([y, z], 0.03) && b.rnd() < 0.86) cells.push({ p: [0.012, y, z], s: 0.0034 * (0.85 + b.rnd() * 0.4), c: vary(paint([y, z]), 0.24, b.rnd) });
-  b.dots("Linfócito", cells, "#ffffff");
+  // Só a metade da frente de cada bolinha aparece: as costas ficam dentro do tecido.
+  b.kit.crowd("Linfócito", (fine) => new T.SphereGeometry(1, fine ? 5 : 4, fine ? 4 : 3, Math.PI / 2, Math.PI), b.kit.matter("#ffffff", { soft: 0.5 }), cells, 0.2);
 }
 
 export function linfonodo(part: Node = "foliculo") {
   // A chegada fica na altura da parte escolhida; o resto da peça sobe ou desce junto.
   const down = { capsula: 0.3, foliculo: 0.72, paracortex: 1.75, medula: 3.15 }[part];
-  const b = bench({ cap: 0.1, shell: "Cápsula do linfonodo", skin: "#e8cdb9", flesh: "#8c70bd", look: { grain: 8, tone: 0.12, pebble: crowd }, down, back: "#14101a" }, 557), { kit, rnd, skin, layer, cap, low, flat, top } = b;
+  const b = bench({ cap: 0.1, shell: "Cápsula do linfonodo", skin: "#e8cdb9", flesh: "#8c70bd", look: { grain: 8, tone: 0.12, pebble: crowd }, down, back: "#57457a" }, 557), { kit, rnd, skin, layer, cap, low, flat, top } = b;
   const at = (d: number, w = 0.05): Depth => (x, y) => skin(x, y) - cap - d + w * Math.sin(y * 2.3 + d * 4 + x * 0.6), z = (d: number, y: number) => at(d)(0, y);
   layer("Seio da linfa", at(0.09, 0.008), at(0, 0), "#efe0ac", { grain: 3, tone: 0.06, bump: 0.08, soft: 0.8, gloss: 0.6, rough: 0.2 });
   layer("Paracórtex", at(2.35, 0.16), at(0.09, 0.008), "#8c70bd", { rough: 0.5, soft: 0.45, grain: 8, tone: 0.12, pebble: crowd });
   // Medula: cordões grossos de células, que se juntam e se separam, com a linfa passando entre eles.
   layer("Seio da linfa", () => low, at(2.35, 0.16), "#e9d9a6", { grain: 3, tone: 0.08, bump: 0.12, soft: 0.7, gloss: 0.5, rough: 0.25 });
-  const cords: Part[] = [], knots: P2[] = honeycomb(6.4, 2.5, 0.66, 0.55, rnd).map(([y, q]) => [y, q + z(2.35, y) - 2.2] as P2).filter((p) => p[1] < z(2.35, p[0]) + 0.1), h = knots.reduce((a, c) => (Math.hypot(...c) < Math.hypot(...a) ? c : a)), thick = (p: P2) => (part === "medula" && Math.hypot(...p) < 0.01 ? 0.42 : 0.17 + 0.05 * Math.sin(p[0] * 7 + p[1] * 5)), ties = knots.map(() => 0);
+  const cords: Part[] = [], knots: P2[] = honeycomb(8.6, 4.6, 0.66, 0.55, rnd).map(([y, q]) => [y, q + low + 4.4] as P2).filter((p) => p[1] < z(2.35, p[0]) + 0.1), h = knots.reduce((a, c) => (Math.hypot(...c) < Math.hypot(...a) ? c : a)), thick = (p: P2) => (part === "medula" && Math.hypot(...p) < 0.01 ? 0.42 : 0.17 + 0.05 * Math.sin(p[0] * 7 + p[1] * 5)), ties = knots.map(() => 0);
   if (part === "medula") { h[0] = 0; h[1] = 0; }
   // Cada nó se liga aos vizinhos mais próximos, no máximo a três.
   const pairs = knots.flatMap((p, i) => knots.map((q, j) => ({ i, j, l: Math.hypot(p[0] - q[0], p[1] - q[1]) })).filter((o) => o.j > i && o.l < 1.0)).sort((a, c) => a.l - c.l);
@@ -81,13 +83,14 @@ export function linfonodo(part: Node = "foliculo") {
   const cord = knots.reduce((a, c) => (Math.hypot(c[0] - 0.3, c[1] - z(2.85, 0)) < Math.hypot(a[0] - 0.3, a[1] - z(2.85, 0)) ? c : a));
   kit.mark("Cordão da medula", 0.01, ...(part === "medula" ? ([0.02, 0.04] as P2) : cord));
   kit.mark("Vaso que traz a linfa", -0.1, lanes[0][2][1], lanes[0][2][2] + 0.2);
+  beyond(kit, low, { span: 7, lid: b.lid });
   return b.done(0.62);
 }
 
 /** Tonsila: o forro da garganta afunda em criptas, e em volta delas ficam os folículos. */
 export function tonsila() {
   const mouths = [-2.75, 1.02, 4.6], roof: Depth = (x, y) => 0.95 + 0.1 * Math.sin(y * 0.8 + 0.4) + 0.04 * Math.sin(x + y) - mouths.reduce((a, m) => a + 0.42 * Math.exp(-(((y - m) / 0.17) ** 2) - (x / 0.55) ** 2) + 0.16 * Math.exp(-(((y - m) / 0.5) ** 2) - (x / 1.1) ** 2), 0);
-  const b = bench({ cap: 0.15, shell: "Epitélio", skin: "#dd8a8e", flesh: "#8467b6", look: { grain: 8, tone: 0.12, pebble: crowd }, coat: { pebble: [0.03, 0.35, 0.16] }, down: 0.95, back: "#170d14" }, 571, roof), { kit, rnd, flat, top } = b;
+  const b = bench({ cap: 0.15, shell: "Epitélio", skin: "#dd8a8e", flesh: "#8467b6", look: { grain: 8, tone: 0.12, pebble: crowd }, coat: { pebble: [0.03, 0.35, 0.16] }, down: 0.95, back: "#5a4579" }, 571, roof), { kit, rnd, flat, top } = b;
   b.body("Tecido da tonsila");
   // Criptas: fendas fundas, forradas pelo mesmo epitélio, com ramos para os lados.
   const slits: Part[] = [], walls: Part[] = [], line = (pts: P2[], w: (k: number) => number) => { const c = curve(pts.map(([y, z]): P3 => [0, y, z]), 40).map((p): P2 => [p[1], p[2]]), n = c.length - 1; slits.push({ g: band(offset(c, (_, i) => -w(i / n)), offset(c, (_, i) => w(i / n)), 0.013) }); walls.push({ g: band(offset(c, (_, i) => -w(i / n) - 0.1), offset(c, (_, i) => w(i / n) + 0.1), 0.009) }, { g: sheet(round(c[n], w(1) + 0.1, 18), 0.009) }); slits.push({ g: sheet(round(c[n], w(1), 14), 0.013) }); };
@@ -96,12 +99,16 @@ export function tonsila() {
     line([[m, z0 + 0.03], [m + 0.05, z0 - 0.6], [m - 0.07, z0 - 1.5], [m + 0.1, z0 - 2.5]], (k) => 0.07 * (1 - 0.45 * k));
     line([[m - 0.02, z0 - 1.05], [m + 0.32, z0 - 1.3], [m + 0.62, z0 - 1.42]], (k) => 0.045 * (1 - 0.4 * k));
     line([[m - 0.03, z0 - 1.7], [m - 0.4, z0 - 1.95], [m - 0.66, z0 - 2.3]], (k) => 0.045 * (1 - 0.4 * k));
+    // As fendas vão quase até o fundo da tonsila e se dividem no caminho.
+    line([[m + 0.1, z0 - 2.4], [m - 0.12, z0 - 3.7], [m + 0.16, z0 - 5.1], [m - 0.05, z0 - 6.6]], (k) => 0.05 * (1 - 0.3 * k));
+    line([[m - 0.1, z0 - 3.6], [m - 0.6, z0 - 4.1], [m - 0.85, z0 - 4.9]], (k) => 0.042 * (1 - 0.3 * k));
+    line([[m + 0.12, z0 - 4.9], [m + 0.6, z0 - 5.4], [m + 0.9, z0 - 6.3]], (k) => 0.042 * (1 - 0.3 * k));
   }
   flat("Cripta da tonsila", walls, "#dd8f92", { grain: 9, pebble: [0.02, 0.4, 0.16] });
   flat("Cripta da tonsila", slits, "#4a1f2b", { soft: 0.2 });
   // Folículos dos dois lados de cada cripta.
   const balls: { at: P2; r: number }[] = [{ at: [0, 0.02], r: 0.36 }];
-  for (const m of mouths) for (const [dy, d] of [[-0.62, 0.62], [0.62, 0.62], [-0.68, 1.45], [0.85, 2.05], [0.62, 2.95], [-1.1, 2.3], [-0.4, 3.35], [-1.75, 1.0], [1.72, 1.25]] as P2[]) {
+  for (const m of mouths) for (const [dy, d] of [[-0.62, 0.62], [0.62, 0.62], [-0.68, 1.45], [0.85, 2.05], [0.62, 2.95], [-1.1, 2.3], [-0.4, 3.35], [-1.75, 1.0], [1.72, 1.25], [0.55, 4.1], [-1.4, 4.4], [-0.3, 5.3], [0.35, 6.4], [1.55, 5.3], [-0.85, 6.2], [-1.75, 5.4], [1.3, 7.3], [-0.5, 7.4], [1.75, 3.1], [0.4, 8.4], [-1.5, 8.3]] as P2[]) {
     const at: P2 = [m + dy, top(m + dy) - d - 0.02], r = 0.29 + 0.07 * rnd();
     if (balls.every((q) => Math.hypot(q.at[0] - at[0], q.at[1] - at[1]) > q.r + r + 0.06)) balls.push({ at, r });
   }
@@ -113,6 +120,7 @@ export function tonsila() {
   kit.mark("Cripta da tonsila", 0.016, mouths[1] - 0.02, top(mouths[1]) - 0.75);
   kit.mark("Tecido da tonsila", 0.0, -0.55, -0.6);
   kit.mark("Artéria", 0.03, -0.75, -1.35);
+  beyond(kit, b.low, { span: 7, lid: b.lid });
   return b.done(-0.55);
 }
 

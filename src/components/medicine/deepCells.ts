@@ -30,7 +30,7 @@ const specs: Record<Lining, Spec> = {
 
 /** Núcleo com nucléolo, no corte. */
 export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
-  kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 18 : 10, fine ? 14 : 7), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
+  kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 16 : 9, fine ? 11 : 6), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
   kit.crowd("Nucléolo", (fine) => new T.SphereGeometry(1, fine ? 9 : 5, fine ? 7 : 4), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
 }
 /** Mitocôndrias no corte. */
