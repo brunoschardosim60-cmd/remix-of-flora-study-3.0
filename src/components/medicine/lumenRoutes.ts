@@ -24,13 +24,16 @@ export type Combo = Partial<Record<Dir, number>>;
 
 export type Feature =
   | { kind: "rings"; count: number; height: number }
-  | { kind: "folds"; count: number; depth: number }
+  /** `until`: onde as pregas em pé acabam (as colunas anais param na linha pectínea). */
+  | { kind: "folds"; count: number; depth: number; until?: number }
+  /** Mudança de mucosa numa linha em dentes: antes dela a cor é `from`, depois é `to` (sem elas, a cor do trecho). */
+  | { kind: "border"; at: number; teeth: number; jag: number; from?: string; to?: string }
   | { kind: "conchae" }
   | { kind: "vestibular"; at: number; width: number }
   | { kind: "ventricle"; at: number; width: number }
   | { kind: "glottis"; at: number; width: number }
   | { kind: "sphincter"; at: number; width: number; closed: number }
-  | { kind: "mound"; at: number; width: number; toward: Combo; height: number; spread: number; color?: string; frill?: number }
+  | { kind: "mound"; at: number; width: number; toward: Combo; height: number; spread: number; color?: string; frill?: number; /** Placa lisa: ali as vilosidades somem. */ bald?: boolean }
   | { kind: "chamber"; radius: number; squeeze?: "atrial" | "ventricular" }
   | {
       kind: "valve";
@@ -46,8 +49,11 @@ export type Feature =
   | { kind: "peristalsis"; speed: number; spacing: number; depth: number; width: number; lead?: number }
   /** Segmentação: anéis que apertam no lugar, alternados, e misturam sem empurrar. `rate` em radianos por segundo. */
   | { kind: "segments"; rate: number; spacing: number; depth: number; width: number }
-  /** Haustros do colo: bolsas entre pregas em meia-lua, interrompidas pelas três tênias. `taeniae` puxa a luz para a forma triangular. */
-  | { kind: "haustra"; count: number; depth: number; taeniae?: number }
+  /**
+   * Haustros do colo: bolsas entre pregas em meia-lua, interrompidas pelas três tênias. `taeniae` puxa a luz para a forma triangular.
+   * `level`: as três pregas ficam na mesma altura e formam um triângulo; sem ele, elas se alternam.
+   */
+  | { kind: "haustra"; count: number; depth: number; taeniae?: number; level?: boolean }
   | { kind: "plicae"; count: number; height: number }
   /** Bolsas na parede. `breath`: quanto o trecho se enche na inspiração. */
   | { kind: "alveoli"; around: number; spacing: number; depth: number; breath?: number }
@@ -720,7 +726,7 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       // As pregas nascem e somem aos poucos, menos onde o trecho vizinho as continua.
       const goesOn = (k: number) => P.route.regions[k]?.features?.some((x) => x.kind === "folds" && x.count === f.count);
       const born = (goesOn(ring.region - 1) ? 1 : smooth((s - s0) / Math.min(0.9, (s1 - s0) * 0.3))) * (goesOn(ring.region + 1) ? 1 : smooth((s1 - s) / Math.min(0.9, (s1 - s0) * 0.3)));
-      const depth = f.depth * r * (1 - 0.8 * ease) * born;
+      const depth = f.depth * r * (1 - (f.until === undefined ? 0.8 : 0.3) * ease) * born * (f.until === undefined ? 1 : 1 - smooth((u - f.until + 0.12) / 0.12));
       shapes.push((theta, rho) => rho - depth * Math.max(0, Math.cos(f.count * wrap(theta - back))) ** 4);
     } else if (f.kind === "conchae") {
       const conchae: [number, number, number, number][] = [
@@ -768,7 +774,7 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       shapes.push((theta, rho) => {
         const d = wrap(theta - at);
         // Franjas (plexo corioide) dão textura de cacho ao relevo.
-        const ruffle = f.frill ? 0.55 + 0.45 * Math.sin(f.frill * d) * Math.cos(f.frill * 2.3 * u) : 1;
+        const ruffle = f.frill ? 0.74 + 0.16 * Math.sin(f.frill * 1.3 * d + 2.6 * Math.sin(5.1 * s)) + 0.1 * Math.sin(8.3 * s + 2.1 * Math.sin(f.frill * d)) : 1;
         return rho - g * Math.exp(-((d / f.spread) ** 2)) * ruffle;
       });
     } else if (f.kind === "chamber") {
@@ -807,16 +813,20 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
         return rho - g * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 6 * (0.55 + 0.45 * Math.sin(2 * theta + s));
       });
     } else if (f.kind === "haustra") {
-      const phase = ((((s - s0) / ((s1 - s0) / f.count)) % 1) + 1) % 1;
-      const front = toward("anterior");
+      const front = toward("anterior"),
+        base = (s - s0) / ((s1 - s0) / f.count);
       // Pregas em meia-lua nas bordas de cada haustro, mais fundas entre as tênias; a bolsa abaula no meio.
-      const fold = f.depth * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 14;
-      const pouch = 0.1 * Math.sin(Math.PI * phase) ** 2;
+      const sector = [0, 1, 2].map((k) => {
+        const phase = (((base + (f.level ? 0 : k / 3)) % 1) + 1) % 1;
+        return { fold: f.depth * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 14, pouch: 0.1 * Math.sin(Math.PI * phase) ** 2 };
+      });
       const edge = r * smooth(u / 0.06) * smooth((1 - u) / 0.06);
       shapes.push((theta, rho) => {
         let band = 0;
         for (let k = 0; k < 3; k++) band = Math.max(band, Math.exp(-((wrap(theta - front - (k * 2 * Math.PI) / 3) / 0.24) ** 2)));
-        return rho + edge * (pouch * (1 - band) - fold * (1 - 0.9 * band) - (f.taeniae ?? 0.07) * band);
+        const { fold, pouch } = sector[Math.min(2, Math.floor((((theta - front) / (Math.PI * 2) + 2) % 1) * 3))];
+        // A prega é mais alta no meio, entre duas tênias, e morre em ponta nelas: uma meia-lua.
+        return rho + edge * ((pouch - fold) * (1 - band) - (f.taeniae ?? 0.07) * band);
       });
     } else if (f.kind === "alveoli") {
       const g = f.depth * smooth(u / 0.12) * (1 - smooth((u - 0.85) / 0.12)),
@@ -871,6 +881,7 @@ const turbinates: Combo[] = [
 ];
 const ahead: Combo = { anterior: 1 };
 
+const color2 = new T.Color();
 /** Cor da mucosa no ponto, com sombras nas pregas e cartilagens mais claras. */
 export function wallColor(P: PreparedRoute, i: number, theta: number, rho: number, out: T.Color) {
   const ring = P.rings[i];
@@ -879,7 +890,8 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
   if (region.tintTo && region.features?.some((f) => f.kind === "gas")) out.lerp(new T.Color("#e09a8c"), ring.u);
   if (region.id === "vestibulo") out.lerp(new T.Color(mucosa), smooth((ring.u - 0.4) / 0.6));
   const prev = P.route.regions[ring.region - 1];
-  if (prev && ring.u < 0.12) out.lerp(new T.Color(prev.color), 1 - ring.u / 0.12);
+  // O vestíbulo já termina na cor da mucosa: puxar de volta para a cor da pele riscava uma faixa amarelada.
+  if (prev && prev.id !== "vestibulo" && ring.u < 0.12) out.lerp(new T.Color(prev.color), 1 - ring.u / 0.12);
   for (const f of region.features ?? []) {
     if (f.kind === "rings") {
       const [s0, s1] = P.spans[region.id];
@@ -892,6 +904,10 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "mound" && f.color) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color(f.color), 0.85 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
+    } else if (f.kind === "border") {
+      const edge = f.at + f.jag * (0.6 * Math.sin(f.teeth * theta) + 0.4 * Math.sin((2 * f.teeth + 1) * theta + 1.3));
+      color2.set(f.to ?? region.color);
+      out.set(f.from ?? region.color).lerp(color2, smooth((ring.u - edge) / 0.035 + 0.5));
     } else if (f.kind === "palate") {
       const phi = Math.abs(wrap(theta - angleOf(ring, directions.superior)));
       // O palato duro é mais claro que o resto da boca; a linha do meio é quase branca.
@@ -906,7 +922,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "alveoli") {
       const pit = cupAt(ring.s, theta, f.around, f.spacing);
       // Poros escuros nas paredes furadas; nos alvéolos, o fundo é rosado pelos capilares.
-      out.lerp(new T.Color(f.spacing < 0.4 ? "#4a1216" : "#b8484c"), (f.spacing < 0.4 ? 0.75 : 0.4) * pit * smooth(ring.u / 0.12));
+      out.lerp(new T.Color(f.spacing < 0.4 ? "#4a1216" : "#b8484c"), (f.spacing < 0.4 ? 0.75 : 0.4) * pit * smooth(ring.u / 0.12) * (f.spacing < 0.4 ? 1 : 1 - smooth((ring.u - 0.85) / 0.12)));
     } else if (f.kind === "mound" && f.height > 0) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color("#efc7bb"), 0.5 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
@@ -914,6 +930,11 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color("#5a1d22"), 0.9 * bump(ring.u, f.at, f.width * 0.7) * Math.exp(-((d / (f.spread * 0.6)) ** 2)));
     }
+  }
+  // Logo depois de uma sala larga, o tubo estreito some no escuro: sem isto a saída da bexiga parecia tampada.
+  if (prev?.room && ring.r < 0.6) {
+    const deep = ring.s - P.spans[region.id][0];
+    out.multiplyScalar(1 - 0.66 * smooth((deep + 0.08) / 0.18) * (1 - smooth((ring.u - 0.68) / 0.3)));
   }
   const shade = Math.min(1.05, Math.max(0.62, rho / Math.max(1e-3, ring.r * (ring.aspect > 1 ? 1.4 : 1))));
   return out.multiplyScalar(0.8 + 0.2 * shade);

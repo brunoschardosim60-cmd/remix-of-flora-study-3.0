@@ -96,6 +96,8 @@ export const aboutName: Record<string, About> = {
   Haustro: a(bowel, "Cada uma das bolsas da parede do intestino grosso.", "Segura o conteúdo enquanto a água é absorvida e depois o passa para a bolsa seguinte."),
   "Tênia do cólon": a(bowel, "Uma das três faixas de músculo ao longo do intestino grosso.", "Fica sempre um pouco contraída e enruga a parede em haustros."),
   "Válvula retal": a(bowel, "Uma das três dobras atravessadas do reto.", "Ajuda a separar as fezes dos gases."),
+  "Linha Z": a("openstaxStomach", "A borda em dentes onde a mucosa do esôfago encontra a do estômago.", "Marca a troca: antes dela a parede é pálida; depois, avermelhada."),
+  "Linha pectínea": a(bowel, "Uma linha em dentes que divide o canal anal em duas partes.", "Acima dela a parede é pouco sensível; abaixo, é muito sensível."),
   "Colunas anais": a(bowel, "Pregas em pé, com vasos dentro.", "Entre elas ficam os seios anais, que soltam muco para ajudar a passagem das fezes."),
   "Esfíncter anal interno": a(bowel, "O anel de dentro, de músculo liso.", "Fecha o ânus sozinho, sem você mandar.", "Interno: involuntário. Externo: você controla."),
   "Esfíncter anal externo": a(bowel, "O anel de fora, de músculo esquelético.", "Você o controla: segura ou libera a evacuação.", "Interno: involuntário. Externo: você controla."),

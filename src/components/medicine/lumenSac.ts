@@ -92,6 +92,9 @@ export function sacWall(P: PreparedRoute, index: number, color: string, state: F
       // O fundo é rosado pelos capilares; o alto do septo, mais claro.
       tint.set("#e6ab9e").lerp(new T.Color(color), smooth(cup * 2)).lerp(new T.Color("#c25f5c"), 0.42 * cup);
       tint.multiplyScalar(0.93);
+      // A entrada tem a cor do ducto: sem borda entre os dois.
+      const before = P.route.regions[index - 1];
+      if (before) tint.lerp(new T.Color(before.color), 1 - smooth((v * ROWS) / (NECK * 1.6)));
     },
   );
   closeSeam(g, ROWS, COLS, "end");
