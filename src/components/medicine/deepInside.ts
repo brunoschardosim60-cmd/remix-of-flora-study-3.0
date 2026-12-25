@@ -30,9 +30,10 @@ export function beyond(kit: Kit, z0: number, { span = 12, fall = 0.22, rise = 0.
       // O que anda sem parar usa os mesmos lugares da peça original.
       if (moving) { const copy = new T.InstancedMesh(g, from.material, 0); copy.instanceMatrix = many.instanceMatrix; copy.instanceColor = many.instanceColor; copy.count = many.count; copy.frustumCulled = false; put(kit.own(copy), from, parent); continue; }
       if (!keep.length) continue;
-      let shape: T.BufferGeometry = g;
-      // De longe, uma bola simples basta.
-      if (g.type === "SphereGeometry" && g.index!.count > 190 || g.type === "CapsuleGeometry" && g.index!.count > 300) {
+      // De longe, basta a forma simples: a mesma que a cena já usa nas peças iguais que ficam na beirada.
+      const size = (q: T.BufferGeometry) => q.index?.count ?? q.attributes.position.count;
+      let shape = list.reduce((a, m) => ((m as T.InstancedMesh).isInstancedMesh && m.name === from.name && m.material === from.material && size(m.geometry) < size(a) ? m.geometry : a), g);
+      if (shape === g && g.type === "SphereGeometry" && g.index!.count > 190 || g.type === "CapsuleGeometry" && g.index!.count > 300) {
         g.computeBoundingBox();
         const half = g.boundingBox!.getSize(new T.Vector3()).multiplyScalar(0.5), mid = g.boundingBox!.getCenter(new T.Vector3());
         shape = kit.own(new T.SphereGeometry(1, 8, 4).scale(half.x, half.y, half.z).translate(mid.x, mid.y, mid.z));

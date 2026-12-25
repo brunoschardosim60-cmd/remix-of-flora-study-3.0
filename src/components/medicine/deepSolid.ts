@@ -1,4 +1,5 @@
 import * as T from "three";
+import { dome } from "./deepCells";
 import { retreat, shellUp } from "./deepFibre";
 import { Kit, curve, honeycomb, mix, packed, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 import { band, layers, offset, round, sheet, vessels, type Depth } from "./deepSlice";
@@ -166,8 +167,8 @@ export function miolo(kind: Solid = "figado") {
     home(pack);
     for (const p of pack) if (Math.hypot(p[0] / 0.68, p[1] / 0.52) < 0.72 + rnd() * 0.28 && inside(p, r)) cells.push({ p: [0.001, ...p], s: r, c: tints[Math.floor(rnd() ** (kind === "hipofise" ? 1.2 : 1) * tints.length)] });
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.35, soft: 0.5 }));
-    kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.2);
-    if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 16, 12), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); const seen = fat.map((i) => i.p).reduce((a, b) => (Math.hypot(b[1] - 0.7, b[2] + 0.45) < Math.hypot(a[1] - 0.7, a[2] + 0.45) ? b : a)); kit.mark("Célula de gordura", 0.04, seen[1], seen[2]); }
+    kit.crowd(name, (fine) => dome(fine ? 5 : 3, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.2);
+    if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 12, 9), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); const seen = fat.map((i) => i.p).reduce((a, b) => (Math.hypot(b[1] - 0.7, b[2] + 0.45) < Math.hypot(a[1] - 0.7, a[2] + 0.45) ? b : a)); kit.mark("Célula de gordura", 0.04, seen[1], seen[2]); }
     vessels(kit, [[-1.5, -0.5], [1.7, -0.9], [0.5, -2.4], [-2.9, -2.2], [3.2, -2.6]].map((at, i) => ({ at: at as P2, r: 0.05 + 0.02 * (i % 3), vein: i % 2 > 0 })));
     kit.mark(name, 0.01, 0.02, 0.0);
     kit.mark("Artéria", 0.03, -1.5, -0.5);

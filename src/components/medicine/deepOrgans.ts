@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ground, mitos, nuclei } from "./deepCells";
+import { ground, mitos, nuclei, dome, ranked } from "./deepCells";
 import { Kit, blob, curve, honeycomb, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { cables, crimp, grid, opening, sleeve, strays, tenders, threads, toss, type Hatch, type Thread } from "./deepMuscle";
 import { beyond, shade } from "./deepInside";
@@ -13,10 +13,10 @@ const wet = { grain: 2.6, tone: 0.1, bump: 0.18, rough: 0.4, soft: 0.6, gloss: 0
 export function vesselLane(kit: Kit, path: P3[], r = 0.46, { count = 30, speed = 0.03, name = "Capilar", dark = false } = {}) {
   const lane = curve(path, 70);
   kit.add(name, tube(lane, r, 14, { cap: 0 }), kit.matter("#f0a093", { alpha: 0.4, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.37, 14, 5), kit.matter(dark ? "#9c2036" : "#cb2530", { soft: 0.5, gloss: 0.35 }), lane, count, speed, { spread: Math.max(0.04, r - 0.4) });
+  kit.stream("Hemácia", redCell(0.37, 11, 3), kit.matter(dark ? "#9c2036" : "#cb2530", { soft: 0.5, gloss: 0.35 }), lane, count, speed, { spread: Math.max(0.04, r - 0.4) });
   return lane;
 }
-const dots = (kit: Kit, name: string, items: Item[], color: string, detail: [number, number] = [8, 5]) => { if (items.length) kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : Math.max(5, Math.round(detail[0] * 0.6)), fine ? detail[1] : Math.max(3, Math.round(detail[1] * 0.6))), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06 }), items); };
+const dots = (kit: Kit, name: string, items: Item[], color: string, detail: [number, number] = [8, 5]) => { if (items.length) ranked(kit, name, (rank) => (rank === 0 ? new T.SphereGeometry(1, ...detail) : rank === 1 ? dome(Math.max(4, Math.round(detail[0] * 0.55)), detail[1] < 5 ? 3 : detail[1] - 1) : dome(3, detail[1] > 5 ? 4 : 3)), kit.matter(color, { soft: 0.6, gloss: 0.25, tone: 0.06 }), items); };
 
 /** Fígado: placas de hepatócitos com o sangue passando entre elas. */
 export function hepatocitos() {
@@ -157,14 +157,14 @@ export function cordoes(kind: Cord = "hipofise") {
   h[0] = -spec.w * 0.24; h[1] = -spec.w * 0.24;
   const lists: Part[][] = spec.tones.map(() => []), cores: Item[] = [], grains: Item[] = [], power: Item[] = [], arms: Part[] = [];
   packed(seeds, spec.w * 0.72, { n: 16, gap: 0.02, soft: 2 }).forEach((o, i) => {
-    const home = Math.hypot(o.at[0] - h[0], o.at[1] - h[1]) < 0.3, k = home ? 0 : Math.floor(rnd() * lists.length), cut = home ? 0 : kit.between(-0.22, 0.06), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
-    const calm = Math.hypot(...o.at) > 6.5;
+    const home = Math.hypot(o.at[0] - h[0], o.at[1] - h[1]) < 0.3, k = home ? 0 : kind === "paratireoide" ? (rnd() < 0.12 ? 2 : i % 2) : Math.floor(rnd() * lists.length), cut = home ? 0 : kit.between(-0.22, 0.06), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
+    const calm = Math.hypot(...o.at) > 5.5;
     lists[k].push({ g: strand(calm ? { at: o.at, r: o.r.filter((_, n) => n % 2 === 0) } : o, -1.6, cut, { dome: 0.08 }), c: vary("#ffffff", 0.13, rnd) });
     cores.push({ p: [cut + 0.08, o.at[0] - (home ? spec.w * 0.06 : 0), o.at[1] - (home ? spec.w * 0.06 : 0)], s: Math.min(0.34, spec.w * 0.27), c: vary("#ffffff", 0.18, rnd) });
     if (spec.grain) for (let q = 0; q < spec.n! * (calm ? 0.4 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.18 + rnd() * 0.8) * mean * 0.86; if (kind !== "hipofise" || k < 2) grains.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], s: spec.r![0] + rnd() * spec.r![1], c: kind === "hipofise" ? (k ? "#cdbcff" : "#ffd9b0") : vary("#ffffff", 0.1, rnd) }); }
     for (let q = 0; q < (kind === "pineal" ? 9 : 5) * (calm ? 0.34 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.3 + rnd() * 0.65) * mean * 0.85; power.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], x: [0, rnd() - 0.5, rnd() - 0.5], s: 0.06 }); }
     // Pinealócitos têm braços compridos que chegam ao capilar.
-    if (kind === "pineal" && i % 2 === 0) { const l = lanes.reduce((a, b) => (Math.abs(b.at(o.at[1]) - o.at[0]) < Math.abs(a.at(o.at[1]) - o.at[0]) ? b : a)), to = l.at(o.at[1] + 0.8); if (Math.abs(to - o.at[0]) < 3.6) arms.push({ g: tube(curve([[cut + 0.05, o.at[0], o.at[1]], [0.2, mix(o.at[0], to, 0.5), o.at[1] + 0.7], [0.1, to - Math.sign(to - o.at[0]) * 0.5, o.at[1] + 0.8]], 14), (k2) => 0.15 * (1 - 0.6 * k2) + 0.12 * smooth((k2 - 0.85) / 0.15), 7) }); }
+    if (kind === "pineal" && i % 2 === 0) { const l = lanes.reduce((a, b) => (Math.abs(b.at(o.at[1]) - o.at[0]) < Math.abs(a.at(o.at[1]) - o.at[0]) ? b : a)), to = l.at(o.at[1] + 0.8); if (Math.abs(to - o.at[0]) < 3.6) arms.push({ g: tube(curve([[cut + 0.05, o.at[0], o.at[1]], [0.2, mix(o.at[0], to, 0.5), o.at[1] + 0.7], [0.1, to - Math.sign(to - o.at[0]) * 0.5, o.at[1] + 0.8]], calm ? 9 : 14), (k2) => 0.15 * (1 - 0.6 * k2) + 0.12 * smooth((k2 - 0.85) / 0.15), calm ? 5 : 7) }); }
   });
   const names = kind === "hipofise" ? ["Célula acidófila", "Célula basófila", "Célula cromófoba"] : kind === "pineal" ? [spec.name, spec.name, "Célula de apoio"] : kind === "paratireoide" ? [spec.name, spec.name, "Célula oxífila"] : [spec.name];
   lists.forEach((l, k) => l.length && kit.joined(names[k], l, kit.matter(spec.tones[k], wet)));
@@ -191,7 +191,7 @@ export function terminais() {
     const home = !y && !z, r = home ? 0.62 : 0.4 + rnd() * 0.25, cut = home ? 0 : kit.between(-0.5, 0.05), up = kit.between(3, 7), s = rnd() * 6;
     ends.push([y, z]);
     knobs.push({ g: strand({ at: [y, z], r: round([0, 0], r, 18, 0.07, s).map((p) => Math.hypot(...p)) }, -r * 1.2, cut, { dome: 0.06 }), c: vary("#ffffff", 0.14, rnd) });
-    wires.push({ g: tube(curve([[cut - 0.4, y, z + r * 0.7], [cut - 0.5, y + 0.4 * Math.sin(s), z + up * 0.4], [cut - 0.7, y + 0.9 * Math.sin(s + 1), z + up]], 14), 0.12, 5), c: vary("#ffffff", 0.2, rnd) });
+    wires.push({ g: tube(curve([[cut - 0.4, y, z + r * 0.7], [cut - 0.5, y + 0.4 * Math.sin(s), z + up * 0.4], [cut - 0.7, y + 0.9 * Math.sin(s + 1), z + up]], Math.hypot(y, z) < 5 ? 14 : 8), 0.12, 5, { cap: 0 }), c: vary("#ffffff", 0.2, rnd) });
     for (let k = 0; k < (home ? 150 : Math.hypot(y, z) > 6 ? 28 : 46); k++) { const a = rnd() * 6.28, q = Math.sqrt(rnd()) * r * 0.86; if (home && q < 0.09) continue; grains.push({ p: [cut + 0.04, y + Math.cos(a) * q, z + Math.sin(a) * q], s: 0.05 * (home ? 0.7 : 1) + rnd() * 0.02 }); }
   }
   kit.joined("Terminal do axônio", knobs, kit.matter("#e2a65a", wet));
@@ -470,7 +470,7 @@ export function gastrica() {
       if (k === 1) {
         for (let q = 0; q < 46; q++) { const b = 0.12 + rnd() * 0.84, a = rnd() * 1.6 - 0.8; if (Math.hypot(b - 0.62, a * 0.42) > 0.2 && (!home || Math.abs(a) > 0.24)) power.push({ p: [x + 0.02, y0 + s * b * len, zc + a * h * 0.9], x: [0, rnd() - 0.5, rnd() - 0.5], s: 0.08 }); }
         // Canalículos: túneis dentro da célula que levam o ácido até a luz.
-        const run = (pts: P2[], r: number) => ways.push({ g: tube(curve(pts.map(([b, a]): P3 => [x + 0.016, y0 + s * b * len, zc + a * h]), 18), r, 8) });
+        const run = (pts: P2[], r: number) => ways.push({ g: tube(curve(pts.map(([b, a]): P3 => [x + 0.016, y0 + s * b * len, zc + a * h]), home ? 18 : 11), r, home ? 8 : 5, home ? {} : { cap: 0 }) });
         run([[-0.02, 0], [0.18, 0.05], [0.34, 0.2], [0.42, 0.55], [0.62, 0.78], [0.86, 0.62]], 0.085); run([[0.26, 0.08], [0.36, -0.2], [0.46, -0.62], [0.72, -0.8], [0.9, -0.5]], 0.075); run([[0.12, 0.02], [0.22, -0.32], [0.2, -0.62]], 0.055);
       } else if (k === 2) for (let q = 0; q < 34; q++) grains.push({ p: [x + 0.02, y0 + s * (0.08 + rnd() * 0.52) * len, zc + (rnd() * 1.6 - 0.8) * h], s: 0.085 + rnd() * 0.035 });
       else for (let q = 0; q < 26; q++) beads.push({ p: [x + 0.02, y0 + s * (0.05 + rnd() * 0.55) * len, zc + (rnd() * 1.6 - 0.8) * h], s: 0.1 });

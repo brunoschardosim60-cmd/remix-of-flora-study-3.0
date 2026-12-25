@@ -28,13 +28,25 @@ const specs: Record<Lining, Spec> = {
   secretora: { h: 2.4, w: 0.85, top: "liso", name: "Célula secretora", tone: "#dfa07e" },
 };
 
+/**
+ * Muitas peças pequenas e iguais, em três capítulos: `0` as que a câmera encosta (capricho), `1` as que se veem na parada, `2` as de longe.
+ * Assim o tablet só gasta desenho onde o olho chega.
+ */
+export function ranked(kit: Kit, name: string, shape: (rank: 0 | 1 | 2) => T.BufferGeometry, m: T.Material, items: Item[]) {
+  const far = (i: Item) => { const d = Math.hypot(i.p[0], i.p[1], i.p[2]); return d < 1.5 ? 0 : d < 5 ? 1 : 2; };
+  for (const rank of [0, 1, 2] as const) { const list = items.filter((i) => far(i) === rank); if (list.length) kit.many(name, shape(rank), m, list); }
+}
+/** Metade de bolinha, virada para quem olha o corte: as costas ficam dentro do tecido e não aparecem. */
+export const dome = (w: number, h: number) => new T.SphereGeometry(1, w, h, Math.PI / 2, Math.PI);
 /** Núcleo com nucléolo, no corte. */
 export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
-  kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 16 : 9, fine ? 11 : 6), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
-  kit.crowd("Nucléolo", (fine) => new T.SphereGeometry(1, fine ? 9 : 5, fine ? 7 : 4), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
+  // Os que não estão virados para lado nenhum são desenhados pela metade da frente.
+  const plain = items.every((i) => !i.x && !i.spin);
+  ranked(kit, "Núcleo da célula", (rank) => (rank && plain ? dome([0, 8, 5][rank], [0, 9, 6][rank]) : new T.SphereGeometry(1, [16, 12, 8][rank], [11, 8, 6][rank])), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
+  ranked(kit, "Nucléolo", (rank) => (rank ? dome(rank === 1 ? 4 : 3, rank === 1 ? 4 : 3) : new T.SphereGeometry(1, 9, 7)), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
 }
 /** Mitocôndrias no corte. */
-export const mitos = (kit: Kit, items: Item[]) => kit.crowd("Mitocôndria", (fine) => new T.CapsuleGeometry(0.5, 1.4, fine ? 4 : 1, fine ? 9 : 5).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
+export const mitos = (kit: Kit, items: Item[]) => ranked(kit, "Mitocôndria", (rank) => new T.CapsuleGeometry(0.5, 1.4, [4, 2, 1][rank], [9, 5, 4][rank]).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
 /** A superfície do epitélio segue para o fundo, até sair da tela: de longe, um mosaico simples. */
 const far = (kit: Kit, name: string, tone: string, size: number, X0: number) => kit.add(name, slab((u, v, q) => [mix(-60, X0 + 0.3, u), mix(-34, 34, v), mix(-3, -0.06, q)]), kit.matter(tone, { pebble: [size, 0.8, 0.4], grain: 2, tone: 0.1, soft: 0.6, rough: 0.4, gloss: 0.25 }));
 /** Chão do epitélio: membrana basal, tecido frouxo e um capilar com sangue passando. */

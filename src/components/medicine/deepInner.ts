@@ -1,4 +1,5 @@
 import * as T from "three";
+import { dome, ranked } from "./deepCells";
 import { shellUp } from "./deepFibre";
 import { mito, skinLine } from "./deepInside";
 import { Kit, blob, curve, honeycomb, join, matrixOf, mix, packed, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
@@ -9,6 +10,8 @@ type Part = { g: T.BufferGeometry; c?: T.Color | string };
 const start = (seed: number, back = "#190f15") => { const kit = new Kit(seed); kit.unit = 1e-7; kit.haze = 44; kit.back = back; return kit; };
 const W = 34, X0 = -24;
 const dots = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [8, 6]) => (items.length ? kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : Math.max(5, Math.round(detail[0] * 0.6)), fine ? detail[1] : Math.max(4, Math.round(detail[1] * 0.6))), kit.matter(color, { soft: 0.6, gloss: 0.2, tone: 0.05, ...look }), items, 6) : undefined);
+/** Bolinhas miúdas sobre o corte: só a metade da frente é desenhada, e as de longe têm menos lados. */
+const specks = (kit: Kit, name: string, items: Item[], color: string, look = {}, detail: [number, number] = [6, 4]) => ranked(kit, name, (rank) => (rank === 0 ? new T.SphereGeometry(1, ...detail) : dome(rank === 1 ? 5 : 4, detail[1] > 5 ? 5 : 3)), kit.matter(color, { soft: 0.6, gloss: 0.2, tone: 0.05, ...look }), items);
 /** O miolo da célula: um fundo granulado, cortado reto em x = 0. */
 const flesh = (kit: Kit, color: string, top = 30, low = -34) => kit.add("Citoplasma", slab((u, v, q) => [mix(X0, 0, u), mix(-W, W, v), mix(low, top, q)]), kit.matter(color, { grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5, rough: 0.5 }));
 /** Citoplasma que segue para fora da tela por todos os lados, dividido para poder ser curvado. */
@@ -59,7 +62,7 @@ export function reticulo(kind: Works = "enzima") {
   kit.joined("Retículo rugoso", sacs, kit.matter("#8f7fd0", { both: true, soft: 0.6, grain: 2, tone: 0.08 }));
   kit.joined("Luz do retículo", lumen, kit.matter("#f0dcee", { both: true, soft: 0.6, grain: 2 }));
   kit.joined("Retículo rugoso", walls, kit.matter("#5e4aa8", { soft: 0.5 }));
-  dots(kit, "Ribossomo", ribs, "#3c4f9e", { gloss: 0.3 }, [10, 8]);
+  specks(kit, "Ribossomo", ribs, "#3c4f9e", { gloss: 0.3 }, [10, 8]);
   // Complexo de Golgi: recebe, termina e embala.
   for (let n = 0; n < 5; n++) { const o = pouch(Array.from({ length: 34 }, (_, i): P2 => { const a = mix(-1.05, 1.05, i / 33), r = 9.5 - n * 1.15; return [-1 + Math.sin(a) * (r + 1.2), 17.5 - Math.cos(a) * r]; }), 0.3); golgiIn.push({ g: sheet(o, 0.012), c: vary("#ffffff", 0.08, rnd) }); rims.push(...skinLine(ringOf(o), 0.035)); golgi.push({ g: surface(4, 33, (u, v) => { const p = o[Math.round(v * 33)]; return [-u * 5, p[0], p[1]]; }) }); }
   kit.joined("Complexo de Golgi", golgiIn, kit.matter("#f3c56b", { both: true, soft: 0.6 }));
@@ -70,7 +73,7 @@ export function reticulo(kind: Works = "enzima") {
   const spec = { enzima: { r: 2.6, c: "#cf5b62", n: 11, name: "Grão de enzima" }, hormonio: { r: 1.25, c: "#d9794f", n: 26, name: "Grão de hormônio" }, neuronio: { r: 0.5, c: "#e8c65e", n: 24, name: "Vesícula" }, muco: { r: 1.9, c: "#cfdcf2", n: 14, name: "Grão de secreção" }, leite: { r: 1.3, c: "#f7ead0", n: 26, name: "Grão de secreção" } }[kind];
   packed(honeycomb(17, 7, spec.r * 2.2, 0.5, rnd).map(([y, z]) => [y, z + 20] as P2).filter((p) => p[1] > 12 + spec.r && (Math.abs(p[0] + 1) > 10 || p[1] > 15.5)), spec.r, { n: 18, gap: 0.2, soft: 8 }).forEach((o) => { const r = Math.min(...o.r) * 0.96; grains.push({ p: [-r * 0.35, ...o.at], s: r, c: vary("#ffffff", 0.12, rnd) }); });
   for (let i = 0; i < 6; i++) grains.push({ p: [-spec.r * 0.4, (i % 2 ? 1 : -1) * (19 + rnd() * 6), kit.between(-12, 10)], s: spec.r * (0.8 + rnd() * 0.2) });
-  dots(kit, spec.name, grains, spec.c, { grain: 1.4, gloss: 0.45 }, [24, 18]);
+  dots(kit, spec.name, grains, spec.c, { grain: 1.4, gloss: 0.45 }, spec.r < 1 ? [14, 10] : [24, 18]);
   mito(kit, [0.05, 5, -17], [2.6, 7.4, 2.7], 0.12, 7); mito(kit, [0.05, -11, -18.5], [2.4, 6.4, 2.6], -0.3, 4); mito(kit, [0.05, 18.5, -4], [2.6, 6, 2.6], 1.3, 2);
   for (const [y, z, l, t, s] of [[24, -20, 6.6, 0.7, 3], [-25, -15, 6, -0.8, 5], [-27, 9, 6.2, 0.4, 6], [27, 12, 5.6, -0.5, 8], [31, -42, 7, 0.2, 9], [-36, -44, 6.6, -0.2, 11]]) mito(kit, [0.05 + sag(y, z), y, z], [2.4, l, 2.5], t, s);
   const r0 = ribs.reduce((a, b) => (Math.hypot(b.p[0], b.p[1], b.p[2]) < Math.hypot(a.p[0], a.p[1], a.p[2]) ? b : a));
@@ -265,7 +268,7 @@ export function barreira(kind: "pulmao" | "placenta" = "pulmao") {
   if (!baby) dots(kit, "Surfactante", Array.from({ length: 460 }, (_, i) => { const y = -23 + i * 0.1; return { p: [0.0, y, line(at.film)(y) + 0.03] as P3, s: 0.045 }; }), "#f3a45b", {}, [7, 5]);
   const caves: Part[] = []; for (let i = 0; i < 30; i++) { const y = kit.between(-22, 22), up = i % 2 > 0, z = up ? line(at.plasma)(y) + 0.32 : line(at.base)(y) + 0.32; caves.push({ g: tube(ringOf(round([y, z], 0.24, 16)), 0.045, 5) }); }
   kit.joined("Vesícula", caves, kit.matter("#8a2f3a", { soft: 0.5 }));
-  dots(kit, "Hemoglobina", Array.from({ length: 5200 }, () => { const y = kit.between(-20, 20); return { p: [0.01, y, mix(-0.12, -13, rnd() ** 1.25) + wave(y) - zero] as P3, s: 0.032, c: vary("#ffffff", 0.2, rnd) }; }), "#ef5a52", { gloss: 0.4 }, [6, 4]);
+  specks(kit, "Hemoglobina", Array.from({ length: 5200 }, () => { const y = kit.between(-20, 20); return { p: [0.01, y, mix(-0.12, -13, rnd() ** 1.25) + wave(y) - zero] as P3, s: 0.032, c: vary("#ffffff", 0.2, rnd) }; }), "#ef5a52", { gloss: 0.4 });
   const gas = (name: string, color: string, down: boolean, count: number) => { const list = Array.from({ length: count }, (_, i) => ({ y: kit.between(-15, 15), x: kit.between(-0.2, 1.4), f: (i * 0.618) % 1, w: rnd() * 6 })), pair = join([{ g: new T.SphereGeometry(0.075, 9, 7).translate(0.05, 0, 0) }, { g: new T.SphereGeometry(0.075, 9, 7).translate(-0.05, 0, 0) }]), m = kit.many(name, pair, kit.matter(color, { glow: 0.45, soft: 0.8 }), list.map(() => ({ p: [0, 0, 0] as P3 }))), mat = new T.Matrix4(); kit.ticks.push((t) => { list.forEach((q, i) => { const f = (t * 0.055 + q.f) % 1, z = mix(baby ? 24 : 13, -6, down ? f : 1 - f); m.setMatrixAt(i, mat.makeTranslation(mix(0.12, q.x, smooth((z - 5) / 5)), q.y + 0.25 * Math.sin(t * 1.3 + q.w), z)); }); m.instanceMatrix.needsUpdate = true; }); return m; };
   const o2 = gas("Oxigênio (O₂)", "#ff7f70", true, 90), co2 = gas("Gás carbônico (CO₂)", "#a9c4dc", false, 60);
   // A chegada é na primeira fileira de hemoglobina da hemácia.

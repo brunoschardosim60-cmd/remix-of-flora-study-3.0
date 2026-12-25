@@ -41,10 +41,10 @@ export function placenta(side: PlacentaSide = "bebe") {
   // Árvores de vilosidades: um tronco sai da placa do bebê e se divide em ramos cada vez mais finos.
   const twigs: { fine: boolean; part: Part }[] = [], down = mother ? 1 : -1;
   const grow = (p: P3, d: T.Vector3, r: number, len: number, level: number, tint: T.Color) => {
-    const e = new T.Vector3(...p).addScaledVector(d, len), bend = new T.Vector3((rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.2).multiplyScalar(len), m = new T.Vector3(...p).lerp(e, 0.5).add(bend), path = curve([p, [m.x, m.y, m.z], [e.x, e.y, e.z]], level < 2 ? 10 : level < 3 ? 5 : 2);
+    const e = new T.Vector3(...p).addScaledVector(d, len), bend = new T.Vector3((rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.2).multiplyScalar(len), m = new T.Vector3(...p).lerp(e, 0.5).add(bend), path = curve([p, [m.x, m.y, m.z], [e.x, e.y, e.z]], level < 2 ? 10 : level < 3 ? 5 : level < 5 ? 2 : 1);
     // Nenhum raminho atravessa a placa da mãe nem sai do bloco.
     if (path.some((q) => Math.abs(q[1]) > W || (mother ? q[2] > z(base) - 0.08 : q[2] < z(base) + 0.08) || (mother ? q[2] < z(plate) - 0.3 : q[2] > z(plate) + 0.3))) return;
-    twigs.push({ fine: level > 2, part: { g: tube(path.map((q): P3 => [Math.min(q[0], -0.01), q[1], q[2]]), (k) => r * (1 - 0.3 * k), level < 2 ? 10 : level < 3 ? 7 : level < 4 ? 5 : 4, { cap: 0.9 }), c: tint } });
+    twigs.push({ fine: level > 2, part: { g: tube(path.map((q): P3 => [Math.min(q[0], -0.01), q[1], q[2]]), level > 2 ? (k) => r * (1 - 0.18 * k - 0.45 * k ** 6) : (k) => r * (1 - 0.3 * k), level < 1 ? 10 : level < 2 ? 8 : level < 3 ? 6 : level < 4 ? 5 : 3, { cap: level > 2 ? 0 : 0.9 }), c: tint } });
     if (level > 4) return;
     const n = level < 1 ? 5 : level < 3 ? 3 : 2 + (rnd() < 0.5 ? 1 : 0);
     for (let i = 0; i < n; i++) {
@@ -150,15 +150,16 @@ export function vilosidade() {
   kit.joined("Plasma", plasma, kit.matter("#f3dca0", { both: true, soft: 0.8 }));
   wool(kit, "Colágeno", 420, () => { const { c, R } = list[Math.floor(rnd() * list.length)], a = rnd() * 6.283, r = Math.sqrt(rnd()) * (R - 1), p: P2 = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; return lumens.some((l) => Math.hypot(p[0] - l.c[0], p[1] - l.c[1]) < l.r + 0.45) ? null : c[1] < -15 ? null : p; }, { long: 0.5, thin: 0.03, color: "#fbeae2", swirl: 6, x: 0.02 });
   nuclei(kit, cores);
-  const cell = redCell(0.37, 14, 5), red = (tone: string) => kit.matter(tone, { soft: 0.5, gloss: 0.35 });
-  kit.crowd("Hemácia", (fine) => (fine ? redCell(0.37, 22, 9) : redCell(0.37, 12, 4)), red("#c4262e"), blood, 3);
+  const cell = redCell(0.37, 12, 4), red = (tone: string) => kit.matter(tone, { soft: 0.5, gloss: 0.35 });
+  kit.crowd("Hemácia", (fine) => (fine ? redCell(0.37, 22, 9) : redCell(0.37, 12, 3)), red("#c4262e"), blood, 3);
   // No fundo, o mesmo sangue: hemácias encostadas, sem espaço vazio entre as vilosidades.
   kit.add("Sangue da mãe", slab((u, v, w) => { const q = mix(-60, 26, w); return [mix(-16, -9.4, u) + lift(q), mix(-40, 26, v), q]; }, 1, 1, 60), kit.matter("#b32a30", { pebble: [0.85, 1, 0.5], grain: 1.4, tone: 0.2, soft: 0.5, gloss: 0.2 }));
   // Sangue da mãe: corre livre por entre as vilosidades, sem parede de vaso.
   const free = (p: P2, gap: number) => list.every(({ c, R }) => Math.hypot(p[0] - c[0], p[1] - c[1]) > R * 1.06 + gap), loose: Item[] = [];
   for (let i = 0; i < 2300; i++) { const z = kit.between(-38, 14), p: P2 = [kit.between(-15, 14) + Math.min(0, z * 0.2), z]; if (free(p, 0.36) && Math.hypot(p[0], p[1] - 1.2) > 1) loose.push({ p: [-0.1 - rnd() * 9 + lift(z), ...p], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], spin: rnd() * 6, c: vary("#ffffff", 0.16, rnd) }); }
-  const float = kit.many("Sangue da mãe", redCell(0.37, 11, 4), red("#d5333a"), loose), rest = loose.map((l) => l.p), at = new T.Matrix4(), q = new T.Quaternion(), pos = new T.Vector3(), scale = new T.Vector3(1, 1, 1), axis = new T.Vector3();
-  kit.ticks.push((t) => { rest.forEach((p, i) => { axis.set(Math.sin(i), Math.cos(i * 1.7), Math.sin(i * 2.3)).normalize(); q.setFromAxisAngle(axis, i + t * 0.35); at.compose(pos.set(p[0], p[1] + 0.2 * Math.sin(t * 0.5 + i), p[2] + 0.2 * Math.cos(t * 0.4 + i * 1.3)), q, scale); float.setMatrixAt(i, at); }); float.instanceMatrix.needsUpdate = true; });
+  // As que ficam atrás das outras, ou longe, têm menos lados.
+  const near = (l: Item) => l.p[0] > -3.2 && Math.hypot(l.p[1], l.p[2]) < 15, sets = [true, false].map((fine) => { const own = loose.filter((l) => near(l) === fine); return { own, mesh: kit.many("Sangue da mãe", redCell(0.37, fine ? 11 : 7, 3), red("#d5333a"), own) }; }), at = new T.Matrix4(), q = new T.Quaternion(), pos = new T.Vector3(), scale = new T.Vector3(1, 1, 1), axis = new T.Vector3();
+  kit.ticks.push((t) => { for (const { own, mesh } of sets) { own.forEach(({ p }, i) => { axis.set(Math.sin(i), Math.cos(i * 1.7), Math.sin(i * 2.3)).normalize(); q.setFromAxisAngle(axis, i + t * 0.35); at.compose(pos.set(p[0], p[1] + 0.2 * Math.sin(t * 0.5 + i), p[2] + 0.2 * Math.cos(t * 0.4 + i * 1.3)), q, scale); mesh.setMatrixAt(i, at); }); mesh.instanceMatrix.needsUpdate = true; } });
   for (const path of [[[0.25, -17, 0.3], [0.3, -9, 0.2], [0.3, -4.6, 0.35], [0.35, 0, 1.75], [0.35, 4.6, 0.2], [0.3, 9.1, 0.6], [0.2, 17, -0.6]], [[0.2, -17, -10.6], [0.3, -9, -11], [0.3, -5.2, -7.4], [0.3, -4.9, -1.5], [0.3, -0.7, 3.4], [0.2, -0.3, 8.6], [0.1, -5, 9.6], [0, -17, 7.6]]] as P3[][]) kit.stream("Sangue da mãe", cell, red("#e0383c"), curve(path, 90), 58, 0.016, { spread: 0.34, tumble: 0.5 });
   kit.mark("Sangue da mãe", 0.5, 2.1, 1.3);
   kit.mark("Sinciciotrofoblasto", 0.04, Math.cos(2.45) * 3.75, top - 4 + Math.sin(2.45) * 3.75);
