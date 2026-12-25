@@ -40,11 +40,14 @@ export function placenta(side: PlacentaSide = "bebe") {
 
   // Árvores de vilosidades: um tronco sai da placa do bebê e se divide em ramos cada vez mais finos.
   const twigs: { fine: boolean; part: Part }[] = [], down = mother ? 1 : -1;
+  // Raminho fino: sem tampa nas pontas, que são estreitas demais para aparecer.
+  const open = (g: T.BufferGeometry, sides: number, steps: number) => g.setIndex(Array.from(g.index!.array).slice(0, 6 * sides * steps));
   const grow = (p: P3, d: T.Vector3, r: number, len: number, level: number, tint: T.Color) => {
-    const e = new T.Vector3(...p).addScaledVector(d, len), bend = new T.Vector3((rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.2).multiplyScalar(len), m = new T.Vector3(...p).lerp(e, 0.5).add(bend), path = curve([p, [m.x, m.y, m.z], [e.x, e.y, e.z]], level < 2 ? 10 : level < 3 ? 5 : level < 5 ? 2 : 1);
+    const e = new T.Vector3(...p).addScaledVector(d, len), bend = new T.Vector3((rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.2).multiplyScalar(len), m = new T.Vector3(...p).lerp(e, 0.5).add(bend), path = curve([p, [m.x, m.y, m.z], [e.x, e.y, e.z]], level < 2 ? 10 : level < 3 ? 5 : level < 4 ? 2 : 1);
     // Nenhum raminho atravessa a placa da mãe nem sai do bloco.
     if (path.some((q) => Math.abs(q[1]) > W || (mother ? q[2] > z(base) - 0.08 : q[2] < z(base) + 0.08) || (mother ? q[2] < z(plate) - 0.3 : q[2] > z(plate) + 0.3))) return;
-    twigs.push({ fine: level > 2, part: { g: tube(path.map((q): P3 => [Math.min(q[0], -0.01), q[1], q[2]]), level > 2 ? (k) => r * (1 - 0.18 * k - 0.45 * k ** 6) : (k) => r * (1 - 0.3 * k), level < 1 ? 10 : level < 2 ? 8 : level < 3 ? 6 : level < 4 ? 5 : 3, { cap: level > 2 ? 0 : 0.9 }), c: tint } });
+    const way = path.map((q): P3 => [Math.min(q[0], -0.01), q[1], q[2]]), sides = [10, 7, 5, 4, 3, 3][level];
+    twigs.push({ fine: level > 2, part: { g: level > 2 ? open(tube(way, (k) => r * (1 - 0.18 * k - 0.45 * k ** 6), sides, { cap: 0 }), sides, way.length - 1) : tube(way, (k) => r * (1 - 0.3 * k), sides, { cap: 0.9 }), c: tint } });
     if (level > 4) return;
     const n = level < 1 ? 5 : level < 3 ? 3 : 2 + (rnd() < 0.5 ? 1 : 0);
     for (let i = 0; i < n; i++) {

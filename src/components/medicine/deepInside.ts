@@ -222,8 +222,8 @@ export function microtubulo() {
     const a = Math.PI / 2 + (i / 9) * Math.PI * 2, b = a - 0.22, near = Math.sin(a) > -0.2;
     for (let k = 0; k < (near ? 6 : 3); k++) { const x = -12 - k * 24; spokes.push({ g: tube(curve([[x, Math.cos(a) * (ring - R - 2), mid + Math.sin(a) * (ring - R - 2)], [x - 2, Math.cos(a) * 58, mid + Math.sin(a) * 58], [x, Math.cos(a) * 38, mid + Math.sin(a) * 38]], 8), 1.9, 7) }, { g: blob([3.6, 4.4, 4.4], 0.2, i + k, 9, 7).translate(x, Math.cos(a) * 36, mid + Math.sin(a) * 36) }); }
     if (!i) continue;
-    barrel(Math.cos(a) * ring, mid + Math.sin(a) * ring, R, 13, 0, near ? 20 : 12, (k) => more[k % 2]);
-    barrel(Math.cos(b) * (ring + 3), mid + Math.sin(b) * (ring + 3), R, 10, b - 2.2, near ? 20 : 12, (k) => more[k % 2]);
+    barrel(Math.cos(a) * ring, mid + Math.sin(a) * ring, R, 13, 0, near ? 20 : 10, (k) => more[k % 2]);
+    barrel(Math.cos(b) * (ring + 3), mid + Math.sin(b) * (ring + 3), R, 10, b - 2.2, near ? 20 : 10, (k) => more[k % 2]);
   }
   for (const s of [-1, 1]) barrel(s * 15.5, mid, R, 13, 0, 30, () => core);
   kit.many("Tubulina alfa", coarse(3), lookA, more[0]);

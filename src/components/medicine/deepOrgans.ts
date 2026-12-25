@@ -158,11 +158,11 @@ export function cordoes(kind: Cord = "hipofise") {
   const lists: Part[][] = spec.tones.map(() => []), cores: Item[] = [], grains: Item[] = [], power: Item[] = [], arms: Part[] = [];
   packed(seeds, spec.w * 0.72, { n: 16, gap: 0.02, soft: 2 }).forEach((o, i) => {
     const home = Math.hypot(o.at[0] - h[0], o.at[1] - h[1]) < 0.3, k = home ? 0 : kind === "paratireoide" ? (rnd() < 0.12 ? 2 : i % 2) : Math.floor(rnd() * lists.length), cut = home ? 0 : kit.between(-0.22, 0.06), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
-    const calm = Math.hypot(...o.at) > 5.5;
+    const calm = Math.hypot(...o.at) > 4.6;
     lists[k].push({ g: strand(calm ? { at: o.at, r: o.r.filter((_, n) => n % 2 === 0) } : o, -1.6, cut, { dome: 0.08 }), c: vary("#ffffff", 0.13, rnd) });
     cores.push({ p: [cut + 0.08, o.at[0] - (home ? spec.w * 0.06 : 0), o.at[1] - (home ? spec.w * 0.06 : 0)], s: Math.min(0.34, spec.w * 0.27), c: vary("#ffffff", 0.18, rnd) });
-    if (spec.grain) for (let q = 0; q < spec.n! * (calm ? 0.4 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.18 + rnd() * 0.8) * mean * 0.86; if (kind !== "hipofise" || k < 2) grains.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], s: spec.r![0] + rnd() * spec.r![1], c: kind === "hipofise" ? (k ? "#cdbcff" : "#ffd9b0") : vary("#ffffff", 0.1, rnd) }); }
-    for (let q = 0; q < (kind === "pineal" ? 9 : 5) * (calm ? 0.34 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.3 + rnd() * 0.65) * mean * 0.85; power.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], x: [0, rnd() - 0.5, rnd() - 0.5], s: 0.06 }); }
+    if (spec.grain) for (let q = 0; q < spec.n! * (calm ? 0.2 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.18 + rnd() * 0.8) * mean * 0.86; if (kind !== "hipofise" || k < 2) grains.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], s: spec.r![0] + rnd() * spec.r![1], c: kind === "hipofise" ? (k ? "#cdbcff" : "#ffd9b0") : vary("#ffffff", 0.1, rnd) }); }
+    for (let q = 0; q < (kind === "pineal" ? 9 : 5) * (calm ? 0.2 : 1); q++) { const a = rnd() * 6.28, r = Math.sqrt(0.3 + rnd() * 0.65) * mean * 0.85; power.push({ p: [cut + 0.07, o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r], x: [0, rnd() - 0.5, rnd() - 0.5], s: 0.06 }); }
     // Pinealócitos têm braços compridos que chegam ao capilar.
     if (kind === "pineal" && i % 2 === 0) { const l = lanes.reduce((a, b) => (Math.abs(b.at(o.at[1]) - o.at[0]) < Math.abs(a.at(o.at[1]) - o.at[0]) ? b : a)), to = l.at(o.at[1] + 0.8); if (Math.abs(to - o.at[0]) < 3.6) arms.push({ g: tube(curve([[cut + 0.05, o.at[0], o.at[1]], [0.2, mix(o.at[0], to, 0.5), o.at[1] + 0.7], [0.1, to - Math.sign(to - o.at[0]) * 0.5, o.at[1] + 0.8]], calm ? 9 : 14), (k2) => 0.15 * (1 - 0.6 * k2) + 0.12 * smooth((k2 - 0.85) / 0.15), calm ? 5 : 7) }); }
   });
@@ -173,7 +173,7 @@ export function cordoes(kind: Cord = "hipofise") {
   if (arms.length) { kit.joined("Braço do pinealócito", arms, kit.matter("#dbb0c4", { soft: 0.6, grain: 3 })); }
   if (grains.length) dots(kit, spec.label!, grains, spec.grain!, kind === "suprarrenal" ? [10, 7] : [6, 4]);
   kit.add("Tecido conjuntivo", slab((u, v, q) => [mix(-4, -1.5, u), mix(-W, W, v), mix(-11.4, H, q)]), kit.matter("#e2a79c", { grain: 1.4, tone: 0.14, bump: 0.3, soft: 0.5 }));
-  lanes.forEach((l, i) => vesselLane(kit, Array.from({ length: 9 }, (_, k): P3 => { const z = 15 - k * 3.75; return [-0.3, l.at(z), z]; }), 0.46, { count: 36, speed: 0.022 + 0.003 * i, dark: kind !== "pineal" }));
+  lanes.forEach((l, i) => vesselLane(kit, Array.from({ length: 9 }, (_, k): P3 => { const z = 15 - k * 3.75; return [-0.3, l.at(z), z]; }), 0.46, { count: 32, speed: 0.022 + 0.003 * i, dark: kind !== "pineal" }));
   kit.mark(names[0], 0.12, 0.12, 0.16); kit.mark("Núcleo da célula", 0.4, h[0], h[1]); kit.mark("Capilar", 0.2, lanes[2].at(-1.2), -1.2);
   if (grains.length) { const g = grains.reduce((a, b) => (Math.hypot(b.p[1] + 1, b.p[2] - 0.2) < Math.hypot(a.p[1] + 1, a.p[2] - 0.2) ? b : a)); kit.mark(spec.label!, 0.1, g.p[1], g.p[2]); }
   if (arms.length) kit.mark("Braço do pinealócito", 0.3, 1.2, 0.5);
