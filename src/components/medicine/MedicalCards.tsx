@@ -111,19 +111,22 @@ function medicalDecksForUser(userId: string): Record<string, Flash[]> {
       })),
   };
 }
-export function mostOverdueDeckForUser(userId: string, now = Date.now()): string | undefined {
+/** Cartões vencidos que ainda existem em algum baralho, e o baralho com mais deles. */
+export function overdueCardsForUser(userId: string, now = Date.now()): { total: number; deck?: string } {
   const store = medicineStorage(userId);
   const cards = store.loadMedicineState<Deck>(key, {});
   let best: string | undefined;
   let highest = 0;
+  let total = 0;
   for (const [name, deck] of Object.entries(medicalDecksForUser(userId))) {
     const overdue = deck.filter((card) => cards[card.id] && time(cards[card.id]) <= now).length;
+    total += overdue;
     if (overdue > highest) {
       best = name;
       highest = overdue;
     }
   }
-  return best;
+  return { total, deck: best };
 }
 export function MedicalCards({ userId, personal = false }: { userId: string; personal?: boolean }) {
   const store = medicineStorage(userId);

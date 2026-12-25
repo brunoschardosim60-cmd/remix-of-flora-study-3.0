@@ -70,6 +70,16 @@ it("prioriza erros e abre o baralho com mais cartões vencidos", async () => {
   expect(go).not.toHaveBeenCalledWith("cards");
 });
 
+it("não conta como revisão o cartão que já foi apagado", async () => {
+  const card = Object.values(anatomyDecksForReview())[0][0];
+  localStorage.setItem("flora.medicine.user.test.fsrs-medical-v1", JSON.stringify({
+    [card.id]: { due: "2000-01-01T00:00:00.000Z" },
+    apagado: { due: "2000-01-01T00:00:00.000Z" },
+  }));
+  renderHome();
+  expect(await screen.findByRole("heading", { name: "Revise 1 cartão de hoje" })).toBeVisible();
+});
+
 it("registra o tempo real inline e apaga ao reabrir o bloco", () => {
   const course = crypto.randomUUID();
   const today = toLocalDateStr(new Date());
