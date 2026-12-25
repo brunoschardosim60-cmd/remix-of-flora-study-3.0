@@ -35,6 +35,8 @@ describe("Corpo em ação", () => {
   catalog.push(...readParts("zanatomy-organs-extra-v1"));
   // O recorte do diafragma entra como "hra-diaphragm", só no modo em movimento.
   catalog.push(...readParts("zanatomy-diaphragm-v1").map((part) => ({ ...part, id: "hra-diaphragm:" + part.raw })));
+  // Peças feitas na hora sobre o modelo (motionPieces.ts).
+  catalog.push(...["Lens through pupil.l", "Corticospinal tract.l"].map((raw): Part => ({ raw, title: raw, id: "hra-motion:" + raw, layer: "nervous" })));
   for (const female of [true, false]) {
     const parts = catalog.concat(
       ...["extras", "renal", "spine", "placenta", "pelvic"].map((file) => readParts("flora-hra-" + file)),

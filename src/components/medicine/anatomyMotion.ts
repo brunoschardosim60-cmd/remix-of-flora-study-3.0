@@ -1,5 +1,6 @@
 import { MeshStandardMaterial, Vector4 } from "three";
 import { cardiacPart } from "./cardiacVessels";
+import { eye } from "./motionPieces";
 
 /**
  * Batimento do coração no corpo em movimento. Todas as peças perto do coração (câmaras, valvas,
@@ -78,6 +79,7 @@ export function activity(raw: string, layer: string) {
   if (layer === "muscular") return 7;
   if (/urinary.bladder/i.test(raw)) return 8;
   if (/lens\./i.test(raw)) return 9;
+  if (/^iris[.]|^lens through pupil/i.test(raw)) return 22;
   // Demais vasos (veias cardíacas, cavas, veias pulmonares…): seguem o batimento perto do coração e ficam parados longe dele.
   if (layer === "vascular") return 17;
   return 0;
@@ -85,7 +87,7 @@ export function activity(raw: string, layer: string) {
 
 export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: Vector4, accent: boolean) {
   const compile = base.onBeforeCompile;
-  base.customProgramCacheKey = () => "flora-living-8";
+  base.customProgramCacheKey = () => "flora-living-9";
   base.onBeforeCompile = (shader, renderer) => {
     compile.call(base, shader, renderer);
     shader.uniforms.bodyClock = { value: clock };
@@ -133,6 +135,11 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
     delta=(mat3(modelMatrix)*normal)*sin(t*3.14159265)*.003*amplitude;
  }else if(organKind==21.){
     delta.y=-.019*smoothstep(1.09,1.23,world.y)*air;
+ }else if(organKind==22.){
+    // A pupila mede uns 4 mm; na etapa dela, fecha (claro) e depois abre (escuro). A borda de fora da íris fica presa.
+    vec2 spoke=world.xy-vec2(sign(world.x)*${eye.x.toFixed(5)},${eye.y.toFixed(5)});
+    float far=max(length(spoke),1e-6),k=far<${eye.pupil.toFixed(5)}?far/${eye.pupil.toFixed(5)}:1.-smoothstep(${eye.pupil.toFixed(5)},${eye.iris.toFixed(5)},far);
+    delta.xy=spoke/far*k*.0006*(1.-sin(6.283185*clamp(t*4.-1.,0.,1.)));
  }else if(organKind==9.){
     delta.z=sign(normal.z)*.0006*amplitude;
  }

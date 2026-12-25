@@ -6,7 +6,8 @@ import {bodyPassage} from "./bodyPassage";
 import {labelPass,type Pin} from "./labLabels";
 import {hraPart} from "./hraParts";
 import {activity,atrialKick,heartClock,movingMaterial} from "./anatomyMotion";
-import {contextOrgan,doubledGut,femaleContext,tissueTint,type LivingSettings} from "./livingAnatomy";
+import {brainAround,contextOrgan,doubledGut,eyePose,femaleContext,frontPiece,rearPiece,tissueTint,type LivingSettings} from "./livingAnatomy";
+import {eye,motionPieces} from "./motionPieces";
 import {processScene} from "./processScene";
 import {diseaseTwin,disposeTwin,twinSkip,type TwinKind} from "./pathologyTwin";
 import {heartWall,lookColors,paleTrunk} from "./organLook";
@@ -15,7 +16,7 @@ import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
 import { biologicalMaterial } from "./labTissue";
 import {
-  Group,Vector4,SphereGeometry, AmbientLight, Box3, DirectionalLight, DoubleSide, HemisphereLight,
+  Group,Vector4,SphereGeometry, AmbientLight, MeshBasicMaterial, Box3, DirectionalLight, DoubleSide, HemisphereLight,
   MathUtils, Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene, type Material,
   TOUCH, Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
 } from "three";
@@ -54,6 +55,9 @@ function pigment(layer: LayerId, name: string) {
       return /vein|venous|sinus|vena/i.test(name) ? "#315886" : /atrium|ventricle/i.test(name) ? "#963137" : "#c93136";
     case "nervous":
       // O olho: esclera branca, íris colorida e o que é transparente bem claro.
+      if (/^lens through pupil/i.test(name)) return "#0c0e11";
+      // Uma cor para cada lado do cérebro: assim se vê o caminho cruzar no bulbo.
+      if (/^corticospinal tract/i.test(name)) return /[.]r$/i.test(name) ? "#4fb4c9" : "#ffbe3d";
       if (/^sclera/i.test(name)) return "#ece7df";
       if (/^iris/i.test(name)) return "#8f5a2a";
       if (clearEye.test(name)) return "#cfe6ee";
@@ -157,6 +161,33 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }
     return materials.get(key)!;
   }
+  /** Peça meio transparente que tapa as outras do mesmo tipo: vê-se só a superfície dela e, por dentro, o que é cheio. */
+  function veilOf(part:NativePart,selected:boolean,opacity:number,color=part.tint){
+    const key=["veil",part.layer,color,part.kind,selected,opacity].join(":");
+    if(!materials.has(key)){
+      const mat=movingMaterial(tissue(part.layer,color),part.kind,clock,selected);
+      mat.transparent=true;mat.opacity=opacity;mat.depthWrite=false;mat.userData.veil=mat.userData.shell=true;
+      materials.set(key,mat);
+    }
+    return materials.get(key)!;
+  }
+  // Preta e sem brilho: dentro do olho é escuro.
+  let pupilMat:MeshStandardMaterial|undefined;
+  // Antes das peças meio transparentes, só a profundidade delas: sem isso, as dobras de trás somariam numa nuvem.
+  const shells=new Group(),shellMat=new MeshBasicMaterial({colorWrite:false,transparent:true,side:DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+  scene.add(shells);
+  function buildShells(){
+    const list=live?[...records.values()].filter(p=>p.mesh.visible&&(p.mesh.material as Material).userData.shell):[];
+    for(const p of records.values())p.mesh.renderOrder=0;
+    for(const p of list)p.mesh.renderOrder=2;
+    if(list.length===shells.children.length&&list.every((p,i)=>(shells.children[i] as Mesh).geometry===p.mesh.geometry))return;
+    shells.clear();
+    for(const {mesh} of list){
+      const copy=new Mesh(mesh.geometry,shellMat);
+      copy.matrixAutoUpdate=false;copy.matrix.copy(mesh.matrixWorld);copy.renderOrder=1;
+      shells.add(copy);
+    }
+  }
   function livingOf(part:NativePart){
     const key="live:"+part.layer+part.tint+part.kind;
     if(!materials.has(key))materials.set(key,movingMaterial(tissue(part.layer,part.tint),part.kind,clock,false));
@@ -167,7 +198,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(!materials.has(key))materials.set(key,movingMaterial(tissue(part.layer,part.tint),part.kind,clock,true));
     return materials.get(key)!;
   }
-  let pass:ReturnType<typeof labelPass>|undefined, pinTimer=0, pinKeys:string[]=[];
+  let pass:ReturnType<typeof labelPass>|undefined, pinTimer=0, pinKeys:string[]=[], named=0;
   const groupAt=new Map<string,number>();
   function updatePins(){
     clearTimeout(pinTimer)
@@ -175,13 +206,18 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     pinTimer=window.setTimeout(()=>{
       hushed=false
       if(disposed||travelling||!live?.labels)return
-      const shown=[...records.values()].filter(p=>p.mesh.visible&&subset?.has(p.id)&&(live?.view!=="Ampliar"||focusIds.has(p.id)))
+      const ahead=(camera.position.z-orbit.target.z)/camera.position.distanceTo(orbit.target)
+      // Peça do outro lado do corpo que aparece pela beirada (a batata da perna, de frente) tapa, mas não leva nome.
+      const far=ahead>.3?rearPiece:ahead<-.3?frontPiece:null
+      const back=(p:NativePart)=>!!far&&p.layer==="muscular"&&!focusIds.has(p.id)&&far.test(p.raw)
+      const own=[...records.values()].filter(p=>p.mesh.visible&&subset?.has(p.id)&&(live?.view!=="Ampliar"||focusIds.has(p.id)))
+      const shown=own.filter(p=>!back(p))
       if(!shown.length)return
       // Os vizinhos cheios (os ossos, no sistema muscular) não têm nome aqui, mas tapam o que está atrás deles.
-      const walls=[...records.values()].filter(p=>p.mesh.visible&&!subset?.has(p.id)&&p.layer!=="surface"&&!(p.mesh.material as MeshStandardMaterial).transparent)
+      const walls=[...own.filter(back),...[...records.values()].filter(p=>p.mesh.visible&&!subset?.has(p.id)&&p.layer!=="surface"&&!(p.mesh.material as MeshStandardMaterial).transparent)]
       const seen=[...shown,...walls]
-      if(!pass||seen.length!==pinKeys.length||seen.some((p,i)=>pinKeys[i]!==p.id)){
-        pass?.dispose();pinKeys=seen.map(p=>p.id)
+      if(!pass||seen.length!==pinKeys.length||named!==shown.length||seen.some((p,i)=>pinKeys[i]!==p.id)){
+        pass?.dispose();pinKeys=seen.map(p=>p.id);named=shown.length
         pass=labelPass(seen.map(({mesh},id)=>({id:id<shown.length?id:-1,mesh})),renderer,camera)
       }
       const w=canvas.clientWidth||1,h=canvas.clientHeight||1,tall=camera.position.distanceTo(orbit.target)>2
@@ -204,6 +240,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const follicle=new Mesh(new SphereGeometry(1,18,14),new MeshStandardMaterial({color:"#ffca8c",emissive:"#7a430d"}));
   follicle.visible=false;scene.add(implant,follicle);
   let embryo:ReturnType<typeof processScene>|undefined;
+  const last={time:0,level:1,far:1};
   let travelling = false;
   let disposed = false, scheduled = 0, animating = false, first = true;
   let stack = emptyStack, coverings = false, isolated = false, current = "", hidden: string[] = [];
@@ -321,6 +358,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if (arc) swing();
     orbit.update();
     if (dress) carryLamp();
+    // As bolinhas têm tamanho de tela: se a câmera andou com o relógio parado, elas são refeitas.
+    if (live && Math.abs(camera.position.distanceTo(orbit.target)/last.far-1) > .03) tick(last.time,last.level);
     const now = performance.now(), again = hook?.(Math.min(.1,(now-before)/1000));
     before = now;
     renderer.render(scene,camera);
@@ -418,6 +457,18 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     return live?.view==="Ampliar" && live.key==="heart" && live.context &&
       live.targets.some(id=>/renal (artery|vein)/i.test(records.get(id)?.raw??""))
   }
+  /** O corte que abre os olhos: um plano deitado, na altura do meio deles. Fica a metade de baixo. */
+  const eyePlane=new Plane(new Vector3(0,-1,0),eye.y);
+  const posed=()=>live?.key==="vision"&&!live.growth&&live.view!=="Corpo"?eyePose(live.targets.map(id=>records.get(id)?.raw??"")):null;
+  /** De onde olhar: quase sempre de frente. O olho muda com a etapa, e o músculo de trás é visto por trás. */
+  function viewpoint(){
+    const pose=posed();
+    if(pose==="corte")return new Vector3(.02,1,.5);
+    if(pose==="lado")return new Vector3(.86,.1,.5);
+    const {view,targets}=live!;
+    if((view==="Ampliar"||view==="Isolar")&&targets.length&&targets.every(id=>rearPiece.test(records.get(id)?.raw??"")))return new Vector3(-.05,.045,-1);
+    return new Vector3(.05,.045,1);
+  }
   function positionView(){
     if(!live)return;
     const {view,growth}=live;
@@ -432,14 +483,14 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(area.isEmpty())return;
     const size=area.getSize(new Vector3());
     const span=Math.max(view==="Região"?size.y*.84:size.y,size.z,size.x/freeAspect(),.038);
-    focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.15:2),new Vector3(.05,.045,1));
+    focus(area.getCenter(new Vector3()),headroom()*span*(view==="Região"?2.15:2),viewpoint());
     framing=positionView;
   }
   function regionBounds(live:LivingSettings,cut=false){
     const {view,key}=live;
     const area=new Box3();
     const group=view==="Região"?live.ids:live.targets;
-    const cortical=live.targets.length>0&&live.targets.every(id=>/precentral gyrus/i.test(records.get(id)?.raw??""));
+    const cortical=live.targets.length>0&&live.targets.some(id=>/precentral gyrus/i.test(records.get(id)?.raw??""));
     for(const id of group){
       const p=records.get(id);if(!p)continue;
       if(view==="Região"&&key==="ovary"&&!/ovary|uterus|fallopian|uterine|cervix|Flora_/i.test(p.raw))continue;
@@ -512,6 +563,13 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(reset)positionView()
   }
 
+  /** Um corte que vale só para esta peça. */
+  function clip(mat:MeshStandardMaterial,plane:Plane|null){
+    if((mat.clippingPlanes?.[0]??null)===plane)return;
+    if(!mat.clippingPlanes!==!plane)mat.needsUpdate=true;
+    mat.clippingPlanes=plane?[plane]:null;
+  }
+  const cortical=()=>live!.targets.some(id=>/precentral gyrus/i.test(records.get(id)?.raw??""));
   const leaf=(id:string)=>/leaflet/i.test(records.get(id)?.raw??"");
   function livingPaint(part:NativePart){
     const {female,growth,key,view,context,skin}=live!;
@@ -558,16 +616,29 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }
     // Cortadas do fígado, estas veias viram dois tocos abertos embaixo do coração.
     if(key==="heart"&&view==="Região"&&/^hepatic veins/i.test(raw)&&!selectedPart)visible=false;
-    // A córnea é uma janela: a íris aparece através dela.
-    if(key==="vision"&&visible&&mat!==contextMat&&mat!==outline&&/^cornea/i.test(raw))mat=clearOf(part,selectedPart);
-    // De frente, o cristalino aparece só pelo furo da íris: escuro, como é a pupila de quem olha.
-    if(key==="vision"&&visible&&!selectedPart&&/^lens/i.test(raw))mat=clearOf(part,false,.9,"#12161b");
+    if(key==="vision"&&!active&&layer!=="surface"&&layer!=="nervous")visible=false;
+    if(key==="vision"&&layer==="nervous"){
+      const open=posed()==="corte"&&view!=="Isolar",drawn=visible&&mat!==contextMat&&mat!==outline;
+      // A córnea é uma janela: a íris aparece através dela.
+      if(drawn&&/^cornea/i.test(raw))mat=clearOf(part,selectedPart,selectedPart?.36:.08);
+      if(drawn&&/^lens through/i.test(raw))mat=pupilMat??=movingMaterial(new MeshStandardMaterial({color:"#050607",roughness:1}),22,clock,false);
+      if(drawn&&open&&/^lens[.]/i.test(raw))mat=clearOf(part,selectedPart,.74);
+      // A pupila é o furo da íris. Com o olho aberto, o furo aparece de verdade e o disco escuro sai.
+      if(open&&/^lens through/i.test(raw))visible=false;
+      // Por fora, o cristalino não se vê: ele fica atrás da pupila.
+      if(!open&&view!=="Isolar"&&/^lens[.]/i.test(raw))visible=false;
+      if(drawn&&/^(?:sclera|retina|cornea|iris)/i.test(raw))clip(mat,open?eyePlane:null);
+    }
     // As valvas ficam dentro do coração: na etapa delas, a parede vira janela.
-    if(key==="heart"&&view==="Região"&&visible&&/ventricle|atrium/i.test(raw)&&layer==="vascular"&&live!.targets.some(leaf))mat=clearOf(part,selectedPart,.3);
+    if(key==="heart"&&view==="Região"&&visible&&/ventricle|atrium/i.test(raw)&&layer==="vascular"&&live!.targets.some(leaf)){mat=clearOf(part,selectedPart,.3);mat.userData.veil=true}
+    if(key==="nerve"&&visible&&(view==="Corpo"||view==="Região")){
+      // O encéfalo inteiro, meio transparente: o caminho do comando aparece por dentro, do córtex ao bulbo.
+      if(!active&&brainAround.test(raw))mat=veilOf(part,false,.42,"#dba795");
+      else if(/^(?:pons|midbrain)/i.test(raw)||cortical()&&/^medulla/i.test(raw))mat=veilOf(part,selectedPart,.45,"#e3b06a");
+    }
     if(doubledGut.test(raw)&&(view==="Corpo"||view==="Região"))visible=false;
     if(key==="kidney"&&mat!==contextMat&&mat!==outline){
-      const planes=slicePlane&&/kidney|renal_|calyx/.test(raw)?[slicePlane]:null;
-      if((mat.clippingPlanes?.[0]??null)!==(planes?.[0]??null)){if(!mat.clippingPlanes!==!planes)mat.needsUpdate=true;mat.clippingPlanes=planes}
+      clip(mat,slicePlane&&/kidney|renal_|calyx/.test(raw)?slicePlane:null);
     }
     mesh.visible=visible;mesh.material=mat;
     mesh.castShadow=false;mesh.receiveShadow=false;
@@ -575,6 +646,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
 
   function tick(time:number,level:number){
     if(!live)return;
+    last.time=time;last.level=level;last.far=camera.position.distanceTo(orbit.target);
     const {key,growth}=live;
     const ease=(n:number)=>{const p=Math.min(1,Math.max(0,n));return p*p*(3-2*p)};
     const vent=1-ease(time*4)+ease((time-.5)*4);
@@ -705,6 +777,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       }
     }
     applySpread();
+    buildShells();
     renderer.shadowMap.needsUpdate = true;
     draw();
   }
@@ -731,6 +804,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         mesh.name=raw;mesh.userData={anatomyName:raw,anatomyType:"vascular"};
         root.add(mesh);
       }
+      // Pupila e caminho do comando: só no modo em movimento (o "hra-" do nome tira do atlas comum).
+      if(file==="nervous")for(const {raw,title,geometry} of motionPieces(root)){
+        const mesh=new Mesh(geometry,new MeshStandardMaterial());
+        mesh.name=raw;mesh.userData={anatomyName:raw,anatomyType:"nervous",title};
+        root.add(mesh);
+      }
       root.traverse(object => {
         if (!(object instanceof Mesh)) return;
         const mesh = object;
@@ -741,7 +820,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const layer: LayerId = own?"muscular":hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
         if (!layers.some(l => l.id===layer)) { mesh.visible=false; return; }
         if (layer === "muscular") weldFacets(mesh.geometry);
-        const id = file + ":" + mesh.name;
+        const id = (mesh.userData.title ? "hra-motion" : file) + ":" + mesh.name;
         const cardiac = layer === "vascular" ? cardiacPart(raw) : undefined;
         const color = own?pigment(layer,raw):hra||supplement?tissueTint(raw):cardiac?.vessel ? cardiac.color : pigment(layer,raw);
         const kind=activity(raw,layer);
@@ -750,8 +829,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         const base = materials.get(key)!;
         if (layer==="nervous" && clearEye.test(raw)) { base.transparent=true; base.opacity=.26; base.depthWrite=false; base.roughness=.08; }
         // O cristalino fica escuro, como vidro: é ele que aparece no furo da íris, e a pupila é escura.
-        else if (layer==="nervous" && /^lens/i.test(raw)) { base.color.set("#262e35"); base.roughness=.12; }
-        const title = hra?hraPart(raw)?.name ?? raw:cardiac?.name ?? callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
+        else if (layer==="nervous" && /^lens[.]/i.test(raw)) { base.color.set("#262e35"); base.roughness=.12; }
+        const title = mesh.userData.title ? String(mesh.userData.title) : hra?hraPart(raw)?.name ?? raw:cardiac?.name ?? callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.atlasId = id;
         mesh.material = base;
