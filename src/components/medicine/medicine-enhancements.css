@@ -1,28 +1,129 @@
-.med-atlas-level-context {
+/* --- Atlas em desenho: corpo inteiro na primeira tela --- */
+.med-section-wrap:has(.med-atlas-shell) {
+  padding: 6px 24px 28px;
+}
+
+.med-atlas-shell {
   display: grid;
-  max-width: 650px;
-  grid-template-columns: max-content max-content 1fr;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 9px;
-  margin-top: 12px;
-  padding: 8px 10px;
-  border-left: 3px solid #5d8c7d;
-  border-radius: 0 10px 10px 0;
-  background: rgba(229, 240, 235, .7);
+  max-width: 100%;
+  overflow: visible;
+  overflow-x: clip;
+  border-radius: 22px;
 }
 
-.med-atlas-level-context span {
-  padding: 4px 7px;
+.med-atlas-topbar {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 48px;
+  align-items: baseline;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 6px 12px 6px 20px;
+  border-bottom: 1px solid var(--med-line);
+}
+
+.med-atlas-topbar .med-eyebrow {
+  flex: 0 0 auto;
+  font-size: 12px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+
+.med-atlas-title-sep {
+  flex: 0 0 auto;
+  color: #8ba099;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.med-atlas-topbar h2 {
+  min-width: 0;
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.med-atlas-level-context {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 2px 16px 2px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--med-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.med-atlas-level-context summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid rgba(74, 119, 106, .18);
   border-radius: 999px;
-  background: #4a776a;
-  color: #fff;
-  font-size:12px;
-  font-weight: 900;
-  text-transform: uppercase;
+  background: rgba(229, 240, 235, .72);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
 }
 
-.med-atlas-level-context strong { color: #345c51; font-size:13.5px; }
-.med-atlas-level-context small { color: #657a73; font-size:13px; line-height: 1.5; }
+.med-atlas-level-context summary::-webkit-details-marker { display: none; }
+
+.med-atlas-level-context summary span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #416f62;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.med-atlas-level-context summary strong {
+  color: #2f584d;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+.med-atlas-level-context small {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 16px;
+  z-index: 25;
+  width: min(340px, 84vw);
+  padding: 12px 14px;
+  border: 1px solid var(--med-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(23, 51, 46, .16);
+  color: #566963;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.med-layer-strip {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 5px 16px;
+  border-bottom: 1px solid var(--med-line);
+  background: #f7faf8;
+}
 
 .med-focus-toggle {
   display: grid;
@@ -50,15 +151,16 @@
 .med-structure-actions button,
 .med-structure-actions a {
   display: flex;
-  min-height: 42px;
+  min-height: 44px;
+  min-width: 44px;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 0 9px;
+  padding: 0 10px;
   border-radius: 11px;
   background: #e5efeb;
   color: #426f61;
-  font-size:13.5px;
+  font-size:13px;
   font-weight: 800;
   text-align: center;
 }
@@ -408,59 +510,130 @@
   .med-anatomy-focus-info > small { margin-top: 8px; }
 }
 
+.med-body-stage {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+  touch-action: pan-y;
+}
+
 .med-body-viewport {
-  width: 400px;
-  height: 700px;
+  --atlas-h: min(calc(100cqh - 16px), calc((100cqw - 16px) * 7 / 4));
+  position: relative;
+  height: var(--atlas-h);
+  width: calc(var(--atlas-h) * 4 / 7);
   isolation: isolate;
   transform-origin: 50% 100%;
   transition: transform .38s cubic-bezier(.22, .8, .2, 1);
 }
-/* Um dedo rola a página; dois dedos aproximam o desenho. */
-.med-body-stage { touch-action: pan-y; }
+
 .med-body-stage.is-pannable { cursor: grab; touch-action: none; }
 .med-body-stage.is-panning { cursor: grabbing; }
 .med-body-stage.is-panning .med-body-viewport { transition: none; }
 
-.med-atlas-profile-strip {
+/* Zoom à direita, Homem e Mulher à esquerda: numa coluna só, os botões cobriam a mão do desenho. */
+.med-atlas-stage-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  left: 10px;
+  z-index: 8;
   display: flex;
-  align-items: center;
+  flex-direction: row-reverse;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px 16px;
-  flex-wrap: wrap;
-  min-height: 44px;
-  padding: 5px 13px;
-  border-top: 1px solid var(--med-line);
-  border-bottom: 1px solid var(--med-line);
-  background: linear-gradient(90deg, #f8faf7, #eef5f1);
-}
-.med-atlas-profile-strip > p {
-  display: flex;
-  min-width: 0;
-  align-items: center;
   gap: 6px;
-  margin: 0;
-  color: #6c7f79;
-  font-size: 12px;
-  line-height: 1.35;
+  pointer-events: none;
 }
-.med-atlas-profile-strip > p strong { color: #3f6d60; font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
-.med-atlas-profile-options { display: flex; align-items: center; gap: 6px; }
 
-.med-atlas-profile-options > button {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border: 1px solid rgba(54,92,80,.14);
-  border-radius: 11px;
-  background: rgba(255,255,255,.86);
-  color: #607b72;
-  cursor: pointer;
-  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+.med-atlas-stage-controls > * { pointer-events: auto; }
+
+.med-atlas-stage-controls .med-atlas-controls {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 5px;
+  width: auto;
 }
-.med-atlas-profile-options > button > span { font-family: Arial, sans-serif; font-size: 21px; font-weight: 700; line-height: 1; }
-.med-atlas-profile-options > button:hover { transform: translateY(-1px); border-color: #76a194; }
-.med-atlas-profile-options > button.active { border-color: #397765; background: #397765; color: #fff; box-shadow: 0 6px 16px rgba(40,103,85,.16); }
+
+.med-atlas-stage-controls .med-atlas-controls button,
+.med-atlas-stage-controls .med-atlas-profile-options > button {
+  display: inline-flex;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid rgba(39, 73, 65, .16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 6px 18px rgba(23, 51, 46, .09);
+  color: #1f3f36;
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+
+.med-atlas-stage-controls .med-atlas-controls button:hover,
+.med-atlas-stage-controls .med-atlas-profile-options > button:hover {
+  border-color: #5d8577;
+  background: #fff;
+}
+
+.med-atlas-stage-controls .med-atlas-controls svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+.med-atlas-stage-controls .med-atlas-zoom-badge {
+  display: block;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(244, 248, 246, .88);
+  color: #365c51;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.med-atlas-profile-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.med-atlas-profile-options > button > span:first-child {
+  font-family: Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.med-app .med-atlas-stage-controls .med-atlas-profile-options > button.active {
+  border-color: #2f6959;
+  background: #2f6959;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(31, 86, 70, .24);
+}
 
 .med-body-image {
   position: absolute;
@@ -512,83 +685,188 @@
 }
 
 .med-atlas-body {
-  height: 700px;
-  min-height: 700px;
-  grid-template-columns: 275px minmax(420px, 1fr) 310px;
+  grid-row: 3;
+  grid-column: 1 / -1;
+  display: grid;
+  height: clamp(430px, calc(100dvh - 322px), 660px);
+  min-height: 0;
+  grid-template-columns: 248px minmax(360px, 1fr) 304px;
 }
 
 .med-layer-rail {
   display: flex;
   min-width: 0;
   min-height: 0;
+  height: 100%;
   flex-direction: column;
   overflow: hidden;
+  padding: 12px 10px;
+  border-right: 1px solid var(--med-line);
 }
 
-.med-layer-list { min-width: 0; flex: 0 0 auto; }
-.med-layer-rail .med-layer-list > button { padding: 8px 12px; }
-
-.med-layer-list > button > span:nth-child(2) {
+.med-layer-list {
   display: flex;
   min-width: 0;
-  flex: 1;
-  flex-direction: column;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(78, 117, 105, .26) transparent;
 }
 
-.med-layer-list > button > span:nth-child(2) strong { font-size:14px; }
-.med-layer-list > button > span:nth-child(2) small { margin-top: 3px; font-size:12.5px; line-height: 1.35; }
+.med-layer-list > button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--med-line);
+  border-radius: 999px;
+  background: #fff;
+  color: #2c4c43;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+
+.med-layer-list > button:hover {
+  border-color: #7ca396;
+  background: #f1f7f4;
+}
+
+.med-layer-list > button.active {
+  border-color: #416f62;
+  background: #e2efe9;
+  box-shadow: none;
+  color: #1b4338;
+}
+
+.med-layer-list .dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #d2dfda;
+}
+
+.med-layer-name {
+  white-space: nowrap;
+}
 
 .med-layer-list > button > b {
-  display: flex;
-  min-width: 43px;
-  min-height: 32px;
-  flex-direction: column;
+  display: inline-flex;
+  min-width: 28px;
+  height: 24px;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  background: rgba(82, 126, 113, .09);
-  color: #55756c;
-  font-weight: 900;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(65, 111, 98, .1);
+  color: #365f53;
+  font-size: 12px;
+  font-weight: 850;
   line-height: 1;
 }
 
-.med-layer-list > button > b strong { font-size:14px; }
+.med-layer-list > button.active > b {
+  background: #416f62;
+  color: #fff;
+}
+
+.med-app .med-layer-list > button.active > b strong {
+  color: #fff;
+}
+
+.med-layer-list > button > b strong {
+  font-size: 12px;
+  color: inherit;
+}
+
+.med-atlas-footer {
+  grid-row: 4;
+  grid-column: 1 / -1;
+  display: flex;
+  min-height: 44px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  padding: 0 18px;
+  border-top: 1px solid var(--med-line);
+  background: #f7faf8;
+  border-radius: 0 0 22px 22px;
+}
 
 .med-atlas-coverage-note {
-  flex: 0 0 auto;
-  margin: 8px 2px 0;
-  padding: 8px 9px;
-  border: 1px solid rgba(73, 122, 106, .14);
-  border-radius: 11px;
-  background: rgba(234, 243, 239, .72);
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #527068;
 }
 
-.med-atlas-coverage-note summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; }
+.med-atlas-coverage-note summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  list-style: none;
+}
+
 .med-atlas-coverage-note summary::-webkit-details-marker { display: none; }
 .med-atlas-coverage-note summary > svg { width: 14px; height: 14px; flex: 0 0 auto; color: #477d6c; }
-.med-atlas-coverage-note strong { color: #315f52; font-size:12.5px; line-height: 1.4; }
-.med-atlas-coverage-note > span { display: block; margin-top: 6px; font-size:12.5px; line-height: 1.5; }
-.med-atlas-coverage-note > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
-.med-atlas-coverage-note a { display: inline-flex; align-items: center; gap: 3px; color: #356f5d; font-size:12.5px; font-weight: 850; }
-.med-atlas-coverage-note a svg { width: 9px; height: 9px; }
+.med-atlas-coverage-note strong { color: #315f52; font-size: 12.5px; line-height: 1.35; }
+.med-atlas-coverage-note > span { display: block; padding: 0 0 10px; font-size: 12.5px; line-height: 1.5; }
+
+.med-atlas-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.med-atlas-sources a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 4px;
+  color: #356f5d;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.med-atlas-sources a svg { width: 11px; height: 11px; }
 
 .med-atlas-index {
   display: flex;
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .med-atlas-search {
   display: flex;
-  height: 38px;
+  min-height: 44px;
+  height: 44px;
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
-  padding: 0 6px 0 10px;
+  margin-bottom: 4px;
+  padding: 0 2px 0 11px;
   border: 1px solid var(--med-line);
   border-radius: 11px;
   background: #fff;
@@ -600,24 +878,35 @@
   box-shadow: 0 0 0 3px rgba(92, 139, 123, .12);
 }
 
-.med-atlas-search > svg { width: 14px; color: #758a83; }
-.med-atlas-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--med-ink); font-size:14px; }
+.med-atlas-search > svg { width: 15px; flex: 0 0 auto; color: #758a83; }
+.med-atlas-search input { width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--med-ink); font-size: 13.5px; }
 
-.med-layer-rail .med-atlas-search button { display: grid; width: 28px; height: 28px; min-width: 0; flex: 0 0 auto; place-items: center; padding: 0; border-radius: 8px; color: #758a83; }
-.med-atlas-search button svg { width: 14px; }
+.med-layer-rail .med-atlas-search button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border-radius: 9px;
+  color: #758a83;
+}
+.med-atlas-search button svg { width: 15px; }
 
 .med-atlas-index-meta {
   display: flex;
   align-items: baseline;
   gap: 5px;
-  padding: 10px 3px 7px;
-  color: #7b8c87;
-  font-size:13px;
+  padding: 6px 4px 6px;
+  color: #6b7f79;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: .07em;
 }
 
-.med-atlas-index-meta strong { color: #426f61; font-size: 13px; }
+.med-atlas-index-meta strong { color: #36685a; font-size: 12.5px; }
 
 .med-atlas-structure-list {
   display: flex;
@@ -625,7 +914,8 @@
   flex: 1;
   flex-direction: column;
   gap: 3px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: rgba(78, 117, 105, .26) transparent;
@@ -633,23 +923,43 @@
 
 .med-layer-rail .med-atlas-structure-list > button {
   display: flex;
-  min-height: 41px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
   flex: 0 0 auto;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
-  padding: 7px 9px;
+  padding: 7px 10px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
+  text-align: left;
 }
 
 .med-layer-rail .med-atlas-structure-list > button:hover { background: rgba(227, 238, 233, .66); }
-.med-layer-rail .med-atlas-structure-list > button.active { border-color: rgba(82, 134, 118, .16); background: #e6f0ec; box-shadow: inset 2px 0 #568676; }
-.med-atlas-structure-list > button span { overflow: hidden; width: 100%; color: #345c51; font-size:13.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.med-atlas-structure-list > button small { overflow: hidden; width: 100%; color: #82928d; font-size:12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.med-atlas-structure-list > p { padding: 12px 6px; color: var(--med-muted); font-size:12.5px; line-height: 1.5; }
+.med-layer-rail .med-atlas-structure-list > button.active { border-color: rgba(82, 134, 118, .18); background: #e6f0ec; box-shadow: inset 3px 0 #568676; }
+.med-atlas-structure-list > button span {
+  width: 100%;
+  color: #244a40;
+  font-size: 13.5px;
+  font-weight: 750;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.med-atlas-structure-list > button small {
+  width: 100%;
+  color: #647772;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.med-atlas-structure-list > p { padding: 10px 6px; color: var(--med-muted); font-size: 12.5px; line-height: 1.5; }
 
 .med-anatomy-pin {
   z-index: 2;
@@ -717,26 +1027,30 @@
   transition: .15s ease;
 }
 
+/* No alto da cabeça o nome abre para baixo: para cima ele saía do quadro. */
+.med-anatomy-pin.label-below::after { top: calc(50% + 16px); bottom: auto; }
+
 .med-anatomy-pin:hover::after,
 .med-anatomy-pin:focus-visible::after,
 .med-anatomy-pin.active::after { transform: translate(-50%, 0); opacity: 1; }
 
+/* Acima do aviso do canto, na altura do joelho. */
 .med-atlas-halves {
   position: absolute;
-  top: 58px;
+  bottom: 124px;
   left: 50%;
   z-index: 3;
   display: flex;
   justify-content: space-between;
-  width: min(420px, 92%);
+  width: min(360px, 90%);
   transform: translateX(-50%);
   pointer-events: none;
 }
 
 .med-atlas-halves span {
-  max-width: 104px;
+  max-width: 112px;
   color: var(--med-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -755,31 +1069,69 @@
 .dark .med-atlas-behind,
 .black .med-atlas-behind { border-color: rgba(173, 213, 198, .38); background: rgba(173, 213, 198, .07); }
 
+/* No canto, ao lado das pernas: no meio, o aviso cobria os pés do desenho. */
 .med-atlas-image-note {
   position: absolute;
-  bottom: 35px;
-  left: 50%;
+  bottom: 36px;
+  left: 12px;
   z-index: 3;
-  transform: translateX(-50%);
+  max-width: min(30%, 210px);
   padding: 6px 10px;
   border: 1px solid rgba(73, 116, 102, .13);
-  border-radius: 999px;
-  background: rgba(248, 251, 249, .82);
-  color: #58736a;
-  font-size:12px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  white-space: nowrap;
+  border-radius: 12px;
+  background: rgba(248, 251, 249, .86);
+  color: #4f6b62;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: none;
   backdrop-filter: blur(10px);
 }
 
-/* De frente ou de costas: legível também em cima dos pés do desenho. */
-.med-orientation strong { padding: 3px 9px; border-radius: 999px; background: rgba(248, 251, 249, .82); }
+/* De frente ou de costas: ao lado do D, fora dos pés do desenho. */
+.med-orientation {
+  bottom: 8px;
+  pointer-events: none;
+}
+.med-orientation strong { margin: 0 auto 0 10px; padding: 2px 9px; border-radius: 999px; background: rgba(248, 251, 249, .86); }
 .med-atlas-actions { flex-wrap: wrap; }
 
-.med-structure-panel > p { font-size: 13px; line-height: 1.65; }
-.med-structure-panel dt { font-size:13px; }
-.med-structure-panel dd { font-size:13.5px; line-height: 1.65; }
+.med-structure-panel {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 18px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(78, 117, 105, .26) transparent;
+}
+.med-structure-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.med-structure-close {
+  display: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--med-line);
+  border-radius: 12px;
+  background: #f1f5f3;
+  color: #365c51;
+}
+.med-structure-close svg { width: 18px; height: 18px; }
+.med-structure-panel h3 { margin: 6px 0 4px; font-size: 24px; line-height: 1.2; }
+.med-structure-panel > p { margin: 12px 0; font-size: 13px; line-height: 1.6; }
+.med-structure-panel dl div { padding: 10px 0; }
+.med-structure-panel dt { font-size: 12px; }
+.med-structure-panel dd { font-size: 13px; line-height: 1.55; }
+.med-structure-actions { margin-top: 14px; }
 
 .med-system-visual {
   position: relative;
@@ -1414,20 +1766,88 @@
   color: #abc0b8;
 }
 
-.dark .med-layer-rail button.active,
-.black .med-layer-rail button.active { background: #233c33; }
+.dark .med-layer-strip,
+.dark .med-atlas-footer,
+.black .med-layer-strip,
+.black .med-atlas-footer { background: #131c18; }
+
+.dark .med-layer-list > button,
+.black .med-layer-list > button {
+  border-color: rgba(187, 216, 205, .15);
+  background: #1a2621;
+  color: #cde0d8;
+}
+
+.dark .med-layer-list > button:hover,
+.black .med-layer-list > button:hover {
+  border-color: rgba(155, 206, 188, .34);
+  background: #21322b;
+}
+
+.dark .med-app .med-layer-list > button.active,
+.black .med-app .med-layer-list > button.active {
+  border-color: #6ca390;
+  background: #233e34;
+  color: #e4f3ed;
+}
+
+.dark .med-app .med-layer-list > button.active > b,
+.black .med-app .med-layer-list > button.active > b {
+  background: #4e8775;
+  color: #fff;
+}
+
+.dark .med-app .med-layer-list > button.active > b strong,
+.black .med-app .med-layer-list > button.active > b strong { color: #fff; }
+
+.dark .med-layer-list .dot,
+.black .med-layer-list .dot { box-shadow: 0 0 0 2px #1a2621, 0 0 0 3px rgba(187, 216, 205, .25); }
+
+.dark .med-layer-rail .med-atlas-structure-list > button.active,
+.black .med-layer-rail .med-atlas-structure-list > button.active { background: #233c33; }
 
 .dark .med-atlas-search,
 .black .med-atlas-search { background: #101713; }
 
-.dark .med-atlas-level-context,
-.black .med-atlas-level-context { border-color: rgba(167, 202, 190, .16); background: rgba(30, 49, 42, .8); }
+.dark .med-atlas-level-context summary,
+.black .med-atlas-level-context summary { border-color: rgba(167, 202, 190, .2); background: rgba(30, 49, 42, .85); }
 
-.dark .med-atlas-level-context strong,
-.black .med-atlas-level-context strong { color: #c7ddd5; }
+.dark .med-atlas-level-context summary strong,
+.black .med-atlas-level-context summary strong { color: #d1e6de; }
 
 .dark .med-atlas-level-context small,
-.black .med-atlas-level-context small { color: #9fb6ae; }
+.black .med-atlas-level-context small { border-color: rgba(187, 216, 205, .18); background: #17231e; color: #b7ccc4; }
+
+.dark .med-app .med-atlas-stage-controls .med-atlas-controls button,
+.dark .med-app .med-atlas-stage-controls .med-atlas-profile-options > button,
+.black .med-app .med-atlas-stage-controls .med-atlas-controls button,
+.black .med-app .med-atlas-stage-controls .med-atlas-profile-options > button {
+  border-color: rgba(187, 216, 205, .18);
+  background: rgba(20, 31, 27, .92);
+  color: #dceae5;
+}
+
+.dark .med-app .med-atlas-stage-controls .med-atlas-profile-options > button.active,
+.black .med-app .med-atlas-stage-controls .med-atlas-profile-options > button.active {
+  border-color: #5ea08b;
+  background: #357462;
+  color: #fff;
+}
+
+.dark .med-atlas-stage-controls .med-atlas-zoom-badge,
+.black .med-atlas-stage-controls .med-atlas-zoom-badge {
+  background: rgba(20, 31, 27, .88);
+  color: #bfd6ce;
+}
+
+.dark .med-structure-close,
+.black .med-structure-close { border-color: rgba(187, 216, 205, .18); background: #20312a; color: #d5e7e0; }
+
+.dark .med-atlas-sources a,
+.black .med-atlas-sources a { color: #94c4b3; }
+
+.dark .med-app .med-atlas-footer .med-atlas-coverage-note,
+.black .med-app .med-atlas-footer .med-atlas-coverage-note { border: 0; background: transparent; }
 
 .dark .med-atlas-structure-list > button span,
 .black .med-atlas-structure-list > button span { color: #c7ddd5; }
@@ -1564,15 +1984,19 @@
   .med-system-visual img { height: 240px; }
 }
 
-@media (max-width: 1280px) {
-  .med-atlas-body { height: auto; grid-template-columns: 240px minmax(360px, 1fr); }
-  .med-layer-rail { height: 700px; }
-  .med-structure-panel { grid-column: 1 / -1; border-top: 1px solid var(--med-line); border-left: 0; }
+@media (max-width: 1240px) {
+  .med-section-wrap:has(.med-atlas-shell) { padding: 6px 16px 28px; }
+  .med-atlas-body { grid-template-columns: 224px minmax(330px, 1fr) 264px; }
+  .med-atlas-stage-controls .med-atlas-controls button,
+  .med-atlas-stage-controls .med-atlas-profile-options > button {
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }
 
 @media (max-width: 1100px) {
-  .med-atlas-body { height: auto; grid-template-columns: 220px minmax(330px, 1fr); }
-  .med-layer-rail { height: 700px; }
+  .med-atlas-body { grid-template-columns: 212px minmax(310px, 1fr) 252px; }
   .med-systems-workspace { grid-template-columns: 1fr; }
   .med-systems-workspace > .med-system-list { position: static; max-height: none; flex-direction: row; overflow-x: auto; }
   .med-system-list-heading { display: none; }
@@ -1583,20 +2007,84 @@
   .med-system-anatomy-preview { min-height: 420px; border-right: 0; border-bottom: 1px solid var(--med-line); }
 }
 
+@media (max-width: 980px) {
+  .med-atlas-body { height: auto; grid-template-columns: 224px minmax(320px, 1fr); }
+  .med-layer-rail,
+  .med-body-stage { height: clamp(440px, calc(100dvh - 322px), 640px); }
+  .med-structure-panel { height: auto; overflow: visible; grid-column: 1 / -1; border-top: 1px solid var(--med-line); border-left: 0; }
+}
+
 @media (max-width: 820px) {
+  .med-section-wrap:has(.med-atlas-shell) { padding: 4px 12px 24px; }
+  .med-atlas-topbar {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
   .med-report-card { grid-template-columns: 1fr; }
-  .med-atlas-level-context { grid-template-columns: max-content 1fr; }
-  .med-atlas-level-context small { grid-column: 1 / -1; }
   .med-focus-toggle { display: none; }
-  .med-atlas-body { grid-template-columns: 1fr; }
-  .med-layer-rail { display: block; min-width: 0; height: auto; overflow: hidden; padding: 12px; }
-  .med-layer-list { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
-  .med-layer-list > button { min-width: 152px; }
-  .med-atlas-index { margin-top: 6px; }
-  .med-atlas-index-meta { padding: 4px 3px 0; }
-  .med-atlas-structure-list { flex-direction: row; overflow-x: auto; padding-top: 8px; }
-  .med-layer-rail .med-atlas-structure-list > button { width: 145px; min-width: 145px; }
-  .med-body-viewport { width: 350px; height: 620px; }
+  .med-atlas-body {
+    display: flex;
+    height: auto;
+    flex-direction: column;
+  }
+  .med-body-stage {
+    order: 1;
+    height: clamp(410px, calc(100dvh - 392px), 780px);
+    min-height: 0;
+  }
+  .med-structure-panel {
+    order: 2;
+    height: auto;
+    overflow: visible;
+    padding: 18px 16px;
+    border-top: 1px solid var(--med-line);
+    border-left: 0;
+  }
+  .med-structure-panel.is-sheet-open {
+    position: fixed;
+    right: 10px;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    left: 10px;
+    z-index: 41;
+    max-height: 42dvh;
+    overflow-y: auto;
+    border: 1px solid var(--med-line);
+    border-radius: 20px;
+    box-shadow: 0 20px 56px rgba(17, 42, 36, .28);
+    animation: med-atlas-sheet-up .2s cubic-bezier(.2, .8, .2, 1) both;
+  }
+  .med-structure-panel.is-sheet-open.is-sheet-top {
+    top: 78px;
+    bottom: auto;
+    max-height: 40dvh;
+    animation: med-atlas-sheet-down .2s cubic-bezier(.2, .8, .2, 1) both;
+  }
+  .med-structure-panel.is-sheet-open .med-structure-close { display: grid; }
+  .med-layer-rail {
+    order: 3;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: auto;
+    overflow: visible;
+    padding: 14px 14px 16px;
+    border-top: 1px solid var(--med-line);
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .med-atlas-index { margin-top: 4px; }
+  .med-atlas-structure-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    max-height: 360px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-top: 4px;
+  }
+  .med-atlas-structure-list > p { grid-column: 1 / -1; }
+  .med-layer-rail .med-atlas-structure-list > button { width: 100%; min-width: 0; }
   .med-practice-model { width: 186px; height: 330px; }
   .med-practice-visual .pulse-ring { width: 250px; height: 250px; }
   .med-anatomy-focus-root { padding: 7px; }
@@ -1632,9 +2120,58 @@
   .med-atlas-actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
+@media (max-width: 680px) {
+  .med-atlas-topbar {
+    grid-column: 1 / -1;
+    padding: 6px 14px;
+  }
+  .med-atlas-level-context {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    display: block;
+    padding: 4px 14px;
+    border-top: 1px solid var(--med-line);
+    border-bottom: 0;
+  }
+  .med-atlas-level-context small {
+    position: static;
+    display: block;
+    width: auto;
+    margin-top: 6px;
+    padding: 0 0 6px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .med-atlas-footer { grid-row: 5; }
+}
+
 @media (max-width: 520px) {
-  .med-body-viewport { width: 300px; height: 550px; }
-  .med-atlas-image-note { bottom: 31px; }
+  .med-section-wrap:has(.med-atlas-shell) { padding: 2px 8px 20px; }
+  .med-atlas-shell { border-radius: 18px; }
+  .med-atlas-topbar {
+    min-height: 42px;
+    gap: 5px;
+    padding: 6px 12px;
+  }
+  .med-atlas-topbar .med-eyebrow { font-size: 12px; letter-spacing: .03em; }
+  .med-atlas-topbar h2 { font-size: 15.5px; }
+  .med-layer-strip { padding: 5px 10px; }
+  .med-body-stage { height: clamp(380px, calc(100dvh - 396px), 520px); }
+  .med-atlas-stage-controls {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+  }
+  .med-atlas-stage-controls .med-atlas-controls button,
+  .med-atlas-stage-controls .med-atlas-profile-options > button {
+    gap: 5px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .med-atlas-structure-list { grid-template-columns: 1fr; }
+  .med-atlas-footer { padding: 0 12px; border-radius: 0 0 18px 18px; }
+  .med-atlas-image-note { bottom: 30px; }
   .med-anatomy-focus-dialog { border-radius: 18px; }
   .med-anatomy-focus-dialog > header h2 { font-size: 22px; }
   .med-anatomy-focus-dialog > header em { display: none; }
@@ -1700,16 +2237,14 @@
 
 /* Immersive human-development journey */
 
-.dark .med-atlas-profile-strip,.black .med-atlas-profile-strip{border-color:rgba(167,202,190,.14);background:linear-gradient(90deg,#17211c,#111915)}
-.dark .med-atlas-profile-options>button,.black .med-atlas-profile-options>button{border-color:rgba(167,202,190,.14);background:#1c2822;color:#b9cec6}.dark .med-atlas-profile-options>button.active,.black .med-atlas-profile-options>button.active{background:#397765;color:#fff}
-
-@media (max-width: 980px) {
-  .med-atlas-profile-strip { min-height: 48px; }
+@keyframes med-atlas-sheet-up {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
-@media (max-width: 560px) {
-  .med-atlas-profile-strip { padding: 6px 9px; }
-  .med-atlas-profile-options > button { width: 34px; height: 34px; }
+@keyframes med-atlas-sheet-down {
+  from { transform: translateY(-20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 .med-practice-clue {
@@ -1882,8 +2417,6 @@
 }
 
 @media (max-width: 820px) {
-  .med-atlas-topbar { justify-content: flex-start; }
-  .med-atlas-topbar > div:first-child { width: 100%; flex: 0 0 auto; }
   .med-nav-backdrop {
     display: block;
     position: fixed;
@@ -1968,19 +2501,6 @@
 
 @media (max-width: 520px) {
   .med-brand > div { display: none; }
-
-  .med-layer-list > button {
-    min-width: 190px;
-    gap: 8px;
-    padding: 10px;
-  }
-
-  .med-layer-list > button > span:nth-child(2) small { display: none; }
-
-  .med-layer-list > button > b {
-    min-width: 40px;
-    min-height: 30px;
-  }
 }
 
 @media (max-width: 380px) {
@@ -2027,24 +2547,12 @@
 .dark .med-latin-tag,
 .black .med-latin-tag { border-color: rgba(170, 205, 193, .2); background: rgba(35, 60, 51, .8); color: #a9cdc1; }
 
-/* Topbar do Atlas: cabe em 1024px sem overflow interno. */
-.med-atlas-topbar { gap: 12px 16px; flex-wrap: wrap; }
-.med-atlas-topbar > div:first-child { min-width: 0; flex: 1 1 260px; }
-.med-atlas-controls { flex-wrap: wrap; justify-content: flex-end; }
-
 /* Alvos de toque de 44px no mobile sem inflar os ícones. */
 @media (max-width: 820px) {
-  .med-atlas-topbar { justify-content: flex-start; }
-  .med-atlas-topbar > div:first-child { width: 100%; flex: 0 0 auto; }
-  .med-atlas-controls { width: 100%; justify-content: flex-start; }
-  .med-atlas-profile-strip { flex-wrap: nowrap; }
-  .med-atlas-profile-strip > p { flex-wrap: wrap; gap: 0 6px; }
-
   .med-back,
   .med-menu-button,
   .med-focus-toggle,
   .med-flora-button,
-  .med-atlas-controls button,
   .med-anatomy-focus-close,
   .med-anatomy-focus-toolbar button,
   .med-practice-zoom-controls button,
@@ -2053,15 +2561,12 @@
   .med-back,
   .med-menu-button,
   .med-focus-toggle,
-  .med-atlas-controls button,
   .med-anatomy-focus-close { box-sizing: border-box; flex: 0 0 44px; width: 44px; min-width: 44px; max-width: 44px; height: 44px; }
 
   .med-flora-button { box-sizing: border-box; flex: 0 0 auto; width: auto; min-width: 44px; max-width: none; height: 44px; padding: 0 12px; }
 
   .med-header { gap: 8px; }
   .med-header > :where(h1, div:not([class])) { min-width: 0; }
-
-  .med-atlas-controls button.wide { flex: 1 1 auto; width: auto; max-width: none; justify-content: center; }
 
   .med-anatomy-pin { width: 44px; height: 44px; }
 
