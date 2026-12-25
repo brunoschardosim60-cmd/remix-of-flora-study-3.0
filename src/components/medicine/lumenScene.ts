@@ -260,15 +260,17 @@ export function lumenScene(
       base = new T.Color(route.regions[ring.region].color);
     const slit = route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "slit" }> => f.kind === "slit");
     // Na fenda só a beira dos lábios clareia; o resto da parede continua rosado.
-    const rim = slit ? base.clone().multiplyScalar(0.75).add(new T.Color(0.42, 0.33, 0.28)) : base.clone().multiplyScalar(0.55).add(new T.Color(0.16, 0.08, 0.05));
-    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, rim, slit };
+    const pucker = route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "pucker" }> => f.kind === "pucker");
+    // A luz de fora atravessa a beirada fina da mucosa: ela acende em rosa vivo, não em branco.
+    const rim = slit ? base.clone().multiply(new T.Color(0.95, 0.6, 0.5)) : base.clone().multiply(new T.Color(0.6, 0.42, 0.36));
+    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, glow: pucker ? ring.r * pucker.open * 2 : ring.r, rim, slit, pucker };
   })();
   const exitUniforms = {
     uExitPos: { value: exit ? exit.pos : new T.Vector3() },
     uExitDir: { value: exit ? exit.dir : new T.Vector3(0, 0, 1) },
-    uExitRad: { value: exit ? exit.rad : 0 },
+    uExitRad: { value: exit ? exit.glow : 0 },
     uExitRim: { value: exit ? exit.rim : new T.Color() },
-    uExitLip: { value: exit?.slit ? 0.6 : 1.15 },
+    uExitLip: { value: exit?.slit ? 0.45 : 1.15 },
     /** Teto da cor da parede: nem a parede colada na lâmpada passa dele. */
     uTop: { value: vascular ? 0.52 : 0.56 },
     /** Vasos à vista na mucosa: a rede ramificada é marca do cólon; no estômago quase não aparece. */
@@ -1119,27 +1121,20 @@ float triBroad(sampler2D t) {
     disc.applyQuaternion(new T.Quaternion().setFromUnitVectors(up.anterior, facing)).translate(center.x, center.y, center.z);
     keep(new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
   }
-  /** Abertura final para fora do corpo: clareia aos poucos para o centro e casa com a borda da parede. */
+  /** O que se vê de fora pela abertura final: só a claridade. A forma do orifício é da própria parede (`slit` ou `pucker`). */
   function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color, slit?: Extract<Feature, { kind: "slit" }>) {
     const mat = new T.ShaderMaterial({
-      fog: true,
       side: T.DoubleSide,
-      uniforms: T.UniformsUtils.merge([
-        T.UniformsLib.fog,
-        {
-          uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
-          uRim: { value: rim.clone() },
-          uCenter: { value: slit ? new T.Color(2.6, 2.05, 1.6) : new T.Color(1.15, 0.8, 0.56) },
-        },
-      ]),
+      uniforms: {
+        uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
+        uRim: { value: rim.clone() },
+        uCenter: { value: slit ? new T.Color(1.25, 0.94, 0.7) : new T.Color(0.85, 0.5, 0.33) },
+      },
       vertexShader: `
         varying vec2 vLocal;
-        #include <fog_pars_vertex>
         void main() {
           vLocal = position.xy;
-          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mvPosition;
-          #include <fog_vertex>
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
@@ -1147,26 +1142,24 @@ float triBroad(sampler2D t) {
         uniform vec3 uRim;
         uniform vec3 uCenter;
         varying vec2 vLocal;
-        #include <fog_pars_fragment>
         void main() {
           float d = length(vLocal / uRad);
           ${
             slit
-              ? "float core = pow(1.0 - smoothstep(0.0, 0.96, d), 1.45); vec3 skin = uRim;"
-              : `// Pele franzida em volta da saída, com a luz de fora só no meio.
-          float a = atan(vLocal.y, vLocal.x);
-          float pleat = 0.5 + 0.5 * cos(a * 13.0 + 0.9 * sin(a * 3.0));
-          float core = 1.0 - smoothstep(0.05, 0.3 + 0.16 * pleat, d);
-          vec3 skin = uRim * mix(1.0, 0.42 + 0.34 * pleat, smoothstep(1.0, 0.55, d));`
+              ? `// Os lábios têm espessura: a beirada rosada afunda numa sombra fina antes da claridade de fora.
+          float open_ = length(vLocal / (uRad * vec2(0.62, 0.8)));
+          vec3 lip = uRim * mix(1.0, 0.5, smoothstep(1.24, 1.0, open_));
+          vec3 sky = mix(uCenter, uCenter * vec3(0.8, 0.56, 0.44), smoothstep(0.2, 1.0, open_));
+          vec3 seen = mix(sky, lip, smoothstep(0.93, 1.05, open_));`
+              : "vec3 seen = mix(uCenter, uRim, smoothstep(0.0, 1.0, d));"
           }
-          gl_FragColor = vec4(mix(skin, uCenter, core), 1.0);
+          gl_FragColor = vec4(seen, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          #include <fog_fragment>
         }
       `,
     });
-    const mesh = new T.Mesh(new T.CircleGeometry(slit ? slit.long * 1.5 : radius * 1.75, 64), mat);
+    const mesh = new T.Mesh(new T.CircleGeometry(slit ? slit.long * 1.6 : radius * 1.6, 48), mat);
     mesh.position.copy(center);
     if (slit) mesh.up.copy(up[slit.toward]);
     mesh.lookAt(center.clone().add(facing));
@@ -1185,7 +1178,7 @@ float triBroad(sampler2D t) {
     // Na fenda ela fica mais longe, para não marcar duas manchas claras no meio dos lábios.
     sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.slit ? 0.32 : exit.rad * 0.45);
     keep(sun);
-    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.rad, exit.rim, exit.slit);
+    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.glow, exit.rim, exit.slit);
   }
   // Borda de trás do septo (vômer), onde as duas cavidades nasais se juntam.
   route.regions.forEach((region, index) => {
@@ -2098,7 +2091,7 @@ float triBroad(sampler2D t) {
         }
         const wide = mix(fit, ball * 0.62 * (part > 0.5 && n % 2 ? load.bits[n - 1].big : bit.big), now.cluster);
         let scaleR = wide * mix(stretch, 1, 0.5);
-        const nearExit = !!exit && !load.clear && at > P.length - exit.rad * 1.4;
+        const nearExit = !!exit && !exit.pucker && !load.clear && at > P.length - exit.rad * 1.4;
         if (!oral && !region.bare && !region.room && shown > 0.01 && !nearExit) {
           // Mantém o conteúdo inteiro dentro da luz real do tubo, sem cruzar pregas nem haustros.
           const { i: ri, a: ra } = ringAt(part > 0.01 ? mid : at);

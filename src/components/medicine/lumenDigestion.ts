@@ -449,6 +449,7 @@ const largeBowel: Piece = {
         { kind: "border", at: 0.54, teeth: 8, jag: 0.035, to: "#dcae9e" },
         { kind: "sphincter", at: 0.45, width: 0.2, closed: 0.5 },
         { kind: "sphincter", at: 0.8, width: 0.16, closed: 0.6 },
+        { kind: "pucker", from: 0.6, open: 0.07, count: 13, depth: 0.34 },
       ],
     },
   ],

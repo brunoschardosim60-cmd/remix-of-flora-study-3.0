@@ -86,6 +86,8 @@ export type Feature =
   | { kind: "sphere" }
   /** Saída em fenda, com as pontas em `toward` e meia altura `long` por meia largura `wide`, em cm. */
   | { kind: "slit"; at: number; width: number; toward: Dir; long: number; wide: number }
+  /** Orifício franzido: a parede converge a partir de `from`, em `count` pregas, até a abertura (`open`, em fração da luz). */
+  | { kind: "pucker"; from: number; open: number; count: number; depth: number }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }
   /**
@@ -374,6 +376,7 @@ export function vectorOf(combo: Combo) {
   return v;
 }
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const hash = (a: number, b = 0) => {
   const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -666,6 +669,11 @@ function slitRadius(phi: number, long: number, wide: number) {
   }
   return lo;
 }
+type Pucker = Extract<Feature, { kind: "pucker" }>;
+/** Quanto a parede já fechou, de 0 a 1. */
+const puckerAt = (u: number, f: Pucker) => smooth((u - f.from) / (1 - f.from));
+/** Pregas em volta do orifício, de larguras um pouco diferentes: 1 no alto da prega e -1 no fundo do sulco. */
+const pleatAt = (theta: number, count: number) => 1 - 2 * Math.abs(Math.sin((count * theta + 0.8 * Math.sin(3 * theta) + 0.5 * Math.sin(2 * theta + 1)) / 2)) ** 1.6;
 /** Perfil arredondado de uma prega: no alto ela tem espessura, em vez de uma lâmina. */
 const lipped = (u: number, at: number, width: number) => Math.exp(-(Math.abs((u - at) / width) ** 3));
 
@@ -783,6 +791,9 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
             y = Math.abs(Math.sin(theta - front)) / f.wide;
           return rho + ((x ** 1.7 + y ** 1.7) ** (-1 / 1.7) - rho) * g;
         });
+    } else if (f.kind === "pucker") {
+      const g = puckerAt(u, f);
+      if (g > 1e-4) shapes.push((theta, rho) => rho * mix(1, f.open, g) * (1 - f.depth * smooth(g * 1.6) * (0.5 + 0.5 * pleatAt(theta, f.count))));
     } else if (f.kind === "sphincter") {
       const shut = bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state)),
         k = 1 - f.closed * shut;
@@ -926,6 +937,13 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
       out.lerp(new T.Color("#f1dcd2"), 0.55 * ridge);
     } else if (f.kind === "glottis") {
       out.lerp(new T.Color("#f0d6ca"), 0.8 * bump(ring.u, f.at, f.width * 0.62));
+    } else if (f.kind === "pucker") {
+      // A pele em volta do orifício é mais escura, e o fundo dos sulcos fica na sombra.
+      const g = puckerAt(ring.u, f);
+      out.lerp(color2.set("#9a5c50"), 0.6 * g).multiplyScalar(1 - 0.55 * g * (0.5 - 0.5 * pleatAt(theta, f.count)));
+    } else if (f.kind === "slit") {
+      // Os lábios da fenda são mais corados que o resto do canal.
+      out.lerp(color2.set("#c9665c"), 0.6 * smooth(1 - Math.abs(ring.u - f.at) / f.width));
     } else if (f.kind === "mound" && f.color) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color(f.color), 0.85 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
