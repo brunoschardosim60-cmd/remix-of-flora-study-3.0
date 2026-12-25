@@ -154,7 +154,7 @@ describe("vilosidades em duas malhas", () => {
 
     // Só os mesmos trechos do delgado têm `villi` na digestão.
     const withVilli = lumenRoutes.digestao.regions.filter((r) => r.features?.some((f) => f.kind === "villi")).map((r) => r.id);
-    expect(withVilli).toEqual(["duodeno", "jejuno", "ileo", "ileo-distal"]);
+    expect(withVilli).toEqual(["bulbo", "duodeno", "jejuno", "ileo", "ileo-distal"]);
 
     layer.mesh.geometry.dispose();
     (layer.mesh.material as T.Material).dispose();

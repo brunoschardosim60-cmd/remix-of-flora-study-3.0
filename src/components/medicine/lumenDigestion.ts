@@ -134,6 +134,8 @@ const stomach: Piece = {
       color: gastric,
       up: "anterior",
       features: [
+        // Linha Z: a mucosa pálida do esôfago encontra a avermelhada do estômago numa borda em dentes.
+        { kind: "border", at: 0.13, teeth: 6, jag: 0.05, from: esophagus },
         { kind: "mound", at: 0.7, width: 0.3, toward: { superior: 1, left: 0.7 }, height: -1.8, spread: 1.0 },
         { kind: "ridges", count: 9, depth: 0.45, toward: { left: 1, inferior: 0.5 }, spread: 1.5 },
       ],
@@ -154,7 +156,8 @@ const stomach: Piece = {
       color: antrum,
       up: "anterior",
       features: [
-        { kind: "ridges", count: 8, depth: 0.35, toward: { inferior: 1 }, spread: 1.6 },
+        // As pregas do corpo acabam aqui: o antro é liso.
+        { kind: "ridges", count: 8, depth: 0.09, toward: { inferior: 1 }, spread: 1.6 },
         { kind: "peristalsis", speed: 0.5, spacing: 10, depth: 0.42, width: 1.1 },
       ],
     },
@@ -163,9 +166,9 @@ const stomach: Piece = {
       name: "Canal pilórico",
       color: antrum,
       up: "anterior",
-      features: [{ kind: "sphincter", at: 0.72, width: 0.18, closed: 0.6 }],
+      features: [{ kind: "folds", count: 7, depth: 0.14 }, { kind: "sphincter", at: 0.72, width: 0.18, closed: 0.6 }],
     },
-    { id: "bulbo", name: "Bulbo duodenal", color: "#e2a183", up: "anterior", features: [{ kind: "chamber", radius: 1.5 }] },
+    { id: "bulbo", name: "Bulbo duodenal", color: "#e2a183", up: "anterior", features: [{ kind: "chamber", radius: 1.5 }, { kind: "villi", length: [0.035, 0.06], spacing: 0.055 }] },
   ],
   knots: [
     { p: [0, 0, 0], r: 0.85, region: "esfincter-superior" },
@@ -263,6 +266,7 @@ const stomach: Piece = {
   landmarks: [
     { name: "Esfíncter esofágico superior", at: ["esfincter-superior", 0.45], toward: { anterior: 1 } },
     { name: "Esfíncter esofágico inferior", at: ["esfincter-inferior", 0.55], toward: { anterior: 1 } },
+    { name: "Linha Z", at: ["cardia", 0.13], toward: { anterior: 1 } },
     { name: "Fundo gástrico", at: ["cardia", 0.75], toward: { superior: 1, left: 0.7 }, depth: 0.2 },
     { name: "Pregas gástricas", at: ["corpo", 0.4], toward: { left: 1, inferior: 0.6 } },
     { name: "Curvatura maior", at: ["corpo", 0.6], toward: { left: 1, inferior: 0.4 } },
@@ -290,32 +294,32 @@ const smallBowel: Piece = {
     {
       id: "jejuno",
       name: "Jejuno",
-      color: "#e59e86",
+      color: "#e2917c",
       up: "anterior",
       features: [
-        { kind: "plicae", count: 14, height: 0.22 },
-        { kind: "villi", length: [0.06, 0.1], spacing: 0.048 },
+        { kind: "plicae", count: 17, height: 0.3 },
+        { kind: "villi", length: [0.07, 0.1], spacing: 0.048 },
       ],
     },
     {
       id: "ileo",
       name: "Íleo",
-      color: "#df9a84",
+      color: "#e3a593",
       up: "anterior",
       features: [
-        { kind: "plicae", count: 8, height: 0.12 },
-        { kind: "villi", length: [0.05, 0.08], spacing: 0.052 },
+        { kind: "plicae", count: 5, height: 0.09 },
+        { kind: "villi", length: [0.05, 0.07], spacing: 0.056 },
       ],
     },
     {
       id: "ileo-distal",
       name: "Íleo distal",
-      color: "#dc9883",
+      color: "#e2a996",
       up: "anterior",
       features: [
-        { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.07, spread: 0.45, color: "#ecd2c0" },
-        { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.06, spread: 0.4, color: "#ecd2c0" },
-        { kind: "villi", length: [0.05, 0.075], spacing: 0.065, density: 0.8 },
+        { kind: "mound", at: 0.35, width: 0.14, toward: { posterior: 1 }, height: 0.09, spread: 0.5, color: "#efd3bf", bald: true },
+        { kind: "mound", at: 0.72, width: 0.12, toward: { right: 1, anterior: 0.4 }, height: 0.08, spread: 0.45, color: "#efd3bf", bald: true },
+        { kind: "villi", length: [0.05, 0.06], spacing: 0.068, density: 0.75 },
       ],
     },
     {
@@ -412,11 +416,11 @@ const largeBowel: Piece = {
         { kind: "mound", at: 0.62, width: 0.02, toward: { left: 1 }, height: -0.25, spread: 0.12 },
       ],
     },
-    { id: "ascendente", name: "Cólon ascendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 4, depth: 0.24 }] },
+    { id: "ascendente", name: "Cólon ascendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 3, depth: 0.3 }] },
     { id: "flexura-direita", name: "Flexura cólica direita", color: colon, up: "anterior", features: [{ kind: "haustra", count: 2, depth: 0.22 }] },
-    { id: "transverso", name: "Cólon transverso", color: colon, up: "anterior", features: [{ kind: "haustra", count: 6, depth: 0.28, taeniae: 0.16 }] },
+    { id: "transverso", name: "Cólon transverso", color: colon, up: "anterior", features: [{ kind: "haustra", count: 7, depth: 0.3, taeniae: 0.14, level: true }] },
     { id: "flexura-esquerda", name: "Flexura cólica esquerda", color: colon, up: "anterior", features: [{ kind: "haustra", count: 2, depth: 0.22 }] },
-    { id: "descendente", name: "Cólon descendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.24 }] },
+    { id: "descendente", name: "Cólon descendente", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.26 }] },
     { id: "sigmoide", name: "Cólon sigmoide", color: colon, up: "anterior", features: [{ kind: "haustra", count: 5, depth: 0.22 }] },
     {
       id: "reto",
@@ -435,7 +439,9 @@ const largeBowel: Piece = {
       color: "#d49386",
       up: "anterior",
       features: [
-        { kind: "folds", count: 8, depth: 0.22 },
+        // As colunas anais param na linha pectínea; abaixo dela a parede é pálida e lisa.
+        { kind: "folds", count: 8, depth: 0.24, until: 0.52 },
+        { kind: "border", at: 0.54, teeth: 8, jag: 0.035, to: "#dcae9e" },
         { kind: "sphincter", at: 0.45, width: 0.2, closed: 0.5 },
         { kind: "sphincter", at: 0.8, width: 0.16, closed: 0.6 },
       ],
@@ -559,6 +565,7 @@ const largeBowel: Piece = {
     { name: "Válvula retal", at: ["reto", 0.5], toward: { right: 1 } },
     { name: "Válvula retal", at: ["reto", 0.74], toward: { left: 1, posterior: 0.3 } },
     { name: "Colunas anais", at: ["canal-anal", 0.2], toward: { posterior: 1 } },
+    { name: "Linha pectínea", at: ["canal-anal", 0.54], toward: { right: 1 } },
     { name: "Esfíncter anal interno", at: ["canal-anal", 0.45], toward: { anterior: 1 } },
     { name: "Esfíncter anal externo", at: ["canal-anal", 0.8], toward: { anterior: 1 } },
   ],

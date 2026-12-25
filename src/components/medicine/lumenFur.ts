@@ -1,5 +1,5 @@
 import * as T from "three";
-import { pointOn, ringWall, waveEdge, type Feature, type FlowState, type PreparedRoute, type Region } from "./lumenRoutes";
+import { angleOf, pointOn, ringWall, vectorOf, waveEdge, type Feature, type FlowState, type PreparedRoute, type Region } from "./lumenRoutes";
 import { mix, painted, smooth } from "./lumenShapes";
 
 /** Vilosidades em duas malhas: perto (detalhada) e longe (simples, por dentro da detalhada). */
@@ -208,9 +208,15 @@ export function fillFurRing(
   const wave = waveOf(P.route.regions[ring.region]);
   const wall = ringWall(P, i, state, true);
   const wide = f.spacing * 0.76;
+  // Onde a mucosa vizinha é lisa, as vilosidades nascem curtas e crescem aos poucos: nada de degrau entre um trecho e outro.
+  const bare = (k: number) => !!P.route.regions[k] && !villusOf[k];
+  const plates = (P.route.regions[ring.region].features ?? []).flatMap((x) => (x.kind === "mound" && x.bald ? [{ at: angleOf(ring, vectorOf(x.toward)), wide: x.spread * 1.1, u: (ring.u - x.at) / (x.width * 0.9) }] : []));
+  const onPlate = (theta: number) => plates.some((x) => Math.hypot(Math.atan2(Math.sin(theta - x.at), Math.cos(theta - x.at)) / x.wide, x.u) < 1);
+  const [s0, s1] = P.spans[P.route.regions[ring.region].id];
+  const grown = Math.min(bare(ring.region - 1) ? 0.08 + 0.92 * smooth((ring.s - s0) / 1.6) : 1, bare(ring.region + 1) ? 0.08 + 0.92 * smooth((s1 - ring.s) / 1.6) : 1);
   for (let k = 0; k < perRing; k++) {
     const h = hashOf(i, k);
-    if (k >= around || h > (f.density ?? 1)) {
+    if (k >= around || h > (f.density ?? 1) || (plates.length && onPlate(((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2))) {
       layer.mesh.setMatrixAt(first + k, tmp.m.makeScale(0, 0, 0));
       layer.along.setX(first + k, -1e6);
       layer.move.setXYZW(first + k, 0, 1, 1, 0);
@@ -220,7 +226,7 @@ export function fillFurRing(
     pointOn(ring, theta, wall(theta) * 0.996, tmp.root).addScaledVector(ring.t, (h - 0.5) * P.step);
     tmp.inward.copy(ring.c).sub(tmp.root).normalize().addScaledVector(ring.t, (hashOf(i + 7, k) - 0.5) * 0.5).normalize();
     tmp.q.setFromUnitVectors(UP, tmp.inward);
-    layer.mesh.setMatrixAt(first + k, tmp.m.compose(tmp.root, tmp.q, tmp.size.set(wide, mix(f.length[0], f.length[1], hashOf(k + 3, i)), wide)));
+    layer.mesh.setMatrixAt(first + k, tmp.m.compose(tmp.root, tmp.q, tmp.size.set(wide * (0.5 + 0.5 * grown), mix(f.length[0], f.length[1], hashOf(k + 3, i)) * grown, wide * (0.5 + 0.5 * grown))));
     layer.mid.setXYZ(first + k, ring.c.x, ring.c.y, ring.c.z);
     layer.along.setX(first + k, ring.s);
     if (wave) layer.move.setXYZW(first + k, wave.depth * waveEdge(ring.u), wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed);

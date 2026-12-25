@@ -258,7 +258,7 @@ export function lumenScene(
       base = new T.Color(route.regions[ring.region].color);
     const slit = route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "slit" }> => f.kind === "slit");
     // Na fenda só a beira dos lábios clareia; o resto da parede continua rosado.
-    const rim = slit ? base.clone().multiplyScalar(0.75).add(new T.Color(0.42, 0.33, 0.28)) : base.clone().multiplyScalar(0.45).add(new T.Color(1.35, 1.22, 1.12));
+    const rim = slit ? base.clone().multiplyScalar(0.75).add(new T.Color(0.42, 0.33, 0.28)) : base.clone().multiplyScalar(0.55).add(new T.Color(0.16, 0.08, 0.05));
     return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, rim, slit };
   })();
   const exitUniforms = {
@@ -269,6 +269,10 @@ export function lumenScene(
     uExitLip: { value: exit?.slit ? 0.6 : 1.15 },
     /** Teto da cor da parede: nem a parede colada na lâmpada passa dele. */
     uTop: { value: vascular ? 0.52 : 0.56 },
+    /** Vasos à vista na mucosa: a rede ramificada é marca do cólon; no estômago quase não aparece. */
+    uVeins: { value: vascular ? 0.12 : 0.5 },
+    /** Vasos grandes e ramificados, só no intestino grosso. */
+    uBroad: { value: 0 },
   };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -312,10 +316,17 @@ uniform float uExitRad;
 uniform vec3 uExitRim;
 uniform float uExitLip;
 uniform float uTop;
+uniform float uVeins;
+uniform float uBroad;
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
   return texture2D(t, vTri.yz * 0.5) * w.x + texture2D(t, vTri.xz * 0.5) * w.y + texture2D(t, vTri.xy * 0.5) * w.z;
+}
+float triBroad(sampler2D t) {
+  vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  return texture2D(t, vTri.yz * 0.17 + 0.31).b * w.x + texture2D(t, vTri.xz * 0.17 + 0.62).b * w.y + texture2D(t, vTri.xy * 0.17).b * w.z;
 }
 `;
     const bump = T.ShaderChunk.bumpmap_pars_fragment.replace(
@@ -329,7 +340,8 @@ vec4 tri(sampler2D t) {
         if (vOpen > 0.0) discard;
         vec3 tissue = tri(map).rgb;
         float pigment = tissue.g - .5;
-        float network = tissue.b * ${vascular ? "0.12" : "0.56"};
+        float network = tissue.b * uVeins;
+        if (uBroad > 0.01) network += triBroad(map) * uBroad;
         diffuseColor.rgb *= 1. + pigment * vec3(.42,.69,.73) - network * vec3(.46,1.,.86);
       `)
       .replace("#include <roughnessmap_fragment>", `
@@ -1007,7 +1019,8 @@ vec4 tri(sampler2D t) {
         frames = path.computeFrenetFrames(steps, false),
         centers = Array.from({ length: steps + 1 }, (_, i) => path.getPointAt(i / steps)),
         rad = r * final.aspect ** 0.5,
-        deepRed = new T.Color("#32080c");
+        // O outro ramo também é um tubo de mucosa: quem o escurece é a distância, não a tinta.
+        deepRed = new T.Color("#32080c").lerp(tint, 0.35);
       const tube = sheet(
         steps,
         sides,
@@ -1043,7 +1056,7 @@ vec4 tri(sampler2D t) {
           rho = wallRadius(P, i, theta, rest),
           // Para os lados o vinco se abre e some na parede: o cordão afina e afunda nela.
           out = Math.min(1, rho / (0.8 * ring.r)),
-          thick = 0.055 * ring.r * smooth((ring.u - 0.35) / 0.5) * (1 - 0.8 * smooth(out));
+          thick = 0.032 * ring.r * smooth((ring.u - 0.35) / 0.5) * (1 - 0.8 * smooth(out));
         return { p: pointOn(ring, theta, rho + thick * (0.35 + 0.75 * smooth(out * 1.3))), thick, t: ring.t, rho };
       });
     const [a, b] = [sideOf(Math.PI / 2), sideOf(-Math.PI / 2)].map((side) => side.filter((x) => x.rho > x.thick * 0.5));
@@ -1064,7 +1077,7 @@ vec4 tri(sampler2D t) {
         curve.getTangent(v, way);
         e1.copy(path[k].t).addScaledVector(way, -path[k].t.dot(way)).normalize();
         e2.crossVectors(way, e1);
-        curve.getPoint(v, out).addScaledVector(e1, thick * Math.cos(w * Math.PI * 2)).addScaledVector(e2, thick * Math.sin(w * Math.PI * 2));
+        curve.getPoint(v, out).addScaledVector(e1, 1.5 * thick * Math.cos(w * Math.PI * 2)).addScaledVector(e2, thick * Math.sin(w * Math.PI * 2));
       },
       (_v, _w, tint) => tint.set(region.color),
     );
@@ -1089,7 +1102,7 @@ vec4 tri(sampler2D t) {
         {
           uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
           uRim: { value: rim.clone() },
-          uCenter: { value: slit ? new T.Color(2.5, 2.3, 2.05) : new T.Color(5.2, 4.9, 4.5) },
+          uCenter: { value: slit ? new T.Color(2.5, 2.3, 2.05) : new T.Color(1.15, 0.8, 0.56) },
         },
       ]),
       vertexShader: `
@@ -2598,6 +2611,10 @@ vec4 tri(sampler2D t) {
     glow += (Math.min(1, Math.max(0, (open - 0.7) / 2)) - glow) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     // No coração as câmaras são grandes, mas a valva fechada fica perto da lâmpada: luz de apoio mais fraca.
     const bloody = (region.mode ?? route.mode) === "blood";
+    const veins = vascular ? 0.12 : /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto)/.test(region.id) ? 0.3 : /^(cardia|corpo|antro|canal-pilorico)$/.test(region.id) ? 0.24 : 0.5;
+    exitUniforms.uVeins.value += (veins - exitUniforms.uVeins.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
+    const broad = /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto)/.test(region.id) ? 0.85 : 0;
+    exitUniforms.uBroad.value += (broad - exitUniforms.uBroad.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     // O fundo escurece na medida da largura do espaço: no tubo fino logo adiante, na câmara bem mais longe.
     const roomy = Math.max(0.35, mix(near(s), open, 0.5));
     murk += (Math.min(0.4, 0.15 / roomy) - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));
