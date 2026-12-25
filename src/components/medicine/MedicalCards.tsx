@@ -114,13 +114,11 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
         })),
     };
   });
-  const [deck, setDeck] = useState(() =>
-    personal
-      ? "Meus cartões"
-      : new URLSearchParams(location.search).get("deck") === "erros"
-        ? "Erros de simulados"
-        : "Anatomia",
-  );
+  const [deck, setDeck] = useState(() => {
+    if (personal) return "Meus cartões";
+    const wanted = new URLSearchParams(location.search).get("deck") ?? "";
+    return wanted === "erros" ? "Erros de simulados" : Object.keys(decks).includes(wanted) ? wanted : "Anatomia";
+  });
 
   const [cards, setCards] = useState(() => store.loadMedicineState<Deck>(key, {}));
   const [revealed, setRevealed] = useState(false);
