@@ -75,7 +75,7 @@ const stripes = (unit: number, dark: number): [number, number, number] => [SARC 
 export const toss = (i: number, j: number, q: number) => { const v = Math.sin(i * 127.1 + j * 311.7 + q * 74.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
 type Cable = { y: number; z: number; r: number; row: number; side: number };
 /** As fibras em volta da chegada, em camadas: a 0 é a da chegada, as negativas ficam na frente dela. */
-function cables(from: number, to: number, wide: number) {
+export function cables(from: number, to: number, wide: number) {
   const list: Cable[] = [];
   for (let row = from; row < to; row++) for (let side = -wide; side <= wide; side++) {
     const own = !row && !side;
@@ -83,6 +83,10 @@ function cables(from: number, to: number, wide: number) {
   }
   return list;
 }
+/** Ondinha da fibra de colágeno em repouso, em µm: ela estica como uma mola antes de fazer força. */
+export const crimp = (x: number) => 3 * (Math.cos((x * TAU) / 110) - 1);
+/** Fibroblastos em fila nos vãos entre as fibras do tendão, em µm. */
+export const tenders = () => Array.from({ length: 220 }, (_, i): P3 => [mix(-200, 860, (Math.floor(i / 8) + 0.4 * toss(i, 0, 12)) / 28), ((i % 8) - 3.5) * 100, LIFT - FIBRE + 21]);
 /** Núcleos da fibra da chegada: distância ao longo dela e lado (0 é a frente). */
 const CORES: P2[] = [[-66, 0.34], [-96, -0.3], [103, 0.5], [-54, 1.08], [34, 1.1], [66, -1.0], [-135, 0.2], [142, -0.2], [-31, -1.12]];
 /** Fiapos ondulados deitados numa superfície. `spot` sorteia o lugar; `turn` é quanto a direção foge de X. */
@@ -115,10 +119,10 @@ export function fasciculo(kind: "musculo" | "tendao" = "musculo") {
   kit.add(wrap, plug, kit.matter(shade, { ...film, both: true }), lid);
   opening(kit, lid, hatch.mid + hatch.half + 0.05, hatch.mid - hatch.half - 0.3);
   // As fibras: as de cima terminam em degraus, para mostrar quantas cabem num feixe. As do fundo seguem de ponta a ponta.
-  const list = cables(-3, 2, 6).filter((w) => Math.hypot(w.y * k, w.z * k - axis) + w.r * k < F - 0.016), crimp = (x: number) => (cord ? 0.003 * Math.sin((x * TAU) / 0.11) : 0);
+  const list = cables(-3, 2, 6).filter((w) => Math.hypot(w.y * k, w.z * k - axis) + w.r * k < F - 0.016), wave = (x: number) => (cord ? crimp(x / k) * k : 0);
   const meat = cord ? kit.matter("#f0eadf", { grain: 14, tone: 0.05, bump: 0.2, rough: 0.4, soft: 0.5, gloss: 0.25, dots: [0.004, 0.2], lines: ["x", 0.012, 0.13] }) : kit.matter("#a9473e", { grain: 16, tone: 0.16, bump: 0.25, rough: 0.5, soft: 0.4, dots: [0.0052, 0.45], lines: ["x", 0.024, 0.22], bands: stripes(1000, 0.34) });
-  kit.add(unit, threads(list.filter((w) => w.row >= 0).map((w): Thread => ({ at: (x) => [w.y * k, w.z * k + crimp(x)], r: w.r * k, xs: grid(-1.2, 1.3, cord ? 100 : 12), sides: cord ? 12 : 18, arc: [-2.1, 2.1], c: w.row || w.side ? vary("#ffffff", 0.22, rnd) : undefined }))), meat);
-  const tip = (w: Cable) => -0.03 + w.row * 0.185 - 0.08 * toss(w.side, w.row, 5), above = list.filter((w) => w.row < 0);
+  kit.add(unit, threads(list.filter((w) => w.row >= 0).map((w): Thread => ({ at: (x) => [w.y * k, w.z * k + wave(x)], r: w.r * k, xs: grid(-1.2, 1.3, cord ? 100 : 12), sides: cord ? 12 : 18, arc: [-2.1, 2.1], c: w.row || w.side ? vary("#ffffff", 0.22, rnd) : undefined }))), meat);
+  const tip = (w: Cable) => (cord ? -0.19 : -0.03) + w.row * 0.185 - 0.08 * toss(w.side, w.row, 5), above = list.filter((w) => w.row < 0);
   kit.joined(unit, above.map((w) => ({ g: strand({ at: [w.y * k, w.z * k], r: Array.from({ length: 18 }, (_, i) => w.r * k * (1 + 0.05 * Math.cos((i * TAU) / 3 + w.side))) }, -1.2, tip(w), { dome: 0.05, steps: 3 }), c: vary("#ffffff", 0.22, rnd) })), meat);
   // Entre as fibras: capilares finos, ligados uns aos outros, e fiapos de colágeno.
   const seat = (LIFT - FIBRE) * k, top = (x: number, y: number) => { const q = y - Math.round(y / 0.1) * 0.1; return seat + Math.sqrt(Math.max(0, 0.047 ** 2 - q * q)); };
@@ -130,7 +134,7 @@ export function fasciculo(kind: "musculo" | "tendao" = "musculo") {
   kit.joined(cord ? wrap : "Endomísio", strays(kit, 150, inside, top, { long: 0.22, thin: 0.0011, turn: 0.7, steps: 14 }), kit.matter("#f3dccf", { soft: 0.5 }));
   if (cord) {
     // Fibroblastos achatados, em fila entre as cordas.
-    kit.many("Fibroblasto", blob([0.02, 0.0036, 0.003], 0.1, 3, 10, 6), kit.matter("#7a5aa8", { soft: 0.6 }), Array.from({ length: 220 }, (_, i) => ({ p: [mix(-0.2, 0.86, (Math.floor(i / 8) + rnd() * 0.4) / 28), ((i % 8) - 3.5) * 0.1, seat + 0.021] as P3 })));
+    kit.many("Fibroblasto", blob([0.02, 0.0036, 0.003], 0.1, 3, 10, 6), kit.matter("#7a5aa8", { soft: 0.6 }), tenders().map(([x, y, z]) => ({ p: [x * k, y * k, z * k] as P3 })));
   } else {
     const oval = (x: number, w: Cable, a: number): Item => ({ p: [x, w.y * k + Math.sin(a) * w.r * k, w.z * k + Math.cos(a) * w.r * k], spin: -a });
     kit.many("Núcleo da fibra", new T.SphereGeometry(1, 10, 7).scale(0.0075, 0.0029, 0.0014), kit.matter("#6b4aa8", { soft: 0.6 }), list.filter((w) => w.row <= 0).flatMap((w) => w.row || w.side ? Array.from({ length: 11 }, (_, i) => oval(w.row ? tip(w) - 0.03 - i * 0.05 : mix(-0.3, 0.9, (i + rnd()) / 11), w, kit.between(-1.2, 1.2))) : CORES.map(([x, a]) => oval(x * k, w, a))));
