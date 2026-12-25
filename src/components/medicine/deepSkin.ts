@@ -70,9 +70,10 @@ export function pele(kind: Skin = "fina") {
   // Nervos e sensores do tato.
   vessel("Nervo", "#efcf58", Array.from({ length: 9 }, (_, i): P3 => [0.03, -5 + i * 1.25, -1.28 + 0.08 * Math.sin(i * 2.1)]), 0.026, 90);
   const twigs: { g: T.BufferGeometry }[] = [], touch: Item[] = [];
-  for (let i = 0; i < 16; i++) { const y = -4.4 + i * 0.58, p = Math.round(y / P) * P, tip = base(0, p); twigs.push({ g: tube(curve([[0.03, y, -1.27], [0.03, y + 0.1, -0.8], [0.02, p + 0.03, -0.42], [0.016, p, tip - 0.05]], 18), 0.0055, 5) }); if (i % (thick ? 1 : 4) === 0) touch.push({ p: [0.01, p, tip - 0.055], s: [0.014, 0.018, 0.04] }); }
+  for (let i = 0; i < 16; i++) { const y = -4.4 + i * 0.58, p = Math.round(y / P) * P, tip = base(0, p); twigs.push({ g: tube(curve([[0.03, y, -1.27], [0.03, y + 0.1, -0.8], [0.02, p + 0.03, -0.42], [0.016, p, tip - 0.05]], 18), 0.0055, 5) }); if (thick) touch.push({ p: [0.01, p, tip - 0.055], s: [0.014, 0.018, 0.04] }); }
   kit.joined("Nervo", twigs, kit.matter("#efcf58", { soft: 0.6 }));
-  kit.many("Corpúsculo de Meissner", blob([1, 1, 1], 0.12, 3, 14, 12), kit.matter("#f3e0a0", { soft: 0.7, lines: ["y", 0.006, 0.4] }), touch);
+  // Típico da pele sem pelo (palma e sola); na pele fina e no couro cabeludo ele não aparece.
+  if (touch.length) kit.many("Corpúsculo de Meissner", blob([1, 1, 1], 0.12, 3, 14, 12), kit.matter("#f3e0a0", { soft: 0.7, lines: ["y", 0.006, 0.4] }), touch);
   const onion: { g: T.BufferGeometry; c: string }[] = Array.from({ length: 7 }, (_, i) => { const r = 0.24 - i * 0.032; return { g: surface(18, 26, (u, v) => { const a = u * Math.PI, b = Math.PI * (1 + v); return [0.02 + 0.006 * i + Math.sin(a) * Math.sin(b) * r * 0.7, 4.35 + Math.sin(a) * Math.cos(b) * r, -2.75 + Math.cos(a) * r * 1.35]; }), c: i % 2 ? "#f3dfc4" : "#cfa98e" }; });
   kit.joined("Corpúsculo de Pacini", onion, kit.matter("#ffffff", { both: true, soft: 0.6, gloss: 0.3 }));
   if (!thick) {
