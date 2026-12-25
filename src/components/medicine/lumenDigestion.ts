@@ -61,9 +61,9 @@ const pharynx: Piece = {
     {
       at: ["orofaringe", 0.1],
       title: "O caminho do nariz se fecha",
-      text: "Para engolir, a língua sobe contra o céu da boca e empurra o bolo para a garganta. Até aqui é você quem manda. A garganta atrás da boca serve ao ar e à comida; a de cima, atrás do nariz, só ao ar.",
-      observe: "A câmera sobe um instante atrás do céu da boca. As duas aberturas são as coanas, as saídas do nariz. Depois o palato e a úvula sobem e fecham a passagem.",
-      sourceId: "openstaxEsophagus",
+      text: "Para engolir, a língua empurra o bolo para a garganta. Até aqui é você quem manda. Nesse instante o palato mole sobe e encosta na parede de trás da garganta. Assim, a comida não vai para o nariz.",
+      observe: "A câmera olha para cima, de dentro da garganta. Na frente está a boca, com a úvula no meio. Logo acima fica a passagem para o nariz: o palato mole sobe e a fecha.",
+      sourceId: "statpearlsSwallowing",
     },
     {
       at: ["orofaringe", 0.72],
@@ -729,12 +729,13 @@ const cecum = large.landmarks.map((m) =>
 
 /** Até o jejuno, para a viagem da água, que dali passa para o sangue. */
 export const upToJejunum = (load: Record<string, Cargo>) => loaded(weld(upper, piece(small, ["duodeno", "jejuno"])), load);
-export const throatAnnex = nasoAnnex;
-/** Engolir devagar: antes, o olhar sobe para trás do palato e vê o caminho do nariz, que fecha; depois a epiglote se dobra. */
+/** A nasofaringe, na penumbra: aqui ela é só a passagem que se fecha. */
+export const throatAnnex = { ...nasoAnnex, lamp: 0.08 };
+/** Engolir devagar: da orofaringe, o olhar sobe e vê o palato mole fechar a passagem para o nariz; depois a epiglote se dobra. */
 export const swallowing: Required<Pick<LumenRoute, "glances" | "holds">> = {
-  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.6, before: "swallow", peek: [0, -0.15, -0.3], see: { anterior: 1, superior: 0.42 } }],
+  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.6, before: "swallow", peek: [0, -3.7, -0.4], see: { anterior: 1, superior: 1.6 } }],
   holds: [
-    { at: ["orofaringe", 0.42], seconds: 8.4, why: "nose" },
+    { at: ["orofaringe", 0.42], seconds: 8, why: "nose" },
     { at: ["orofaringe", 0.66], seconds: 2.8, why: "leaf" },
   ],
 };
@@ -747,7 +748,7 @@ export const digestion: LumenRoute = {
   outside: true,
   opensOut: true,
   ...loaded(weld(upper, small, { ...large, landmarks: cecum }), cargo),
-  annexes: [nasoAnnex],
+  annexes: [throatAnnex],
   stop: ["canal-anal", 0.97],
   glances: swallowing.glances,
   holds: [{ at: ["labios", 0.4], seconds: 7, why: "chew" }, ...swallowing.holds],

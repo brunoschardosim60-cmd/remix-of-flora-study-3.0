@@ -1317,10 +1317,10 @@ float triBroad(sampler2D t) {
         u = v < 0.86 ? v / 0.86 : 1 + lip * mix(-0.07, 0.12, shut),
         go = Math.min(1, fold * (0.75 + 0.35 * round) + 0.25 * shut);
       out.copy(from[k]).lerp(to[k], u * go);
-      out.y += fold * round * (0.42 * Math.sin(Math.PI * Math.min(1, u * mix(0.62, 1, shut))) + (lip ? 0.16 * (1 - shut) : 0));
+      out.y += fold * round * (-0.16 * Math.sin(Math.PI * Math.min(1, u * mix(0.62, 1, shut))) + (lip ? 0.16 * (1 - shut) : 0));
       out.addScaledVector(away, shut * round * (lip ? mix(-0.05, 0.1, lip) : -0.05 * smooth((v - 0.55) / 0.31)));
     };
-    const cover = painted(sheet(26, cols, shelf(0)), "#d98a85");
+    const cover = painted(sheet(26, cols, shelf(0)), "#cf7671");
     keep(new T.Mesh(cover, material), "Palato mole");
     foldable("palate", cover, 26, cols, shelf);
   }
@@ -1760,6 +1760,9 @@ float triBroad(sampler2D t) {
           turn = lookBehind(look, mix(riseOf(search.dir), riseOf(see), peek), weight);
         look.applyQuaternion(turn);
         above.applyQuaternion(turn);
+        // O alto da pessoa fica em cima da tela, mesmo para quem abriu a viagem já na garganta.
+        const upright = up.superior.clone().addScaledVector(look, -look.y);
+        if (upright.lengthSq() > 0.01) above.applyAxisAngle(look, Math.atan2(probe.crossVectors(above, upright).dot(look), above.dot(upright)) * smooth(weight * 1.05));
         if (search.peek) center.lerp(probe.set(...search.peek), peek * smooth(weight * 1.05));
       }
     }
@@ -2540,9 +2543,9 @@ float triBroad(sampler2D t) {
       let up1 = inside,
         down = inside && s > P.spans.istmo[1];
       if (inside && nosy && leafy) {
-        // Parada no olhar para o nariz, a passagem fica aberta; parada na epiglote, a pessoa vê engolir de novo e de novo.
-        const again = !playing && s > nosy.s + 0.1 && s < leafy.s + 0.6 && swallowLoop(loop);
-        up1 = playing ? s > nosy.s + 0.2 || (s > nosy.s - 0.2 && nosy.left < 1.7) : s >= leafy.s + 0.6 || again;
+        // Parada no palato ou na epiglote, a pessoa vê engolir de novo e de novo.
+        const again = !playing && s > nosy.s - 0.2 && s < leafy.s + 0.6 && swallowLoop(loop);
+        up1 = playing ? s > nosy.s + 0.2 || (s > nosy.s - 0.2 && nosy.left < 3.8) : s >= leafy.s + 0.6 || again;
         down = playing ? s > leafy.s + 0.2 || (s > leafy.s - 0.2 && leafy.left < leafy.seconds - 0.7) : up1;
       }
       if (working) {
@@ -2551,8 +2554,8 @@ float triBroad(sampler2D t) {
       }
       const here = !!nosy && Math.abs(s - nosy.s) < 0.12;
       seeking += ((nosy && (s > nosy.s + 0.12 || (playing && nosy.left < 0.35)) ? 0 : 1) - seeking) * (landed ? 1 : Math.min(1, dt * 2.4));
-      // Sobe, olha as coanas por alguns segundos e desce antes de o palato fechar.
-      const lift = here && (!playing || (nosy.left > 2.9 && nosy.left < nosy.seconds - 0.5)) ? 1 : 0;
+      // Recua um pouco na garganta para ver a boca, o palato e a passagem na mesma tela, e só volta com ela fechada.
+      const lift = here && (!playing || (nosy.left > 0.7 && nosy.left < nosy.seconds - 0.3)) ? 1 : 0;
       peek = Math.min(1, Math.max(0, peek + (lift ? dt / 1.6 : -dt / 1.2)));
       for (const f of folding) {
         const fold = smooth(f.of === "leaf" ? leaf : palate);

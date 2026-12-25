@@ -26,7 +26,7 @@ describe("olhar para o nariz por trás", () => {
       last = look;
     }
   });
-  it("na parada em que se veem as coanas, o cartão ainda fala delas", () => {
+  it("na parada em que o palato fecha, o cartão ainda fala disso", () => {
     const route = lumenRoutes.digestao, P = prepareRoute(route), stop = P.sAt(...route.holds!.find((h) => h.why === "nose")!.at);
     const shown = route.stations.filter((st) => P.sAt(...st.at) <= stop + (st.lead ?? 0.8)).pop()!;
     expect(shown.title).toBe("O caminho do nariz se fecha");
