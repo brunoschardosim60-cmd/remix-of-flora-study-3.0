@@ -1102,7 +1102,7 @@ float triBroad(sampler2D t) {
         {
           uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
           uRim: { value: rim.clone() },
-          uCenter: { value: slit ? new T.Color(2.5, 2.3, 2.05) : new T.Color(1.15, 0.8, 0.56) },
+          uCenter: { value: slit ? new T.Color(2.6, 2.05, 1.6) : new T.Color(1.15, 0.8, 0.56) },
         },
       ]),
       vertexShader: `
