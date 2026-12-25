@@ -22,6 +22,8 @@ export const deckFile = z.object({
         id: z.string().regex(/^desk-[0-9a-f-]{36}$/i),
         question: z.string().trim().min(1).max(400),
         answer: z.string().trim().min(1).max(2400),
+        // Só a foto pequena que o corpo 3D tira: nenhum endereço de fora entra por aqui.
+        image: z.string().regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/).max(80000).optional(),
         review: progress.optional(),
       }),
     )
@@ -40,6 +42,9 @@ export function mergeDeck(a: PersonalDeck, b: PersonalDeck): PersonalDeck {
       (c.review && (!prev.review || Date.parse(c.review.last_review) > Date.parse(prev.review.last_review)))
     )
       map.set(c.id, c);
+    // Uma cópia antiga pode não ter a foto: ela não some por isso.
+    const image = c.image ?? prev?.image;
+    if (image) map.set(c.id, { ...map.get(c.id)!, image });
   }
   return deckFile.parse({ version: 1, cards: [...map.values()] });
 }
@@ -56,9 +61,9 @@ export function personalDeck(userId: string) {
   function restore(incoming: PersonalDeck) {
     const combined = mergeDeck(read(), incoming);
     const reviews = store.loadMedicineState<Record<string, CardInput>>(fsrs, {});
-    const cards = combined.cards.map(({ id, question, answer, review }) => {
+    const cards = combined.cards.map(({ id, question, answer, image, review }) => {
       if (review) reviews[id] = review as CardInput;
-      return { id, question, answer };
+      return { id, question, answer, ...(image && { image }) };
     });
     if (!store.saveMedicineState(notes, cards)) throw Error("Sem espaço para os cartões neste navegador.");
     if (!store.saveMedicineState(fsrs, reviews))

@@ -5,7 +5,6 @@ import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
 import { resolveRoute } from "./lumenRoutes";
 import { translateAnatomyName } from "./anatomyNames";
-import type { atlas3DNotebookContext } from "@/lib/atlas3DActions";
 
 const BloodJourney = lazy(() => import("./BloodJourney").then(m => ({ default: m.BloodJourney })));
 const Pregnancy = lazy(() => import("./Pregnancy").then(m => ({ default: m.Pregnancy })));
@@ -21,8 +20,8 @@ const loading = <div className="med-3d-route-loading dark"><Rotate3D /><strong>C
  */
 export function Anatomy3DStudio({ onLearningEvent, onSendToNotebook, onCreateCard }: {
   onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
-  onSendToNotebook?: (context: ReturnType<typeof atlas3DNotebookContext>) => void;
-  onCreateCard?: (question: string, answer: string) => void;
+  onSendToNotebook?: (piece: { label: string; english: string; explanation?: string }) => void;
+  onCreateCard?: (card: { title: string; layer: string; image?: string }) => void;
 }) {
   const [params, setParams] = useSearchParams();
   const system = params.get("sistema");

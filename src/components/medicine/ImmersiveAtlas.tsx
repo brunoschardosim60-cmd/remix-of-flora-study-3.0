@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, Heart, HeartPulse, MoveHorizontal, Play, Route } from "lucide-react";
+import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, Heart, HeartPulse, MoveHorizontal, Play, Route, NotebookPen, Layers2 } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
 import { emptyStack, layers, peel, quizChallenges, quizTopics, regionPhrase, views, type LayerId, type Part, type QuizTopic, type Region, type Stack } from "./atlasLayers";
 import { answerAtlasQuiz, createAtlasQuiz, currentAtlasQuizItem, isAtlasQuizDone, type AtlasQuizRound } from "./atlasQuiz";
@@ -16,7 +16,6 @@ import type { DeepTarget } from "./DeepZoom";
 import type { DeepFlight } from "./deepFlight";
 import type { OuterOrgan } from "./outerSteps";
 import { covered } from "./sceneRoom";
-import { atlas3DNotebookContext } from "@/lib/atlas3DActions";
 import "./immersive-atlas.css";
 import "./deep-zoom.css";
 
@@ -62,8 +61,8 @@ const shown = 120;
 export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, onCreateCard }: {
   translate: Translate;
   onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
-  onSendToNotebook?: (context: ReturnType<typeof atlas3DNotebookContext>) => void;
-  onCreateCard?: (question: string, answer: string) => void;
+  onSendToNotebook?: (piece: { label: string; english: string; explanation?: string }) => void;
+  onCreateCard?: (card: { title: string; layer: string; image?: string }) => void;
 }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -596,11 +595,11 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
         {eyePart && <button className="ia-enter ia-inside" onClick={()=>navigate("?lab=eye")}>Abrir o olho em corte <ChevronRight/></button>}
         {inside && <button className="ia-enter ia-inside" onClick={()=>navigate(lumenHref(inside.route,inside.trecho))}>Ver por dentro · {lumenRoutes[inside.route].short} <ChevronRight/></button>}
         <div className="ia-actions">
-          <button type="button" onClick={()=>onSendToNotebook?.(atlas3DNotebookContext(part.title, english(part.raw), organInfo?.function))}>Enviar ao caderno</button>
-          <button type="button" onClick={()=>onCreateCard?.(`Que estrutura é esta: ${region} · ${label(part.layer)}`, part.title)}>Virar cartão</button>
           <button onClick={()=>{if(solo)clearSelection();else isolate(part);}}><Focus/>{solo?(organView?"Voltar ao órgão":"Voltar ao corpo"):"Isolar"}</button>
           {!solo && <button onClick={()=>api.current?.fit(part.id)}>Ampliar</button>}
           {!solo && <button onClick={()=>{setHidden([...hidden,part.id]);setPart(null);}}><EyeOff/>Ocultar</button>}
+          <button type="button" onClick={()=>onSendToNotebook?.({label:part.title,english:english(part.raw),explanation:organInfo&&`Parte de: ${organInfo.name}. ${organInfo.function}`})}><NotebookPen/>Pôr no caderno</button>
+          <button type="button" onClick={()=>onCreateCard?.({title:part.title,layer:label(part.layer),image:api.current?.photo(part.id)})}><Layers2/>Virar cartão</button>
         </div>
       </aside>}
       <div className="ia-views">{side.map((name,i)=><button key={name} onClick={()=>{setSpin(false);api.current?.turn(i);}}>{name}</button>)}</div>
