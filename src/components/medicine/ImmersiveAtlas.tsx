@@ -16,6 +16,7 @@ import type { DeepTarget } from "./DeepZoom";
 import type { DeepFlight } from "./deepFlight";
 import type { OuterOrgan } from "./outerSteps";
 import { covered } from "./sceneRoom";
+import { atlas3DNotebookContext } from "@/lib/atlas3DActions";
 import "./immersive-atlas.css";
 import "./deep-zoom.css";
 
@@ -58,7 +59,12 @@ const examples = ["batata da perna","3ª costela","nervo ciático","céu da boca
 /** Na lista da busca cabem as primeiras; escrevendo mais, ela afina. */
 const shown = 120;
 
-export function ImmersiveAtlas({ translate, onLearningEvent }: { translate: Translate; onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void }) {
+export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, onCreateCard }: {
+  translate: Translate;
+  onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
+  onSendToNotebook?: (context: ReturnType<typeof atlas3DNotebookContext>) => void;
+  onCreateCard?: (question: string, answer: string) => void;
+}) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const organParam = params.get("orgao");
@@ -590,6 +596,8 @@ export function ImmersiveAtlas({ translate, onLearningEvent }: { translate: Tran
         {eyePart && <button className="ia-enter ia-inside" onClick={()=>navigate("?lab=eye")}>Abrir o olho em corte <ChevronRight/></button>}
         {inside && <button className="ia-enter ia-inside" onClick={()=>navigate(lumenHref(inside.route,inside.trecho))}>Ver por dentro · {lumenRoutes[inside.route].short} <ChevronRight/></button>}
         <div className="ia-actions">
+          <button type="button" onClick={()=>onSendToNotebook?.(atlas3DNotebookContext(part.title, english(part.raw), organInfo?.function))}>Enviar ao caderno</button>
+          <button type="button" onClick={()=>onCreateCard?.(`Que estrutura é esta: ${region} · ${label(part.layer)}`, part.title)}>Virar cartão</button>
           <button onClick={()=>{if(solo)clearSelection();else isolate(part);}}><Focus/>{solo?(organView?"Voltar ao órgão":"Voltar ao corpo"):"Isolar"}</button>
           {!solo && <button onClick={()=>api.current?.fit(part.id)}>Ampliar</button>}
           {!solo && <button onClick={()=>{setHidden([...hidden,part.id]);setPart(null);}}><EyeOff/>Ocultar</button>}

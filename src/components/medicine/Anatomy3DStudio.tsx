@@ -5,6 +5,7 @@ import { validSpecimen } from "./labData";
 import { ImmersiveAtlas } from "./ImmersiveAtlas";
 import { resolveRoute } from "./lumenRoutes";
 import { translateAnatomyName } from "./anatomyNames";
+import type { atlas3DNotebookContext } from "@/lib/atlas3DActions";
 
 const BloodJourney = lazy(() => import("./BloodJourney").then(m => ({ default: m.BloodJourney })));
 const Pregnancy = lazy(() => import("./Pregnancy").then(m => ({ default: m.Pregnancy })));
@@ -18,7 +19,11 @@ const loading = <div className="med-3d-route-loading dark"><Rotate3D /><strong>C
  * (`?sistema=viagem|gestacao`), o percurso por dentro dos órgãos (`?lumen=`) e o laboratório (`?lab=`).
  * `?estrutura=` é uma estrutura vinda do atlas 2D, que o atlas 3D acha e seleciona.
  */
-export function Anatomy3DStudio({ onLearningEvent }: { onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void }) {
+export function Anatomy3DStudio({ onLearningEvent, onSendToNotebook, onCreateCard }: {
+  onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
+  onSendToNotebook?: (context: ReturnType<typeof atlas3DNotebookContext>) => void;
+  onCreateCard?: (question: string, answer: string) => void;
+}) {
   const [params, setParams] = useSearchParams();
   const system = params.get("sistema");
   if (system === "viagem") return <Suspense fallback={loading}><BloodJourney /></Suspense>;
@@ -45,5 +50,5 @@ export function Anatomy3DStudio({ onLearningEvent }: { onLearningEvent?: (event:
         change={(next) => setParams(next ? { lab: next, ...keep } : keep, { replace: true })}
       /></Suspense>
     );
-  return <ImmersiveAtlas translate={translateAnatomyName} onLearningEvent={onLearningEvent} />;
+  return <ImmersiveAtlas translate={translateAnatomyName} onLearningEvent={onLearningEvent} onSendToNotebook={onSendToNotebook} onCreateCard={onCreateCard} />;
 }
