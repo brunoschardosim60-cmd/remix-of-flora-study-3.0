@@ -185,7 +185,7 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
           <p>Continue aproximando: você entra nesta peça e vai até o átomo.</p>
           <button className="dz-go" onClick={() => flight.current?.go(1)}>Entrar <ChevronRight /></button>
         </> : <>
-          <small>Aproximar até o átomo</small>
+          <small>Zoom até o átomo</small>
           <h2>Escolha onde entrar</h2>
           <p>Aponte para qualquer parte do corpo e role a roda do mouse. No celular, toque na parte e abra dois dedos.</p>
         </>}
@@ -219,7 +219,7 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
       <button className="dz-step" aria-label="Aproximar" disabled={now.end} onClick={() => flight.current?.next(1)}><Plus /></button>
       <button className="dz-play" onClick={() => flight.current?.play()}>{now.playing ? <Pause /> : <Play />}<span>{now.playing ? "Pausar" : "Percorrer"}</span></button>
       <button className="dz-tags" aria-pressed={names} aria-label="Mostrar nomes" title="Nomes" onClick={() => setNames(!names)}><Tags /></button>
-      <button className="dz-exit" onClick={onExit}><X /><span>Sair da ampliação</span></button>
+      <button className="dz-exit" onClick={onExit}><X /><span>Sair do zoom</span></button>
     </div>}
   </>;
 }

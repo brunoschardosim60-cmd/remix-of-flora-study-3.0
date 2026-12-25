@@ -2727,8 +2727,3 @@
   .med-touch-common .med-atlas-search { min-height: 44px; }
   .med-touch-common .ms-theme { width: 44px; height: 44px; }
 }
-@media (min-width: 761px) and (max-width: 820px) and (orientation: portrait) {
-  .med-layer-rail { order: 0; }
-  .med-body-stage { order: 1; height: clamp(410px, calc(100dvh - 620px), 560px); }
-  .med-structure-panel { order: 2; }
-}
