@@ -133,7 +133,7 @@ const table: [names: string, way: Way][] = [
   ["Artéria pulmonar", as("arteriaPulmonar")], ["Veia pulmonar", as("veiaPulmonar")],
   ["Artéria umbilical|Artéria do bebê", as("arteriaUmbilical")], ["Veia umbilical|Veia do bebê", as("veiaUmbilical")],
   ["Medula óssea", told(bright, 2, "O que a medula fabrica", "Na medula vermelha nascem as hemácias (os glóbulos vermelhos), os leucócitos (os glóbulos brancos) e as plaquetas. Depois tudo isso passa para o sangue.", undefined, "openstaxErythrocytes")],
-  ["Polpa vermelha", (kind, at) => [own("baco")[0], ...dark(kind, at).slice(1)]],
+  ["Polpa vermelha|Cordão do baço", (kind, at) => [own("baco")[0], ...dark(kind, at).slice(1)]],
   ["Leito da unha", (kind, at) => [own("unha")[0], ...bright(kind, at).slice(1)]],
   ["Endotélio", by({ 1: lining, 2: lining, 3: skins })], ["Endocárdio|Endotélio do sinusoide", lining],
   ["Endotélio com poros|Membrana da hemácia", skins],
@@ -247,7 +247,7 @@ const table: [names: string, way: Way][] = [
   ["Fígado|Placa de hepatócitos|Hepatócito|Glicogênio|Glicose solta|Ligação entre as glicoses", as("figado")], ["Pâncreas", as("pancreas")],
 
   // Pulmão e rim
-  ["Alvéolo|Alvéolos|Parede do alvéolo", as("pulmao")], ["Pneumócito tipo I", by({ 2: as("pulmao"), 3: skins })],
+  ["Alvéolo|Alvéolos|Parede do alvéolo|Ducto alveolar", as("pulmao")], ["Pneumócito tipo I", by({ 2: as("pulmao"), 3: skins })],
   ["Pneumócito tipo II|Corpo lamelar|Surfactante", foamy],
   ["Glomérulo|Capilar do glomérulo|Cápsula de Bowman|Espaço do filtrado|Filtrado|Podócito|Fenda de filtração|Ureia", as("rim")],
   ["Pé do podócito", past(as("rim"), lipid, end("P"))], ["Albumina", past(as("rim"), spiral, end("C"))], ["Túbulo|Túbulos do rim", tubule],
