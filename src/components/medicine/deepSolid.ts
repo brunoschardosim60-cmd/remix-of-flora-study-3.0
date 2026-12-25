@@ -111,10 +111,12 @@ export function miolo(kind: Solid = "figado") {
     if (kind === "pancreas") {
       // Ilhotas: os grupos claros que fazem insulina e glucagon.
       const isles: P2[] = [[0.62, 0.34], [-1.7, -0.5], [2.4, -1.4], [-0.9, -2.3], [3.6, 0.1], [-3.8, 0.2], [0.9, -3.6]], beads: Item[] = [];
+      // Cada uma fica no meio dos cachos, dentro do seu lóbulo, longe do septo que separa um lóbulo do outro.
+      for (const p of isles) { const o = cells.reduce((a, b) => (Math.hypot(b.at[0] - p[0], b.at[1] - p[1]) < Math.hypot(a.at[0] - p[0], a.at[1] - p[1]) ? b : a)); for (let k = 0; k < 30; k++) { const y = p[0] - o.at[0], z = p[1] - o.at[1], n = o.r.length, i = Math.round((Math.atan2(z, y) / (Math.PI * 2) + 1) * n) % n; if (Math.hypot(y, z) < Math.min(o.r[i], o.r[(i + 1) % n], o.r[(i + n - 1) % n]) - 0.24) break; p[0] -= y * 0.12; p[1] -= z * 0.12; } }
       kit.many("Ilhota", new T.SphereGeometry(1, 22, 16), kit.matter("#f3dfc8", { pebble: [0.013, 0.7, 0.3], soft: 0.6 }), isles.map((p, i) => ({ p: [-0.05, ...p] as P3, s: 0.1 + 0.03 * Math.sin(i * 2) })));
       for (const p of isles) for (let k = 0; k < 6; k++) beads.push({ p: [0.045, p[0] + (rnd() - 0.5) * 0.1, p[1] + (rnd() - 0.5) * 0.1], s: [0.004, 0.009, 0.006] });
       dots("Capilar", beads, "#d8413c");
-      kit.mark("Ilhota", 0.06, 0.62, 0.34);
+      kit.mark("Ilhota", 0.06, ...isles[0]);
     }
     kit.mark("Ácino", size * 0.4, sacs.length ? 0.008 : 0, 0.0);
     const d = cells.map((o, i) => ({ i, p: [o.at[0] + o.r[3] * 0.98, o.at[1] + o.r[3] * 0.9] as P2 })).filter((q) => q.i % 2 && inside(q.p, 0.15) && Math.hypot(...q.p) > 0.35).sort((a, b) => Math.hypot(...a.p) - Math.hypot(...b.p))[0];
