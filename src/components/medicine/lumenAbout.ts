@@ -42,7 +42,7 @@ export const aboutName: Record<string, About> = {
   "Prega vocal": a(airway, "A corda vocal verdadeira: uma dobra branca com a borda livre.", "A borda vibra com o ar que passa e produz o som.", "Nos homens ela costuma ser maior, e a voz sai mais grave."),
   Glote: a(airway, "O conjunto das pregas com a fenda entre elas.", "É por essa fenda que o ar entra na traqueia."),
   "Entrada da laringe": a(airway, "A porta do caminho do ar, na frente da entrada do esôfago.", "Fica aberta para respirar. Ao engolir, a laringe sobe e a epiglote cobre esta entrada."),
-  "Recesso piriforme direito": a("statpearlsLaryngopharynx", "O sulco fundo do lado direito da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Espinha de peixe costuma parar aqui."),
+  "Recesso piriforme direito": a("statpearlsLaryngopharynx", "O sulco fundo do lado direito da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Há um de cada lado, com a laringe no meio."),
   "Recesso piriforme esquerdo": a("statpearlsLaryngopharynx", "O sulco fundo do lado esquerdo da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Há um de cada lado, com a laringe no meio."),
   "Para a nasofaringe": a(airway, "O caminho que sobe para trás do nariz.", "É por onde o ar do nariz desce. Ao engolir, o palato mole sobe e fecha esta passagem."),
 
@@ -78,7 +78,7 @@ export const aboutName: Record<string, About> = {
   "Oxigênio e gás carbônico": a("openstaxRespiratory", "Azul-claro é oxigênio e lilás é gás carbônico. São cores do desenho: os gases não têm cor.", "O oxigênio passa do ar para o sangue, e o gás carbônico faz o caminho contrário."),
 
   // ───── Esôfago e estômago
-  "Esfíncter esofágico superior": a("upperSphincterReview", "A passagem de músculo na entrada do esôfago.", "Fica fechada, como uma fenda de lado a lado, e abre quando você engole.", "Impede que entre ar no esôfago a cada respiração."),
+  "Esfíncter esofágico superior": a("upperSphincterReview", "A passagem de músculo na entrada do esôfago.", "Fica fechada, como uma fenda de lado a lado, e abre quando você engole."),
   "Esfíncter esofágico inferior": a(mouth, "O anel entre o esôfago e o estômago.", "Abre para a comida passar e fecha para o ácido não voltar.", "Quando não fecha bem, vem a azia."),
   "Fundo gástrico": a("openstaxStomach", "A parte alta e arredondada do estômago, acima da entrada.", "Guarda comida que ainda não foi misturada e o gás engolido ou formado na digestão."),
   "Pregas gástricas": a("openstaxStomach", "Dobras grandes da parede do estômago vazio, chamadas rugas.", "Elas se abrem quando o estômago enche, e ele cresce."),
