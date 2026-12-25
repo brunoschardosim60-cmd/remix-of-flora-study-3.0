@@ -178,9 +178,11 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const has = list.some((p) => lungArtery.test(p.raw));
     if ((lungs && (!has || vessels)) || !list.some((p) => lobePart.test(p.raw)) || !list.some((p) => airPart.test(p.raw))) return;
     pieces = list;
-    const facts: LungFacts = await factsOf("lungs", list);
+    // Quando os vasos chegam depois, só eles entram na conta: os lobos e os brônquios já estão prontos.
+    const late = lungs ? list.filter(({ raw }) => !lobePart.test(raw) && !airPart.test(raw)) : list;
+    const facts: LungFacts = await factsOf("lungs", late);
     if (gone || (lungs && !has) || vessels) return;
-    list.forEach(({ id, mesh, raw, layer }, i) => {
+    late.forEach(({ id, mesh, raw, layer }, i) => {
       if (/^left atrium$/i.test(raw) || coats.has(mesh)) return;
       const coat = coatOf(mesh, raw);
       roles.set(id, roleOf(organ, raw, layer));

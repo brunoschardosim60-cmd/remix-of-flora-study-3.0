@@ -88,13 +88,17 @@ export const defaultCut = 56;
 function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cuttingSurface>) {
   const material = biologicalMaterial(part.color, part.finish, 1, windows);
   const base = material.onBeforeCompile, eye = { value: new Vector3() };
+  // No estudo guiado, o que não é o assunto da etapa escurece sem sumir.
+  const dim = { value: 1 };
+  material.userData.dim = dim;
   const meat = new MeshStandardMaterial({ color: part.meat }).color;
   // Folhetos meio transparentes sem depender da ordem de desenho.
   material.alphaToCoverage = part.finish === "leaflet";
-  material.customProgramCacheKey = () => "flora-heart-inside-v2" + (material.alphaToCoverage ? "-leaflet" : "");
+  material.customProgramCacheKey = () => "flora-heart-inside-v3" + (material.alphaToCoverage ? "-leaflet" : "");
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer);
     shader.uniforms.eyeLocal = eye;
+    shader.uniforms.dim = dim;
     shader.uniforms.meatColor = { value: meat };
     // Só o músculo tem a película de fora avermelhada; vasos e gordura ficam com a cor própria.
     shader.uniforms.coat = { value: part.finish === "endocardium" ? 0.45 : 0 };
@@ -107,7 +111,7 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         if(dot(transformedNormal,mvPosition.xyz)>0.) gl_Position.z-=.000006*gl_Position.w;
       #endif`,
     );
-    shader.fragmentShader = "varying vec4 vShade;\nvarying vec3 vLocal;\nuniform vec3 eyeLocal;\nuniform vec3 meatColor;\nuniform float coat;\n" + shader.fragmentShader
+    shader.fragmentShader = "varying vec4 vShade;\nvarying vec3 vLocal;\nuniform vec3 eyeLocal;\nuniform vec3 meatColor;\nuniform float coat;\nuniform float dim;\n" + shader.fragmentShader
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       // O corte não é um buraco: onde o olho entra na parede, pinta a carne no próprio plano.
       bool sliced=false; float below=0.; vec3 tissuePoint=samplePoint; vec3 sliceNormal=vec3(0.,0.,1.);
@@ -140,6 +144,7 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         diffuseColor.rgb*=vec3(1.-.40*deep,1.-.56*deep,1.-.54*deep);
         roughnessFactor=clamp(roughnessFactor+.32*shut-.05*lining,.2,.95);
       }
+      diffuseColor.rgb*=dim;
       ${part.finish === "leaflet" ? "if(!sliced) diffuseColor.a*=mix(.72,1.,smoothstep(0.,.25,vShade.z));" : ""}`)
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       if(sliced) normal=sliceNormal;`);

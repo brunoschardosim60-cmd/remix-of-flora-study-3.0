@@ -1,7 +1,7 @@
 import { vesselInjury, isVessel, type VesselStatus } from "./labVessel";
 import { isBody } from "./labData";
 import { labelPass, spreadRows, type FreeArea, type Pin } from "./labLabels";
-import { fourChambers, interiorEye, spotBase } from "./heartInterior";
+import { defaultCut, fourChambers, interiorEye, spotBase } from "./heartInterior";
 import { tissueVolume } from "./labVolume";
 import { scalpel } from "./labScalpel";
 import { needle, type NeedleStage } from "./labNeedle";
@@ -343,7 +343,7 @@ export function labEngine(
   const clip = items.map(() => new Plane());
   const axes = [new Vector3(0, 0, -1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)];
   if (heart) axes[fourChambers] = heart.normal.clone().negate();
-  let facing = heart ? fourChambers : 0;
+  let facing = heart ? fourChambers : 0, guided = false;
   // O OrbitControls lê o "para cima" da câmera só quando nasce; aqui a vista das quatro câmaras usa outro.
   function level(up: Vector3) {
     const orbit = controls as unknown as { _quat: Quaternion; _quatInverse: Quaternion };
@@ -493,6 +493,8 @@ export function labEngine(
       atomScale(model, filled);
     }
     stacked = isBody(s) && !inside && !opt.spread && !opt.cut;
+    const tutored = guided !== !!opt.guided;
+    guided = !!opt.guided;
     const axis = axes[opt.axis];
     const oblique = heart && opt.axis === fourChambers;
     const span = oblique ? heart.from - heart.to : -extent.dot(axis);
@@ -500,7 +502,7 @@ export function labEngine(
       facing = opt.axis;
       level(oblique ? heart.up : new Vector3(0, 1, 0));
       focus();
-    }
+    } else if (heart && tutored && !inside) focus();
     // As hemácias da metade retirada somem junto com ela; sobra uma faixa rente ao corte.
     if (heart) blood?.clip(opt.cut > 0 && !inside ? new Plane(axis.clone(), (oblique ? heart.from : -bounds.max.dot(axis)) - span * (opt.cut / 100) + 0.1) : null);
     for (const p of items) {
@@ -525,13 +527,16 @@ export function labEngine(
       const context = !!opt.guided && opt.selected !== null && id !== opt.selected;
       // Partes transparentes do próprio modelo (córnea, cristalino, humores) guardam a opacidade em userData.glass.
       const glass = mesh.userData.glass as number | undefined;
-      const translucent = context || (flow && !inside && !(heart && opt.cut)) || glass !== undefined;
+      // No coração aberto, o resto escurece em vez de virar vidro: a cavidade continua legível.
+      const shaded = context && !!heart && opt.cut > 0;
+      if (heart) material.userData.dim.value = shaded ? 0.36 : 1;
+      const translucent = (context && !shaded) || (flow && !inside && !(heart && opt.cut)) || glass !== undefined;
       if (material.transparent !== translucent) {
         material.transparent = translucent;
         material.depthWrite = !translucent;
         material.needsUpdate = true;
       }
-      material.opacity = context ? 0.14 : glass ?? (translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1);
+      material.opacity = context && !shaded ? 0.14 : glass ?? (translucent ? (p.raw.includes("valve") ? 0.65 : 0.2) : 1);
       material.emissive.set(id === opt.selected && !opt.solo ? 0x5b311a : 0x000000);
       mesh.position
         .copy(p.center)
@@ -544,6 +549,12 @@ export function labEngine(
       material.clippingPlanes = opt.cut > 0 ? [plane] : null;
     }
     draw();
+  }
+  /** Quanto cortar para a peça aparecer: as câmaras e as valvas de entrada abrem no corte de sempre; as de saída ficam mais à frente. */
+  function through(id: number | null) {
+    const p = id === null ? undefined : items[id];
+    if (!heart || !p || !/(aortic|pulmonary)_valve/.test(p.raw)) return defaultCut;
+    return Math.round((100 * (heart.from + p.center.dot(axes[fourChambers]))) / (heart.from - heart.to));
   }
   function focus(id: number | null = null) {
     const p = id === null ? null : items[id];
@@ -575,9 +586,11 @@ export function labEngine(
     if (!p && heart) {
       // Reserva os dois lados para os nomes. No celular o coração fica entre as duas colunas.
       // Do lado direito ficam também os botões de zoom, então o coração vai um pouco para a esquerda.
-      const small = canvas.clientWidth < 620, tall = small ? 3.9 : camera.aspect > 1 ? 2.95 : 2.3, wide = small ? 3.35 : 2.95;
+      const small = canvas.clientWidth < 620, low = guided ? Math.min(0.5, (small ? 176 : 108) / Math.max(1, canvas.clientHeight)) : 0, tall = guided ? 2.3 / (1 - low) : small ? 3.9 : camera.aspect > 1 ? 2.95 : 2.3, wide = guided ? 2.2 : small ? 3.35 : 2.95;
       target.copy(facing === fourChambers ? heart.target : middle);
-      if (!small) target.addScaledVector(new Vector3().crossVectors(camera.up, direction).normalize(), 0.13);
+      // No estudo guiado não há colunas de nomes: o coração ocupa a tela, acima da barra de tempo.
+      if (guided) target.addScaledVector(camera.up, (-low / 2) * tall);
+      else if (!small) target.addScaledVector(new Vector3().crossVectors(camera.up, direction).normalize(), 0.13);
       controls.target.copy(target);
       camera.position.copy(target).addScaledVector(direction, Math.max(tall / 2 / f, wide / 2 / (f * camera.aspect)) + 0.5);
       controls.update();
@@ -1111,6 +1124,7 @@ export function labEngine(
   window.addEventListener("keydown", keydown, options);
   return {
     update,
+    through,
     toggleVessel,
     /** Pede um novo quadro, por exemplo depois de um botão mudar o estado de um modelo animado. */
     wake: () => draw(),

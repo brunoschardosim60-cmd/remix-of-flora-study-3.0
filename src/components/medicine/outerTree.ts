@@ -31,22 +31,31 @@ export function treeOf(tubes: Tube[], root: Vector3): Tree {
   // Junta os vértices repetidos nas emendas da malha.
   const x: number[] = [], y: number[] = [], z: number[] = [], owner: number[] = [], maps: Int32Array[] = [], v = new Vector3();
   tubes.forEach((tube, m) => {
-    const total = tube.position.length / 3, map = new Int32Array(total), seen = new Map<string, number>();
+    const total = tube.position.length / 3, map = new Int32Array(total), start = x.length;
+    // Tabela de números: acha o vértice repetido sem montar um texto para cada ponto.
+    let room = 16;
+    while (room < total * 2) room *= 2;
+    const slots = new Int32Array(room).fill(-1), cell = new Int32Array(total * 3);
     for (let i = 0; i < total; i++) {
       v.fromArray(tube.position, i * 3).applyMatrix4(tube.matrix);
-      const key = Math.round(v.x * weld) + "," + Math.round(v.y * weld) + "," + Math.round(v.z * weld);
-      let at = seen.get(key);
-      if (at === undefined) { at = x.length; seen.set(key, at); x.push(v.x); y.push(v.y); z.push(v.z); owner.push(m); }
+      const a = Math.round(v.x * weld), b = Math.round(v.y * weld), c = Math.round(v.z * weld);
+      let spot = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & (room - 1), at = slots[spot];
+      while (at >= 0 && (cell[(at - start) * 3] !== a || cell[(at - start) * 3 + 1] !== b || cell[(at - start) * 3 + 2] !== c)) { spot = (spot + 1) & (room - 1); at = slots[spot]; }
+      if (at < 0) {
+        at = x.length; slots[spot] = at;
+        cell[(at - start) * 3] = a; cell[(at - start) * 3 + 1] = b; cell[(at - start) * 3 + 2] = c;
+        x.push(v.x); y.push(v.y); z.push(v.z); owner.push(m);
+      }
       map[i] = at;
     }
     maps.push(map);
   });
   const count = x.length, near: number[][] = Array.from({ length: count }, () => []);
-  const gap = (a: number, b: number) => Math.hypot(x[a] - x[b], y[a] - y[b], z[a] - z[b]);
+  const gap = (a: number, b: number) => { const u = x[a] - x[b], v = y[a] - y[b], w = z[a] - z[b]; return Math.sqrt(u * u + v * v + w * w); };
   tubes.forEach((tube, m) => {
     const { index } = tube, map = maps[m], total = index ? index.length : map.length;
     for (let i = 0; i < total; i += 3) {
-      const [a, b, c] = [0, 1, 2].map((k) => map[index ? index[i + k] : i + k]);
+      const a = map[index ? index[i] : i], b = map[index ? index[i + 1] : i + 1], c = map[index ? index[i + 2] : i + 2];
       near[a].push(b, c); near[b].push(a, c); near[c].push(a, b);
     }
   });
@@ -66,7 +75,7 @@ export function treeOf(tubes: Tube[], root: Vector3): Tree {
   // Caixa de cada ramo: quem está longe demais nem precisa ser medido.
   const boxes = branches.map((list) => {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (const i of list) [x[i], y[i], z[i]].forEach((q, k) => { lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); });
+    for (const i of list) for (let k = 0; k < 3; k++) { const q = k === 0 ? x[i] : k === 1 ? y[i] : z[i]; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; }
     return { lo, hi };
   });
   const apart = (a: number, b: number) => Math.hypot(...[0, 1, 2].map((k) => Math.max(0, boxes[a].lo[k] - boxes[b].hi[k], boxes[b].lo[k] - boxes[a].hi[k])));
