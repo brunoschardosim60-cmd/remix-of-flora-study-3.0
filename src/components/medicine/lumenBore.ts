@@ -247,9 +247,9 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
       depth[n] = a <= funnel ? k * 0.5 : 0.5 + v;
       // Na borda vale a cor da parede em volta; a cor do ramo só entra no funil.
       tint.copy(around).lerp(near, a > funnel ? 1 : smooth(sink * 1.6)).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
-      if (a > funnel) tint.lerp(dark, f.blind ? 0.2 + 0.4 * smooth(v / 0.6) : 0.45 + 0.52 * smooth((v * long) / r / 2.4));
+      if (a > funnel) tint.lerp(dark, f.blind ? 0.2 + 0.4 * smooth(v / 0.6) : 0.62 + 0.36 * smooth((v * long) / r / 1.7));
       // A sombra já começa no funil: olhada de lado, a entrada é só o que se vê do ramo.
-      else tint.lerp(dark, (f.blind ? 0.2 : 0.45) * sink ** 2);
+      else tint.lerp(dark, (f.blind ? 0.2 : 0.62) * sink ** 1.5);
       colors.set([tint.r, tint.g, tint.b], n * 3);
     }
   }

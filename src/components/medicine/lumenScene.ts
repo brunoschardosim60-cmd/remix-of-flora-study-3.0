@@ -39,6 +39,7 @@ import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
 import { lookBehind, riseOf } from "./lumenLook";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
+import { leafAt, leafPoint, valveLeaves, valveReach, valvesOf, type Valve } from "./lumenValve";
 import { blushAt, doorMargin, doorPatch, doorsOf } from "./lumenDoor";
 import { sacWall } from "./lumenSac";
 import { closeSeam, lump, mix, painted, sheet, smooth, tuftLoops } from "./lumenShapes";
@@ -253,14 +254,17 @@ export function lumenScene(
     if (!route.opensOut) return;
     const ring = P.rings[P.rings.length - 1],
       base = new T.Color(route.regions[ring.region].color);
-    const rim = base.clone().multiplyScalar(0.45).add(new T.Color(1.35, 1.22, 1.12));
-    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, rim };
+    const slit = route.regions[ring.region].features?.find((f): f is Extract<Feature, { kind: "slit" }> => f.kind === "slit");
+    // Na fenda só a beira dos lábios clareia; o resto da parede continua rosado.
+    const rim = slit ? base.clone().multiplyScalar(0.75).add(new T.Color(0.42, 0.33, 0.28)) : base.clone().multiplyScalar(0.45).add(new T.Color(1.35, 1.22, 1.12));
+    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, rim, slit };
   })();
   const exitUniforms = {
     uExitPos: { value: exit ? exit.pos : new T.Vector3() },
     uExitDir: { value: exit ? exit.dir : new T.Vector3(0, 0, 1) },
     uExitRad: { value: exit ? exit.rad : 0 },
     uExitRim: { value: exit ? exit.rim : new T.Color() },
+    uExitLip: { value: exit?.slit ? 0.6 : 1.15 },
   };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -302,6 +306,7 @@ uniform vec3 uExitPos;
 uniform vec3 uExitDir;
 uniform float uExitRad;
 uniform vec3 uExitRim;
+uniform float uExitLip;
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -348,7 +353,7 @@ vec4 tri(sampler2D t) {
           float exitWindow = smoothstep(-uExitRad * 0.3, 0.0, exitAlong) * (1.0 - smoothstep(uExitRad * 1.4, uExitRad * 3.5, exitRad));
           float exitSpill = (1.0 - smoothstep(0.0, uExitRad * 3.2, exitAlong)) * exitWindow;
           gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.94, 0.88) * (exitSpill * exitSpill * 0.65);
-          float exitLip = pow(1.0 - smoothstep(0.0, uExitRad * 1.15, exitAlong), 2.0) * exitWindow;
+          float exitLip = pow(1.0 - smoothstep(0.0, uExitRad * uExitLip, exitAlong), 2.0) * exitWindow;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, uExitRim), exitLip);
         }
         #include <tonemapping_fragment>
@@ -554,7 +559,7 @@ vec4 tri(sampler2D t) {
         for (const region of inside)
           for (const f of region.features ?? []) {
             if (f.kind === "glottis") reads.add("breath");
-            if (f.kind === "valve" || (f.kind === "chamber" && f.squeeze)) reads.add("beat");
+            if (f.kind === "chamber" && f.squeeze) reads.add("beat");
             if (f.kind === "sphincter") gates.push(P.sAt(region.id, f.at));
             if (f.kind === "sphincter" || f.kind === "folds") reads.add("gate");
           }
@@ -625,7 +630,7 @@ vec4 tri(sampler2D t) {
     return o;
   };
 
-  let bladder: { room: Room; wall: T.Mesh; water: T.Mesh; span: [number, number] } | undefined;
+  let bladder: { room: Room; wall: T.Mesh; water: T.Mesh; span: [number, number]; shored: number } | undefined;
   // Salas: bexiga, ceco e cápsula. O elipsoide é aberto onde os tubos chegam e saem.
   route.regions.forEach((region, index) => {
     if (isSac(index)) keep(new T.Mesh(sacWall(P, index, region.color, rest), material));
@@ -703,9 +708,31 @@ vec4 tri(sampler2D t) {
     g.morphAttributes = { position: [full.attributes.position], normal: [full.attributes.normal] };
     const wall = keep(new T.Mesh(g, material));
     wall.frustumCulled = false;
-    const water = keep(new T.Mesh(new T.CircleGeometry(1, 72).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ color: "#eec23a", transparent: true, opacity: 0.55, roughness: 0.06, clearcoat: 1, side: T.DoubleSide, depthWrite: false })), "@urine");
-    bladder = { room, wall, water, span: P.spans[region.id] };
+    const water = keep(new T.Mesh(new T.RingGeometry(0.001, 1, 96, 28).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ color: "#e6b534", vertexColors: true, transparent: true, opacity: 0.55, roughness: 0.08, clearcoat: 0.7, side: T.DoubleSide, depthWrite: false })), "@urine");
+    const spots = water.geometry.attributes.position;
+    water.geometry.setAttribute("color", new T.BufferAttribute(new Float32Array(spots.count * 4).fill(1), 4));
+    bladder = { room, wall, water, span: P.spans[region.id], shored: -1 };
   });
+
+  /** A urina é funda no meio e rala na beira: a cor some aos poucos onde ela encosta na parede. */
+  function shore(fullness: number, level: { y: number; x: number; z: number }) {
+    if (!bladder || Math.abs(bladder.shored - fullness) < 0.02) return;
+    bladder.shored = fullness;
+    const { room, water } = bladder,
+      at = water.geometry.attributes.position,
+      tint = water.geometry.attributes.color as T.BufferAttribute,
+      low = 1 - smooth(fullness / 0.2),
+      p = new T.Vector3();
+    for (let k = 0; k < at.count; k++) {
+      const x = at.getX(k),
+        z = at.getZ(k),
+        rho = Math.hypot(x, z);
+      const brim = smooth((1 - rho) / 0.3),
+        deep = low ? smooth(insideRoom(room, p.set(room.center[0] + x * level.x * 1.03, level.y, room.center[2] + z * level.z * 1.03)) / 0.5) : 0;
+      tint.setW(k, mix(brim, deep, low));
+    }
+    tint.needsUpdate = true;
+  }
 
   // Aberturas laterais: o tubo de verdade atrás de cada recorte.
   const sleeves = bores.map((bore) => {
@@ -744,13 +771,22 @@ vec4 tri(sampler2D t) {
   /** Lugares claros perto da câmera: a lâmpada baixa quando ela chega neles. */
   const nearby: T.Vector3[] = [];
   /** Valvas do trajeto: fechadas, entram na conta de `nearby` para a parede não estourar. */
-  const valves = route.regions.flatMap((region) =>
-    (region.features ?? []).flatMap((f) => {
-      if (f.kind !== "valve") return [];
-      const idx = Math.min(P.rings.length - 1, Math.max(0, Math.round(P.sAt(region.id, f.at) / P.step)));
-      return [{ point: P.rings[idx].c.clone(), type: f.type }];
-    }),
-  );
+  const valves = valvesOf(P, rest).map((v) => {
+    const leaves = valveLeaves(v),
+      meshes = leaves.leaves.map((g) => keep(new T.Mesh(g, material), v.region.name));
+    return { v, s: v.s, type: v.f.type, point: v.at(0, 0, 0, new T.Vector3()), set: leaves.set, meshes, open: 0 };
+  });
+  /** Quanto a valva está aberta: segue o batimento e nunca fecha em cima da câmera. */
+  const openOf = (v: Valve) => Math.max(valveOpen(state.beat ?? 0, v.f.type), 1 - smooth((Math.abs(s - v.s - 0.15 * v.r) - 0.22) / 0.3));
+  function tendValves() {
+    for (const valve of valves) {
+      const near = Math.abs(valve.s - s) < 16;
+      for (const mesh of valve.meshes) mesh.visible = near;
+      if (!near) continue;
+      valve.open = openOf(valve.v);
+      valve.set(valve.open);
+    }
+  }
   /** Peças que se movem na deglutição: epiglote, palato mole e úvula. */
   const folding: { of: "palate" | "leaf"; shape: (fold: number) => void; built: number }[] = [];
   function foldable(of: "palate" | "leaf", geometry: T.BufferGeometry, rows: number, cols: number, at: (fold: number) => (v: number, w: number, out: T.Vector3) => void) {
@@ -921,6 +957,47 @@ vec4 tri(sampler2D t) {
     }
   }
 
+  /** A crista entre os dois ramos de uma divisão: um cordão redondo por cima do vinco em que as duas paredes se encontram. */
+  function carina(P: PreparedRoute, region: Region) {
+    const split = region.features?.find((f): f is Extract<Feature, { kind: "split" }> => f.kind === "split" && !f.merge);
+    if (!split || split.gap) return;
+    const index = P.route.regions.indexOf(region),
+      own = P.rings.map((ring, i) => ({ ring, i })).filter(({ ring }) => ring.region === index && ring.u > 0.3),
+      path: { p: T.Vector3; thick: number; t: T.Vector3 }[] = [];
+    const sideOf = (turn: number) =>
+      own.map(({ ring, i }) => {
+        const theta = angleOf(ring, up[split.axis]) + turn,
+          rho = wallRadius(P, i, theta, rest),
+          // Para os lados o vinco se abre e some na parede: o cordão afina e afunda nela.
+          out = Math.min(1, rho / (0.8 * ring.r)),
+          thick = 0.07 * ring.r * smooth((ring.u - 0.35) / 0.5) * (1 - 0.8 * smooth(out));
+        return { p: pointOn(ring, theta, rho + thick * (0.35 + 0.75 * smooth(out * 1.3))), thick, t: ring.t, rho };
+      });
+    const [a, b] = [sideOf(Math.PI / 2), sideOf(-Math.PI / 2)].map((side) => side.filter((x) => x.rho > x.thick * 0.5));
+    path.push(...a, ...b.reverse());
+    if (path.length < 6) return;
+    const curve = new T.CatmullRomCurve3(path.map((x) => x.p), false, "centripetal"),
+      rows = 64,
+      way = new T.Vector3(),
+      e1 = new T.Vector3(),
+      e2 = new T.Vector3();
+    const cord = sheet(
+      rows,
+      12,
+      (v, w, out) => {
+        const x = v * (path.length - 1),
+          k = Math.min(path.length - 2, Math.floor(x)),
+          thick = mix(path[k].thick, path[k + 1].thick, x - k);
+        curve.getTangent(v, way);
+        e1.copy(path[k].t).addScaledVector(way, -path[k].t.dot(way)).normalize();
+        e2.crossVectors(way, e1);
+        curve.getPoint(v, out).addScaledVector(e1, thick * Math.cos(w * Math.PI * 2)).addScaledVector(e2, thick * Math.sin(w * Math.PI * 2));
+      },
+      (_v, _w, tint) => tint.set(region.color),
+    );
+    keep(new T.Mesh(closeSeam(cord, rows, 12), material));
+  }
+
   /** Luz do dia nas aberturas para fora do corpo. */
   function daylight(center: T.Vector3, facing: T.Vector3, radius: number, edge = "#e4cec2", fall = 1) {
     const disc = painted(new T.RingGeometry(0, radius, 40, 12), (p, out) =>
@@ -930,16 +1007,16 @@ vec4 tri(sampler2D t) {
     keep(new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
   }
   /** Abertura final para fora do corpo: clareia aos poucos para o centro e casa com a borda da parede. */
-  function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color) {
+  function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color, slit?: Extract<Feature, { kind: "slit" }>) {
     const mat = new T.ShaderMaterial({
       fog: true,
       side: T.DoubleSide,
       uniforms: T.UniformsUtils.merge([
         T.UniformsLib.fog,
         {
-          uRad: { value: radius },
+          uRad: { value: slit ? new T.Vector2(slit.wide, slit.long) : new T.Vector2(radius, radius) },
           uRim: { value: rim.clone() },
-          uCenter: { value: new T.Color(5.2, 4.9, 4.5) },
+          uCenter: { value: slit ? new T.Color(2.5, 2.3, 2.05) : new T.Color(5.2, 4.9, 4.5) },
         },
       ]),
       vertexShader: `
@@ -953,13 +1030,13 @@ vec4 tri(sampler2D t) {
         }
       `,
       fragmentShader: `
-        uniform float uRad;
+        uniform vec2 uRad;
         uniform vec3 uRim;
         uniform vec3 uCenter;
         varying vec2 vLocal;
         #include <fog_pars_fragment>
         void main() {
-          float d = length(vLocal) / uRad;
+          float d = length(vLocal / uRad);
           float core = pow(1.0 - smoothstep(0.0, 0.96, d), 1.45);
           gl_FragColor = vec4(mix(uRim, uCenter, core), 1.0);
           #include <tonemapping_fragment>
@@ -968,8 +1045,9 @@ vec4 tri(sampler2D t) {
         }
       `,
     });
-    const mesh = new T.Mesh(new T.CircleGeometry(radius * 1.75, 64), mat);
+    const mesh = new T.Mesh(new T.CircleGeometry(slit ? slit.long * 1.5 : radius * 1.75, 64), mat);
     mesh.position.copy(center);
+    if (slit) mesh.up.copy(up[slit.toward]);
     mesh.lookAt(center.clone().add(facing));
     keep(mesh);
   }
@@ -985,7 +1063,7 @@ vec4 tri(sampler2D t) {
     const sun = new T.PointLight("#fff3e2", 0.5 * exit.rad * exit.rad, exit.rad * 6, 2);
     sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.rad * 0.45);
     keep(sun);
-    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.rad, exit.rim);
+    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.rad, exit.rim, exit.slit);
   }
   // Borda de trás do septo (vômer), onde as duas cavidades nasais se juntam.
   route.regions.forEach((region, index) => {
@@ -1000,6 +1078,7 @@ vec4 tri(sampler2D t) {
   for (const region of route.regions) {
     const before = scene.children.length;
     stubs(P, region);
+    carina(P, region);
     // Um ramo só existe perto do trecho dele: a artéria pulmonar não pode atravessar a aorta mais adiante.
     for (const o of scene.children.slice(before)) stays.push({ o, a: P.spans[region.id][0], b: P.spans[region.id][1] });
     for (const f of region.features ?? []) {
@@ -1210,7 +1289,7 @@ vec4 tri(sampler2D t) {
     .filter((mode): mode is Stream => mode !== "chyme")
     .map((mode) => {
       const look = flowLook[mode];
-      let geometry: T.BufferGeometry = new T.SphereGeometry(look.radius, 8, 6);
+      let geometry: T.BufferGeometry = mode === "urine" ? new T.SphereGeometry(look.radius, 14, 10) : new T.SphereGeometry(look.radius, 8, 6);
       if (mode === "blood") {
         // Hemácia: disco bicôncavo de baixo para cima, mantendo as normais viradas para fora.
         const outline: T.Vector2[] = [];
@@ -1237,7 +1316,7 @@ vec4 tri(sampler2D t) {
   // Onde o fluxo pode ser barrado: valvas cardíacas e o esfíncter da ampola.
   const gates = route.regions.flatMap((region) =>
     (region.features ?? []).flatMap((f) =>
-      f.kind === "valve" ? [{ s: P.sAt(region.id, f.at), open: () => valveOpen(state.beat ?? 0, f.type) }] : f.kind === "sphincter" && route.pump === "meal" ? [{ s: P.sAt(region.id, f.at), open: () => state.voiding }] : [],
+      f.kind === "sphincter" && route.pump === "meal" ? [{ s: P.sAt(region.id, f.at), open: () => state.voiding }] : [],
     ),
   );
   const tints = route.regions.map((r) => [new T.Color(r.tint ?? "#a3121b"), new T.Color(r.tintTo ?? r.tint ?? "#a3121b")]);
@@ -1288,7 +1367,7 @@ vec4 tri(sampler2D t) {
   })();
 
   // Cordas tendíneas: fios finos e levemente curvos dos folhetos até a ponta dos músculos papilares.
-  type Chord = { valveRing: number; tipRing: number; theta: number; tipTheta: number; fan: number };
+  type Chord = { valve: Valve; cusp: number; a: number; valveRing: number; tipRing: number; tipTheta: number; fan: number };
   const chords: Chord[] = [];
   route.regions.forEach((region, index) =>
     (region.features ?? []).forEach((f) => {
@@ -1302,7 +1381,11 @@ vec4 tri(sampler2D t) {
         const tipRing = Math.round(P.sAt(next.id, mound.at) / P.step);
         const tipTheta = angleOf(P.rings[tipRing], vectorOf(combo));
         const theta0 = angleOf(P.rings[valveRing], vectorOf(combo));
-        for (const d of [-0.42, -0.2, 0, 0.2, 0.42]) chords.push({ valveRing, tipRing, theta: theta0 + d, tipTheta: tipTheta + d * 0.15, fan: d });
+        const valve = valves.find((x) => x.v.region === region)!.v;
+        for (const d of [-0.42, -0.2, 0, 0.2, 0.42]) {
+          const { cusp, a } = leafAt(valve, theta0 + d);
+          chords.push({ valve, cusp, a: Math.max(-0.92, Math.min(0.92, a)), valveRing, tipRing, tipTheta: tipTheta + d * 0.15, fan: d });
+        }
       }
     }),
   );
@@ -1475,6 +1558,8 @@ vec4 tri(sampler2D t) {
   for (const region of route.regions) {
     const span = P.spans[region.id];
     if (!span || region.bare || region.room || region.id.endsWith("-divisao")) continue;
+    // A valva já tem o nome preso no folheto.
+    if (region.features?.some((f) => f.kind === "valve")) continue;
     // Em tubos finos e curvos o nome discreto se repete mais perto, para não sumir atrás da curva.
     const midRing = P.rings[Math.min(P.rings.length - 1, Math.round((span[0] + span[1]) / 2 / P.step))];
     const stepLen = Math.min(6, Math.max(1.5, midRing.r * 5));
@@ -1625,6 +1710,24 @@ vec4 tri(sampler2D t) {
         let next = mote.s + speed * (push ? 1 : mote.speed) * dt;
         // Uma valva fechada ou o esfíncter em jejum seguram o que chega até eles.
         for (const gate of gates) if (mote.s < gate.s && next >= gate.s - 0.12 && gate.open() < 0.35) next = Math.min(next, Math.max(mote.s, gate.s - 0.12 - mote.f * 0.4));
+        // Diante de uma valva fechada o sangue para antes dos folhetos; o que já passou se afasta deles.
+        let clear = 1,
+          slim = 1;
+        for (const valve of valves) {
+          const [before, after] = valveReach[valve.type],
+            a = (before + 0.22) * valve.v.r,
+            b = (after + 0.2) * valve.v.r,
+            far = next - valve.s;
+          if (far < -a - 2.6 || far > b + 0.3) continue;
+          slim = Math.min(slim, mix(0.8, 1, smooth((Math.abs(far) - 0.4) / 0.6)));
+          const closed = 1 - valve.open;
+          if (closed < 0.25) continue;
+          const wait = valve.s - a - (mote.speed - 0.7) * 4;
+          if (mote.s <= valve.s - a && next > wait) next = Math.max(mote.s, Math.min(next, wait));
+          else if (far < 0 && far > -a) next = mote.s - dt * 2.4 * closed;
+          else if (far >= 0 && far < b) next = mote.s + dt * 2.4 * closed;
+          if (far > -a && far < b) clear = Math.min(clear, mix(1, smooth((far < 0 ? -far / a : far / b) * 1.6 - 0.6), smooth((closed - 0.25) / 0.4)));
+        }
         mote.s = next;
         // Depois de um salto da câmera, as partículas se espalham de novo em volta dela.
         if (mote.s < lo - 1 || mote.s > hi + 1) mote.s = lo + rand() * (hi - lo);
@@ -1654,11 +1757,12 @@ vec4 tri(sampler2D t) {
         }
         const { i, a: ring } = ringAt(pos);
         const single = mode === "blood" && ring.r < 0.32;
-        let scale = Math.abs(pos - s) > 0.7 && pos >= lo && pos <= hi && modeAt(i) === mode ? 1 : 0;
+        // Na saída as gotas continuam à vista até deixarem o corpo.
+        let scale = Math.abs(pos - s) > (mode === "urine" && route.opensOut && pos > P.length - 1.2 ? 0.2 : 0.7) && pos >= lo && pos <= hi && modeAt(i) === mode ? clear : 0;
         if (single) scale *= queued && Math.abs(pos - s) > 1.1 ? (ring.r * 0.74) / flowLook.blood.radius : 0;
-        if (mode === "urine") scale *= Math.min(1.4, 0.5 + ring.r);
+        if (mode === "urine") scale *= Math.min(1.4, 0.5 + ring.r) * Math.min(1, Math.abs(pos - s) / 0.9);
         const f = single ? 0 : mote.f;
-        pointOn(ring, mote.theta, f ? wallRadius(P, i, mote.theta, state) * f : 0, point);
+        pointOn(ring, mote.theta, f ? wallRadius(P, i, mote.theta, state) * f * slim : 0, point);
         const hide = tuftClip[ring.region];
         if (hide && ring.u > 0.5 && point.distanceTo(hide.center) > hide.radius) scale = 0;
         mesh.setMatrixAt(n, m4.compose(point, mode === "blood" ? mote.spin : still, size3.setScalar(scale)));
@@ -1890,7 +1994,8 @@ vec4 tri(sampler2D t) {
             }
             return;
           }
-          pointOn(P.rings[c.valveRing], c.theta, wallRadius(P, c.valveRing, c.theta, state) * 0.96, cFrom);
+          // O fio nasce na borda do folheto e vai com ele quando a valva se mexe.
+          leafPoint(c.valve, c.cusp, c.a, 0.97, openOf(c.valve), cFrom);
           pointOn(P.rings[c.tipRing], c.tipTheta, wallRadius(P, c.tipRing, c.tipTheta, state) * 0.97, cTo);
           cAxis.subVectors(cTo, cFrom);
           const long = cAxis.length();
@@ -2022,6 +2127,9 @@ vec4 tri(sampler2D t) {
       if (front < (inRoom ? -5 : -1.2) || front > (mark.sign || inRoom ? 7 : range) || (mark.sign && front > nearest + 1.2)) continue;
       // Paredes que se movem (esfíncteres, glote) levam o ponto junto.
       if (!mark.p && !mark.soft) Object.assign(mark, landmarkPoint(P, route.landmarks[n], state));
+      // O nome da valva fica preso a um folheto, aberta ou fechada.
+      const gate = valves.find((v) => v.v.region.name === mark.name);
+      if (gate) leafPoint(gate.v, 0, 0, 0.62, gate.open, mark.point);
       if (bladder && mark.p && filled !== mark.filled && route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region].id === "bexiga") {
         // Ao encher, a parede leva os nomes com ela.
         stretched(bladder.room, mark.point.set(...mark.p), smooth(filled));
@@ -2042,7 +2150,9 @@ vec4 tri(sampler2D t) {
       const lo = Math.min(s, mark.s) - 0.5,
         hi = Math.max(s, mark.s) + 0.5;
       const walls = parts.filter((c) => P.rings[c.to].s >= lo && P.rings[c.from].s <= hi).flatMap((c) => c.meshes.slice(0, 1));
-      if (sight.intersectObjects(inRoom ? [] : walls, false).length) continue;
+      // Uma valva no caminho do olhar também tapa: fechada, esconde as cordas; o nome dela mesma não conta.
+      const doorsShut = valves.filter((v) => v !== gate && v.meshes[0].visible && v.s > lo - 0.5 && v.s < hi + 0.5).flatMap((v) => v.meshes);
+      if (sight.intersectObjects(inRoom ? [] : [...walls, ...doorsShut], false).length) continue;
       // Na boca, os dentes escondem o que está atrás. Na mastigação, o nome só volta depois de uma mordida inteira sem ser tapado.
       if (veils.length && P.spans.istmo && mark.s <= P.spans.istmo[1] + 0.5) {
         // A comida que passa na frente também tapa. As peças se movem: a esfera que as envolve é refeita.
@@ -2188,8 +2298,17 @@ vec4 tri(sampler2D t) {
     } else if (!back && facing > 0) facing = Math.max(0, facing - dt);
     const sense = back ? -1 : 1;
     const moving = playing && !leap && !(arrived && !back);
+    // Diante de uma valva fechada a câmera espera, como o sangue, e passa com ela aberta.
+    let brake = 1,
+      crossing = false;
+    for (const v of valves) {
+      const far = (v.s - target) * sense,
+        stand = (valveReach[v.type][sense > 0 ? 0 : 1] + 0.25) * v.v.r;
+      if (!moving || !working || far > stand + 0.5 || far < -stand) continue;
+      if (far > stand - 0.1 && valveOpen(state.beat ?? 0, v.type) < 0.7) brake = Math.min(brake, Math.max(0, (far - stand) / 0.5));
+      else if (far < stand) crossing = true;
+    }
     // Chegando a uma parada, a câmera freia, espera o que há para ver e só então segue.
-    let brake = 1;
     for (const h of holds) {
       const far = h.s - target;
       if (Math.abs(far) > 0.75) h.left = h.seconds;
@@ -2219,7 +2338,9 @@ vec4 tri(sampler2D t) {
     state.breath += (lung - state.breath) * Math.min(1, dt * (voyage ? 1.4 : 8));
     state.voiding += ((route.pump === "meal" && working ? 1 : 0) - state.voiding) * Math.min(1, dt * 2.2);
     if (working) {
-      beatTime += dt * (slow ? 0.3 : 1);
+      // Enquanto a câmera cruza a valva aberta, o batimento quase para: ela não fecha no meio da passagem.
+      const held = crossing && valves.some((v) => Math.abs(v.s - s) < 1.2 && valveOpen(state.beat ?? 0, v.type) > 0.9);
+      beatTime += dt * (slow ? 0.3 : 1) * (held ? 0.12 : 1);
       state.time = (state.time ?? 0) + dt;
     }
     state.beat = (beatTime / 0.8) % 1;
@@ -2277,6 +2398,7 @@ vec4 tri(sampler2D t) {
 
     tendWalls(s, sense, landed || !reported, Math.cos(yaw) < 0.6);
     tendSleeves(s);
+    tendValves();
     tendFur(s, landed || !reported);
     flowMotes(dt);
     carryLoad(dt, landed || !reported);
@@ -2287,6 +2409,7 @@ vec4 tri(sampler2D t) {
       const full = smooth(filled),
         level = urineLevel(bladder.room, full);
       if (bladder.wall.morphTargetInfluences) bladder.wall.morphTargetInfluences[0] = full;
+      shore(full, level);
       bladder.water.position.set(bladder.room.center[0], level.y + 0.025 * Math.sin(time * 1.7), bladder.room.center[2]);
       bladder.water.scale.set(level.x * 1.03, 1, level.z * 1.03);
       const inside = s > bladder.span[0] + 0.2 && s < bladder.span[1] - 0.1;
@@ -2325,7 +2448,7 @@ vec4 tri(sampler2D t) {
     let closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);
     let valveDim = 0;
     for (const v of valves) {
-      const shut = 1 - valveOpen(state.beat ?? 0, v.type);
+      const shut = 1 - v.open;
       if (shut < 0.05) continue;
       const d = v.point.distanceTo(camera.position);
       if (d > 4.0) continue;

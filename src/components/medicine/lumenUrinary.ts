@@ -190,7 +190,7 @@ const ureterPart: Piece = {
 /** Do óstio externo à bexiga; a viagem o percorre ao contrário. */
 const maleUrethra: Piece = {
   regions: [
-    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 2, depth: 0.25 }] },
+    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "slit", at: 0, width: 0.9, toward: "anterior", long: 0.27, wide: 0.075 }] },
     { id: "esponjosa", name: "Uretra esponjosa", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 6, depth: 0.22 }] },
     { id: "bulbar", name: "Porção bulbar", color: urothelium, up: "superior", features: [{ kind: "folds", count: 6, depth: 0.18 }] },
     {
@@ -315,7 +315,7 @@ const maleUrethra: Piece = {
 /** Do óstio externo à bexiga; a viagem o percorre ao contrário. */
 const femaleUrethra: Piece = {
   regions: [
-    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 2, depth: 0.25 }] },
+    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "slit", at: 0, width: 0.9, toward: "anterior", long: 0.27, wide: 0.075 }] },
     {
       id: "uretra",
       name: "Uretra",

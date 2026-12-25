@@ -77,6 +77,8 @@ export type Feature =
    */
   | { kind: "bore"; at: number; toward: Combo; radius: number; length: number; lean?: number; bend?: Combo; path?: Vec[]; blind?: boolean; folds?: number; lip?: number; color?: string; name?: string }
   | { kind: "sphere" }
+  /** Saída em fenda, com as pontas em `toward` e meia altura `long` por meia largura `wide`, em cm. */
+  | { kind: "slit"; at: number; width: number; toward: Dir; long: number; wide: number }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }
   /**
@@ -609,23 +611,27 @@ export function pointOn(ring: Ring, theta: number, radius: number, out = new T.V
     .addScaledVector(ring.n, radius * Math.cos(theta))
     .addScaledVector(ring.b, radius * Math.sin(theta));
 }
-/** Raio da fenda glótica, um triângulo com o ápice anterior, na direção phi (0 = anterior). */
+/**
+ * Raio da fenda glótica na direção phi (0 = anterior): fina na frente, onde as pregas vocais se juntam, mais larga
+ * perto de trás e redonda no fim.
+ */
 function glottisRadius(phi: number, r: number, open: number) {
-  const dx = Math.sin(phi),
-    dy = Math.cos(phi);
-  const L = r * 0.9,
-    w = r * 0.85 * open;
-  // Distância até cada lado do triângulo; a soma com expoente alto arredonda os três cantos.
-  const slope = Math.hypot(2 * L, w),
-    sides: [number, number, number][] = [
-      [0, -1, L],
-      [(2 * L) / slope, w / slope, (w * L) / slope],
-      [(-2 * L) / slope, w / slope, (w * L) / slope],
-    ];
-  let sum = 0;
-  for (const [nx, ny, far] of sides) sum += Math.max(0, (dx * nx + dy * ny) / far) ** 7;
-  return sum ** (-1 / 7);
+  const dx = Math.abs(Math.sin(phi)),
+    dy = Math.cos(phi),
+    L = r * 0.92,
+    half = 1.5 * r * open;
+  let lo = 0,
+    hi = r * 1.4;
+  for (let k = 0; k < 16; k++) {
+    const t = (lo + hi) / 2,
+      p = (L - t * dy) / (2 * L);
+    if (p > 0 && p < 1 && t * dx <= half * p ** 0.85 * (1 - p) ** 0.4) lo = t;
+    else hi = t;
+  }
+  return lo;
 }
+/** Perfil arredondado de uma prega: no alto ela tem espessura, em vez de uma lâmina. */
+const lipped = (u: number, at: number, width: number) => Math.exp(-(Math.abs((u - at) / width) ** 3));
 
 type Opening = Extract<Feature, { kind: "opening" }>;
 /** Distância até o centro de uma abertura, em que 1 é a borda. */
@@ -728,10 +734,19 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
         front = toward("anterior");
       if (g > 1e-4) shapes.push((theta, rho) => rho + g * Math.abs(Math.sin(theta - front)) ** 4);
     } else if (f.kind === "glottis") {
-      const g = bump(u, f.at, f.width),
+      const g = lipped(u, f.at, f.width * 1.35),
         front = toward("anterior"),
         open = 0.32 + 0.5 * state.breath;
       if (g > 1e-4) shapes.push((theta, rho) => rho + (Math.min(rho, glottisRadius(theta - front, r, open)) - rho) * g);
+    } else if (f.kind === "slit") {
+      const g = smooth(1 - Math.abs(u - f.at) / f.width),
+        front = angleOf(ring, directions[f.toward]);
+      if (g > 1e-4)
+        shapes.push((theta, rho) => {
+          const x = Math.abs(Math.cos(theta - front)) / f.long,
+            y = Math.abs(Math.sin(theta - front)) / f.wide;
+          return rho + ((x ** 1.7 + y ** 1.7) ** (-1 / 1.7) - rho) * g;
+        });
     } else if (f.kind === "sphincter") {
       const k = 1 - f.closed * bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state));
       shapes.push((_, rho) => rho * k);
@@ -753,22 +768,12 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       const R = f.radius * (1 - 0.2 * squeeze);
       shapes.push((_, rho) => rho + (Math.max(rho, R) - rho) * swell);
     } else if (f.kind === "valve") {
+      // Os folhetos são peças à parte (`lumenValve`). Na parede fica só o anel e, nas semilunares, o seio atrás de cada bolsa.
       const g = bump(u, f.at, f.width),
-        open = valveOpen(state.beat ?? 0.6, f.type),
-        front = angleOf(ring, vectorOf(f.toward ?? ahead));
-      // Fechada, os folhetos se encostam: cada um abaula contra a corrente e as linhas de contato ficam no fundo.
-      const belly = 0.15,
-        shut = belly + 0.03;
-      if (g > 1e-4)
-        shapes.push((theta, rho) => {
-          const wide = 1 - 0.12 * g;
-          if (open >= 1) return rho * wide;
-          const half = Math.cos((f.cusps * (theta - front)) / 2),
-            bulge = Math.sqrt(half * half + 0.012),
-            far = Math.max(0, Math.abs(u - f.at + belly * (bulge - 0.5)) - (shut - belly / 2)),
-            shutTo = 1 - 0.99 * Math.exp(-((far / (f.width * 0.8)) ** 2));
-          return rho * (wide * open + shutTo * (1 - open));
-        });
+        front = angleOf(ring, vectorOf(f.toward ?? ahead)),
+        sinus = f.type === "semilunar" ? 0.24 * bump(u, f.at + 0.02, 0.26) : 0;
+      if (Math.max(g, sinus) > 1e-4)
+        shapes.push((theta, rho) => rho * (1 - 0.05 * g + sinus * (0.5 + 0.5 * Math.cos(f.cusps * (theta - front)))));
     } else if (f.kind === "ridges") {
       const at = f.toward ? angleOf(ring, vectorOf(f.toward)) : 0,
         sway = 2.2 * Math.sin(1.7 * s),
@@ -872,7 +877,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
       const ridge = (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 4 * smooth((post - 0.9) / 0.4);
       out.lerp(new T.Color("#f1dcd2"), 0.55 * ridge);
     } else if (f.kind === "glottis") {
-      out.lerp(new T.Color("#f4ece4"), 0.85 * bump(ring.u, f.at, f.width * 0.8));
+      out.lerp(new T.Color("#f0d6ca"), 0.8 * bump(ring.u, f.at, f.width * 0.62));
     } else if (f.kind === "mound" && f.color) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color(f.color), 0.85 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
