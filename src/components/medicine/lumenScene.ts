@@ -594,17 +594,24 @@ vec4 tri(sampler2D t) {
       const swell = roomSwell(room, q, color);
       out.set(room.center[0] + q.x * room.radii[0] * swell, room.center[1] + q.y * room.radii[1] * swell, room.center[2] + q.z * room.radii[2] * swell);
       let gap = -9,
-        before = 0;
+        before = 0,
+        space: number | undefined;
       around.forEach(({ ring, i }, k) => {
         arm.copy(out).sub(ring.c);
         const along = arm.dot(ring.t);
         // O ponto fica entre este anel e o anterior: na curva os anéis se abrem em leque do lado de fora.
-        const between = k > 0 && around[k - 1].i === i - 1 && before * along <= 0;
+        const follows = k > 0 && around[k - 1].i === i - 1,
+          between = follows && before * along <= 0,
+          far = Math.sqrt(Math.max(0, arm.lengthSq() - along * along)),
+          near = far <= ring.r * 1.5 + 0.2,
+          last = before,
+          lastSpace = space;
         before = along;
-        if (!between && Math.abs(along) > P.step * 0.56) return;
-        const far = Math.sqrt(Math.max(0, arm.lengthSq() - along * along));
-        if (far > ring.r * 1.5 + 0.2) return;
-        gap = Math.max(gap, walls[k](angleOf(ring, arm)) - far);
+        space = near ? walls[k](angleOf(ring, arm)) - far : undefined;
+        if (space === undefined || (!between && Math.abs(along) > P.step * 0.56)) return;
+        // Entre dois anéis vale a média dos dois: de anel em anel a borda da porta sairia em dentes.
+        if (between && lastSpace !== undefined && last !== along) gap = Math.max(gap, mix(lastSpace, space, last / (last - along)));
+        else if (!follows || !around[k + 1] || around[k + 1].i !== i + 1) gap = Math.max(gap, space);
       });
       // O tubo acaba na parede da sala; a sala avança um pouco para dentro dele, para não abrir fresta.
       open[n] = Math.max(gap - 0.04, -0.6);
