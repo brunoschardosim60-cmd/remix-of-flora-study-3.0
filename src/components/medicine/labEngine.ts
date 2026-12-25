@@ -496,6 +496,8 @@ export function labEngine(
       level(oblique ? heart.up : new Vector3(0, 1, 0));
       focus();
     }
+    // As hemácias da metade retirada somem junto com ela; sobra uma faixa rente ao corte.
+    if (heart) blood?.clip(opt.cut > 0 && !inside ? new Plane(axis.clone(), (oblique ? heart.from : -bounds.max.dot(axis)) - span * (opt.cut / 100) + 0.1) : null);
     for (const p of items) {
       const { mesh, id } = p;
       if (p.windows) p.windows.wet.value = bleed ? 1 : 0;
@@ -567,8 +569,10 @@ export function labEngine(
       : (Math.max(extent.y, extent.x / camera.aspect) * (standing ? 0.7 : 0.6)) / f + extent.z * 0.24;
     if (!p && heart) {
       // Reserva os dois lados para os nomes. No celular o coração fica entre as duas colunas.
-      const small = canvas.clientWidth < 620, tall = 2.2, wide = small ? 3 : 2.75;
+      // Do lado direito ficam também os botões de zoom, então o coração vai um pouco para a esquerda.
+      const small = canvas.clientWidth < 620, tall = small ? 3.9 : 2.3, wide = small ? 3.35 : 2.95;
       target.copy(facing === fourChambers ? heart.target : middle);
+      if (!small) target.addScaledVector(new Vector3().crossVectors(camera.up, direction).normalize(), 0.13);
       controls.target.copy(target);
       camera.position.copy(target).addScaledVector(direction, Math.max(tall / 2 / f, wide / 2 / (f * camera.aspect)) + 0.5);
       controls.update();

@@ -91,7 +91,7 @@ ra2=keep(ra2,[la2],1.1)
 # --- por fora
 O_RV=smin(blur(rv0,3.2/H)-3.9,rv-3.2,2.); O_RV=smin(O_RV,chain(FAR(),curve([V(30,452,-22),V(24,466,-24),pu['C']]),15.6),4)
 O_AT=smin(la2-2.6,ra2-2.2,7.); O_LA=la2-2.6; O_RA=ra2-2.2
-O_VE=smin(O_LV,O_RV,7.); O_VE=smin(O_VE,lv1-5.,3)
+O_VE=smin(O_LV,O_RV,7.); O_VE=smin(O_VE,lv1-5.,3); O_VE=smin(O_VE,rv1-3.2,3)
 VW={'aorta':aoL-2.2,'pulm':puL-1.8,'svc':svL-1.5,'ivc':ivL-1.5,'cs':csL-1.7}
 out=smin(O_VE,O_AT,2.5); 
 for k in VW: out=smin(out,VW[k],5. if k=='cs' else 2.)

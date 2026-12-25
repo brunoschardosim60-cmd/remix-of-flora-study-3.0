@@ -448,7 +448,7 @@ export function LabViewer({
   }
   const hideZoomOrgan = !bedside && !backLabel && place.level === "orgao";
   return (
-    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided}>
+    <div className={"fl-lab" + (bedside?.inline ? " fl-inline" : "")} ref={lab} data-guided={guided} data-inner={inner && !inside && !tools ? "" : undefined}>
       <header className="fl-header" data-hide-organ={hideZoomOrgan || undefined}>
         <button
           aria-label={

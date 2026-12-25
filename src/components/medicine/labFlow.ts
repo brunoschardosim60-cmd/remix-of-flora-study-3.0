@@ -7,6 +7,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Plane,
   SphereGeometry,
   Vector3,
 } from "three";
@@ -82,6 +83,9 @@ export function circulation() {
     });
     cells.instanceMatrix.needsUpdate = true;
   }
+  function clip(plane: Plane | null) {
+    (cells.material as MeshStandardMaterial).clippingPlanes = plane && [plane];
+  }
   function dispose() {
     cells.dispose();
     root.children.forEach((obj) => {
@@ -91,5 +95,5 @@ export function circulation() {
       }
     });
   }
-  return { root, tick, dispose };
+  return { root, tick, dispose, clip };
 }
