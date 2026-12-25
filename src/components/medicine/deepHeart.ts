@@ -315,7 +315,7 @@ export function celulaLisa() {
   const kit = new Kit(167), rnd = kit.rnd;
   kit.unit = 1e-5;
   kit.haze = 17;
-  kit.back = "#1b0e11";
+  kit.back = "#6b3835";
   const L = 6.4, spindle = (r: number, seg: number, n: number) => tube(Array.from({ length: n }, (_, k): P3 => [mix(-L, L, k / (n - 1)), 0.05 * Math.sin(k * 0.8), 0]), (k) => r * Math.sin(Math.PI * Math.min(0.985, Math.max(0.015, k))) ** 0.75, seg), coat = kit.matter("#d27b72", { grain: 2.4, tone: 0.08, bump: 0.2, rough: 0.36, soft: 0.6, gloss: 0.35, lines: ["x", 0.16, 0.2] });
   const own = new T.Group();
   kit.root.add(own);
@@ -334,7 +334,8 @@ export function celulaLisa() {
   kit.joined("Actina e miosina", ropes, kit.matter("#ffffff", { soft: 0.6 }), own);
   const pack: Item[] = [];
   for (const [y, z] of honeycomb(8, 7, 0.86, 0.12, rnd)) for (let k = -2; k <= 1; k++) { const x = k * 8.6 + ((Math.round(y / 0.43) % 3) * 2.9) + rnd(), zz = z - 2.4; if (Math.hypot(y, zz + 0.42) < 0.8 || (zz > 0.1 && Math.abs(y) < 1.6) || zz > 1.6) continue; pack.push({ p: [x, y, zz], c: vary("#ffffff", 0.22, rnd) }); }
-  const rest = kit.many("Célula de músculo liso", spindle(0.47, 10, 18), coat, pack);
+  // As de trás levam menos lados: só se vê o dorso delas.
+  const rest = kit.many("Célula de músculo liso", spindle(0.47, 7, 11), coat, pack);
   // O aperto: a célula encurta e engorda.
   kit.ticks.push((t) => { const s = squeeze(t * 0.8); own.scale.set(1 - 0.22 * s, 1 + 0.13 * s, 1 + 0.13 * s); own.rotation.x = s * 0.5; rest.scale.set(1 - 0.03 * s, 1, 1); });
   kit.joined("Junção comunicante", [[-0.9, 0.55], [1.6, 0.6], [2.9, -0.55]].map(([x, y]) => ({ g: blob([0.22, 0.09, 0.16], 0.05, 3, 12, 8).translate(x, y, -0.6) })), kit.matter("#f2d36b", { soft: 0.6 }));
@@ -350,7 +351,7 @@ export function fiosLisos() {
   const kit = new Kit(173), rnd = kit.rnd, P = 21, reach = 8.2, thick = 12.6;
   kit.unit = 1e-7;
   kit.haze = 40;
-  kit.back = "#1a0d14";
+  kit.back = "#4a2a38";
   const actin = kit.matter("#ef9a4b", { soft: 0.6, grain: 1.2, tone: 0.06 }), myosin = kit.matter("#8f63c9", { soft: 0.6, grain: 1.2, tone: 0.1 }), dense = kit.matter("#5b2f74", { soft: 0.45, grain: 1.6, tone: 0.2, bump: 0.35 });
   const moving: { g: T.Group; way: P3 }[] = [];
   let grip: T.Group | undefined, middle: T.Group | undefined;
@@ -370,32 +371,36 @@ export function fiosLisos() {
       kit.root.add(ends, core);
       moving.push({ g: ends, way: [way[0] * (u + 0.5) * P, way[1] * (u + 0.5) * P, 0] }, { g: core, way: [way[0] * u * P, way[1] * u * P, 0] });
       for (const r of rows) {
-        const c = u * P + r.shift, near = Math.hypot(r.y, r.z) < 5, n = near ? 13 : 5, dusk = new T.Color("#ffffff").multiplyScalar(near ? 1.12 : mix(0.82, 0.42, Math.min(1, -r.z / 22)));
-        if (c - P / 2 > 12 || c + P < -46) continue;
+        const c = u * P + r.shift, near = Math.hypot(r.y, r.z) < 5, n = near ? 13 : 4, dusk = new T.Color("#ffffff").multiplyScalar(near ? 1.12 : mix(0.82, 0.42, Math.min(1, -r.z / 22)));
+        // No fundo os fios passam da beirada da tela; na frente param antes, para não tapar a chegada.
+        const stop = r.z < -4.5 ? 34 : 14;
+        if (c - P / 2 > stop - 2 || c + P < -46) continue;
         const x0 = c + P / 2;
-        if (x0 < 13) knots.push({ p: at(r, x0), x: way, s: [1.5, 0.52, 0.5], c: vary("#ffffff", 0.2, rnd) });
+        if (x0 < stop - 1) knots.push({ p: at(r, x0), x: way, s: [1.5, 0.52, 0.5], c: vary("#ffffff", 0.2, rnd) });
         for (let i = 0; i < n; i++) {
           const b = (i / n) * 6.283 + 0.3 * rnd(), q = 0.72 + 0.28 * (i % 2), w: P2 = [Math.cos(b) * q, Math.sin(b) * q];
-          for (const d of [-1, 1]) { const far = x0 + d * (reach + 0.9 * rnd()); if (Math.max(x0, far) < 14) thin.push({ g: tube([at(r, x0, w[0] * 0.3, w[1] * 0.3), at(r, x0 + d * 1.7, w[0], w[1]), at(r, far, w[0], w[1])], 0.052, near ? 7 : 4, { cap: 0 }), c: dusk }); }
+          for (const d of [-1, 1]) { const far = x0 + d * (reach + 0.9 * rnd()); if (Math.max(x0, far) < stop) thin.push({ g: tube([at(r, x0, w[0] * 0.3, w[1] * 0.3), at(r, x0 + d * 1.7, w[0], w[1]), at(r, far, w[0], w[1])], 0.052, near ? 7 : 4, { cap: 0 }), c: dusk }); }
         }
-        if (c + thick / 2 < 14) for (let i = 0; i < (near ? 4 : 2); i++) {
+        if (c + thick / 2 < stop) for (let i = 0; i < (near ? 4 : 2); i++) {
           const b = (i / (near ? 4 : 2)) * 6.283 + 0.4, w: P2 = [Math.cos(b) * 0.36, Math.sin(b) * 0.36], long = [at(r, c - thick / 2, ...w), at(r, c, ...w), at(r, c + thick / 2, ...w)];
           bold.push({ g: tube(long, (k) => 0.1 * Math.min(1, 0.3 + 12 * Math.min(k, 1 - k)), near ? 9 : 5), c: dusk });
           if (near) for (let h = 0; h < 34; h++) { const x = c - thick / 2 + 0.4 + (h * (thick - 0.8)) / 33, e = h * 2.1; bold.push({ g: tube([at(r, x, ...w), at(r, x + 0.12, w[0] + Math.cos(e) * 0.24, w[1] + Math.sin(e) * 0.24)], 0.05, 5), c: dusk }); }
         }
       }
       if (thin.length) kit.joined("Actina · filamento fino", thin, actin, ends);
-      if (knots.length) kit.many("Corpo denso", blob([1, 1, 1], 0.1, 4, 18, 12), dense, knots, ends);
+      if (knots.length) kit.many("Corpo denso", blob([1, 1, 1], 0.1, 4, 10, 6), dense, knots, ends);
       if (bold.length) kit.joined("Miosina · filamento grosso", bold, myosin, core);
       if (s > 0 && u === 0) middle = core;
       if (s > 0 && u === -1) grip = ends;
     }
   }
+  // Mais fundo, o resto da célula.
+  kit.add("Citoplasma", surface(1, 1, (u, v) => [mix(-130, 70, u), mix(-90, 70, v), -29]), kit.matter("#8a4f63", { both: true, soft: 0.4, grain: 0.4, tone: 0.3, bump: 0.5, pebble: [2.4, 0.8, 0.4] }));
   // Fios intermediários: amarram um corpo denso no outro e passam a força para a célula toda.
-  kit.joined("Filamento intermediário", Array.from({ length: 70 }, () => { const y = kit.between(-24, 24), z = -3 - rnd() * 20, x = kit.between(-34, 6), l = 5 + rnd() * 7, a = (rnd() - 0.5) * 2.6; return { g: tube(curve([[x - Math.cos(a) * l, y - Math.sin(a) * l, z + (rnd() - 0.5) * 3], [x, y, z], [x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.7, z + (rnd() - 0.5) * 3]], 12), 0.045, 4) }; }), kit.matter("#d8c7a4", { soft: 0.6 }));
+  kit.joined("Filamento intermediário", Array.from({ length: 60 }, () => { const y = kit.between(-24, 24), z = -3 - rnd() * 20, x = kit.between(-34, 6), l = 5 + rnd() * 7, a = (rnd() - 0.5) * 2.6; return { g: tube(curve([[x - Math.cos(a) * l, y - Math.sin(a) * l, z + (rnd() - 0.5) * 3], [x, y, z], [x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.7, z + (rnd() - 0.5) * 3]], 12), 0.045, 4) }; }), kit.matter("#d8c7a4", { soft: 0.6 }));
   // A membrana foi puxada para trás. As covinhas dela são por onde entra cálcio.
   const pits = honeycomb(15, 30, 2.1, 0.5, rnd).map(([x, y]) => [x - 27, y] as P2).filter(([x]) => x < -14.5), roof = (x: number, y: number) => 6.4 + 0.35 * Math.sin(x * 0.21 + y * 0.13) + 0.25 * Math.sin(y * 0.37), edge = (y: number) => -12.6 + 0.8 * Math.sin(y * 0.5) + 0.35 * Math.sin(y * 1.7);
-  const skin = (lift: number) => surface(120, 200, (u, v) => { const y = mix(-34, 34, v), x = mix(edge(y), -46, u); let z = roof(x, y) + lift; for (const [px, py] of pits) { const d = Math.hypot(x - px, y - py); if (d < 0.62) z -= 1.05 * smooth(1 - d / 0.62); } return [x, y, z]; });
+  const skin = (lift: number) => surface(80, 124, (u, v) => { const y = mix(-34, 34, v), x = mix(edge(y), -46, u); let z = roof(x, y) + lift; for (const [px, py] of pits) { const d = Math.hypot(x - px, y - py); if (d < 0.62) z -= 1.05 * smooth(1 - d / 0.62); } return [x, y, z]; });
   kit.add("Membrana da célula", skin(0), kit.matter("#e8a79a", { both: true, soft: 0.7, gloss: 0.4, grain: 1.5, tone: 0.06, bump: 0.1 }));
   kit.joined("Membrana da célula", [{ g: tube(Array.from({ length: 160 }, (_, i): P3 => { const y = mix(-34, 34, i / 159); return [edge(y), y, roof(edge(y), y)]; }), 0.09, 6) }], kit.matter("#8c2f3f", { soft: 0.4 }));
   // Cavéolas na borda, vistas de lado, e a reserva de cálcio logo abaixo.
