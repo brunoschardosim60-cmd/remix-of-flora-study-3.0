@@ -475,7 +475,7 @@ export async function hemoglobina(kind: Vessel = "arteria") {
   const all = await crystal("2DN2"), kit = new Kit(43), rnd = kit.rnd, vein = kind === "veia";
   kit.unit = 1e-9;
   kit.haze = 34;
-  kit.back = vein ? "#150a14" : "#1c0b0f";
+  kit.back = vein ? "#4a1626" : "#611a1c";
   const irons = all.filter((a) => a.element === "FE"), center = irons.reduce((v, a) => v.add(point(a)), new T.Vector3()).multiplyScalar(1 / irons.length);
   const iron = irons.find((a) => a.chain === "B") ?? irons[0], out = point(iron).sub(center).normalize();
   // A borda do heme aponta para fora da proteína: é por ela que olhamos.
@@ -485,30 +485,35 @@ export async function hemoglobina(kind: Vessel = "arteria") {
   flat.crossVectors(n("NA").sub(n("NC")), n("NB").sub(n("ND"))).normalize();
   const side = flat.clone().cross(face).normalize(), up = face.clone().cross(side).normalize();
   const atoms = settle(all, point(iron), side, up).map((a) => ({ ...a, p: a.p.map((v) => v / 10) as P3 }));
-  const ball = new T.SphereGeometry(0.178, 8, 6), tints: Record<string, string> = { A: "#e98a78", B: "#d8657d", C: "#f0a184", D: "#c9799f" };
+  const ball = new T.SphereGeometry(0.178, 8, 6), plain = new T.SphereGeometry(0.184, 7, 5), back = new T.SphereGeometry(0.2, 4, 3), tints: Record<string, string> = { A: "#e98a78", B: "#d8657d", C: "#f0a184", D: "#c9799f" };
+  const mid = settle([{ ...iron, x: center.x, y: center.y, z: center.z }], point(iron), side, up)[0].p.map((v) => v / 10) as P3;
   const front = new T.Group();
   kit.root.add(front);
+  // Do lado de cá os átomos são redondos; do lado de lá, mais simples; os do miolo, longe do heme, ninguém vê.
+  const facing = (p: P3) => (p[0] - mid[0]) * 0.64 + (p[1] - mid[1]) * 0.34 + (p[2] - mid[2]) * 0.69, core = (p: P3) => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]) < 1.7 && Math.hypot(...p) > 1.6;
   const isFront = (p: P3) => p[2] > -0.25 && Math.hypot(p[0], p[1]) < 1.25;
   for (const chain of ["A", "B", "C", "D"]) {
     const list = atoms.filter((a) => a.chain === chain && a.residue !== "HEM"), name = chain === "A" || chain === "C" ? "Globina alfa" : "Globina beta";
-    const mat = kit.matter(tints[chain], { grain: 3, tone: 0.08, bump: 0, soft: 0.55, rough: 0.42 }), items = (f: boolean) => list.filter((a) => isFront(a.p) === f).map((a): Item => ({ p: a.p, c: vary("#ffffff", 0.14, rnd) }));
-    kit.many(name, ball, mat, items(false));
-    kit.many(name, ball, mat, items(true), front);
+    const mat = kit.matter(tints[chain], { grain: 3, tone: 0.08, bump: 0, soft: 0.55, rough: 0.42 }), items = (f: boolean, see = (_: P3) => true) => list.filter((a) => isFront(a.p) === f && see(a.p)).map((a): Item => ({ p: a.p, c: vary("#ffffff", 0.14, rnd) }));
+    const near = (p: P3) => Math.hypot(...p) < 1.9;
+    for (const [shape, see] of [[ball, near], [plain, (p: P3) => !near(p) && !core(p) && facing(p) > -0.3], [back, (p: P3) => !near(p) && !core(p) && facing(p) <= -0.3]] as const) { const some = items(false, see); if (some.length) kit.many(name, shape, mat, some); }
+    for (const [shape, list] of [[ball, items(true, (p) => Math.hypot(p[0], p[1]) < 0.8)], [plain, items(true, (p) => Math.hypot(p[0], p[1]) >= 0.8)]] as const) if (list.length) kit.many(name, shape, mat, list, front);
   }
   const hemes = atoms.filter((a) => a.residue === "HEM");
   kit.many("Heme", ball, kit.matter(vein ? "#8b1130" : "#ff2d1f", { glow: 0.35, tone: 0, soft: 0.6 }), hemes.filter((a) => a.element !== "FE").map((a) => ({ p: a.p, s: 0.86 })));
   kit.many("Ferro", new T.SphereGeometry(0.15, 18, 14), kit.matter("#ffb23e", { glow: 0.5, tone: 0, gloss: 0.5 }), hemes.filter((a) => a.element === "FE").map((a) => ({ p: a.p })));
   // Vizinhas apertadas e água em volta.
-  const mid = settle([{ ...iron, x: center.x, y: center.y, z: center.z }], point(iron), side, up)[0].p.map((v) => v / 10) as P3;
   const around: Item[] = [];
   for (let layer = 0; layer < 4; layer++) for (const [a, b] of honeycomb(layer ? 74 : 60, 46, 6.7, 0.25, rnd)) {
     // A pilha recua para os lados e abre espaço na frente da que vamos ver.
     const p: P3 = [mid[0] + a + (layer % 2) * 3.3, mid[1] + b + (layer % 2) * 1.9, mid[2] + 1.5 - layer * 5.6 - 0.02 * a + (rnd() - 0.5) * 1.4], d = Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]);
     if (d > 6.1 && !(layer === 0 && p[0] > mid[0] - 1 && p[0] < mid[0] + 16 && Math.abs(b) < 9)) around.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], c: vary("#ffffff", 0.2, rnd) });
   }
-  kit.crowd("Hemoglobina", (fine) => lobes(1.2, (x, y, z) => blob([1.88, 1.78, 1.83], 0.12, x + 2 * y + z, fine ? 9 : 6, fine ? 6 : 4)), kit.matter(vein ? "#93304a" : "#d5443f", { pebble: [0.42, 0.7, 0.35], soft: 0.45, grain: 1, tone: 0.1 }), around, 17);
+  const skin = kit.matter(vein ? "#93304a" : "#d5443f", { pebble: [0.42, 0.7, 0.35], soft: 0.45, grain: 1, tone: 0.1 }), away = (i: Item) => { const d = Math.hypot(...i.p); return i.p[2] < mid[2] - 7 || d > 38 ? 2 : d < 17 ? 0 : 1; };
+  // As de trás só aparecem nas frestas, e as de longe são pequenas: vão com menos detalhe.
+  for (const [k, w, h] of [[0, 9, 6], [1, 6, 4], [2, 4, 3]]) { const list = around.filter((i) => away(i) === k); if (list.length) kit.many("Hemoglobina", lobes(1.2, (x, y, z) => blob([1.88, 1.78, 1.83], 0.12, x + 2 * y + z, w, h)), skin, list); }
   // Oxigênio passeando: dois átomos por molécula.
-  const o2 = new T.CapsuleGeometry(0.15, 0.12, 6, 12).rotateZ(Math.PI / 2);
+  const o2 = new T.CapsuleGeometry(0.15, 0.12, 4, 9).rotateZ(Math.PI / 2);
   const gas = kit.many("Oxigênio (O₂)", o2, kit.matter("#ff5b4a", { glow: 0.35, tone: 0, gloss: 0.5 }), Array.from({ length: vein ? 10 : 34 }, () => ({ p: [0, 0, 0] as P3 })));
   const seat = Array.from({ length: gas.count }, () => [rnd() * 6, kit.between(3.4, 9), rnd() * 6, rnd() * 6]), mat = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), at = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   kit.ticks.push((t, k) => {

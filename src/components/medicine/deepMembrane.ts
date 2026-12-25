@@ -1,6 +1,7 @@
 import * as T from "three";
 import { retreat, shellUp } from "./deepFibre";
 import { Kit, curve, honeycomb, mix, packed, slab, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
+import { dome } from "./deepCells";
 import { band, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 
 /** Folhas, olho, dente, pelo, unha e fibras do cérebro em corte. A superfície fica em +Z. Unidade: 1 mm. */
@@ -24,7 +25,7 @@ export function lamina(kind: Sheet = "fascia") {
     return at;
   };
   const flat = (name: string, parts: Part[], color: string, look: Look = {}) => { if (parts.length) kit.joined(name, parts, kit.matter(color, { both: true, grain: 9, tone: 0.1, bump: 0.12, soft: 0.45, ...look })); };
-  const dots = (name: string, items: Item[], color: string, look: Look = {}, detail: [number, number] = [8, 6]) => { if (items.length) kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? detail[0] : 5, fine ? detail[1] : 4), kit.matter(color, { soft: 0.5, ...look }), items, 0.22); };
+  const dots = (name: string, items: Item[], color: string, look: Look = {}, detail: [number, number] = [8, 6], half = false) => { if (items.length) kit.crowd(name, (fine) => (half && !fine ? dome(3, detail[1] > 5 ? 4 : 3) : new T.SphereGeometry(1, fine ? detail[0] : 5, fine ? detail[1] : 4)), kit.matter(color, { soft: 0.5, ...look }), items, 0.22); };
   /** Núcleos achatados entre as folhas: as células que fabricaram o colágeno. */
   const seeds = (name: string, lo: number, hi: number, count: number, reach = 1.2, size = 0.012) => dots(name, Array.from({ length: count }, () => { const y = kit.between(-reach, reach); return { p: [0.003, y, kit.between(lo, hi) + bow(y, 0)] as P3, x: [0, 1, 0.1 * (rnd() - 0.5)] as P3, s: [size, size * 0.3, size * 0.3] as P3 }; }), "#6a4aa6");
   const name = (n: string, y: number, z: number, x = 0.02) => kit.mark(n, x, y, z + bow(y, 0));
@@ -211,8 +212,8 @@ export function lamina(kind: Sheet = "fascia") {
       flat(nerve ? "Tecido de apoio" : "Tecido conjuntivo", seams, nerve ? "#d9b9ae" : "#efcdb8");
       const list: Item[] = [], cores: Item[] = [], step = nerve ? 0.0115 : 0.0092;
       for (const [y, z] of honeycomb(0.62, 0.5, step, 0.3, rnd)) if (Math.hypot(y / 0.6, z / 0.48) < 0.8 + rnd() * 0.2) { const s = step * (nerve ? 0.32 + rnd() * 0.2 : 0.46); list.push({ p: [0.001, y, z], s: [s * 0.5, s, s], c: vary("#ffffff", 0.16, rnd) }); if (nerve) cores.push({ p: [0.0012 + s * 0.42, y, z], s: [s * 0.2, s * 0.55, s * 0.55] }); }
-      dots(nerve ? "Axônio com mielina" : "Célula de músculo liso", list, nerve ? "#fbf3df" : "#d98078", {}, [8, 6]);
-      dots("Axônio", cores, "#e0a43a", {}, [7, 5]);
+      dots(nerve ? "Axônio com mielina" : "Célula de músculo liso", list, nerve ? "#fbf3df" : "#d98078", {}, nerve ? [7, 5] : [8, 6], true);
+      dots("Axônio", cores, "#e0a43a", {}, [6, 4], true);
       vessels(kit, [[-0.95, -0.35], [1.25, 0.2], [0.55, -1.7], [-2.6, -0.9], [2.9, -1.6]].map(([y, z], i) => ({ at: [y, z] as P2, r: 0.045 + 0.02 * (i % 3), vein: i % 2 > 0 })));
       kit.mark(nerve ? "Axônio com mielina" : "Célula de músculo liso", 0.006, 0.01, 0.0); const beside = cells.reduce((a, b) => (Math.hypot(b.at[0] + 0.6, b.at[1] + 0.3) < Math.hypot(a.at[0] + 0.6, a.at[1] + 0.3) ? b : a)); kit.mark(nerve ? "Tecido de apoio" : "Tecido conjuntivo", 0.01, beside.at[0] + beside.r[0], beside.at[1]); kit.mark("Artéria", 0.03, -0.95, -0.35); kit.mark("Veia", 0.03, 1.25, 0.2);
     } else {
@@ -220,7 +221,7 @@ export function lamina(kind: Sheet = "fascia") {
       const seats = honeycomb(3.6, 3.4, 0.085, 0.45, rnd).map(([y, z]) => [y, z - 2.6] as P2).filter((p) => inside(p, 0.06) && Math.sin(p[0] * 2.3 + 1) + Math.cos(p[1] * 2.1) > -0.55), h = seats.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)), [hy, hz] = h;
       for (const p of seats) { p[0] -= hy; p[1] -= hz; }
       const tone = kit.matter("#e7a75f", { soft: 0.6, grain: 30, tone: 0.14 }), close = (p: P2) => Math.hypot(...p) < 0.7;
-      for (const near of [true, false]) kit.many("Corpo do neurônio", near ? new T.SphereGeometry(1, 18, 13) : new T.SphereGeometry(1, 7, 5), tone, seats.filter((p) => close(p) === near).map((p) => { const s = 0.026 + rnd() * 0.011; return { p: [-0.004, ...p] as P3, s: [s * 0.7, s, s], c: vary("#ffffff", 0.18, rnd) }; }));
+      for (const near of [true, false]) kit.many("Corpo do neurônio", near ? dome(9, 12) : dome(3, 5), tone, seats.filter((p) => close(p) === near).map((p) => { const s = 0.026 + rnd() * 0.011; return { p: [-0.004, ...p] as P3, s: [s * 0.7, s, s], c: vary("#ffffff", 0.18, rnd) }; }));
       dots("Núcleo da célula", seats.filter((p) => Math.hypot(...p) < 1.6).map((p) => ({ p: [0.0145, ...p] as P3, s: 0.0105 })), "#8f74c8", { soft: 0.7 });
       const threads: Part[] = []; for (let i = 0; i < 380; i++) { const y = kit.between(-3.4, 3.4), z = kit.between(-4.5, 0.6), l = 0.35 + rnd() * 0.5; threads.push({ g: tube(curve([[0.004, y - l, z], [0.006, y, z + 0.05 * Math.sin(i)], [0.004, y + l, z + 0.06 * Math.cos(i)]], 12), 0.004, 4, { cap: 0 }), c: vary("#ffffff", 0.2, rnd) }); }
       kit.joined("Axônio", threads, kit.matter("#f2dc9a", { soft: 0.6 }));

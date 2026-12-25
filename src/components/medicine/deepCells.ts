@@ -38,6 +38,8 @@ export function ranked(kit: Kit, name: string, shape: (rank: 0 | 1 | 2) => T.Buf
 }
 /** Metade de bolinha, virada para quem olha o corte: as costas ficam dentro do tecido e não aparecem. */
 export const dome = (w: number, h: number) => new T.SphereGeometry(1, w, h, Math.PI / 2, Math.PI);
+/** A mesma metade em seis triângulos, para as que ficam com poucos pontos de tela. */
+export const button = () => { const g = new T.ConeGeometry(1, 1, 6, 1, true).translate(0, 0.5, 0).rotateZ(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.normal.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i)); return g; };
 /** Núcleo com nucléolo, no corte. */
 export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
   // Os que não estão virados para lado nenhum são desenhados pela metade da frente.

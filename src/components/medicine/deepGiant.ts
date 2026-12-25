@@ -200,13 +200,15 @@ export function deposito(kind: "gordura" | "colesterol" = "gordura") {
   for (const [i, s] of seeds.entries()) {
     q.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
     if (i && Math.hypot(...s.p) < 1.1) continue;
+    // O que fica atrás do miolo da gota não aparece: não é desenhado.
+    if (fat && s.p[0] < -5.6) continue;
     const place = (a: P3): P3 => { v.set(...a).applyQuaternion(q); return [Math.min(0.25, s.p[0] + v.x), s.p[1] + v.y, s.p[2] + v.z]; };
     if (fat) { items.push({ p: place([0, 0, 0]), s: 0.3 }); for (const [a, b] of [[-0.4, 1], [0, -1], [0.4, 1]]) { const way = curve([place([a * 0.5, 0, 0]), place([a, b * 0.7, 0.2 * Math.sin(i)]), place([a * 1.5, b * 1.7, 0.4 * Math.cos(i)])], 7); for (let k = 1; k < way.length; k++) { const p0 = way[k - 1], p1 = way[k], d: P3 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]; rods.push({ p: [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], x: d, s: [Math.hypot(...d) * 1.02, 1, 1] }); } } }
     else { const d = v.set(0, 1, 0).applyQuaternion(q).toArray() as P3; items.push({ p: s.p, x: d, s: [0.62, 0.3, 0.16] }); rods.push({ p: [Math.min(0.2, s.p[0] + d[0] * 1.0), s.p[1] + d[1] * 1.0, s.p[2] + d[2] * 1.0], x: d, s: [0.8, 1, 1] }); if (rnd() < 0.7) rods.push({ p: [Math.min(0.2, s.p[0] - d[0] * 1.3), s.p[1] - d[1] * 1.3, s.p[2] - d[2] * 1.3], x: [d[0] + 0.3, d[1], d[2] + 0.2], s: [1.5, 1, 1] }); }
   }
-  kit.many(fat ? "Triglicerídeo" : "Colesterol", new T.SphereGeometry(1, 11, 8), kit.matter(fat ? "#e8553f" : "#f1c33f", { soft: 0.6, gloss: 0.4 }), items);
-  kit.crowd(fat ? "Cauda de gordura" : "Colesterol", (fine) => new T.CapsuleGeometry(0.12, 0.9, fine ? 2 : 1, fine ? 6 : 4).rotateZ(Math.PI / 2), kit.matter(fat ? "#f7dc8c" : "#f7e2a0", { soft: 0.6, tone: 0 }), rods);
-  kit.add("Gota de gordura", slab((u, w, z) => [mix(-18, -7, u), mix(-26, 26, w), mix(-22, top - 2.4, z)]), kit.matter("#d9ac3c", { grain: 0.5, tone: 0.14, soft: 0.6 }));
+  kit.many(fat ? "Triglicerídeo" : "Colesterol", new T.SphereGeometry(1, 11, 7), kit.matter(fat ? "#e8553f" : "#f1c33f", { soft: 0.6, gloss: 0.4 }), items);
+  kit.crowd(fat ? "Cauda de gordura" : "Colesterol", (fine) => (fine ? new T.CapsuleGeometry(0.12, 0.9, 2, 6) : new T.CylinderGeometry(0.12, 0.12, 1.12, 4, 1, true)).rotateZ(Math.PI / 2), kit.matter(fat ? "#f7dc8c" : "#f7e2a0", { soft: 0.6, tone: 0 }), rods);
+  if (!fat) kit.add("Gota de gordura", slab((u, w, z) => [mix(-18, -7, u), mix(-26, 26, w), mix(-22, top - 2.4, z)]), kit.matter("#d9ac3c", { grain: 0.5, tone: 0.14, soft: 0.6 }));
   sea(kit, spread(kit, 420, [-18, 5], [-22, 22], [top + 0.8, top + 13]));
   kit.mark(fat ? "Triglicerídeo" : "Colesterol", 0.25, 0, 0); kit.mark("Fosfolipídio", 0, -1.4, top); if (fat) kit.mark("Cauda de gordura", 0, 1.6, -1.8); kit.mark("Água", 0.5, 1.6, top + 3);
   // A gota segue para o fundo, sempre cheia.

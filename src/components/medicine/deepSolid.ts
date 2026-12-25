@@ -1,5 +1,5 @@
 import * as T from "three";
-import { dome } from "./deepCells";
+import { button, dome } from "./deepCells";
 import { retreat, shellUp } from "./deepFibre";
 import { Kit, curve, honeycomb, mix, packed, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 import { band, layers, offset, round, sheet, vessels, type Depth } from "./deepSlice";
@@ -50,7 +50,8 @@ export function bench(spec: Flesh, seed: number, roof?: Depth) {
   const home = (list: P2[]) => { const h = list.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)); const [dy, dz] = h; for (const p of list) { p[0] -= dy; p[1] -= dz; } return h; };
   const flat = (name: string, parts: Part[], color: string, look: Look = {}) => parts.length && kit.joined(name, parts, kit.matter(color, { both: true, grain: 9, tone: 0.1, bump: 0.12, soft: 0.45, ...look }));
   const ring = (c: P2, r: number, t: number, x: number, seed: number, wob = 0.05, n = 26): Part => { const a = round(c, r, n, wob, seed); a.push(a[0]); return { g: band(a, offset([...a], 0).map((p) => [c[0] + (p[0] - c[0]) * (1 - t / r), c[1] + (p[1] - c[1]) * (1 - t / r)] as P2), x), c: vary("#ffffff", 0.12, rnd) }; };
-  const dots = (name: string, items: Item[], color: string, look: Look = {}) => kit.crowd(name, (fine) => dome(fine ? 5 : 3, fine ? 6 : 3), kit.matter(color, { soft: 0.5, ...look }), items, 0.22);
+  /** Bolinhas do corte. De longe basta a metade da frente; de perto, ou quando a peça está virada, ela é inteira: a metade pareceria cortada. */
+  const dots = (name: string, items: Item[], color: string, look: Look = {}) => { const m = kit.matter(color, { soft: 0.5, ...look }), turned = items.some((i) => i.x || i.spin); kit.crowd(name, (fine) => (fine ? new T.SphereGeometry(1, 7, 5) : turned ? new T.SphereGeometry(1, 6, 3) : button()), m, items, 0.22); };
   const near = (p: P2, r: number) => Math.hypot(...p) < r;
   /** Nada passa da cápsula. */
   const low2 = (p: P2): P2 => [p[0], Math.min(p[1], top(p[0]) + 0.004)];
@@ -225,19 +226,19 @@ export function miolo(kind: Solid = "figado") {
     for (const p of seeds) {
       p[1] -= R - (testis ? wall * 0.5 : 0.002);
       if (!inside(p, R + 0.03)) continue;
-      const s = 0.92 + rnd() * 0.16, stretch = rnd() < 0.25 && !near(p, 0.4) ? 1.35 : 1, a = round(p, R * s, 34, sem ? 0.07 : 0.02, p[0] * 3, stretch);
+      const s = 0.92 + rnd() * 0.16, stretch = rnd() < 0.25 && !near(p, 0.4) ? 1.35 : 1, a = round(p, R * s, testis && !near(p, 1.7) ? 22 : 34, sem ? 0.07 : 0.02, p[0] * 3, stretch);
       outer.push({ g: sheet(a, 0.005), c: vary("#ffffff", 0.12, rnd) });
-      const inn = Array.from({ length: sem ? 90 : 30 }, (_, k): P2 => { const q = (k / (sem ? 90 : 30)) * Math.PI * 2, r = (R * s - wall) * (sem ? 0.72 + 0.17 * Math.sin(q * 7 + p[0] * 9) + 0.11 * Math.sin(q * 17 + p[1] * 7) : 1); return [p[0] + Math.cos(q) * r, p[1] + Math.sin(q) * r * stretch]; });
+      const ring1 = sem ? 90 : testis && !near(p, 1.7) ? 18 : 30, inn = Array.from({ length: ring1 }, (_, k): P2 => { const q = (k / ring1) * Math.PI * 2, r = (R * s - wall) * (sem ? 0.72 + 0.17 * Math.sin(q * 7 + p[0] * 9) + 0.11 * Math.sin(q * 17 + p[1] * 7) : 1); return [p[0] + Math.cos(q) * r, p[1] + Math.sin(q) * r * stretch]; });
       hole.push({ g: sheet(inn, 0.008) });
-      if (near(p, 1.0)) for (let k = 0; k < 150; k++) { const q = rnd() * 6.283, r = R * s - wall * (testis ? 0.05 + rnd() * 0.85 : 0.35 + rnd() * 0.25); nests.push({ p: [0.0085, p[0] + Math.cos(q) * r, p[1] + Math.sin(q) * r * stretch], s: 0.0034, c: vary("#ffffff", 0.3, rnd) }); }
-      if (!sem && near(p, 2.4)) for (let k = 0; k < (testis ? 34 : 60); k++) { const q = rnd() * 6.283, r0 = testis ? (R * s - wall) * (0.98 - rnd() * 0.25) : rnd() * (R * s - wall) * 0.7, l = testis ? 0.012 + rnd() * 0.022 : 0.05; tails.push({ g: tube([[0.012, p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0 * stretch], [0.012, p[0] + Math.cos(q + 0.25) * (r0 - l * 0.5), p[1] + Math.sin(q + 0.25) * (r0 - l * 0.5) * stretch], [0.012, p[0] + Math.cos(q) * (r0 - l), p[1] + Math.sin(q) * (r0 - l) * stretch]], (k2) => (k2 < 0.12 ? 0.0028 : 0.0009), near(p, 0.6) ? 4 : 3, { cap: near(p, 0.6) ? 0.6 : 0 }) }); }
+      if (near(p, 1.0)) for (let k = 0; k < 150; k++) { const q = rnd() * 6.283, r = R * s - wall * (testis ? 0.05 + rnd() * 0.85 : 0.35 + rnd() * 0.25); nests.push({ p: [0.0055, p[0] + Math.cos(q) * r, p[1] + Math.sin(q) * r * stretch], s: 0.0034, c: vary("#ffffff", 0.3, rnd) }); }
+      if (!sem && near(p, 2.4)) for (let k = 0; k < (testis ? 34 : 60); k++) { const q = rnd() * 6.283, r0 = testis ? (R * s - wall) * (0.98 - rnd() * 0.25) : rnd() * (R * s - wall) * 0.7, l = testis ? 0.012 + rnd() * 0.022 : 0.05; const lean = testis && !near(p, 0.5) ? 0.9 * Math.sin(k * 2.3) : 0; if (testis && k > 17 && !near(p, 1.05)) continue; tails.push({ g: tube([[0.012, p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0 * stretch], ...(testis && !near(p, 0.5) ? [] : [[0.012, p[0] + Math.cos(q + 0.25) * (r0 - l * 0.5), p[1] + Math.sin(q + 0.25) * (r0 - l * 0.5) * stretch] as P3]), [0.012, p[0] + Math.cos(q + lean) * (r0 - l), p[1] + Math.sin(q + lean) * (r0 - l) * stretch]], (k2) => (k2 < 0.12 ? 0.0028 : 0.0009), near(p, testis ? 0.4 : 0.6) ? 4 : 3, { cap: near(p, testis ? 0.4 : 0.6) ? 0.6 : 0 }) }); }
     }
     const label = testis ? "Túbulo seminífero" : pro ? "Glândula da próstata" : sem ? "Bolsa da vesícula seminal" : "Tubo do epidídimo";
     flat(label, outer, testis ? "#dba0a8" : "#dc9a9a", { pebble: [0.011, 0.6, 0.25] });
     flat("Luz do tubo", hole, testis ? "#7c4a55" : sem ? "#f0e2c4" : "#93606a", { soft: 0.3 });
     dots("Núcleo da célula", nests, "#6a4aa6");
     if (tails.length) kit.joined("Espermatozoide", tails, kit.matter("#f4ead8", { soft: 0.6 }));
-    if (testis) { const l: Item[] = []; for (const p of field(R * 1.1, 0.8, 0.1, 3, -3)) if (seeds.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > R * 1.16) && l.length < 160) for (let k = 0; k < 3; k++) l.push({ p: [0.006, p[0] + (rnd() - 0.5) * 0.03, p[1] + (rnd() - 0.5) * 0.03], s: [0.004, 0.009, 0.009] }); dots("Célula de Leydig", l, "#f0b25a", { soft: 0.7 }); if (l[4]) kit.mark("Célula de Leydig", 0.012, l[4].p[1], l[4].p[2]); }
+    if (testis) { const l: Item[] = []; for (const p of field(R * 1.1, 0.8, 0.1, 3, -3).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))) if (seeds.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > R * 1.16) && l.length < 420) for (let k = 0; k < 3; k++) l.push({ p: [0.001, p[0] + (rnd() - 0.5) * 0.03, p[1] + (rnd() - 0.5) * 0.03], s: [0.004, 0.009, 0.009] }); dots("Célula de Leydig", l, "#f0b25a", { soft: 0.7 }); const seen = l.filter((i) => i.p[1] < -0.12 && i.p[2] < 0.05 && i.p[2] > -0.6)[0] ?? l[0]; if (seen) kit.mark("Célula de Leydig", 0.006, seen.p[1], seen.p[2]); }
     vessels(kit, seeds.filter((p, i) => i % 9 === 4 && inside(p, 0.3) && !near(p, 0.6)).map((p, i) => ({ at: [p[0] + R * 1.12, p[1] + R * 0.6] as P2, r: 0.026 + 0.01 * (i % 2), vein: i % 2 > 0 })));
     kit.mark(label, 0.01, 0.0, -0.004);
     if (tails.length) kit.mark("Espermatozoide", 0.015, 0.0, -R + 0.03);
@@ -252,11 +253,11 @@ export function miolo(kind: Solid = "figado") {
       if (!inside(p, 0.22)) continue;
       cup.push({ g: sheet(round(p, 0.118, 28, 0.02, p[0]), 0.006) });
       gap.push({ g: sheet(round(p, 0.108, 26, 0.02, p[0]), 0.008) });
-      const n = near(p, 1.4) ? 260 : 90, c = p, q0 = rnd() * 6;
-      knots.push({ g: tube(Array.from({ length: n }, (_, k): P3 => { const a = k * 0.62 + q0, r = 0.078 * Math.abs(Math.sin(k * 0.071 + q0)) ** 0.6, b = k * 0.37; return [0.012 + 0.02 * Math.cos(b), c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }), 0.0085, 6), c: vary("#ffffff", 0.1, rnd) });
-      feed.push({ g: tube(curve([[0.01, c[0] + 0.03, c[1] + 0.09], [0.012, c[0] + 0.07, c[1] + 0.2], [0.008, c[0] + 0.02, c[1] + 0.34]], 14), 0.014, 7) }, { g: tube(curve([[0.01, c[0] - 0.02, c[1] + 0.095], [0.012, c[0] - 0.05, c[1] + 0.19], [0.008, c[0] - 0.12, c[1] + 0.28]], 14), 0.01, 7) });
+      const n = near(p, 1.4) ? 260 : near(p, 3) ? 90 : 60, c = p, q0 = rnd() * 6;
+      knots.push({ g: tube(Array.from({ length: n }, (_, k): P3 => { const a = k * 0.62 + q0, r = 0.078 * Math.abs(Math.sin(k * 0.071 + q0)) ** 0.6, b = k * 0.37; return [0.012 + 0.02 * Math.cos(b), c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }), 0.0085, near(p, 1.4) ? 5 : 3), c: vary("#ffffff", 0.1, rnd) });
+      feed.push({ g: tube(curve([[0.01, c[0] + 0.03, c[1] + 0.09], [0.012, c[0] + 0.07, c[1] + 0.2], [0.008, c[0] + 0.02, c[1] + 0.34]], near(p, 1.4) ? 14 : 7), 0.014, near(p, 1.4) ? 7 : 5) }, { g: tube(curve([[0.01, c[0] - 0.02, c[1] + 0.095], [0.012, c[0] - 0.05, c[1] + 0.19], [0.008, c[0] - 0.12, c[1] + 0.28]], near(p, 1.4) ? 14 : 7), 0.01, near(p, 1.4) ? 7 : 5) });
     }
-    for (const p of field(0.064, 0.4, 0.03, 3.4, -3.2)) if (balls.every((b) => Math.hypot(b[0] - p[0], b[1] - p[1]) > 0.15)) { tubes.push({ ...ring(p, 0.029, 0.014, 0.004, p[0], 0.05, near(p, 0.8) ? 22 : 12), c: rnd() < 0.7 ? "#e2937f" : "#e9c3c4" }); if (rnd() < 0.35) lanes.push({ g: sheet(round([p[0] + 0.033, p[1] + 0.006], 0.007, 8), 0.005) }); }
+    for (const p of field(0.064, 0.4, 0.03, 3.4, -3.2)) if (balls.every((b) => Math.hypot(b[0] - p[0], b[1] - p[1]) > 0.15)) { tubes.push({ ...ring(p, 0.029, 0.014, 0.004, p[0], 0.05, near(p, 0.7) ? 20 : near(p, 1.4) ? 11 : 8), c: rnd() < 0.7 ? "#e2937f" : "#e9c3c4" }); if (rnd() < 0.35) lanes.push({ g: sheet(round([p[0] + 0.033, p[1] + 0.006], 0.007, near(p, 1.8) ? 8 : 5), 0.005) }); }
     flat("Túbulo", tubes, "#ffffff", { grain: 20, soft: 0.5 });
     flat("Cápsula de Bowman", cup, "#f1d5c6");
     flat("Espaço do filtrado", gap, "#6d4a34");
@@ -272,17 +273,17 @@ export function miolo(kind: Solid = "figado") {
     body(lung ? "Alvéolos" : "Tecido erétil", spec.flesh, spec.look, "tampa");
     rear(lung ? "Alvéolos" : "Tecido erétil", () => low, (x, y) => skin(x, y) - cap, lung ? "#b5665f" : "#9c4a44", { rough: 0.6, soft: 0.35, grain: 6, tone: 0.1, pebble: [lung ? 0.24 : 0.4, 1, 0.55] }, "bloco");
     // Esponja: cada bolha é aberta no corte, com a parede bem fina entre elas.
-    const step = lung ? 0.235 : 0.5, seeds = field(step, 0.6, step * 0.45, 5, lung ? -7.4 : -6.6), cells = packed(seeds, step * 0.72, { n: 16, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
+    const step = lung ? 0.235 : 0.5, N = lung ? 16 : 36, seeds = field(step, 0.6, step * 0.45, 5, lung ? -7.4 : -6.6), cells = packed(seeds, step * 0.72, { n: N, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
     const way: P2[] = [];
     for (const o of cells) {
       const c: P2 = [o.at[0] - sh[0], o.at[1] - sh[1]], big = lung && Math.hypot(c[0] - 0.72, c[1] + 0.95) < 0.42;
       if (!inside(c, step * 0.42) || big) continue;
       way.push(c);
       const rim = o.r.map((r, k): P2 => { const a = (k / o.r.length) * Math.PI * 2; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }), deep = step * (lung ? 0.42 : 0.5);
-      bowls.push({ g: surface(near(c, 1.6) ? 5 : 3, 16, (u, v) => { const i = v * 16, a = Math.floor(i) % 16, b = (a + 1) % 16, f = i % 1, p: P2 = [mix(rim[a][0], rim[b][0], f), mix(rim[a][1], rim[b][1], f)], s = Math.cos(u * Math.PI * 0.5); return [0.02 - Math.sin(u * Math.PI * 0.5) * deep, c[0] + (p[0] - c[0]) * (0.02 + 0.98 * s ** 0.7), c[1] + (p[1] - c[1]) * (0.02 + 0.98 * s ** 0.7)]; }), c: vary("#ffffff", 0.14, rnd) });
-      rims.push({ g: band([...rim, rim[0]], [...rim, rim[0]].map((p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]); return [p[0] + ((p[0] - c[0]) / l) * (lung ? 0.009 : 0.055), p[1] + ((p[1] - c[1]) / l) * (lung ? 0.009 : 0.055)] as P2; }), 0.021) });
+      bowls.push({ g: surface(near(c, 1.6) ? 5 : 3, N, (u, v) => { const i = v * N, a = Math.floor(i + 1e-6) % N, b = (a + 1) % N, f = Math.max(0, i - Math.floor(i + 1e-6)), p: P2 = [mix(rim[a][0], rim[b][0], f), mix(rim[a][1], rim[b][1], f)], s = Math.cos(u * Math.PI * 0.5); return [0.02 - Math.sin(u * Math.PI * 0.5) * deep, c[0] + (p[0] - c[0]) * (0.02 + 0.98 * s ** 0.7), c[1] + (p[1] - c[1]) * (0.02 + 0.98 * s ** 0.7)]; }), c: vary("#ffffff", 0.14, rnd) });
+      rims.push({ g: band([...rim, rim[0]], [...rim, rim[0]].map((p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]); return [p[0] + ((p[0] - c[0]) / l) * (lung ? 0.009 : 0.1), p[1] + ((p[1] - c[1]) / l) * (lung ? 0.009 : 0.1)] as P2; }), 0.021) });
       if (lung && near(c, 1.5)) for (let k = 0; k < 9; k++) { const a = k * 0.7 + rnd(), r = (0.25 + 0.7 * rnd()) * step * 0.36; nets.push({ g: tube(curve(Array.from({ length: 5 }, (_, i): P3 => { const q = a + i * 0.5, rr = r * (1 + 0.15 * Math.sin(i * 2 + k)); return [0.03 - deep * Math.sqrt(Math.max(0, 1 - (rr / (step * 0.42)) ** 2)), c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr]; }), 12), 0.0042, 5) }); }
-      if (!lung) for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, r = rnd() ** 0.5 * step * 0.32; blood.push({ p: [-deep * 0.7 + rnd() * deep * 0.4, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.008, 0.02, 0.02] }); }
+      if (!lung && near(c, 1.8)) for (let k = 0; k < 60; k++) { const a = rnd() * 6.28, r = rnd() ** 0.5 * step * 0.32; blood.push({ p: [-deep * 0.7 + rnd() * deep * 0.4, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.002, 0.0042, 0.0042] }); }
     }
     flat(lung ? "Alvéolo" : "Espaço cavernoso", bowls, lung ? "#f0b0a6" : "#c9423c", { grain: 5, tone: 0.06, bump: 0.08, rough: 0.34, gloss: 0.45, soft: 0.55 });
     flat(lung ? "Parede do alvéolo" : "Trabécula", rims, lung ? "#dc8a84" : "#e3b2a2", { lines: ["y", 0.02, 0.2] });
