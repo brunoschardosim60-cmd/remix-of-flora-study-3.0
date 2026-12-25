@@ -9,6 +9,54 @@ export function shade(g: T.BufferGeometry, color: (x: number, y: number, z: numb
   g.setAttribute("color", new T.BufferAttribute(out, 3));
   return g;
 }
+const flip = new T.Matrix4(), one = new T.Matrix4(), seat = new T.Vector3();
+/**
+ * O corte continua além de onde foi desenhado: o que está entre `z0` e `z0 + span` se repete do outro lado de `z0`, como num espelho,
+ * e vem subindo para a frente (`rise`), como o fundo de uma tigela. A tela fica cheia até a beirada, nítida, sem desenhar tudo de novo.
+ * `fall` faz o trecho novo descer, como a vista desce.
+ */
+export function beyond(kit: Kit, z0: number, { span = 12, fall = 0.22, rise = 0.8, lid }: { span?: number; fall?: number; rise?: number; lid?: T.Object3D } = {}) {
+  kit.root.updateMatrixWorld(true);
+  const list: T.Mesh[] = [];
+  kit.root.traverse((o) => { if ((o as T.Mesh).isMesh) list.push(o as T.Mesh); });
+  flip.set(1, 0, rise, -rise * z0, 0, 1, -fall, fall * z0, 0, 0, -1, 2 * z0, 0, 0, 0, 1);
+  const put = (mesh: T.Mesh, from: T.Mesh, parent: T.Object3D) => { mesh.name = from.name; mesh.renderOrder = from.renderOrder; mesh.matrixAutoUpdate = false; mesh.matrix.multiplyMatrices(flip, from.matrixWorld); parent.add(mesh); };
+  for (const from of list) {
+    const parent = from.parent === lid && lid ? lid : kit.root, g = from.geometry, many = from as T.InstancedMesh;
+    if (many.isInstancedMesh) {
+      const keep: number[] = [];
+      let moving = many.count > 1;
+      for (let i = 0; i < many.count; i++) { many.getMatrixAt(i, one); seat.setFromMatrixPosition(one); if (seat.lengthSq()) moving = false; seat.applyMatrix4(from.matrixWorld); if (seat.z >= z0 && seat.z < z0 + span) keep.push(i); }
+      // O que anda sem parar usa os mesmos lugares da peça original.
+      if (moving) { const copy = new T.InstancedMesh(g, from.material, 0); copy.instanceMatrix = many.instanceMatrix; copy.instanceColor = many.instanceColor; copy.count = many.count; copy.frustumCulled = false; put(kit.own(copy), from, parent); continue; }
+      if (!keep.length) continue;
+      let shape: T.BufferGeometry = g;
+      // De longe, uma bola simples basta.
+      if (g.type === "SphereGeometry" && g.index!.count > 190 || g.type === "CapsuleGeometry" && g.index!.count > 300) {
+        g.computeBoundingBox();
+        const half = g.boundingBox!.getSize(new T.Vector3()).multiplyScalar(0.5), mid = g.boundingBox!.getCenter(new T.Vector3());
+        shape = kit.own(new T.SphereGeometry(1, 8, 4).scale(half.x, half.y, half.z).translate(mid.x, mid.y, mid.z));
+        shape.setAttribute("color", new T.BufferAttribute(new Float32Array(shape.attributes.position.count * 3).fill(1), 3));
+      }
+      const copy = kit.own(new T.InstancedMesh(shape, from.material, keep.length)), tone = new T.Color();
+      keep.forEach((i, k) => { many.getMatrixAt(i, one); copy.setMatrixAt(k, one); if (many.instanceColor) { many.getColorAt(i, tone); copy.setColorAt(k, tone); } });
+      copy.frustumCulled = false;
+      put(copy, from, parent);
+      continue;
+    }
+    const p = g.attributes.position, z = new Float32Array(p.count), order = g.index, index: number[] = [];
+    for (let i = 0; i < p.count; i++) z[i] = seat.fromBufferAttribute(p as T.BufferAttribute, i).applyMatrix4(from.matrixWorld).z;
+    for (let i = 0, n = order ? order.count : p.count; i < n; i += 3) {
+      const [a, b, c] = order ? [order.getX(i), order.getX(i + 1), order.getX(i + 2)] : [i, i + 1, i + 2];
+      if (Math.max(z[a], z[b], z[c]) > z0 + 1e-4 && Math.min(z[a], z[b], z[c]) < z0 + span) index.push(a, b, c);
+    }
+    if (!index.length) continue;
+    const part = kit.own(new T.BufferGeometry());
+    for (const k of ["position", "normal", "color"]) if (g.attributes[k]) part.setAttribute(k, g.attributes[k]);
+    part.setIndex(index);
+    put(new T.Mesh(part, from.material), from, parent);
+  }
+}
 /** Membrana em corte: duas linhas escuras com um miolo claro, seguindo um caminho no plano YZ. Unidade: 100 nm. */
 export function skinLine(path: P3[], thick = 0.035) {
   const sides = [-1, 1].map((s) => tube(path.map((p, i): P3 => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[1] - a[1], b[2] - a[2]) || 1; return [p[0], p[1] + ((b[2] - a[2]) / l) * s * thick, p[2] - ((b[1] - a[1]) / l) * s * thick]; }), thick * 0.62, 5));
