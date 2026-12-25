@@ -124,14 +124,11 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   const begin = root.clone().addScaledVector(dir, fall);
   const path = f.path?.map((q) => new T.Vector3(...q));
   const openingRegion = P.rings[bore.ring].region,
-    collisionRings = P.rings.flatMap((ring, i) =>
-      i % 2 === 0 &&
-      !P.route.regions[ring.region].room &&
-      !(ring.region === openingRegion && Math.abs(i - bore.ring) * P.step < bore.reach * 1.3)
-        ? [{ ring, i }]
-        : [],
-    );
-  const maxRadius = collisionRings.reduce((max, entry) => Math.max(max, entry.ring.r), 0),
+    collisionRings = P.rings.flatMap((ring, i) => {
+      if (i % 2 !== 0 || P.route.regions[ring.region].room || (ring.region === openingRegion && Math.abs(i - bore.ring) * P.step < bore.reach * 1.3)) return [];
+      return [{ ring, i, radius: ring.r * 2 }];
+    });
+  const maxRadius = collisionRings.reduce((max, entry) => Math.max(max, entry.radius), 0),
     cellSize = Math.max(1, (maxRadius * 2 + r + 0.1) * 2),
     cells = new Map<string, typeof collisionRings>();
   const cellKey = (x: number, y: number, z: number) => `${Math.floor(x / cellSize)},${Math.floor(y / cellSize)},${Math.floor(z / cellSize)}`;
@@ -147,9 +144,9 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
         ? [begin, ...path]
         : [
             begin,
-            begin.clone().addScaledVector(dir, f.length * 0.32),
-            begin.clone().addScaledVector(dir, f.length * 0.62).addScaledVector(bend, f.length * 0.2),
-            begin.clone().addScaledVector(dir, f.length * 0.78).addScaledVector(bend, f.length * 0.62),
+            begin.clone().addScaledVector(dir, f.length * 0.16).addScaledVector(bend, f.length * 0.12),
+            begin.clone().addScaledVector(dir, f.length * 0.4).addScaledVector(bend, f.length * 0.5),
+            begin.clone().addScaledVector(dir, f.length * 0.58).addScaledVector(bend, f.length),
           ],
       false,
       "centripetal",
@@ -157,7 +154,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   const hitsWall = (curve: T.CatmullRomCurve3) => {
     const point = new T.Vector3(),
       radial = new T.Vector3(),
-      samples = tube * 2;
+      samples = Math.max(tube * 2, 96);
     for (let sample = 1; sample <= samples; sample++) {
       const v = sample / samples;
       curve.getPointAt(v, point);
@@ -165,7 +162,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
       for (let xCell = cx - 1; xCell <= cx + 1; xCell++)
         for (let yCell = cy - 1; yCell <= cy + 1; yCell++)
           for (let zCell = cz - 1; zCell <= cz + 1; zCell++)
-            for (const { ring, i } of cells.get(`${xCell},${yCell},${zCell}`) ?? []) {
+            for (const { ring, i, radius } of cells.get(`${xCell},${yCell},${zCell}`) ?? []) {
               const x = point.x - ring.c.x,
                 y = point.y - ring.c.y,
                 z = point.z - ring.c.z,
@@ -173,11 +170,11 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
                 clearance = ring.r * 0.08;
               if (Math.abs(along) > r + clearance + 0.1) continue;
               const radialSq = x * x + y * y + z * z - along * along,
-                broad = ring.r * 2 + r + clearance + 0.1;
+                broad = radius + r + clearance + 0.1;
               if (radialSq > broad * broad) continue;
               radial.set(x, y, z).addScaledVector(ring.t, -along);
               const wall = bore.wall(i, angleOf(ring, radial));
-              if (radial.length() < wall * 1.08 + r) return Math.max(0, (sample - 2) / samples);
+              if (radial.length() < wall + clearance + r) return Math.max(0, (sample - 2) / samples);
             }
     }
     return 1;
@@ -185,7 +182,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   let curve: T.CatmullRomCurve3, endAt: number;
   curve = makeCurve(f.bend ? vectorOf(f.bend) : e1);
   endAt = hitsWall(curve);
-  if (!path && curve.getLength() * endAt < r * 1.5) {
+  if (!path && curve.getLength() * endAt < r * 2) {
     let bestLength = curve.getLength() * endAt;
     for (let k = 0; k < 8; k++) {
       const angle = (k / 8) * Math.PI * 2,
