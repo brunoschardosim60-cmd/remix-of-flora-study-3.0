@@ -15,6 +15,7 @@ import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
 import { joinKidneys } from "./renalParts";
+import { closeStomach } from "./stomachWall";
 import { archBranch, archCut } from "./outerHeart";
 import { biologicalMaterial } from "./labTissue";
 import {
@@ -820,7 +821,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const { scene:root } = await loader.loadAsync(own?"/medicine/models/zanatomy-diaphragm-v1.glb":hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
       if(hra&&!own)root.position.set(.009,.846,.060);
       // Ceco, íleo, sigmoide e reto: separados e com o nome certo.
-      if(file==="organs")cutGut(root);
+      if(file==="organs"){cutGut(root);closeStomach(root);}
       // Veias renais até o hilo e a pelve renal com nome próprio.
       if(file==="organs"||file==="cardiovascular")joinKidneys(root);
       // Vasos do coração que o modelo não traz.

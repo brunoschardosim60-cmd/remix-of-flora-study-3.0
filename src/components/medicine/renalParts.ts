@@ -25,7 +25,7 @@ const pelves: Record<string, { at: number[]; along: number[]; tube: Parameters<t
 };
 
 /** Soma à peça uma malha feita em metros no espaço do corpo. */
-function grow(mesh: Mesh, extra: BufferGeometry) {
+export function grow(mesh: Mesh, extra: BufferGeometry) {
   mesh.updateWorldMatrix(true, false);
   extra.applyMatrix4(mesh.matrixWorld.clone().invert());
   const own = mesh.geometry, count = own.attributes.position.count, more = extra.attributes.position.count, whole = new BufferGeometry(), v = new Vector3();
