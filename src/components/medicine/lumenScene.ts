@@ -275,6 +275,8 @@ export function lumenScene(
     uVeins: { value: vascular ? 0.12 : 0.5 },
     /** Vasos grandes e ramificados, só no intestino grosso. */
     uBroad: { value: 0 },
+    /** Tapete de vilosidades desenhado na parede do intestino delgado, embaixo das que têm volume. */
+    uVilli: { value: 0 },
   };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -320,6 +322,18 @@ uniform float uExitLip;
 uniform float uTop;
 uniform float uVeins;
 uniform float uBroad;
+uniform float uVilli;
+float tuft(vec2 p) {
+  vec2 g = p / 0.052;
+  g.y += 0.5 * mod(floor(g.x), 2.0);
+  return 1.0 - smoothstep(0.12, 0.62, length(fract(g) - 0.5));
+}
+float carpet() {
+  vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  float fine = 1.0 - smoothstep(0.012, 0.045, length(fwidth(vTri)));
+  return mix(0.45, tuft(vTri.yz) * w.x + tuft(vTri.xz) * w.y + tuft(vTri.xy) * w.z, fine);
+}
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -344,7 +358,13 @@ float triBroad(sampler2D t) {
         float pigment = tissue.g - .5;
         float network = tissue.b * uVeins;
         if (uBroad > 0.01) network += triBroad(map) * uBroad;
+        network *= 1.0 - 0.85 * uVilli;
         diffuseColor.rgb *= 1. + pigment * vec3(.42,.69,.73) - network * vec3(.46,1.,.86);
+      `)
+      // Embaixo das vilosidades com volume a parede tem a cor e o desenho delas: nenhuma falha vira mucosa lisa.
+      .replace("#include <color_fragment>", `
+        #include <color_fragment>
+        if (uVilli > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.5, 0.21, 0.15), vec3(0.9, 0.52, 0.4), carpet()), 0.95 * uVilli);
       `)
       .replace("#include <roughnessmap_fragment>", `
         #include <roughnessmap_fragment>
@@ -2693,6 +2713,8 @@ float triBroad(sampler2D t) {
     exitUniforms.uVeins.value += (veins - exitUniforms.uVeins.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     const broad = /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto)/.test(region.id) ? 0.85 : 0;
     exitUniforms.uBroad.value += (broad - exitUniforms.uBroad.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
+    const furry = villusOf[ringAt(s).a.region] ? 1 : 0;
+    exitUniforms.uVilli.value += (furry - exitUniforms.uVilli.value) * (landed || !reported ? 1 : Math.min(1, dt * 0.9));
     // O fundo escurece na medida da largura do espaço: no tubo fino logo adiante, na câmara bem mais longe.
     const roomy = Math.max(0.35, mix(near(s), open, 0.5));
     murk += (Math.min(0.4, 0.15 / roomy) - murk) * (landed || !reported ? 1 : Math.min(1, dt * 3));

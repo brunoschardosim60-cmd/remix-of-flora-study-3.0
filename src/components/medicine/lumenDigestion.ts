@@ -301,7 +301,8 @@ const smallBowel: Piece = {
       color: "#e2917c",
       up: "anterior",
       features: [
-        { kind: "plicae", count: 17, height: 0.3 },
+        // Pregas de até uns 6 mm numa luz de 2,4 cm de largura: as maiores do intestino chegam a 8 mm.
+        { kind: "plicae", count: 17, height: 0.5 },
         { kind: "villi", length: [0.07, 0.1], spacing: 0.048 },
       ],
     },
@@ -369,7 +370,7 @@ const smallBowel: Piece = {
       at: ["jejuno", 0.1],
       title: "Jejuno",
       text: "É a parte do meio, com cerca de 0,9 m. Nenhuma linha separa o jejuno do íleo. As dobras e as vilosidades são mais numerosas nos dois primeiros terços do intestino delgado.",
-      observe: "Repare como as dobras aqui são altas e próximas umas das outras.",
+      observe: "As dobras altas são as pregas circulares. Por cima delas, as vilosidades formam um tapete aveludado, sem falhas. Aqui elas estão ampliadas para você ver.",
       sourceId: "openstaxIntestines",
     },
     {

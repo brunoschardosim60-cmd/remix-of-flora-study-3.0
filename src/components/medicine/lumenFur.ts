@@ -36,7 +36,8 @@ export const FUR_FAR = { reach: 9.2, fadeStart: 7.2, fadeEnd: 9.2 } as const;
 export const FUR_BUDGET = 16;
 
 const EMPTY_HOLD = -2147483648;
-const UP = new T.Vector3(0, 1, 0);
+const side = new T.Vector3(),
+  face = new T.Vector3();
 const ROOT_COLOR = new T.Color("#cf8069");
 const TIP_COLOR = new T.Color("#f7cbb6");
 
@@ -207,7 +208,8 @@ export function fillFurRing(
   const around = Math.round((2 * Math.PI * ring.r) / f.spacing);
   const wave = waveOf(P.route.regions[ring.region]);
   const wall = ringWall(P, i, state, true);
-  const wide = f.spacing * 0.76;
+  /** O anel seguinte diz a inclinação da parede: no flanco de uma prega, a vilosidade fica em pé sobre ela e se alarga para não deixar mucosa nua. */
+  const beyond = P.rings[i + 1]?.region === ring.region ? ringWall(P, i + 1, state, true) : wall;
   // Onde a mucosa vizinha é lisa, as vilosidades nascem curtas e crescem aos poucos: nada de degrau entre um trecho e outro.
   const bare = (k: number) => !!P.route.regions[k] && !villusOf[k];
   const plates = (P.route.regions[ring.region].features ?? []).flatMap((x) => (x.kind === "mound" && x.bald ? [{ at: angleOf(ring, vectorOf(x.toward)), wide: x.spread * 1.1, u: (ring.u - x.at) / (x.width * 0.9) }] : []));
@@ -216,17 +218,21 @@ export function fillFurRing(
   const grown = Math.min(bare(ring.region - 1) ? 0.08 + 0.92 * smooth((ring.s - s0) / 1.6) : 1, bare(ring.region + 1) ? 0.08 + 0.92 * smooth((s1 - ring.s) / 1.6) : 1);
   for (let k = 0; k < perRing; k++) {
     const h = hashOf(i, k);
-    if (k >= around || h > (f.density ?? 1) || (plates.length && onPlate(((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2))) {
+    if (k >= around || h > (f.density ?? 1) || (plates.length && onPlate(((k + hashOf(k, i) * 0.4 + (i & 1) * 0.5) / around) * Math.PI * 2))) {
       layer.mesh.setMatrixAt(first + k, tmp.m.makeScale(0, 0, 0));
       layer.along.setX(first + k, -1e6);
       layer.move.setXYZW(first + k, 0, 1, 1, 0);
       continue;
     }
-    const theta = ((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2;
-    pointOn(ring, theta, wall(theta) * 0.996, tmp.root).addScaledVector(ring.t, (h - 0.5) * P.step);
-    tmp.inward.copy(ring.c).sub(tmp.root).normalize().addScaledVector(ring.t, (hashOf(i + 7, k) - 0.5) * 0.5).normalize();
-    tmp.q.setFromUnitVectors(UP, tmp.inward);
-    layer.mesh.setMatrixAt(first + k, tmp.m.compose(tmp.root, tmp.q, tmp.size.set(wide * (0.5 + 0.5 * grown), mix(f.length[0], f.length[1], hashOf(k + 3, i)) * grown, wide * (0.5 + 0.5 * grown))));
+    const theta = ((k + hashOf(k, i) * 0.4 + (i & 1) * 0.5) / around) * Math.PI * 2,
+      rho = wall(theta),
+      slope = Math.max(-4, Math.min(4, (beyond(theta) - rho) / P.step));
+    pointOn(ring, theta, rho * 0.996 + slope * (h - 0.5) * 0.4 * P.step, tmp.root).addScaledVector(ring.t, (h - 0.5) * 0.4 * P.step);
+    tmp.inward.copy(ring.c).sub(tmp.root).normalize().addScaledVector(ring.t, slope * 0.8 + (hashOf(i + 7, k) - 0.5) * 0.35).normalize();
+    // Larga ao longo do canal e estreita em volta: folhas encostadas umas nas outras, como um tapete.
+    side.crossVectors(ring.t, tmp.inward).normalize();
+    const full = 0.5 + 0.5 * grown;
+    layer.mesh.setMatrixAt(first + k, tmp.m.makeBasis(side, tmp.inward, face.crossVectors(side, tmp.inward)).scale(tmp.size.set(((2 * Math.PI * rho) / around) * 1.04 * full, mix(f.length[0], f.length[1], hashOf(k + 3, i)) * grown, P.step * 1.08 * Math.sqrt(1 + slope * slope) * full)).setPosition(tmp.root));
     layer.mid.setXYZ(first + k, ring.c.x, ring.c.y, ring.c.z);
     layer.along.setX(first + k, ring.s);
     if (wave) layer.move.setXYZW(first + k, wave.depth * waveEdge(ring.u), wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed);
