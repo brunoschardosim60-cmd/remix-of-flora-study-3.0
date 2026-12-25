@@ -30,30 +30,30 @@ const papillary = "Cone de músculo que nasce na parede do ventrículo. ";
 const pull = "Aperta junto com o ventrículo e segura as cordas para a valva não virar para o átrio.";
 const cords = "Fios que ligam a borda dos folhetos à ponta dos músculos papilares.";
 export const interiorParts: Record<string, InteriorPart> = {
-  VH_F_right_cardiac_atrium: { name: "Átrio direito", color: "#8a3b40", finish: "endocardium", meat: "#8f2f2e", source: teach, note: "Recebe o sangue das veias cavas e das veias do próprio coração e o manda para o ventrículo direito." },
-  VH_F_left_cardiac_atrium: { name: "Átrio esquerdo", color: "#a4483f", finish: "endocardium", meat: "#a23a31", source: teach, note: "Recebe o sangue que volta dos pulmões por quatro veias pulmonares e o manda para o ventrículo esquerdo." },
-  VH_F_right_ventricle: { name: "Ventrículo direito", color: "#8c353a", finish: "endocardium", meat: "#93302d", source: gray, note: "Manda o sangue para os pulmões. A parede do ventrículo esquerdo é cerca de três vezes mais grossa que a dele." },
-  VH_F_left_ventricle: { name: "Ventrículo esquerdo", color: "#9c3e36", finish: "endocardium", meat: "#9c2f28", source: teach, note: "Manda o sangue para o corpo todo. Por isso precisa de mais pressão e tem a parede mais grossa." },
-  VH_F_interventricular_septum: { name: "Septo interventricular", color: "#96393a", finish: "endocardium", meat: "#96302a", source: teach, note: "Parede entre os dois ventrículos. A parte de músculo é tão grossa quanto a parede do ventrículo esquerdo." },
+  VH_F_right_cardiac_atrium: { name: "Átrio direito", color: "#8a3b40", finish: "endocardium", meat: "#ad4a42", source: teach, note: "Recebe o sangue das veias cavas e das veias do próprio coração e o manda para o ventrículo direito." },
+  VH_F_left_cardiac_atrium: { name: "Átrio esquerdo", color: "#a4483f", finish: "endocardium", meat: "#b95043", source: teach, note: "Recebe o sangue que volta dos pulmões por quatro veias pulmonares e o manda para o ventrículo esquerdo." },
+  VH_F_right_ventricle: { name: "Ventrículo direito", color: "#8c353a", finish: "endocardium", meat: "#b24a3f", source: gray, note: "Manda o sangue para os pulmões. A parede do ventrículo esquerdo é cerca de três vezes mais grossa que a dele." },
+  VH_F_left_ventricle: { name: "Ventrículo esquerdo", color: "#9c3e36", finish: "endocardium", meat: "#bb4a3d", source: teach, note: "Manda o sangue para o corpo todo. Por isso precisa de mais pressão e tem a parede mais grossa." },
+  VH_F_interventricular_septum: { name: "Septo interventricular", color: "#96393a", finish: "endocardium", meat: "#b6473c", source: teach, note: "Parede entre os dois ventrículos. A parte de músculo é tão grossa quanto a parede do ventrículo esquerdo." },
   VH_F_tricuspid_valve: { name: "Valva tricúspide", color: "#e9cdb0", finish: "leaflet", meat: "#ecd6bd", source: valves, note: "Tem três folhetos e fica entre o átrio e o ventrículo direitos. Fecha quando os ventrículos começam a apertar." },
   VH_F_mitral_valve: { name: "Valva mitral", color: "#ecd3b8", finish: "leaflet", meat: "#ecd6bd", source: valves, note: "Tem dois folhetos e fica entre o átrio e o ventrículo esquerdos. Fecha quando os ventrículos começam a apertar." },
   VH_F_aortic_valve: { name: "Valva aórtica", color: "#ecd3b8", finish: "leaflet", meat: "#ecd6bd", source: valves, note: "Três válvulas em meia-lua na saída do ventrículo esquerdo para a aorta. Fecha quando os ventrículos relaxam." },
   VH_F_pulmonary_valve: { name: "Valva pulmonar", color: "#e9cdb0", finish: "leaflet", meat: "#ecd6bd", source: valves, note: "Três válvulas em meia-lua na saída do ventrículo direito para o tronco pulmonar. Fecha quando os ventrículos relaxam." },
   VH_F_chordae_mitral: { name: "Cordas tendíneas da mitral", short: "Cordas tendíneas", group: "cordas", color: "#f0dfc8", finish: "leaflet", meat: "#ecd6bd", source: gray, note: cords },
   VH_F_chordae_tricuspid: { name: "Cordas tendíneas da tricúspide", short: "Cordas tendíneas", group: "cordas", color: "#f0dfc8", finish: "leaflet", meat: "#ecd6bd", source: gray, note: cords },
-  VH_F_papillary_muscle_of_heart_antlat: { name: "Músculo papilar anterolateral", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#9c2f28", source: pearls, note: papillary + pull },
-  VH_F_papillary_muscle_of_heart_posmed: { name: "Músculo papilar posteromedial", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#9c2f28", source: pearls, note: papillary + pull },
-  VH_F_papillary_muscle_of_heart_ant: { name: "Músculo papilar anterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#93302d", source: pearls, note: "O maior dos três do ventrículo direito; nasce na parede da frente. " + pull },
-  VH_F_papillary_muscle_of_heart_pos: { name: "Músculo papilar posterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#93302d", source: pearls, note: "Um dos três do ventrículo direito; nasce na parede de baixo. " + pull },
-  VH_F_papillary_muscle_of_heart_med: { name: "Músculo papilar medial", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#93302d", source: pearls, note: "O menor dos três do ventrículo direito; nasce no septo. " + pull },
-  VH_F_moderator_band: { name: "Banda moderadora", color: "#9b4544", finish: "endocardium", meat: "#93302d", source: teach, note: "Ponte de músculo do septo à parede da frente do ventrículo direito. Leva o ramo direito do sistema elétrico do coração." },
+  VH_F_papillary_muscle_of_heart_antlat: { name: "Músculo papilar anterolateral", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#bb4a3d", source: pearls, note: papillary + pull },
+  VH_F_papillary_muscle_of_heart_posmed: { name: "Músculo papilar posteromedial", short: "Músculos papilares", group: "papilares", color: "#a5463c", finish: "endocardium", meat: "#bb4a3d", source: pearls, note: papillary + pull },
+  VH_F_papillary_muscle_of_heart_ant: { name: "Músculo papilar anterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#b24a3f", source: pearls, note: "O maior dos três do ventrículo direito; nasce na parede da frente. " + pull },
+  VH_F_papillary_muscle_of_heart_pos: { name: "Músculo papilar posterior", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#b24a3f", source: pearls, note: "Um dos três do ventrículo direito; nasce na parede de baixo. " + pull },
+  VH_F_papillary_muscle_of_heart_med: { name: "Músculo papilar medial", short: "Músculos papilares", group: "papilares", color: "#974041", finish: "endocardium", meat: "#b24a3f", source: pearls, note: "O menor dos três do ventrículo direito; nasce no septo. " + pull },
+  VH_F_moderator_band: { name: "Banda moderadora", color: "#9b4544", finish: "endocardium", meat: "#b24a3f", source: teach, note: "Ponte de músculo do septo à parede da frente do ventrículo direito. Leva o ramo direito do sistema elétrico do coração." },
   VH_F_aorta: { name: "Aorta", color: "#b8564a", finish: "intima", meat: "#d89a83", source: valves, note: "Sai do ventrículo esquerdo. As duas artérias coronárias nascem logo acima da valva aórtica." },
   VH_F_pulmonary_trunk: { name: "Tronco pulmonar", color: "#5d74a4", finish: "intima", meat: "#a9a6bd", source: valves, note: "Sai do ventrículo direito, logo depois da valva pulmonar." },
   VH_F_superior_vena_cava: { name: "Veia cava superior", color: "#566c9c", finish: "intima", meat: "#9a9ab5", source: gray, note: "Entra na parte de cima e de trás do átrio direito e não tem valva." },
   VH_F_inferior_vena_cava: { name: "Veia cava inferior", color: "#566c9c", finish: "intima", meat: "#9a9ab5", source: gray, note: "Entra na parte mais baixa do átrio direito, perto do septo." },
   VH_F_pulmonary_veins: { name: "Veias pulmonares", color: "#b8564a", finish: "intima", meat: "#d08d79", source: gray, note: "São quatro, duas de cada lado. Abrem na parte de cima e de trás do átrio esquerdo e não têm valva." },
   VH_F_coronary_sinus: { name: "Seio coronário", color: "#566c9c", finish: "intima", meat: "#9a9ab5", source: teach, note: "Recebe o sangue das veias do coração e abre no átrio direito." },
-  FLORA_fat: { name: "Gordura do coração", color: "#d9a24e", finish: "fat", meat: "#e6b865", source: ["MedlinePlus · Anatomia do coração", "https://medlineplus.gov/ency/anatomyvideos/000067.htm"], note: "Gordura que preenche o sulco entre os átrios e os ventrículos." },
+  FLORA_fat: { name: "Gordura do coração", color: "#d9a24e", finish: "fat", meat: "#e6b865", source: ["PubMed Central · Revisão sobre a gordura do coração", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5385790/"], note: "Fica entre o músculo e a película que cobre o coração, mais nos sulcos entre os átrios e os ventrículos." },
 };
 /** Lugares sem peça própria: levam nome e frase, presos a um ponto da parede. */
 export type InteriorSpot = Pick<InteriorPart, "name" | "note" | "source"> & { on: string; at: Vector3 };
@@ -77,7 +77,7 @@ export function openingCut(frame: Pick<Interior, "from" | "to">) {
   return Math.round((100 * (frame.from - (centre.dot(normal) + clear))) / (frame.from - frame.to));
 }
 /** Valor fixo usado antes de o modelo carregar; o teste confere com `openingCut`. */
-export const defaultCut = 60;
+export const defaultCut = 56;
 
 function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cuttingSurface>) {
   const material = biologicalMaterial(part.color, part.finish, 1, windows);
@@ -100,10 +100,11 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
     shader.fragmentShader = "varying vec4 vShade;\nvarying vec3 vLocal;\nuniform vec3 eyeLocal;\nuniform vec3 meatColor;\n" + shader.fragmentShader
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       // O corte não é um buraco: onde o olho entra na parede, pinta a carne no próprio plano.
-      bool sliced=false; vec3 tissuePoint=samplePoint; vec3 sliceNormal=vec3(0.,0.,1.);
+      bool sliced=false; float below=0.; vec3 tissuePoint=samplePoint; vec3 sliceNormal=vec3(0.,0.,1.);
       #if NUM_CLIPPING_PLANES > 0
         float toPlane=clippingPlanes[0].w/dot(clippingPlanes[0].xyz,vViewPosition);
         sliced=!gl_FrontFacing && clippingPlanes[0].w<0. && toPlane>0. && toPlane<1.;
+        below=clippingPlanes[0].w-dot(clippingPlanes[0].xyz,vViewPosition);
         if(sliced){ tissuePoint=mix(eyeLocal,vLocal,toPlane); sliceNormal=-normalize(clippingPlanes[0].xyz); }
       #endif`)
       .replace("vec3 p=samplePoint*tissueParams.x;", "vec3 p=tissuePoint*tissueParams.x;")
@@ -112,8 +113,8 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         float swirl=grain3(p*5.);
         float grain=grain3(vec3(p.x*20.,p.y*52.,p.z*30.)+swirl*6.);
         float fleck=grain3(p*150.+grain*2.);
-        diffuseColor.rgb=meatColor*(.80+.30*grain+.12*fleck)+vec3(.10,.045,.035)*smoothstep(.62,.86,grain);
-        roughnessFactor=.46+.12*fleck;
+        diffuseColor.rgb=meatColor*(.88+.20*grain+.10*fleck)+vec3(.035,.016,.012)*smoothstep(.5,.95,grain);
+        roughnessFactor=.62+.1*fleck;
       }else{
         // Endocárdio: película clara e brilhante sobre o músculo. O anel das valvas é fibroso e quase branco.
         float lining=vShade.y, outside=1.-vShade.w;
@@ -123,6 +124,9 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         float shut=clamp(vShade.x,0.,1.);
         vec3 open3=vec3(1.-.62*shut,1.-.76*shut,1.-.76*shut);
         diffuseColor.rgb*=open3;
+        // Dentro da câmara a luz cai com a distância do corte: a cavidade se separa da parede cortada.
+        float deep=smoothstep(.02,.62,below)*lining;
+        diffuseColor.rgb*=vec3(1.-.40*deep,1.-.56*deep,1.-.54*deep);
         roughnessFactor=clamp(roughnessFactor+.32*shut-.05*lining,.2,.95);
       }`)
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>

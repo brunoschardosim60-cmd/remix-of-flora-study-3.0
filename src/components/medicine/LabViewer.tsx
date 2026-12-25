@@ -793,7 +793,7 @@ export function LabViewer({
                     className="fl-plain"
                     aria-label={quiz ? "Revelar estrutura" : "Saber mais: " + text}
                     aria-pressed={place ? spot === p.id - spotBase : opt.selected === p.id}
-                    style={{ top: p.row * 100 + "%", ...(p.left ? { left: "1.5%" } : { right: "1.5%" }) }}
+                    style={{ top: p.row * 100 + "%", ...(p.left ? { left: "1.5%" } : { right: "9%" }) }}
                     onClick={() => {
                       if (quiz) { setExceptions((old) => [...old, p.id]); return; }
                       setSpot(place ? p.id - spotBase : null);

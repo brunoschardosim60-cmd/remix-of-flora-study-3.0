@@ -72,7 +72,7 @@ pool=(v,n,f); parts={}; done=[]
 def region(name,phi,pool,done):
     P=lambda p: sample(phi,H,p); a,b=clip(pool,P); sv,sf=mesh(phi[::2,::2,::2],H*2); 
     if len(sf):
-        sf=orient(sv,sf,phi,H); m=(sv,nrm(grad(phi,sv)),sf); m=clip(m,lambda p: sample(S,H,p)+.02)[0]
+        sv,sf=deci(sv,sf,max(3000,len(sf)//6)); sf=orient(sv,sf,phi,H); m=(sv,nrm(grad(phi,sv)),sf); m=clip(m,lambda p: sample(S,H,p)+.02)[0]
         for q in done: m=clip(m,lambda p: sample(q,H,p))[1]
         a=join([a,m]); b=join([b,(m[0],-m[1],m[2][:,::-1])])
     return a,b
