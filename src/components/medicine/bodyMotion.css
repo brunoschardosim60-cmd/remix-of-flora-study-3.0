@@ -52,7 +52,7 @@
 .mv-profile-group {padding:10px 0 4px;border-top:1px solid var(--line)}
 /* No tablet e no computador esses quatro botões já ficam ao lado da cena. */
 .mv-camera-group {display:none}
-.mv-camera {display:grid;grid-template-columns:1fr 1fr}
+.mv-seg.mv-camera {display:grid;grid-template-columns:1fr 1fr}
 .mv-field-label {display:block;color:var(--ice);font-size:13px;margin-bottom:4px}
 .ia-lab .mv-legend {font-size:12px;line-height:1.5;color:var(--sub);margin:0 0 10px}
 .mv-red {color:#ff936f}
