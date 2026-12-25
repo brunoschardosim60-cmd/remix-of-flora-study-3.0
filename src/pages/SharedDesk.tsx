@@ -26,10 +26,13 @@ export default function SharedDesk() {
     : undefined;
   return (
     <main className="touch-page min-h-screen bg-background text-foreground">
-      <nav className="flex flex-wrap items-center gap-4 border-b bg-card px-4 py-3 text-sm font-medium">
+      <nav className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-card px-3 py-1.5 text-sm font-medium sm:gap-x-4 sm:px-4">
         <FloraMenu compact />
-        <Link to="/notebooks">Meus cadernos</Link>
+        <Link className="inline-flex min-h-[44px] items-center" to="/notebooks">
+          Meus cadernos
+        </Link>
         <Link
+          className="inline-flex min-h-[44px] items-center"
           to={
             reviewing
               ? "?" + (medical ? "origem=medicina" : "")
@@ -38,11 +41,11 @@ export default function SharedDesk() {
         >
           {reviewing ? "Mesa de estudo" : "Meus cartões"}
         </Link>
-        <Link className="ml-auto" to={medical ? "/medicina" : "/?inicio=geral"}>
+        <Link className="ml-auto inline-flex min-h-[44px] items-center" to={medical ? "/medicina" : "/?inicio=geral"}>
           {medical ? "Medicina" : "Painel geral"}
         </Link>
       </nav>
-      <div className="mx-auto max-w-7xl px-4 py-6">
+      <div className="mx-auto max-w-7xl px-3 py-3 sm:px-4 sm:py-4">
         {reviewing ? (
           <Suspense fallback={<p>Carregando cartões…</p>}>
             <Cards key={user.id} personal userId={user.id} />
