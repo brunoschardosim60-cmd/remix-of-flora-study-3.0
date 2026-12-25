@@ -41,7 +41,7 @@ export function mouths(mesh: Mesh): Mouth[] {
 }
 
 /** No coração isolado, estes vasos longos são cortados por um plano: o corte também precisa mostrar a espessura da parede. */
-const cuts: [RegExp, Plane][] = [
+export const cuts: [RegExp, Plane][] = [
   [archBranch, new Plane(new Vector3(0, -1, 0), archCut)],
   [/^left pulmonary artery$/i, new Plane(new Vector3(...lungCut.normal), lungCut.constant)],
 ];
@@ -125,6 +125,11 @@ function sew(a: { mesh: Mesh; mouth: Mouth }, b: { mesh: Mesh; mouth: Mouth }) {
   light.forEach((n, k) => { if (n.lengthSq()) set(b.mesh, b.mouth.ids[k], n); });
 }
 
+/** Dá espessura à ponta que um plano reto deixa no cano. */
+export function edge(mesh: Mesh, plane: Plane) {
+  for (const mouth of sliceMouth(mesh, plane)) grow(mesh, lip(mouth, plane));
+}
+
 /** Arredonda o coração e os grandes vasos e dá espessura às pontas cortadas. O arquivo do modelo continua igual. */
 export function finishHeart(root: Object3D) {
   const pipes: Mesh[] = [], muscle: Vector3[] = [];
@@ -148,5 +153,5 @@ export function finishHeart(root: Object3D) {
   const ends = open.flatMap(({ mesh, list }) => list.map((mouth) => ({ mesh, mouth })));
   ends.forEach((a, i) => { const b = ends.slice(i + 1).find((other) => other.mesh !== a.mesh && other.mouth.center.distanceTo(a.mouth.center) < 0.004 && Math.abs(other.mouth.radius - a.mouth.radius) < 0.003); if (b) sew(a, b); });
   for (const { mesh, list } of open.map(({ mesh, list }) => ({ mesh, list: list.filter((mouth) => alone(mouth) && !planted(mouth)) }))) for (const mouth of list) grow(mesh, lip(mouth));
-  for (const mesh of pipes) for (const [raw, plane] of cuts) if (raw.test(String(mesh.userData.anatomyName))) for (const mouth of sliceMouth(mesh, plane)) grow(mesh, lip(mouth, plane));
+  for (const mesh of pipes) for (const [raw, plane] of cuts) if (raw.test(String(mesh.userData.anatomyName))) edge(mesh, plane);
 }

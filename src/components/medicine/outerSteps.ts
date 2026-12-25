@@ -173,7 +173,7 @@ export const lungSteps: Step[] = [
     text: "Aqui os pulmões estão abertos como um livro, para mostrar a face que encosta no coração. O hilo é o único lugar por onde brônquio, vasos e nervos entram e saem.",
     look: "O brônquio fica atrás dos vasos, e a artéria pulmonar, acima das veias.",
     source: "kenhubHilum", open: "livro",
-    view: { dir: [0, 0.03, 1], mid: [0, 0, 10], high: 300, wide: 400 },
+    view: { dir: [0, 0.03, 1], mid: [0, 0, 10], high: 300, wide: 428 },
     names: ["Brônquio principal esquerdo", "Artéria pulmonar esquerda", "Veias pulmonares esquerdas", "Marca do coração", "Marca da aorta", "Brônquio principal direito", "Artéria pulmonar direita", "Veias pulmonares direitas"],
   },
   {

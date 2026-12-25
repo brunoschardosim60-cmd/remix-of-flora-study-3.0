@@ -70,23 +70,50 @@ export type LungFacts = {
 const reach = 0.006;
 /** Quanto falta, em cada ponto da peça, para encostar na parede das vizinhas. */
 export function gapTo(own: Shape, others: Shape[]) {
-  const grid = new Map<string, Triangle[]>(), cell = (n: number) => Math.floor(n / reach), at = new Vector3(), spot = new Vector3();
+  // Números inteiros no lugar de textos para achar o vizinho: a mesma conta, muito mais rápida no celular.
+  const cell = (n: number) => Math.floor(n / reach), keyOf = (x: number, y: number, z: number) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+  const place = new Matrix4().fromArray(own.matrix), at = new Vector3(), spot = new Vector3(), n = own.position.length / 3;
+  // Só interessam os triângulos perto de algum ponto da peça.
+  const points = new Float32Array(n * 3), wanted = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    at.fromArray(own.position, i * 3).applyMatrix4(place).toArray(points, i * 3);
+    const cx = cell(at.x), cy = cell(at.y), cz = cell(at.z);
+    if (wanted.has(-1 - keyOf(cx, cy, cz))) continue;
+    wanted.add(-1 - keyOf(cx, cy, cz));
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++) wanted.add(keyOf(x, y, z));
+  }
+  const grid = new Map<number, number[]>(), triangles: Triangle[] = [], seen: number[] = [];
   for (const { position, index, matrix } of others) {
-    const place = new Matrix4().fromArray(matrix), corner = (k: number) => new Vector3().fromArray(position, (index ? index[k] : k) * 3).applyMatrix4(place);
-    for (let k = 0; k < (index?.length ?? position.length / 3); k += 3) {
-      const t = new Triangle(corner(k), corner(k + 1), corner(k + 2)), low = [0, 1, 2].map((a) => cell(Math.min(t.a.getComponent(a), t.b.getComponent(a), t.c.getComponent(a)))), high = [0, 1, 2].map((a) => cell(Math.max(t.a.getComponent(a), t.b.getComponent(a), t.c.getComponent(a))));
+    const there = new Matrix4().fromArray(matrix), count = position.length / 3, moved = new Float64Array(count * 3);
+    for (let i = 0; i < count; i++) at.fromArray(position, i * 3).applyMatrix4(there).toArray(moved, i * 3);
+    for (let k = 0; k < (index?.length ?? count); k += 3) {
+      const a = 3 * (index ? index[k] : k), b = 3 * (index ? index[k + 1] : k + 1), c = 3 * (index ? index[k + 2] : k + 2);
+      const low = [0, 1, 2].map((d) => cell(Math.min(moved[a + d], moved[b + d], moved[c + d]))), high = [0, 1, 2].map((d) => cell(Math.max(moved[a + d], moved[b + d], moved[c + d])));
+      let id = -1;
       for (let x = low[0]; x <= high[0]; x++) for (let y = low[1]; y <= high[1]; y++) for (let z = low[2]; z <= high[2]; z++) {
-        const key = x + "/" + y + "/" + z, list = grid.get(key);
-        if (list) list.push(t); else grid.set(key, [t]);
+        const key = keyOf(x, y, z);
+        if (!wanted.has(key)) continue;
+        if (id < 0) { id = triangles.length; seen.push(-1); triangles.push(new Triangle(new Vector3().fromArray(moved, a), new Vector3().fromArray(moved, b), new Vector3().fromArray(moved, c))); }
+        const list = grid.get(key);
+        if (list) list.push(id); else grid.set(key, [id]);
       }
     }
   }
-  const place = new Matrix4().fromArray(own.matrix), gap = new Float32Array(own.position.length / 3).fill(reach);
-  for (let i = 0; i < gap.length; i++) {
-    at.fromArray(own.position, i * 3).applyMatrix4(place);
-    const [cx, cy, cz] = [cell(at.x), cell(at.y), cell(at.z)];
-    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++)
-      for (const t of grid.get(x + "/" + y + "/" + z) ?? []) gap[i] = Math.min(gap[i], t.closestPointToPoint(at, spot).distanceTo(at));
+  const gap = new Float32Array(n).fill(reach);
+  for (let i = 0; i < n; i++) {
+    at.fromArray(points, i * 3);
+    const cx = cell(at.x), cy = cell(at.y), cz = cell(at.z);
+    let least = reach * reach;
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++) {
+      const list = grid.get(keyOf(x, y, z));
+      if (list) for (const id of list) {
+        if (seen[id] === i) continue;
+        seen[id] = i;
+        const d = triangles[id].closestPointToPoint(at, spot).distanceToSquared(at);
+        if (d < least) least = d;
+      }
+    }
+    gap[i] = Math.sqrt(least);
   }
   return gap;
 }
@@ -114,10 +141,15 @@ export async function lungFacts(shapes: Shape[]): Promise<LungFacts> {
     if (!lobePart.test(raw) || !air) continue;
     const place = new Matrix4().fromArray(matrix), n = position.length / 3, near = new Float32Array(n * 5).fill(9);
     segmentsOf(raw).forEach((id, k) => {
-      const cuts = air.tree.sections.filter((s) => segments[id].tube.test(shapes[air.own[s.mesh]].raw));
+      const cuts = Float64Array.from(air.tree.sections.filter((s) => segments[id].tube.test(shapes[air.own[s.mesh]].raw)).flatMap(({ p }) => [p.x, p.y, p.z]));
       for (let i = 0; i < n; i++) {
         v.fromArray(position, i * 3).applyMatrix4(place);
-        for (const { p } of cuts) near[i * 5 + k] = Math.min(near[i * 5 + k], Math.hypot(p.x - v.x, p.y - v.y, p.z - v.z));
+        let least = 81;
+        for (let c = 0; c < cuts.length; c += 3) {
+          const x = cuts[c] - v.x, y = cuts[c + 1] - v.y, z = cuts[c + 2] - v.z, d = x * x + y * y + z * z;
+          if (d < least) least = d;
+        }
+        near[i * 5 + k] = Math.sqrt(least);
       }
     });
     await pause();

@@ -19,6 +19,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Plane,
   SphereGeometry,
   TubeGeometry,
   Vector3,
@@ -28,6 +29,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { heartAnatomyForMeshName } from "@/lib/anatomy3DAssetRegistry";
 import { biologicalMaterial, cuttingSurface, type Finish } from "./labTissue";
 import { interiorHeart, type Interior } from "./heartInterior";
+import { cuts, edge, finishHeart } from "./heartFinish";
 import {
   parseAtoms,
   groupAtoms,
@@ -158,10 +160,13 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal, vas
   }
   scene.updateMatrixWorld(true);
   if (vascularHeart) {
-    scene.traverse(obj => {
-      if (obj instanceof Mesh && obj.userData.anatomyName === "Inferior vena cava (thoracic part)") {
-        trimCava(obj.geometry, obj.matrixWorld);
-      }
+    // Mesmo acabamento do coração por fora: sem quinas e com espessura nas pontas.
+    finishHeart(scene);
+    scene.traverse((obj) => {
+      if (!(obj instanceof Mesh)) return;
+      const raw = String(obj.userData.anatomyName);
+      if (raw === "Inferior vena cava (thoracic part)") { edge(obj, cavaCut); trimPipe(obj.geometry, obj.matrixWorld, cavaCut); }
+      for (const [part, plane] of cuts) if (part.test(raw)) trimPipe(obj.geometry, obj.matrixWorld, plane);
     });
   }
   const bounds = new Box3().setFromObject(scene);
@@ -214,16 +219,17 @@ async function organ(s: Specimen, translate: Translate, signal: AbortSignal, vas
   return result;
 }
 
-// Só na peça de estudo, secciona a cava abaixo do átrio para enquadrar o
-// miocárdio. Interpola as bordas no plano, sem comprimir ou deslocar o vaso.
-function trimCava(geometry: BufferGeometry, world: Matrix4) {
+/** Só na peça de estudo, secciona a cava abaixo do átrio para enquadrar o miocárdio. */
+const cavaCut = new Plane(new Vector3(0, 1, 0), -1.222);
+/** Tira o que passa do plano. Interpola as bordas, sem comprimir ou deslocar o vaso; a folga de um centésimo de milímetro poupa o lábio do corte. */
+function trimPipe(geometry: BufferGeometry, world: Matrix4, plane: Plane) {
   const { position, normal } = geometry.attributes;
   const index = geometry.index;
   const points: number[] = [], normals: number[] = [];
   const vertices = Array.from({ length: position.count }, (_, i) => {
     const p = new Vector3().fromBufferAttribute(position, i);
     const n = new Vector3().fromBufferAttribute(normal, i);
-    return { p, n, d: p.clone().applyMatrix4(world).y - 1.222 };
+    return { p, n, d: plane.distanceToPoint(p.clone().applyMatrix4(world)) + 1e-5 };
   });
   for (let i = 0; i < (index?.count ?? position.count); i += 3) {
     const face = [i, i + 1, i + 2].map(k => vertices[index?.getX(k) ?? k]);

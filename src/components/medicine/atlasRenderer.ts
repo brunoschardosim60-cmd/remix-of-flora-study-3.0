@@ -615,7 +615,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(!growth&&female&&/testis|^urethra|^prostate|penis|deferens|seminal gland|ejaculatory|epididymis/i.test(raw))visible=false;
     if(visible&&!growth&&active&&mat!==outline){
       if(selectedPart)mat=focusOf(part);
-      else if((view==="Ampliar"||key==="ovary"&&/_compact_bone|_sacrum|_coccyx/.test(raw)))mat=contextMat;
+      // De perto, o encanamento da urina continua à vista: sem ele, as gotas andavam soltas.
+      else if(!(key==="kidney"&&/_ureter$|renal_pelvis|calyx/.test(raw))&&(view==="Ampliar"||key==="ovary"&&/_compact_bone|_sacrum|_coccyx/.test(raw)))mat=contextMat;
     }
     if(/^abdominal aorta$/i.test(raw)&&renalFocus()){visible=true;mat=own}
     if(key==="placenta"){
@@ -650,7 +651,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }
     if(doubledGut.test(raw)&&(view==="Corpo"||view==="Região"))visible=false;
     if(key==="kidney"&&mat!==contextMat&&mat!==outline){
-      clip(mat,slicePlane&&/kidney|renal_|calyx/.test(raw)?slicePlane:null);
+      // O corte abre só a carne do rim: cálices e pelve ficam inteiros e se ligam ao ureter.
+      clip(mat,slicePlane&&/kidney|renal_(?!pelvis)/.test(raw)?slicePlane:null);
     }
     mesh.visible=visible;mesh.material=mat;
     mesh.castShadow=false;mesh.receiveShadow=false;

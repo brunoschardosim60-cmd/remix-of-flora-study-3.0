@@ -49,10 +49,15 @@
   color: var(--muted);
   font: 500 12px/1.4 system-ui;
 }
-.fg-track button {
-  flex: 1;
-  min-height: 25px;
-  padding: 0;
+/* Oito etapas cabem no celular e no painel estreito do tablet deitado: a altura de 44 px guarda o lugar do dedo. */
+.fg-track {
+  gap: 4px;
+}
+.fg-panel .fg-track button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
 }
 .fg-track button:after {
   content: "";
@@ -160,7 +165,15 @@
 .fg-panel .fg-warn {
   color: #ffb4a9;
 }
-.fg-panel a,
+.fg-panel a.fg-start {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 8px 0 12px;
+  padding: 0 12px;
+  color: var(--ink);
+}
+.fg-panel a:not(.fg-start),
 .fg-panel .fg-exit {
   display: flex;
   align-items: center;

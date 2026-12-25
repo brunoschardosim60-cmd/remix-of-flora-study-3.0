@@ -220,9 +220,12 @@ export function LabViewer({
   guidedRef.current = guided;
   const showStep = useCallback((name?: string, solo = false) => {
     const selected = parts.find(p => p.name === name)?.id ?? null;
-    setOpt(old => ({ ...old, selected, solo: solo && selected !== null, hidden: [], cut: 0, spread: 0, flow: false }));
+    const alone = solo && selected !== null;
+    // O coração por dentro fica aberto no corte que mostra a peça da etapa. Isolada, ela aparece inteira.
+    const open = inner ? { cut: alone ? 0 : engine.current?.through(selected) ?? defaultCut, axis: fourChambers } : { cut: 0 };
+    setOpt(old => ({ ...old, selected, solo: alone, hidden: [], spread: 0, flow: false, ...open }));
     engine.current?.focus(solo ? selected : null);
-  }, [parts]);
+  }, [parts, inner]);
   const hidden = (id: number) => (opt.solo ? id !== opt.selected : opt.hidden.includes(id));
   const vascularPreset = vascularHeart && !opt.solo && cardiacFilters.find(([filter]) =>
     parts.every(part => showCardiacPart(part.raw, filter) === !hidden(part.id)))?.[0];
