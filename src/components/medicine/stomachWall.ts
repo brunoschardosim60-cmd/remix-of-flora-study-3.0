@@ -32,20 +32,29 @@ export function rimNear(mesh: Mesh, spot: Vector3) {
   return rim && { center: middle(rim), points: rim.map((i) => points[i]), normals: rim.map((i) => normals[i].normalize()) };
 }
 
-/** Fecha a abertura com uma parede que continua a curva da que existe em volta. */
-export function patch({ center, points, normals }: NonNullable<ReturnType<typeof rimNear>>, rings = 10) {
+/**
+ * Fecha a abertura com uma parede que continua a curva da que existe em volta, como uma chapa fina presa na borda.
+ * A borda vira uma soma de ondas, e cada onda some rumo ao meio na medida exata para a chapa ficar lisa também ali.
+ */
+export function patch({ center, points, normals }: NonNullable<ReturnType<typeof rimNear>>, rings = 12) {
   const count = points.length, out = normals.reduce((sum, n) => sum.add(n), new Vector3()).normalize();
-  // Para onde a parede segue na borda, rumo ao meio; e quanto o meio sobe, se a curva for a de uma bola.
-  const lean = points.map((p, i) => { const d = center.clone().sub(p); return d.addScaledVector(normals[i], -d.dot(normals[i])).normalize(); });
-  const rise = points.reduce((sum, p, i) => sum + p.distanceTo(center) * Math.tan(Math.asin(Math.max(-0.95, Math.min(0.95, lean[i].dot(out)))) / 2), 0) / count;
-  const top = center.clone().addScaledVector(out, rise), position: number[] = [], index: number[] = [], v = new Vector3(), flat = new Vector3();
-  for (let k = 0; k < rings; k++) for (let i = 0; i < count; i++) {
-    const t = k / rings, p = points[i], far = p.distanceTo(top);
-    flat.copy(top).sub(p).addScaledVector(out, -flat.dot(out)).normalize();
-    v.copy(p).multiplyScalar(2 * t ** 3 - 3 * t ** 2 + 1).addScaledVector(lean[i], far * (t ** 3 - 2 * t ** 2 + t)).addScaledVector(top, 3 * t ** 2 - 2 * t ** 3).addScaledVector(flat, far * (t ** 3 - t ** 2));
+  const waves = Math.min(16, Math.floor((count - 1) / 2)), turn = (m: number, i: number) => (m * i * 2 * Math.PI) / count;
+  /** As ondas de um valor medido em cada ponto da borda: a parte cosseno e a parte seno. */
+  const split = (value: Vector3[]) => Array.from({ length: waves + 1 }, (_, m) => {
+    const part = [new Vector3(), new Vector3()], size = (m ? 2 : 1) / count;
+    value.forEach((v, i) => { part[0].addScaledVector(v, size * Math.cos(turn(m, i))); part[1].addScaledVector(v, size * Math.sin(turn(m, i))); });
+    return part;
+  });
+  const join = (parts: Vector3[][], i: number, scale: (m: number) => number) => parts.reduce((sum, [c, s], m) => sum.addScaledVector(c, scale(m) * Math.cos(turn(m, i))).addScaledVector(s, scale(m) * Math.sin(turn(m, i))), new Vector3());
+  // No plano da abertura a borda encolhe até o meio; na altura, a chapa sai da borda na inclinação da parede.
+  const tall = points.map((p) => out.clone().multiplyScalar(p.clone().sub(center).dot(out))), plan = split(points.map((p, i) => p.clone().sub(center).sub(tall[i])));
+  const slope = normals.map((n, i) => { const way = join(plan, i, (m) => m); return out.clone().multiplyScalar(-way.dot(n) / Math.max(0.2, n.dot(out))); });
+  const height = split(tall), rise = split(slope), position: number[] = [], index: number[] = [];
+  for (let k = 0; k <= rings; k++) for (let i = 0; i < (k < rings ? count : 1); i++) {
+    const r = 1 - k / rings, bend = (r * r - 1) / 2;
+    const v = k ? join(plan, i, (m) => r ** m).add(join(height, i, (m) => r ** m * (1 - m * bend))).add(join(rise, i, (m) => r ** m * bend)).add(center) : points[i];
     position.push(v.x, v.y, v.z);
   }
-  position.push(top.x, top.y, top.z);
   for (let k = 0; k < rings; k++) for (let i = 0; i < count; i++) {
     const a = k * count + i, b = k * count + ((i + 1) % count);
     if (k === rings - 1) index.push(b, a, rings * count);

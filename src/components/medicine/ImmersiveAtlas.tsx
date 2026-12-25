@@ -279,7 +279,7 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
   }
   // O corpo fica no espaço livre entre as barras de cima e de baixo (e o painel lateral, quando aberto).
   const ready = !lost && !pending && !failed.length;
-  const framed = !system && !travelling && !diving && !touring && !pathology && engineId > 0;
+  const framed = !system && !travelling && !diving && !touring && engineId > 0;
   const settled = useRef(false);
   const showRegionTools = !system && !part && !organView && region !== "Corpo";
   const showCoach = !system && !taught && ready && zoomable && !touring && !close && !diving && !part && !organView;
@@ -292,10 +292,14 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
       const panelEl = scene.querySelector<HTMLElement>(".ia-panel");
       const pr = panelEl?.getBoundingClientRect();
       const leftInset = pr && pr.width < box.width * 0.45 ? pr.right - box.left : 0;
+      // Cartão embaixo do modelo, na tela em pé: no celular, e com a doença também no tablet, os botões da câmera viram uma linha em cima dele.
+      const card = scene.querySelector<HTMLElement>(".ia-pathology,.ia-info")?.getBoundingClientRect(), below = card && card.width > box.width * 0.6;
+      scene.style.setProperty("--card", (below ? box.bottom - card.top : 0) + "px");
       const toolsEl = scene.querySelector<HTMLElement>(".ia-tools");
       const tr = toolsEl?.getBoundingClientRect();
       const rightInset = tr && tr.width < box.width * 0.25 ? box.right - tr.left : 0;
-      atlas.inset(leftInset, rightInset, bottom, top, settled.current ? 420 : 0);
+      const row = below && tr && tr.width > tr.height;
+      atlas.inset(leftInset, row ? 0 : pathology && card && !below ? box.right - card.left : rightInset, Math.max(bottom, row ? box.bottom - tr.top : below ? box.bottom - card.top : 0), top, settled.current ? 420 : 0);
       settled.current = true;
     };
     measure();
@@ -304,7 +308,7 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
     for (const bar of scene.querySelectorAll(bars + ",.ia-panel,.ia-tools")) watch.observe(bar);
     window.addEventListener("resize", measure);
     return ()=>{ watch.disconnect(); window.removeEventListener("resize", measure); };
-  },[framed,engineId,part,organView,task,region,panel,showRegionTools,showCoach]);
+  },[framed,engineId,part,organView,task,region,panel,showRegionTools,showCoach,pathology]);
   useLayoutEffect(()=>{ const atlas = api.current; return framed ? ()=>atlas?.inset(0,0,0,0,420) : undefined; },[framed,engineId]);
   useEffect(()=>{
     if (system) return;
@@ -567,7 +571,7 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
       {!ready && <div role="status" className="ia-status">{lost ? <>O dispositivo não iniciou o WebGL 2.<button onClick={()=>navigate("/medicina/anatomia/atlas")}>Abrir atlas 2D</button></> :
         failed.length ? <>Falha ao carregar {failed.join(", ")}<button onClick={()=>api.current?.retry()}>Tentar novamente</button></> :
         <><i/>Preparando modelos 3D · {pending} {pending===1?"arquivo":"arquivos"}</>}</div>}
-      {!system && !quizMode && !part && organView && <aside className="ia-info">
+      {!system && !quizMode && !part && !pathology && organView && <aside className="ia-info">
         <div className="ia-line"><small>Órgão isolado</small><button aria-label="Voltar ao corpo" onClick={closeOrgan}><X/></button></div>
         <h2>{zoomOrgans[organView].name}</h2>
         <div className="ia-organ-info">
@@ -607,7 +611,7 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
         </div>
       </aside>}
       <div className="ia-views">{side.map((name,i)=><button key={name} onClick={()=>{setSpin(false);api.current?.turn(i);}}>{name}</button>)}</div>
-      {!system && pathology && <Suspense fallback={null}><AtlasPathology organ={pathology} choose={setPathology} close={()=>setPathology(null)}/></Suspense>}
+      {!system && pathology && <Suspense fallback={<section className="ia-pathology" aria-busy="true"/>}><AtlasPathology organ={pathology} choose={setPathology} close={()=>setPathology(null)}/></Suspense>}
       {system ? !motion.schematic && <div className="ia-hint"><MousePointer2/> {motion.hint}</div>
         : !quizMode && !part && !organView && <>
           <div className="ia-launch" data-open={toursOpen || undefined} ref={launchRef}>
