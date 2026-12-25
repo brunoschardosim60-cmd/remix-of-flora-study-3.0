@@ -53,14 +53,15 @@ export function oral(dy = 0, dz = 0, swallow = false): Piece {
     knots: mouthKnots.map((k) => ({ ...k, p: moved(k.p, dy, dz) })),
     stations: [],
     landmarks: [
-      { name: "Dentes incisivos", at: ["cavidade-oral", 0.12], toward: { superior: 1 }, p: moved([0.4, 0.85, 6.6], dy, dz) },
-      { name: "Língua", at: ["cavidade-oral", 0.62], toward: { inferior: 1 }, p: moved([0, -0.4, 4.0], dy, dz) },
+      // Cada ponto fica em cima da própria peça, medido no modelo da boca (lumenMouth).
+      { name: "Dentes incisivos", at: ["cavidade-oral", 0.12], toward: { superior: 1 }, p: moved([0.35, 1.25, 6.75], dy, dz) },
+      { name: "Língua", at: ["cavidade-oral", 0.62], toward: { inferior: 1 }, p: moved([0, -0.55, 4], dy, dz) },
       { name: "Palato duro", at: ["cavidade-oral", 0.55], toward: { superior: 1 } },
-      { name: "Molares", at: ["cavidade-oral", 0.8], toward: { right: 1 }, p: moved([-2.2, 0.55, 3.0], dy, dz) },
-      { name: "Palato mole", at: ["istmo", 0.45], toward: { superior: 1 }, p: moved([0.6, 1.05, 1.4], dy, dz) },
-      { name: "Úvula", at: ["istmo", 0.92], toward: { superior: 1 }, p: moved(uvulaTip, dy, dz) },
-      { name: "Tonsila palatina", at: ["istmo", 0.98], toward: { right: 1 }, p: moved([-1.55, -0.2, 1.2], dy, dz) },
-      { name: "Tonsila palatina", at: ["istmo", 0.99], toward: { left: 1 }, p: moved([1.55, -0.2, 1.2], dy, dz) },
+      { name: "Molares", at: ["cavidade-oral", 0.8], toward: { right: 1 }, p: moved([-2.25, 0.85, 3.95], dy, dz) },
+      { name: "Palato mole", at: ["istmo", 0.45], toward: { superior: 1 }, p: moved([0.6, 1.2, 1.2], dy, dz) },
+      { name: "Úvula", at: ["istmo", 0.92], toward: { superior: 1 }, p: moved([0, 0.5, 1], dy, dz) },
+      { name: "Tonsila palatina", at: ["istmo", 0.98], toward: { right: 1 }, p: moved([-1.8, -0.3, 1.25], dy, dz) },
+      { name: "Tonsila palatina", at: ["istmo", 0.99], toward: { left: 1 }, p: moved([1.8, -0.3, 1.25], dy, dz) },
     ],
   };
 }
@@ -218,7 +219,7 @@ export const throat: Piece = {
   ],
   stations: [],
   landmarks: [
-    { name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 } },
+    { name: "Para a nasofaringe", at: ["orofaringe", 0.26], toward: { superior: 1, posterior: 0.35 }, near: 2.6 },
     { name: "Coana direita", at: ["orofaringe", 0.27], toward: { superior: 1 }, p: [-0.58, 1.2, 2.4] },
     { name: "Coana esquerda", at: ["orofaringe", 0.28], toward: { superior: 1 }, p: [0.58, 1.2, 2.4] },
     { name: "Septo · vômer", at: ["orofaringe", 0.29], toward: { superior: 1 }, p: [0, 1.7, 2.3] },

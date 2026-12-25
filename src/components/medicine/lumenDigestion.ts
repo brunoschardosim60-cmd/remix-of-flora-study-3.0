@@ -67,6 +67,8 @@ const pharynx: Piece = {
     },
     {
       at: ["orofaringe", 0.72],
+      // Só depois de olhar para o nariz: antes disso a câmera ainda está no assunto do cartão anterior.
+      lead: 0.3,
       title: "A epiglote fecha",
       text: "Quando você respira, a epiglote fica em pé, e o ar entra na laringe. Quando engole, a laringe sobe e a epiglote se dobra por cima dela, como uma tampa: a comida não entra na traqueia.",
       observe: "A folha clara na parede da frente é a epiglote. Ela se dobra e tampa a laringe, e o bolo passa por trás.",
@@ -723,7 +725,7 @@ export const upToJejunum = (load: Record<string, Cargo>) => loaded(weld(upper, p
 export const throatAnnex = nasoAnnex;
 /** Engolir devagar: antes, o olhar sobe para trás do palato e vê o caminho do nariz, que fecha; depois a epiglote se dobra. */
 export const swallowing: Required<Pick<LumenRoute, "glances" | "holds">> = {
-  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.9, before: "swallow", peek: [0, -0.15, -0.3], see: { anterior: 1, superior: 0.42 } }],
+  glances: [{ at: ["orofaringe", 0.42], toward: { superior: 1, anterior: 0.62 }, turn: 3.2, width: 0.6, before: "swallow", peek: [0, -0.15, -0.3], see: { anterior: 1, superior: 0.42 } }],
   holds: [
     { at: ["orofaringe", 0.42], seconds: 8.4, why: "nose" },
     { at: ["orofaringe", 0.66], seconds: 2.8, why: "leaf" },

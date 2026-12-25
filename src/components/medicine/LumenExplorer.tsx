@@ -165,7 +165,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
 
   const positions = useMemo(() => (P ? route.stations.map((st) => P.sAt(...st.at)) : []), [P, route]);
   // Na volta, quem chega a um trecho já lê o texto dele ao entrar.
-  const station = route.stations[P ? positions.reduce((best, at, i) => (at <= frame.s + (frame.back ? 0.2 : 0.8) ? i : best), 0) : 0];
+  const station = route.stations[P ? positions.reduce((best, at, i) => (at <= frame.s + (frame.back ? 0.2 : (route.stations[i].lead ?? 0.8)) ? i : best), 0) : 0];
   const title = (frame.back && station.back?.title) || station.title;
   const text = (frame.back && station.back?.text) || station.text;
   const source = medicalSources[(frame.back && station.back?.sourceId) || station.sourceId];

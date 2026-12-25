@@ -36,7 +36,8 @@ import { boreSleeve, boresOf, insideBore } from "./lumenBore";
 import { insideRoom, roomSwell, stretched, urineLevel } from "./lumenRoom";
 import { contentName, partAt, readName } from "./lumenNames";
 import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
-import { mouthPieces, withJaw, jawHinge } from "./lumenMouth";
+import { lookBehind, riseOf } from "./lumenLook";
+import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
 import { lump, mix, painted, sheet, smooth } from "./lumenShapes";
 
@@ -685,6 +686,8 @@ vec4 tri(sampler2D t) {
   const skin = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: T.DoubleSide });
   /** Boca que mastiga: a mandíbula leva os dentes de baixo, a gengiva e a língua; os lábios acompanham. */
   let jaw: { hinge: T.Group; origin: T.Vector3; lips: T.Mesh[]; shut: number; side: number; reach: number; from: number; to: number } | undefined;
+  /** O que, dentro da boca, pode ficar na frente de outra coisa. */
+  const veils: T.Object3D[] = [];
   /** Dentes, gengivas, língua, palato mole e lábios. */
   function mouth(f: Extract<Feature, { kind: "mouth" }>, face = true) {
     const set = mouthPieces(!!f.lips),
@@ -702,8 +705,11 @@ vec4 tri(sampler2D t) {
       to.add(mesh);
       return mesh;
     };
-    for (const g of set.soft) add(g, material);
-    for (const g of set.jaw) add(g, material, lower);
+    for (const g of set.soft) {
+      const mesh = add(g, material);
+      if (g.name === "Gengiva") veils.push(mesh);
+    }
+    for (const g of set.jaw) veils.push(add(g, material, lower));
     for (const m of set.moving) {
       add(m.geometry, material);
       if (f.swallow) foldable("palate", m.geometry, m.rows, m.cols, m.shape);
@@ -713,6 +719,7 @@ vec4 tri(sampler2D t) {
       t.matrices.forEach((m, n) => row.setMatrixAt(n, m));
       row.userData.name = t.geometry.name;
       (t.jaw ? lower : group).add(row);
+      veils.push(row);
     }
     const lips = set.lips ? [add(set.lips.red, material), ...(face ? [add(set.lips.skin, skin)] : [])] : [];
     // Só mastiga quem come: a água passa direto.
@@ -1262,7 +1269,7 @@ vec4 tri(sampler2D t) {
     for (let k = a; k < b; k++) sum += reach[k];
     return sum / (b - a);
   };
-  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean; filled?: number })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
+  const marks: (Landmark & { s: number; point: T.Vector3; soft?: boolean; filled?: number; hidden?: number })[] = route.landmarks.map((m) => ({ ...m, ...landmarkPoint(P, m, state) }));
   // O nome do trecho se repete ao longo dele, na parede livre: há sempre algo escrito adiante.
   const named = marks.length;
   for (const region of route.regions) {
@@ -1304,11 +1311,6 @@ vec4 tri(sampler2D t) {
   const glances = (route.glances ?? []).map((g) => ({ ...g, s: P.sAt(...g.at), home: P.sAt(g.at[0], g.back ?? g.at[1]), dir: vectorOf(g.toward) }));
   /** Olhar antes de engolir: a câmera sobe atrás do palato, como o espelho do exame, e vê as coanas. */
   const search = glances.find((g) => g.before);
-  const pitchOf = (v: T.Vector3) => {
-    // 0 para baixo, 90 graus para a frente, 180 para cima: o giro passa sempre pela frente, sem virar de ponta-cabeça.
-    const a = Math.atan2(v.z, -v.y);
-    return a < -Math.PI / 2 ? a + Math.PI * 2 : a;
-  };
   function resize() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1;
@@ -1360,10 +1362,10 @@ vec4 tri(sampler2D t) {
       // Quem se vira para trás olha para a boca, e não para o nariz.
       const weight = seeking * Math.exp(-(((s - search.s) / search.width) ** 2)) * (1 - smooth((Math.abs(wrapped(yaw)) - 1.2) / 1));
       if (weight > 0.01) {
-        const goal = mix(pitchOf(search.dir), pitchOf(vectorOf(search.see ?? search.toward)), peek),
-          turn = (goal - pitchOf(look)) * weight;
-        look.applyAxisAngle(up.right, turn);
-        above.applyAxisAngle(up.right, turn);
+        const see = vectorOf(search.see ?? search.toward),
+          turn = lookBehind(look, mix(riseOf(search.dir), riseOf(see), peek), weight);
+        look.applyQuaternion(turn);
+        above.applyQuaternion(turn);
         if (search.peek) center.lerp(probe.set(...search.peek), peek * smooth(weight * 1.05));
       }
     }
@@ -1668,6 +1670,7 @@ vec4 tri(sampler2D t) {
     for (const { mark, n, front } of order) {
       if (labels.length > (w < 760 ? 5 : 8)) break;
       const inRoom = !!route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region].room;
+      if (mark.near && front > mark.near) continue;
       if (front < (inRoom ? -5 : -1.2) || front > (mark.sign || inRoom ? 7 : range) || (mark.sign && front > nearest + 1.2)) continue;
       // Paredes que se movem (esfíncteres, glote) levam o ponto junto.
       if (!mark.p && !mark.soft) Object.assign(mark, landmarkPoint(P, route.landmarks[n], state));
@@ -1676,6 +1679,8 @@ vec4 tri(sampler2D t) {
         stretched(bladder.room, mark.point.set(...mark.p), smooth(filled));
         mark.filled = filled;
       }
+      // A língua sobe e desce com a mandíbula.
+      if (jaw && mark.p && mark.name === "Língua") withJaw(mark.point.set(...mark.p).sub(jaw.origin), jaw.shut, jaw.side).add(jaw.origin);
       const p = mark.point.clone().project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.92) continue;
       // Só nomeia o que a câmera enxerga: um esfíncter fechado ou uma curva escondem o que vem depois.
@@ -1690,12 +1695,20 @@ vec4 tri(sampler2D t) {
         hi = Math.max(s, mark.s) + 0.5;
       const walls = parts.filter((c) => P.rings[c.to].s >= lo && P.rings[c.from].s <= hi).flatMap((c) => c.meshes.slice(0, 1));
       if (sight.intersectObjects(inRoom ? [] : walls, false).length) continue;
+      // Na boca, os dentes escondem o que está atrás. Na mastigação, o nome só volta depois de uma mordida inteira sem ser tapado.
+      if (veils.length && P.spans.istmo && mark.s <= P.spans.istmo[1] + 0.5) {
+        // A comida que passa na frente também tapa. As peças se movem: a esfera que as envolve é refeita.
+        const food = load?.mesh.visible ? [load.mesh] : [];
+        food.forEach((m) => (m.boundingSphere = null));
+        if (hiddenInMouth(veils, camera.position, mark.point, sight) || hiddenInMouth(food, camera.position, mark.point, sight, 0.1)) mark.hidden = reported;
+        if (mark.hidden !== undefined && reported - mark.hidden < 1300) continue;
+      }
       const x = ((p.x + 1) / 2) * w,
         y = ((1 - p.y) / 2) * h;
       // As duas tonsilas têm o mesmo nome: perto uma da outra, basta uma vez.
       if (labels.some((l) => l.name === mark.name && Math.hypot(l.x - x, l.y - y) < 260)) continue;
       // O nome do trecho só entra onde sobra espaço.
-      if (mark.soft && labels.some((l) => Math.abs(l.x - x) < 190 && Math.abs(l.y - y) < 42)) continue;
+      if (mark.soft && labels.some((l) => mark.name.startsWith(l.name) || (Math.abs(l.x - x) < 190 && Math.abs(l.y - y) < 42))) continue;
       labels.push({ name: mark.name, x, y, sign: back || sense < 0 ? undefined : mark.sign, soft: mark.soft });
     }
     return labels;

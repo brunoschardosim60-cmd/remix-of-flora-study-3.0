@@ -375,6 +375,17 @@ export function withJaw(p: T.Vector3, shut: number, side = 0) {
   return p.set(p.x + side, jawHinge.y + y * Math.cos(a) + z * Math.sin(a), jawHinge.z + z * Math.cos(a) - y * Math.sin(a));
 }
 
+/** Um dente, a gengiva ou a língua tapam este ponto para quem olha de `eye`? A própria estrutura (`own`: a grossura de um dente) não conta. */
+export function hiddenInMouth(veils: T.Object3D[], eye: T.Vector3, point: T.Vector3, ray = new T.Raycaster(), own = 0.9) {
+  const way = point.clone().sub(eye),
+    far = way.length() - own;
+  if (far <= 0.05) return false;
+  ray.set(eye, way.normalize());
+  ray.near = 0.02;
+  ray.far = far;
+  return ray.intersectObjects(veils, false).length > 0;
+}
+
 /** Os lábios abertos com a forma fechada guardada junto: a placa de vídeo passa de uma para a outra. */
 function movingLips() {
   const open = lips(),
