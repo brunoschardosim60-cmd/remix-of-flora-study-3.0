@@ -35,13 +35,15 @@ export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
 }
 /** Mitocôndrias no corte. */
 export const mitos = (kit: Kit, items: Item[]) => kit.crowd("Mitocôndria", (fine) => new T.CapsuleGeometry(0.5, 1.4, fine ? 4 : 1, fine ? 9 : 5).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
+/** A superfície do epitélio segue para o fundo, até sair da tela: de longe, um mosaico simples. */
+const far = (kit: Kit, name: string, tone: string, size: number, X0: number) => kit.add(name, slab((u, v, q) => [mix(-60, X0 + 0.3, u), mix(-34, 34, v), mix(-3, -0.06, q)]), kit.matter(tone, { pebble: [size, 0.8, 0.4], grain: 2, tone: 0.1, soft: 0.6, rough: 0.4, gloss: 0.25 }));
 /** Chão do epitélio: membrana basal, tecido frouxo e um capilar com sangue passando. */
 export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 34, flesh = "#e9b5a8", at = -1.35, wave = (_y: number): number => 0, brain = false, dry = false } = {}) {
   // No cérebro o que fica embaixo é tecido nervoso: sem membrana basal nem colágeno, só os braços dos astrócitos.
   const top = brain ? 0 : 0.09;
   if (!brain) kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, 0.03, u), y, z + wave(y) - 0.09 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
-  kit.add(brain ? "Tecido do cérebro" : "Tecido conjuntivo", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, -0.1, u), y, mix(z - depth, z + wave(y) - top, w)]; }, 1, 90, 1), kit.matter(flesh, { grain: 1.6, tone: 0.16, bump: 0.3, soft: 0.5, lines: ["y", 0.4, 0.22] }));
-  wool(kit, brain ? "Braço do astrócito" : "Colágeno", 260, () => { const y = kit.between(-W, W); return [y, z + wave(y) - 0.5 - kit.rnd() ** 1.4 * 20]; }, { long: 1.7, thin: brain ? 0.09 : 0.11, color: brain ? "#a9c4d8" : "#f6d3c6", swirl: 1.5, x: 0.05 });
+  kit.add(brain ? "Tecido do cérebro" : "Tecido conjuntivo", slab((u, v, w) => { const y = mix(-W - 17, W + 6, v); return [mix(X0, -0.1, u), y, mix(z - depth, z + wave(y) - top, w)]; }, 1, 120, 1), kit.matter(flesh, { grain: 1.6, tone: 0.16, bump: 0.3, soft: 0.5, lines: ["y", 0.4, 0.22] }));
+  wool(kit, brain ? "Braço do astrócito" : "Colágeno", 330, () => { const deep = kit.rnd() ** 1.4 * 20, y = kit.between(-W - deep * 0.6, W); return [y, z + wave(y) - 0.5 - deep]; }, { long: 1.7, thin: brain ? 0.09 : 0.11, color: brain ? "#a9c4d8" : "#f6d3c6", swirl: 1.5, x: 0.05 });
   const lane = curve([[0.1, -W - 2, z + at - 0.5], [0.3, -4.5, z + at - 0.15], [0.32, -1, z + at], [0.34, 3, z + at - 0.12], [0.2, W, z + at - 0.7], [0, W + 4, z + at - 1.4]], 70);
   if (!dry) {
     kit.add("Capilar", tube(lane, 0.46, 14, { cap: 0 }), kit.matter("#f0a093", { alpha: 0.4, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
@@ -64,7 +66,7 @@ export function epitelio(kind: Lining = "absortiva") {
   const s = specs[kind], kit = new Kit(307 + kind.length * 3), rnd = kit.rnd, W = 15, X0 = -13, flat = kind === "mesotelio";
   kit.unit = 1e-5;
   kit.haze = 17;
-  kit.back = "#190f14";
+  kit.back = kind === "ependima" ? "#6a6070" : "#86574e";
   const { h, w } = s, wet = { grain: 3.4, tone: 0.09, bump: 0.18, rough: 0.38, soft: 0.6, gloss: 0.28 };
   // Fileira cortada: a borda entre duas células é a mesma linha para as duas.
   const edge: number[] = [-w * 0.52], kinds: ("cup" | "cell" | "base")[] = [];
@@ -142,6 +144,7 @@ export function epitelio(kind: Lining = "absortiva") {
     kit.mark("Junção entre células", 0.02, wall(edge[home + 1], -0.2), -0.2);
     kit.mark("Mitocôndria", 0.05, power[Math.floor(power.length / 2)].p[1], power[Math.floor(power.length / 2)].p[2]);
   }
+  far(kit, s.name, s.tone, w, X0);
   ground(kit, -h - 0.02, W, X0, kind === "ependima" ? { flesh: "#c9a9b4", brain: true } : { dry: s.dry });
   kit.mark(s.name, 0.02, (edge[home] + edge[home + 1]) / 2 - 0.1, flat ? -0.05 : -h * 0.52);
   const core = cores.reduce((a, b) => (Math.abs(b.p[1] - 1.6) < Math.abs(a.p[1] - 1.6) ? b : a));
@@ -157,7 +160,7 @@ export function camadas(kind: "escamoso" | "urotelio" = "escamoso") {
   const kit = new Kit(331 + kind.length), rnd = kit.rnd, stretch = kind === "urotelio", W = 15, X0 = -13;
   kit.unit = 1e-5;
   kit.haze = 17;
-  kit.back = "#190f14";
+  kit.back = "#86574e";
   // Cada fileira: altura da célula, largura, e se é a de cima (0), do meio (1) ou a do fundo (2).
   const rows: [number, number, number][] = stretch ? [[1.7, 3.4, 0], [1.15, 1.35, 1], [1.1, 1.2, 1], [1.05, 1.1, 1], [0.95, 0.9, 2]]
     : [[0.26, 3.8, 0], [0.28, 3.6, 0], [0.32, 3.3, 0], [0.4, 2.9, 0], [0.55, 2.4, 1], [0.7, 2.0, 1], [0.85, 1.7, 1], [0.95, 1.5, 1], [1.0, 1.35, 1], [1.15, 0.95, 2]];
@@ -209,6 +212,7 @@ export function camadas(kind: "escamoso" | "urotelio" = "escamoso") {
   }
   kit.joined(names[0], tiles, kit.matter(tones[0], { grain: 2.4, tone: 0.1, bump: 0.16, rough: 0.32, soft: 0.6, gloss: 0.5 }));
   if (bumps.length) kit.many("Núcleo da célula", new T.SphereGeometry(1, 14, 8), kit.matter("#9a6fa8", { soft: 0.7, gloss: 0.4 }), bumps);
+  far(kit, names[0], tones[0], stretch ? 3.4 : 3.8, X0);
   ground(kit, -depth - 0.06, W, X0, { wave: (y) => wave(y, -depth), at: -1.9 });
   const pick = (k: number, y: number): P3 => { const i = seeds.findIndex((q, n) => sort[n] === k && Math.abs(q[0] - y) < (k ? 0.9 : 1.9)); return [0.02, seeds[i][0] + 0.25, seeds[i][1] + wave(seeds[i][0], seeds[i][1])]; };
   kit.mark(names[0], 0.03, 0.5, stretch ? -0.35 : -0.12);

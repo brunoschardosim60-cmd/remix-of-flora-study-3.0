@@ -32,7 +32,7 @@ export function beyond(kit: Kit, z0: number, { span = 12, fall = 0.22, rise = 0.
       if (!keep.length) continue;
       let shape: T.BufferGeometry = g;
       // De longe, uma bola simples basta.
-      if (g.type === "SphereGeometry" && g.index!.count > 190) {
+      if (g.type === "SphereGeometry" && g.index!.count > 190 || g.type === "CapsuleGeometry" && g.index!.count > 300) {
         g.computeBoundingBox();
         const half = g.boundingBox!.getSize(new T.Vector3()).multiplyScalar(0.5), mid = g.boundingBox!.getCenter(new T.Vector3());
         shape = kit.own(new T.SphereGeometry(1, 8, 4).scale(half.x, half.y, half.z).translate(mid.x, mid.y, mid.z));
