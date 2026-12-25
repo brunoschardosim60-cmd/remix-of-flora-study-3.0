@@ -104,11 +104,15 @@ export function tuftLoops(count: number, thick: number, seed = 29) {
       for (let b = a; b < count; b++)
         for (let i = 0; i < steps; i++)
           for (let j = 0; j < steps; j++) {
-            const turn = Math.abs(i - j);
-            if (a === b && (j <= i || Math.min(turn, steps - turn) < 5)) continue;
+            if (a === b && (j <= i || Math.min(j - i, steps - j + i) < 5)) continue;
+            // São milhões de pares: quase todos saem já na primeira diferença, sem raiz quadrada.
             const p = loops[a][i],
               q = loops[b][j],
-              d = push.subVectors(p, q).length();
+              x = p.x - q.x;
+            if (x >= gap || x <= -gap) continue;
+            const y = p.y - q.y;
+            if (y >= gap || y <= -gap) continue;
+            const d = push.set(x, y, p.z - q.z).length();
             if (d >= gap || d < 1e-6) continue;
             // Perto do polo todas se encontram: é por ali que o sangue entra e sai.
             push.multiplyScalar((0.5 * (gap - d)) / d);
