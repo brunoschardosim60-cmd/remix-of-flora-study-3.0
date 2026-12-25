@@ -61,7 +61,12 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     if (!role) roles.set(id, role = roleOf(organ, raw, layer));
     if (role === "nada") return null;
     const all = filter === "tudo", beside = (step.with ?? []) as string[];
-    if (role === "costela") return all && beside.includes("costelas") ? { mat: keep("costela", () => glass("#efe3c8", 0.5, 0.05)), ghost: true } : null;
+    if (role === "costela") {
+      if (!all || !beside.includes("costelas")) return null;
+      // O esterno é chato e fica de frente: com o vidro das costelas ele sumia, e o nome apontava para o nada.
+      if (/sternum|xiphoid/i.test(raw)) return { mat: keep("esterno", () => glass("#efe3c8", 0.8, 0.34)), ghost: true };
+      return { mat: /cartilage/i.test(raw) ? keep("cartilagem", () => glass("#efe3c8", 0.6, 0.16)) : keep("costela", () => glass("#efe3c8", 0.5, 0.05)), ghost: true };
+    }
     if (organ === "heart") {
       if (role === "vizinho") return all && beside.includes("pulmoes") ? { mat: keep("pulmao", () => glass("#e2a19b", 0.55, 0.07)), ghost: true } : null;
       // Enquanto as contas não terminam, o coração aparece como no atlas.
