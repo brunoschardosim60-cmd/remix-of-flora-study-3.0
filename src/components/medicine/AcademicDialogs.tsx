@@ -2,11 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { agendaSchema, courseSchema, entrySchema, tutorModes, tutorPrompt, type Agenda, type Course, type Entry } from "@/lib/academicPlan";
 
-export type Editor = { kind: "course"; item?: Course } | { kind: "entry"; item?: Entry; course?: string }
+export type Editor = { kind: "starter" } | { kind: "course"; item?: Course } | { kind: "entry"; item?: Entry; course?: string }
   | { kind: "tutor"; topic?: string } | { kind: "backup" };
 const names = ["Anatomia", "Histologia", "Embriologia", "Fisiologia", "Bioquímica", "Genética", "Imunologia",
   "Microbiologia", "Parasitologia", "Patologia", "Farmacologia", "Semiologia", "Clínica médica", "Pediatria",
   "Ginecologia e obstetrícia", "Cirurgia", "Psiquiatria", "Neurologia", "Saúde coletiva", "Medicina de emergência", "Internato"];
+const starterNames = names.slice(0, 5);
 
 export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, level, weak }: {
   editor: Editor; agenda: Agenda; date: string; level: string; weak?: string; close: () => void;
@@ -17,12 +18,13 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
   const courses = agenda.courses.filter(c => c.semester === agenda.semester);
   const entry = editor.kind === "entry" ? editor.item : undefined;
   const course = editor.kind === "course" ? editor.item : undefined;
-  const heading = { course: course ? "Editar disciplina" : "Nova disciplina", entry: entry ? "Editar atividade" : "Nova atividade",
+  const heading = { starter: "Montar meu 1º semestre", course: course ? "Editar disciplina" : "Nova disciplina", entry: entry ? "Editar atividade" : "Nova atividade",
     tutor: "Estudar com a Flora", backup: "Cópia da agenda" }[editor.kind];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const formData = new FormData(event.currentTarget);
+    const data = Object.fromEntries(formData);
     let next: Agenda;
     if (editor.kind === "tutor") {
       if (!String(data.topic).trim()) return setError("Informe um tema.");
@@ -30,7 +32,24 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
       close();
       return;
     }
-    if (editor.kind === "course") {
+    if (editor.kind === "starter") {
+      const selected = new Set(formData.getAll("starter-selected").map(String));
+      if (!selected.size) return setError("Selecione ao menos uma disciplina.");
+      const seen = new Set(agenda.courses.map(c => c.name.toLowerCase()));
+      const created: Course[] = [];
+      for (const [index] of starterNames.entries()) {
+        if (!selected.has(String(index))) continue;
+        const result = courseSchema.safeParse({
+          id: crypto.randomUUID(), name: formData.get(`starter-name-${index}`), semester: agenda.semester, difficulty: "Média",
+        });
+        if (!result.success) return setError("Confira os nomes das disciplinas.");
+        const normalized = result.data.name.toLowerCase();
+        if (seen.has(normalized)) return setError("Esta disciplina já existe. Renomeie ou desmarque a repetida.");
+        seen.add(normalized);
+        created.push(result.data);
+      }
+      next = { ...agenda, courses: [...agenda.courses, ...created] };
+    } else if (editor.kind === "course") {
       const result = courseSchema.safeParse({ ...data, semester: Number(data.semester), id: course?.id ?? crypto.randomUUID() });
       if (!result.success) return setError("Confira o nome e o semestre.");
       const item = result.data;
@@ -51,9 +70,18 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="academic-modal">
       <DialogTitle>{heading}</DialogTitle>
-      <DialogDescription>{editor.kind === "tutor" ? "Revise o pedido antes de enviar. A IA pode errar. Confira as fontes com seu professor." :
+      <DialogDescription>{editor.kind === "starter" ? "Cada faculdade monta a grade de um jeito. Ajuste para a sua." :
+        editor.kind === "tutor" ? "Revise o pedido antes de enviar. A IA pode errar. Confira as fontes com seu professor." :
         "A grade e a agenda ficam neste navegador, separadas por conta. Não inclua dados de pacientes."}</DialogDescription>
       <form className="academic-form" onSubmit={submit}>
+        {editor.kind === "starter" && starterNames.map((name, index) => <div key={name} style={{display:"grid",gridTemplateColumns:"minmax(120px, .7fr) minmax(0, 1fr)",gap:8,alignItems:"center"}}>
+          <label htmlFor={`starter-selected-${index}`} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}>
+            <input id={`starter-selected-${index}`} type="checkbox" name="starter-selected" value={index} defaultChecked
+              style={{width:20,height:20,accentColor:"var(--accent)"}}/>
+            {name}
+          </label>
+          <input aria-label={`Nome de ${name}`} name={`starter-name-${index}`} defaultValue={name} maxLength={90}/>
+        </div>)}
         {editor.kind === "course" && <>
           <label>Disciplina<input name="name" autoFocus required maxLength={90} list="course-options" defaultValue={course?.name} placeholder="Escolha ou digite um nome" /></label>
           <datalist id="course-options">{names.map(name => <option key={name}>{name}</option>)}</datalist>
@@ -88,7 +116,8 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
           {restore && <p>Ao confirmar, você substituirá a grade e a agenda deste navegador por {restore.courses.length} disciplina(s) e {restore.entries.length} atividade(s). Baixe uma cópia antes de prosseguir.</p>}
         </>}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={editor.kind === "backup" && !restore}>{editor.kind === "backup" ? "Confirmar substituição" : editor.kind === "tutor" ? "Preparar pedido" : "Salvar"}</button>
+        <button type="submit" disabled={editor.kind === "backup" && !restore}>{editor.kind === "backup" ? "Confirmar substituição" :
+          editor.kind === "tutor" ? "Preparar pedido" : editor.kind === "starter" ? "Montar meu 1º semestre" : "Salvar"}</button>
       </form>
     </DialogContent>
   </Dialog>;

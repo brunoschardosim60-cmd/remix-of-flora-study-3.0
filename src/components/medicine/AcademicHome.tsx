@@ -100,7 +100,9 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
       <div><span className="ac-caption">{pretty(today,"EEEE, d 'de' MMMM")}</span><h1>Central acadêmica</h1></div>
       <div className="ac-heading-actions"><select aria-label="Semestre atual" value={agenda.semester} onChange={e => commit({...agenda,semester:Number(e.target.value)})}>
         {Array.from({length:12},(_,i) => <option key={i} value={i+1}>{i+1}º semestre</option>)}
-      </select><button className={firstSteps ? "ac-secondary" : "ac-primary"} onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button></div>
+      </select>{!agenda.courses.length
+        ? <button className="ac-primary" onClick={() => setEditor({kind:"starter"})}><Plus/>Montar meu 1º semestre</button>
+        : <button className={firstSteps ? "ac-secondary" : "ac-primary"} onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button>}</div>
     </header>
     {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
     {syncFailed && <p className="ac-sync-alert" role="status">Não foi possível sincronizar seu progresso com a nuvem agora. Suas alterações continuam salvas neste aparelho.</p>}
@@ -222,6 +224,6 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         </section>
       </div>
     </div>
-    {editor && <AcademicDialogs editor={editor} agenda={agenda} close={() => setEditor(undefined)} commit={commit} date={selected} tutor={tutor} level={level} weak={weak?.label}/>}
+    {editor && <AcademicDialogs key={editor.kind} editor={editor} agenda={agenda} close={() => setEditor(undefined)} commit={commit} date={selected} tutor={tutor} level={level} weak={weak?.label}/>}
   </div>;
 }
