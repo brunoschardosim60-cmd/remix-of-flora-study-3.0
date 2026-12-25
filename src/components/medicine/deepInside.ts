@@ -156,7 +156,7 @@ export function cilio() {
   const kit = new Kit(367), rnd = kit.rnd, R = 1.24, ring = 0.86;
   kit.unit = 1e-7;
   kit.haze = 30;
-  kit.back = "#160f14";
+  kit.back = "#6d4844";
   const coat = kit.matter("#f1c1ae", { soft: 0.7, gloss: 0.35, grain: 1.6, tone: 0.06, bump: 0.12 }), seats: { y: number; z: number; end: number; home: boolean; turn: number }[] = [];
   for (const [y, z] of honeycomb(22, 18, 3.5, 0.12, rnd)) { const zz = z - ring, home = Math.hypot(y, z) < 0.6, d = Math.hypot(y, z); if (!home && zz > 5.4 && Math.abs(y) < 9) continue; seats.push({ y: home ? 0 : y, z: home ? -ring : zz, end: home ? 0 : kit.between(-3.4, 0.4) + (d < 5 ? -0.8 : 0), home, turn: home ? 0 : rnd() * 0.7 }); }
   const walls: { g: T.BufferGeometry; c: T.Color }[] = [], rims: { g: T.BufferGeometry }[] = [], pairs: { g: T.BufferGeometry; c: string }[] = [], mid: { g: T.BufferGeometry }[] = [], spokes: { g: T.BufferGeometry }[] = [], arms: Item[] = [], sap: { g: T.BufferGeometry }[] = [];
@@ -168,12 +168,13 @@ export function cilio() {
     rims.push({ g: rim(s.y, s.z, R + 0.01, 0.028, x1 + 0.012, 30) }, { g: rim(s.y, s.z, R - 0.05, 0.028, x1 + 0.012, 30) });
     sap.push({ g: surface(1, 26, (u, v) => { const a = v * Math.PI * 2, q = (R - 0.03) * u; return [x1 + 0.004, s.y + Math.cos(a) * q, s.z + Math.sin(a) * q]; }) });
     if (Math.hypot(s.y, s.z) > 15) continue;
+    // Visto da ponta para a base, o tubo B fica no sentido do relógio e os braços de dineína apontam no sentido contrário. Vale igual em `microtubulo`.
     for (let i = 0; i < 9; i++) {
-      const a = Math.PI / 2 + s.turn + (i / 9) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), A: P2 = [s.y + ca * ring, s.z + sa * ring], b = a + 0.25, B: P2 = [s.y + Math.cos(b) * (ring + 0.035), s.z + Math.sin(b) * (ring + 0.035)], n = s.home ? 22 : 9;
+      const a = Math.PI / 2 + s.turn + (i / 9) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), A: P2 = [s.y + ca * ring, s.z + sa * ring], b = a - 0.25, B: P2 = [s.y + Math.cos(b) * (ring + 0.035), s.z + Math.sin(b) * (ring + 0.035)], n = s.home ? 22 : 9;
       pairs.push({ g: pipe(...A, 0.125, x1 - 0.5, bare, n), c: "#5fb58a" }, { g: rim(...A, 0.127, 0.045, bare + 0.002, n), c: "#a4e0bd" }, { g: pipe(...B, 0.12, x1 - 0.5, bare, n), c: "#4b9fc0" }, { g: rim(...B, 0.122, 0.045, bare + 0.002, n), c: "#a0d8ea" });
       const steps = s.home ? 9 : 1;
       for (let k = 0; k < steps; k++) {
-        const x = bare - 0.05 - k * 0.24, c = a - 0.17;
+        const x = bare - 0.05 - k * 0.24, c = a + 0.17;
         spokes.push({ g: tube([[x, s.y + ca * (ring - 0.13), s.z + sa * (ring - 0.13)], [x, s.y + ca * 0.36, s.z + sa * 0.36]], 0.018, 5) });
         // Braços de dineína: seguram o par vizinho e puxam.
         for (const q of [ring + 0.05, ring - 0.075]) arms.push({ p: [x, s.y + Math.cos(c) * q, s.z + Math.sin(c) * q], x: [0, -Math.sin(c), Math.cos(c)], s: [0.062, 0.04, 0.036], spin: k });
@@ -192,7 +193,7 @@ export function cilio() {
   const at = (i: number, r = ring): P3 => { const a = Math.PI / 2 + (i / 9) * Math.PI * 2; return [0.01, Math.cos(a) * r, -ring + Math.sin(a) * r]; };
   kit.mark("Par de microtúbulos", ...at(7));
   kit.mark("Par central", 0.02, 0.155, -ring);
-  kit.mark("Dineína", 0.0, at(3)[1] + 0.18, at(3)[2] - 0.08);
+  const arm = Math.PI / 2 + (3 / 9) * Math.PI * 2 + 0.17; kit.mark("Dineína", 0.0, Math.cos(arm) * (ring + 0.05), -ring + Math.sin(arm) * (ring + 0.05));
   kit.mark("Raio", -0.05, at(5, 0.55)[1], at(5, 0.55)[2]);
   kit.mark("Membrana do cílio", -2.28, -R * 0.72, -ring + R * 0.7);
   return kit;
@@ -238,18 +239,19 @@ export function microtubulo() {
   kit.many("Tubulina beta", blob([2.35, 2.5, 2.4], 0.13, 8, 14, 10), lookB, beta);
   kit.many("Tubulina alfa", blob([2.35, 2.5, 2.4], 0.13, 3, 10, 7), lookA, farA);
   kit.many("Tubulina beta", blob([2.35, 2.5, 2.4], 0.13, 8, 10, 7), lookB, farB);
-  // Dineína: caminha pelo tubo vizinho gastando ATP. É isso que dobra o cílio.
+  // Dineína: presa no tubo A, alcança o tubo B do par vizinho e caminha nele gastando ATP. É isso que dobra o cílio.
   const rose = kit.matter("#e25d78", { grain: 0.7, tone: 0.18, bump: 0.4, soft: 0.55 }), walkers = [-14, -38, -62, -86].map((x, i) => {
     const g = new T.Group();
+    g.scale.setScalar(0.8);
     kit.root.add(g);
     kit.joined("Dineína", [...Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2; return { g: blob([2.5, 2.4, 2.3], 0.16, k + i, 16, 12).translate(Math.cos(a) * 3.7, 0, Math.sin(a) * 3.7) }; }), { g: tube(curve([[2, 0, -3.6], [3.4, 1.4, -7.4], [2.4, 0.4, -11.4]], 14), 0.95, 8) }, { g: blob([1.9, 1.7, 1.6], 0.15, i + 9, 14, 10).translate(2.4, 0.4, -12.6) }, { g: tube(curve([[-3, 0, 2.6], [-7, 1.5, 6], [-10, 0.6, 11]], 14), 1.2, 8) }], rose, g);
     return { g, x, i };
   });
-  kit.ticks.push((t) => { for (const { g, x, i } of walkers) { const f = (t * 0.22 + i * 0.27) % 1, s = f < 0.6 ? 0 : smooth((f - 0.6) / 0.4); g.position.set(x + 8.1 * (s - 0.5), -4 - 3 * Math.sin(s * Math.PI), 16.6 + 1.6 * Math.sin(s * Math.PI)); g.rotation.set(0.24, 0.12 * Math.sin(t + i), 0); } });
+  kit.ticks.push((t) => { for (const { g, x, i } of walkers) { const f = (t * 0.22 + i * 0.27) % 1, s = f < 0.6 ? 0 : smooth((f - 0.6) / 0.4); g.position.set(x + 8.1 * (s - 0.5), -19.5 + 1.8 * Math.sin(s * Math.PI), -13.6); g.rotation.set(0.17 - Math.PI / 2, 0.12 * Math.sin(t + i), 0); } });
   const a = alpha.reduce((p, q) => (Math.hypot(...q.p) < Math.hypot(...p.p) ? q : p)), b = beta.reduce((p, q) => (Math.hypot(q.p[0] + 9, q.p[1] - 5, q.p[2] + 1) < Math.hypot(p.p[0] + 9, p.p[1] - 5, p.p[2] + 1) ? q : p));
   kit.mark("Tubulina alfa", a.p[0] + 1, a.p[1] - 0.6, a.p[2] + 2.2);
   kit.mark("Tubulina beta", b.p[0], b.p[1], b.p[2] + 2.4);
-  kit.pin("Dineína", walkers[0].g, 2, 0.5, 5);
+  kit.pin("Dineína", walkers[0].g, 3, -2.8, -2);
   kit.mark("Raio", -12, 0, -R - 24); kit.mark("Par central", -2, 15.5, mid + R + 1);
   return kit;
 }

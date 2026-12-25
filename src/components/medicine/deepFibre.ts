@@ -185,25 +185,30 @@ function lamellar(kit: Kit, list: Osteon[], unit = 1) {
   return m;
 }
 
+/** Risco chato de 1 de comprimento ao longo de X, virado para a face do corte. */
+const ribbon = () => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-0.5, 0, -0.0007, 0.5, 0, -0.0004, 0.5, 0, 0.0004, -0.5, 0, 0.0007], 3)); g.setAttribute("normal", new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 /** Tecido: osso compacto com ósteons por fora e osso esponjoso por dentro. Unidade: 1 mm. */
 export function osso() {
   const kit = new Kit(53), rnd = kit.rnd;
   kit.unit = 1e-3;
   kit.haze = 10;
   kit.back = "#2b1a15";
-  const top = 0.42, low = -2.5, W = 7.5, deep = -12, mm = (p: P2): P2 => [p[0] * 0.01, p[1] * 0.01];
+  // A casca compacta é fina aqui, como perto da ponta do osso: as traves e a medula cabem na mesma vista.
+  const top = 0.42, low = -0.92, W = 7.5, deep = -12, mm = (p: P2): P2 => [p[0] * 0.01, p[1] * 0.01];
   // Vamos cair ao lado de uma célula do primeiro ósteon: ela e as vizinhas são as mesmas da cena seguinte.
   const field = osteons().filter(({ at }) => at[1] > low * 100 + 6 && at[1] < top * 100 - 14), home = mm(field[0].at);
-  const holes: Item[] = [], canals: Item[] = [], rays: Item[] = [], rods: Part[] = [], light = new T.Color(pale), dusk = new T.Color(warm);
+  const holes: Item[] = [], canals: Item[] = [], rays: Item[] = [], small: Item[] = [], hairs: Item[] = [], rods: Part[] = [], light = new T.Color(pale), dusk = new T.Color(warm);
   for (const o of field) {
     const s = mm(o.at), d = Math.hypot(...s), own = o === field[0], r = o.r * 0.01, canal = o.canal * 0.01, tint = 1 + (own ? 0 : (rnd() - 0.5) * 0.14);
-    const count = d < 0.36 ? Math.round((o.r - o.canal) / leaf) : d < 0.9 ? 7 : d < 2 ? 3 : 2, radii = Array.from({ length: count + 1 }, (_, i) => mix(canal, r, i / count));
-    rods.push(...lamellae(s, radii, radii.map((_, i) => (d < 2 ? 0.0014 * (i % 2) : 0) + (0.006 / count) * i), own ? 72 : d < 0.36 ? 44 : d < 0.9 ? 26 : d < 2 ? 18 : 11, (i) => (count < 5 ? light.clone().lerp(dusk, 0.5).multiplyScalar(1 - 0.06 * (i % 2)) : (i % 2 ? dusk : light).clone()).multiplyScalar(tint)));
+    const count = d < 0.36 ? Math.round((o.r - o.canal) / leaf) : d < 0.9 ? 8 : d < 2 ? 5 : 2, radii = Array.from({ length: count + 1 }, (_, i) => mix(canal, r, i / count));
+    rods.push(...lamellae(s, radii, radii.map((_, i) => (d < 2 ? 0.0014 * (i % 2) : 0) + (0.006 / count) * i), own ? 72 : d < 0.36 ? 44 : d < 0.9 ? 26 : d < 2 ? 18 : 10, (i) => (count < 5 ? light.clone().lerp(dusk, 0.5).multiplyScalar(1 - 0.06 * (i % 2)) : (i % 2 ? dusk : light).clone()).multiplyScalar(tint)));
     if (d < 4) canals.push({ p: [-0.26, s[0], s[1]], s: [0.26, canal * 1.02, canal * 1.02] });
-    if (d > 0.62) continue;
+    if (d > 2) continue;
     for (const { at, r: size, a } of o.rooms()) {
       const p: P3 = [0.0045, ...mm(at)];
-      holes.push({ p, x: [0, -Math.sin(a), Math.cos(a)], spin: a - Math.PI / 2, s: [size[0] * 0.0092, 0.0036, size[1] * 0.0092] });
+      (d < 0.62 ? holes : small).push({ p, x: [0, -Math.sin(a), Math.cos(a)], spin: a - Math.PI / 2, s: [size[0] * 0.0092, 0.0036, size[1] * 0.0092] });
+      // De longe os túneis finos são só riscos, com dois triângulos cada um.
+      if (d >= 0.36) for (let j = 0; j < 5; j++) { const b = a + (j % 2 ? Math.PI : 0) + (rnd() - 0.5) * 1.5, l = 0.013 + rnd() * 0.008; hairs.push({ p: [0.0095, p[1] + Math.cos(b) * l * 0.5, p[2] + Math.sin(b) * l * 0.5], x: [0, Math.cos(b), Math.sin(b)], s: [l, 1, 1] }); }
       if (d < 0.36) for (let j = 0; j < 16; j++) {
         const side = j % 2 ? 1 : -1, b = a + (rnd() - 0.5) * 0.9, l = 0.007 + rnd() * 0.006, q = (rnd() - 0.5) * size[0] * 0.018;
         rays.push({ p: [0.0052, p[1] - Math.sin(a) * q + Math.cos(b) * side * l * 0.62, p[2] + Math.cos(a) * q + Math.sin(b) * side * l * 0.62], x: [0, Math.cos(b), Math.sin(b)], s: [l, 0.0003, 0.0003] });
@@ -213,6 +218,8 @@ export function osso() {
   kit.joined("Ósteon", rods, kit.matter("#ffffff", { grain: 7, tone: 0.1, bump: 0.15, rough: 0.62, soft: 0.3, both: true }));
   kit.many("Canal central", new T.CylinderGeometry(1, 1, 2, 14, 1, true).rotateZ(Math.PI / 2), kit.matter("#6b3f2c", { both: true, grain: 20 }), canals);
   kit.crowd("Osteócito na lacuna", (fine) => new T.SphereGeometry(1, fine ? 10 : 5, fine ? 8 : 4), kit.matter("#7a4a62", { soft: 0.5, tone: 0.1, grain: 60 }), holes, 0.3);
+  kit.many("Osteócito na lacuna", new T.SphereGeometry(0.9, 4, 3), kit.matter("#a57d7c", { soft: 0.5, tone: 0.1, grain: 60 }), small);
+  kit.many("Canalículo", ribbon(), kit.matter("#cbb48e", { tone: 0, both: true }), hairs);
   kit.many("Canalículo", new T.CylinderGeometry(1, 1, 1, 4, 1, true).rotateZ(Math.PI / 2), kit.matter("#8a6a52", { tone: 0 }), rays);
   // Bloco de osso atrás do corte, mais as lamelas que dão a volta por fora.
   const wave = (y: number, x: number) => 0.05 * Math.sin(y * 0.8 + x * 0.3) + 0.02 * Math.sin(y * 2.3 - x);
@@ -222,27 +229,44 @@ export function osso() {
   const red: Part[] = [], blue: Part[] = [], wires: Part[] = [];
   for (const o of field) {
     const s = mm(o.at), d = Math.hypot(...s), k = o.canal / 230;
-    if (d > 1.7) continue;
+    if (d > 1.95) continue;
     for (const [list, y, z, r, blood] of [[red, 0.55, 0.75, 0.45, "#7a1a20"], [blue, -0.85, -0.3, 0.72, "#6a1c3a"]] as [Part[], number, number, number, string][]) {
       const c = cutTube([[-0.5, s[0] + y * k, s[1] + z * k], [0.004 + rnd() * 0.008, s[0] + y * k, s[1] + z * k]], r * k, d < 0.6 ? 14 : 7);
       list.push({ g: c.wall }, { g: c.blood, c: blood });
     }
     if (d < 0.6) wires.push({ g: tube([[-0.4, s[0] + 0.5 * k, s[1] - 1.05 * k], [0.006, s[0] + 0.5 * k, s[1] - 1.05 * k]], 0.34 * k, 9) });
   }
-  const spots = field.map((o) => mm(o.at)), links = spots.filter((s) => Math.hypot(...s) < 1.9 && rnd() < 0.12).map((s) => { const to = spots.filter((q) => q !== s && Math.hypot(q[0] - s[0], q[1] - s[1]) < 0.3)[0]; return to && { g: tube(curve([[0.002, s[0], s[1]], [0.007, (s[0] + to[0]) / 2 + 0.01, (s[1] + to[1]) / 2], [0.002, to[0], to[1]]], 10), 0.0085, 8) }; }).filter(Boolean) as Part[];
+  // Canais perfurantes: túneis abertos no osso pelo mesmo corte, com um vaso fino dentro. Vão de um canal central a outro e também até a superfície.
+  const pores = field.filter((o) => Math.hypot(...mm(o.at)) < 1.9), grooves: Part[] = [], inner: Part[] = [], gates: P3[] = [];
+  const dig = (a: P2, b: P2, ra: number, rb: number, i: number) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n: P2 = [-d[1], d[0]], bend = 0.014 * Math.sin(i * 2.3 + 1);
+    const way = (t: number): P2 => { const s = mix(ra * 0.7, l - rb * 0.7, t), q = bend * Math.sin(Math.PI * t); return [a[0] + d[0] * s + n[0] * q, a[1] + d[1] * s + n[1] * q]; }, wide = (t: number) => 0.0125 + 0.0015 * Math.sin(t * 9 + i);
+    // A calha: fundo escuro no meio e paredes que clareiam até a borda.
+    grooves.push({ g: surface(4, 16, (u, v) => { const p = way(v), s = (u - 0.5) * 2 * wide(v); return [0.0096, p[0] + n[0] * s, p[1] + n[1] * s]; }), c: "#6b4632" });
+    for (const side of [-1, 1]) grooves.push({ g: surface(1, 16, (u, v) => { const p = way(v), s = side * mix(0.82, 1.12, u) * wide(v); return [0.0099, p[0] + n[0] * s, p[1] + n[1] * s]; }), c: side * d[0] > 0 ? "#fbf0d8" : "#a98a62" });
+    inner.push({ g: tube(Array.from({ length: 13 }, (_, k): P3 => { const p = way(k / 12), s = 0.002 * Math.sin(k * 1.1 + i); return [0.0068, p[0] + n[0] * s, p[1] + n[1] * s]; }), 0.0062, 7, { cap: 0 }) });
+    gates.push([0.012, ...way(0.5)]);
+  };
+  // Os escolhidos ficam espalhados, um por região, sempre entre dois vizinhos encostados.
+  ([[0.5, 0.05], [-0.62, -0.32], [0.15, -0.62], [1.05, -0.5], [-1.15, 0.02]] as P2[]).forEach((c, i) => {
+    const near = [...pores].sort((p, q) => Math.hypot(mm(p.at)[0] - c[0], mm(p.at)[1] - c[1]) - Math.hypot(mm(q.at)[0] - c[0], mm(q.at)[1] - c[1])), one = near[0], two = near.slice(1).sort((p, q) => Math.hypot(p.at[0] - one.at[0], p.at[1] - one.at[1]) - Math.hypot(q.at[0] - one.at[0], q.at[1] - one.at[1]))[0];
+    dig(mm(one.at), mm(two.at), one.canal * 0.01, two.canal * 0.01, i);
+  });
+  for (const y of [-0.45, 0.95]) { const one = [...pores].filter((o) => o.at[1] > 8).sort((p, q) => Math.abs(p.at[0] * 0.01 - y) - Math.abs(q.at[0] * 0.01 - y))[0], s = mm(one.at); dig([s[0] + 0.03, top + 0.02], s, 0, one.canal * 0.01, 7 + y); }
+  kit.joined("Canal perfurante", grooves, kit.matter("#ffffff", { grain: 20, tone: 0.1, soft: 0.2, both: true }));
+  kit.joined("Vaso do osso", inner, kit.matter("#b8352f", { gloss: 0.3, soft: 0.5 }));
   kit.joined("Vaso do osso", red, kit.matter("#d43a34", { gloss: 0.4, soft: 0.5 }));
   kit.joined("Vaso do osso", blue, kit.matter("#5e3568", { gloss: 0.4, soft: 0.5 }));
   kit.joined("Nervo", wires, kit.matter("#ecc865", { soft: 0.5 }));
-  if (links.length) kit.joined("Canal perfurante", links, kit.matter("#c4463d", { gloss: 0.4, soft: 0.5 }));
   // Osso esponjoso: traves com medula entre elas, até onde a vista alcança.
-  const nodes: P3[] = [], cell = 0.82, bars: Part[] = [];
-  for (let x = -1; x <= 0; x++) for (let y = -9; y <= 9; y++) for (let z = 0; z < 11; z++) nodes.push([x * cell - 0.08 + (rnd() - 0.5) * 0.4 * (x ? 1 : 0.1), y * cell + (rnd() - 0.5) * 0.45, low - 0.1 - z * cell + (z ? (rnd() - 0.5) * 0.45 : 0)]);
+  const nodes: P3[] = [], cell = 0.62, bars: Part[] = [];
+  for (let x = -1; x <= 0; x++) for (let y = -11; y <= 11; y++) for (let z = 0; z < 11; z++) nodes.push([x * cell - 0.08 + (rnd() - 0.5) * 0.32 * (x ? 1 : 0.1), y * cell + (rnd() - 0.5) * 0.34, low - 0.06 - z * cell + (z ? (rnd() - 0.5) * 0.34 : 0)]);
   nodes.forEach((a, i) => {
-    const near = Math.hypot(...a) < 5;
-    bars.push({ g: blob([0.17, 0.17, 0.17], 0.15, i, near ? 9 : 6, near ? 7 : 4).translate(...a), c: vary("#ffffff", 0.1, rnd) });
+    const near = Math.hypot(...a) < 2.6;
+    bars.push({ g: blob([0.12, 0.12, 0.12], 0.15, i, near ? 11 : 6, near ? 8 : 4).translate(...a), c: vary("#ffffff", 0.1, rnd) });
     for (let j = i + 1; j < nodes.length; j++) {
       const b = nodes[j], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (d < cell * 1.22 && rnd() < 0.72) bars.push({ g: tube(curve([a, [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 0.14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 0.14, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 0.14], b], near ? 7 : 4), (k) => 0.085 + 0.09 * Math.abs(k * 2 - 1) ** 2, near ? 7 : 5, { cap: 0 }), c: vary("#ffffff", 0.1, rnd) });
+      if (d < cell * 1.24 && rnd() < (near ? 0.95 : 0.7)) bars.push({ g: tube(curve([a, [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 0.14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 0.14, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 0.14], b], near ? 9 : 4), (k) => 0.062 + 0.058 * Math.abs(k * 2 - 1) ** 2, near ? 10 : 5, { cap: 0 }), c: vary("#ffffff", 0.1, rnd) });
     }
   });
   kit.joined("Osso esponjoso", bars, kit.matter("#ddc9a4", { grain: 5, tone: 0.16, bump: 0.25, rough: 0.6, soft: 0.35 }));
@@ -251,23 +275,29 @@ export function osso() {
   const film = (x0: number, x1: number, up: number) => surface(24, 50, (u, v) => { const x = mix(x0, x1, u) + (x1 < 1 ? 0.12 * Math.sin(v * 41) * u : 0), y = mix(-W, W, v); return [x, y, top + wave(y, x) + up]; });
   const membrane = { grain: 4, tone: 0.16, bump: 0.2, rough: 0.35, soft: 0.6, gloss: 0.35, both: true, alpha: 0.86 }, lid = new T.Group();
   kit.root.add(lid);
-  kit.add("Periósteo", film(-14, -0.55, 0.035), kit.matter("#d9a593", membrane)).renderOrder = 2;
+  kit.add("Periósteo", film(-14, -0.24, 0.035), kit.matter("#d9a593", membrane)).renderOrder = 2;
   kit.add("Osso compacto", slab((u, v, w) => { const x = mix(-0.004, 12, u), y = mix(-W, W, v); return [x, y, mix(deep, top + wave(y, x), w)]; }, 10, 40, 16), kit.matter("#dcc9a5", { grain: 6, tone: 0.16, rough: 0.66, soft: 0.25, dots: [0.22, 0.4], lines: ["x", 0.05, 0.2] }), lid);
-  kit.add("Periósteo", film(-0.56, 12, 0.035), kit.matter("#d9a593", membrane), lid).renderOrder = 2;
+  kit.add("Periósteo", film(-0.25, 12, 0.035), kit.matter("#d9a593", membrane), lid).renderOrder = 2;
   const web = (x0: number, x1: number, parent: T.Object3D, color: string, off: number) => kit.joined("Vaso do periósteo", Array.from({ length: 5 }, (_, i) => {
     const y = -5.5 + i * 2.6 + off;
     return { g: tube(Array.from({ length: 40 }, (_, k): P3 => { const x = mix(x0, x1, k / 39), q = y + 0.5 * Math.sin(x * 0.7 + i * 2); return [x, q, top + wave(q, x) + 0.05]; }), 0.022, 6) };
   }), kit.matter(color, { gloss: 0.5, soft: 0.4 }), parent);
-  for (const [c, o] of [["#c9443c", 0], ["#5f3263", 0.12]] as [string, number][]) { web(-14, -0.8, kit.root, c, o); web(-0.8, 12, lid, c, o); }
+  for (const [c, o] of [["#c9443c", 0], ["#5f3263", 0.12]] as [string, number][]) { web(-14, -0.42, kit.root, c, o); web(-0.42, 12, lid, c, o); }
   bowl(kit.root, 1.6, 5.6, 1.1);
   retreat(kit, lid);
+  const gapTo = ([y, z]: P2) => Math.min(...nodes.filter((p) => p[0] > -0.4).map((p) => Math.hypot(p[1] - y, p[2] - z))), shore = ([y, z]: P2) => Math.min(...field.map((o) => Math.hypot(o.at[0] * 0.01 - y, o.at[1] * 0.01 - z) - o.r * 0.01));
   const cellAt = mm(field[0].rooms()[0].at);
-  kit.mark("Periósteo", -1.1, 0.35, top + 0.06);
+  kit.mark("Periósteo", -0.52, -0.1, top + wave(-0.1, -0.52) + 0.05);
   kit.mark("Ósteon", 0.01, home[0] + 0.07, home[1] - 0.075);
   kit.mark("Canal central", 0.012, home[0] - 0.012, home[1] + 0.012);
   kit.mark("Osteócito na lacuna", 0.009, ...cellAt);
-  kit.mark("Osso esponjoso", -0.1, -1.2, low - 0.6);
-  kit.mark("Medula óssea", -0.3, 0.9, low - 0.8);
+  // Os nomes caem no osso entre dois cilindros, numa trave do corte e no vão ao lado dela.
+  const beam = nodes.filter((p) => p[0] > -0.4).sort((p, q) => Math.hypot(p[1] + 0.5, p[2] - low + 0.5) - Math.hypot(q[1] + 0.5, q[2] - low + 0.5))[0], pit = Array.from({ length: 160 }, (_, i): P2 => [mix(-0.75, 0.25, (i % 16) / 15), low - 0.4 - 0.045 * Math.floor(i / 16)]).sort((p, q) => gapTo(q) - gapTo(p))[0];
+  kit.mark("Osso esponjoso", beam[0] + 0.12, beam[1], beam[2]);
+  kit.mark("Medula óssea", -0.17, ...pit);
+  const [gate] = [...gates].sort((p, q) => Math.hypot(p[1] - 0.45, p[2] - 0.05) - Math.hypot(q[1] - 0.45, q[2] - 0.05)); kit.mark("Canal perfurante", ...gate);
+  const between = Array.from({ length: 400 }, (_, i): P2 => [mix(-0.9, 0.2, (i % 20) / 19), mix(-0.75, -0.3, Math.floor(i / 20) / 19)]).sort((p, q) => shore(q) - shore(p))[0]; kit.mark("Osso compacto", 0, ...between);
+  kit.middle = [0, 0, -0.42];
   kit.mark("Lamelas externas", 0.02, -0.7, top - 0.04);
   return kit;
 }

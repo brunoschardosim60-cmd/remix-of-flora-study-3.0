@@ -55,6 +55,8 @@ const bends: Record<Wall, number> = { estomago: 13, delgado: 11, grosso: 13, ves
 /** Órgãos que têm gordura encostada por fora. */
 const padded: Wall[] = ["estomago", "delgado", "grosso", "esofago", "bexiga", "ureter", "traqueia"];
 /** Os nomes mais úteis para quem começa, na ordem: na tela cabem poucos. Os outros vêm depois. */
+/** No estômago o texto fala dos furinhos e das três camadas de músculo: esses nomes vêm primeiro. */
+const stomachOrder = ["Glândula do estômago", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Submucosa", "Muscular da mucosa", "Serosa", "Mucosa"];
 const order = ["Mucosa", "Epitélio", "Camada que descama", "Camada que fica", "Miométrio", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Músculo cruzado", "Músculo liso", "Músculo estriado", "Cartilagem hialina", "Osso", "Serosa", "Adventícia", "Perimétrio", "Submucosa", "Vilosidade", "Glândula do estômago", "Prega da tuba", "Artéria espiral", "Lâmina própria", "Gordura", "Muscular da mucosa", "Plexo nervoso"];
 
 /** Enrola em volta do espaço de dentro tudo o que fica atrás do corte (x < 0), como a parede de um tubo de raio `R`. A face do corte não muda. */
@@ -271,8 +273,8 @@ export function parede(kind: Wall = "estomago") {
   const out = 0.16;
   layer(spec.coat, under2(z + out), under2(z), /Serosa|Perim/.test(spec.coat) ? "#f0cdbf" : "#efd3b8", { grain: 3, tone: 0.1, bump: 0.12, rough: 0.28, soft: 0.55, gloss: /Serosa|Perim/.test(spec.coat) ? 0.4 : 0.15, lines: ["y", 0.05, 0.12] });
   kit.mark(spec.coat, 0.02, 0.4 * near, under2(z + out / 2)(0, 0.4 * near));
-  // No estômago a parada mostra a face de dentro, onde ficam os furinhos das glândulas, e não só o músculo.
-  kit.middle = [0, 0, kind === "estomago" ? -1 : under2(z + out)(0, 0) / 2];
+  // No estômago cabem na tela a face de dentro, com os furinhos das glândulas, e as três camadas de músculo.
+  kit.middle = [0, 0, kind === "estomago" ? -2.45 : under2(z + out)(0, 0) / 2];
 
   // Vasos: os maiores correm por fora e na submucosa e mandam ramos para dentro.
   const pipe = (y: number, r: number, color: string, name: string) => {
@@ -344,7 +346,7 @@ export function parede(kind: Wall = "estomago") {
     const y = kit.between(-W, W), a = (rnd() - 0.5) * 1.7, l = kit.between(0.5, 1.5) * Math.max(0.6, near), d = 0.25 + 9 * rnd() ** 1.5, q = roof(y) - d * 1.5, w = 0.12 * (rnd() - 0.5);
     return { g: tube(curve([[0, y - Math.cos(a) * l, q - Math.sin(a) * l], [0.02, y, q + w], [0, y + Math.cos(a) * l, q + Math.sin(a) * l]].map(([x, u, v]): P3 => [x, u, Math.min(v, roof(u))]), 7), kit.between(0.008, 0.026) * Math.max(0.5, near), 4, { cap: 0 }), c: vary("#ffffff", 0.18, rnd) };
   }), kit.matter("#f7ddd0", { rough: 0.75, soft: 0.6, grain: 6 }), beside);
-  const spot = -1.25 * near, rank = (name: string) => { const i = order.indexOf(name); return i < 0 ? order.length : i; };
+  const spot = -1.25 * near, rank = (name: string) => { const i = (kind === "estomago" ? stomachOrder : order).indexOf(name); return i < 0 ? order.length : i; };
   if (!fat && !spec.bone && spec.coat !== "Tecido conjuntivo") kit.mark("Tecido conjuntivo", 0.03, spot, edge(spot) - 1.1 * near);
   kit.marks.sort((a, b) => rank(a.name) - rank(b.name));
   return kit;

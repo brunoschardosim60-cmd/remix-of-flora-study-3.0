@@ -46,7 +46,7 @@ export const recipes: Record<Kind, Recipe> = {
   osso: () => ({
     tissue: "Osso", grain: true, marks: boneMarks, track: side,
     steps: [
-      step("Osso compacto e esponjoso", "Por fora o osso é denso, feito de cilindros colados. Por dentro são traves finas, com medula óssea nos espaços.", "Cada cilindro é um ósteon. O furo no meio leva vasos e nervos: osso é tecido vivo.", "openstaxBone", async () => (await fibre()).osso()),
+      step("Osso compacto e esponjoso", "Por fora o osso é denso, feito de cilindros colados. Por dentro são traves finas, com medula óssea nos espaços.", "Cada cilindro é um ósteon. O furo no meio leva vasos e nervos: osso é tecido vivo.", "openstaxBone", async () => (await fibre()).osso(), 0.3),
       step("Célula do osso", "O osteócito mora numa câmara dentro do osso duro e cuida dos minerais em volta.", "Os braços passam por túneis finos. Por eles, uma célula alimenta a outra.", "openstaxBone", async () => (await fibre()).osteocito()),
       step("Colágeno com mineral", "Cordas de colágeno cobertas de cristais. O colágeno deixa o osso flexível e o cristal deixa duro.", "Sem mineral o osso dobraria. Sem colágeno, quebraria fácil.", "openstaxBone", async () => (await fibre()).fibrilas("osso")),
       step("Moléculas de colágeno", "Cada fio é uma corda de três cadeias. Os cristais se encaixam entre elas.", "As cordas ficam em fila, com pequenos vãos, e os cristais ocupam esses espaços.", "pdbCollagen", async () => (await fibre()).tropocolageno("osso")),
