@@ -47,4 +47,11 @@ describe("montagem do primeiro semestre", () => {
     renderHome();
     expect(screen.queryByRole("button", { name: "Montar meu 1º semestre" })).toBeNull();
   });
+
+  it("em outro semestre só oferece cadastrar a disciplina", () => {
+    localStorage.setItem(storageKey, JSON.stringify({ ...emptyAgenda, semester: 5 }));
+    renderHome();
+    expect(screen.queryByRole("button", { name: "Montar meu 1º semestre" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Nova disciplina" })).toBeVisible();
+  });
 });

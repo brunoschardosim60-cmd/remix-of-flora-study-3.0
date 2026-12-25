@@ -92,6 +92,8 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const update = (item: Entry) => commit({...agenda, entries: agenda.entries.map(e => e.id === item.id ? item : e)});
   const add = () => setEditor(courses.length ? { kind:"entry" } : { kind:"course" });
   const firstSteps = !courses.length && !entries.length;
+  // Só para quem ainda não tem disciplina nenhuma e está no primeiro semestre.
+  const starter = !agenda.courses.length && agenda.semester === 1;
   const visibleShortcuts = firstSteps
     ? shortcuts.filter(([id]) => id !== "cards" && id !== "questions")
     : shortcuts;
@@ -100,9 +102,8 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
       <div><span className="ac-caption">{pretty(today,"EEEE, d 'de' MMMM")}</span><h1>Central acadêmica</h1></div>
       <div className="ac-heading-actions"><select aria-label="Semestre atual" value={agenda.semester} onChange={e => commit({...agenda,semester:Number(e.target.value)})}>
         {Array.from({length:12},(_,i) => <option key={i} value={i+1}>{i+1}º semestre</option>)}
-      </select>{!agenda.courses.length
-        ? <button className="ac-primary" onClick={() => setEditor({kind:"starter"})}><Plus/>Montar meu 1º semestre</button>
-        : <button className={firstSteps ? "ac-secondary" : "ac-primary"} onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button>}</div>
+      </select>{starter && <button className="ac-primary" onClick={() => setEditor({kind:"starter"})}><Plus/>Montar meu 1º semestre</button>}
+        <button className={firstSteps || starter ? "ac-secondary" : "ac-primary"} onClick={add}><Plus/>{courses.length ? "Nova atividade" : "Nova disciplina"}</button></div>
     </header>
     {!initial.success && <p role="alert">Esta agenda não pôde ser lida. A cópia original foi preservada.</p>}
     {syncFailed && <p className="ac-sync-alert" role="status">Não foi possível sincronizar seu progresso com a nuvem agora. Suas alterações continuam salvas neste aparelho.</p>}
