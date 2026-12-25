@@ -236,7 +236,11 @@ export function zoomHref(level: ZoomLevel, organ?: OrganKey) {
 
 // Órgão isolado no atlas: a camada que precisa estar carregada e o que entra junto ou sai do conjunto.
 export const organLayer: Record<OrganKey, "vascular" | "organs" | "nervous"> = { heart:"vascular", lungs:"organs", brain:"nervous", liver:"organs", kidneys:"organs" };
+/** Os lóbulos do cerebelo, que no modelo não trazem "cerebelo" no nome. */
+export const cerebellum = /semilunar lobule|quadrangular lobule|gracile lobule|biventral lobule|central lobule|of vermis|flocculus|^declive|^culmen/i;
 const organExtra: Partial<Record<OrganKey, RegExp>> = {
+  // Pedaços do córtex e do cerebelo com outro tipo de nome: sem eles o encéfalo isolado abria buracos, e o amarelo de dentro aparecia.
+  brain: new RegExp("\\bgyri\\b|orbital sulci|^lat_fis|temporal pole|occipital pole|cuneus|superior parietal lobule|temporal plane|^olive|colliculus|" + cerebellum.source, "i"),
   // O coração isolado leva junto os vasos que chegam e saem dele, como numa peça de anatomia: sem eles as
   // câmaras pareciam peças soltas (aorta cortada, átrios sem as veias cavas e pulmonares).
   heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|brachiocephalic trunk|^left (common carotid|subclavian) artery$|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,

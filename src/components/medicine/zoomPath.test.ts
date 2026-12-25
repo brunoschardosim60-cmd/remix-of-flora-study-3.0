@@ -80,6 +80,12 @@ describe("órgão isolado no atlas", () => {
     for (const raw of ["Inferior suprarenal artery.l", "Splenic artery", "Thoracic aorta"]) expect(inOrgan("kidneys", raw)).toBe(false);
   });
 
+  it("o encéfalo isolado não abre buracos: vem com os polos, o cúneo e os lóbulos do cerebelo", () => {
+    for (const raw of ["Temporal pole.l", "Occipital pole.r", "Cuneus.l", "Precuneus.r", "Superior parietal lobule.l", "Superior occipital gyri.l", "Lat_Fis-post.l", "Declive", "Biventral lobule.l", "Central sulcus.l"])
+      expect(inOrgan("brain", raw), raw).toBe(true);
+    for (const raw of ["Optic nerve (II).l", "Lateral spinothalamic tract", "Paracentral artery.l"]) expect(inOrgan("brain", raw), raw).toBe(false);
+  });
+
   it("o coração isolado vem com os vasos que entram e saem dele", () => {
     for (const raw of ["Superior vena cava", "Aortic arch", "Brachiocephalic trunk", "Left common carotid artery", "Left subclavian artery", "Ascending aorta", "Pulmonary trunk", "Left superior pulmonary vein", "Anterior interventricular artery", "Circumflex artery of heart"])
       expect(inOrgan("heart", raw)).toBe(true);

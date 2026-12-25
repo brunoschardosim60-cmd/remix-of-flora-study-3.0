@@ -15,6 +15,7 @@ import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
 import { joinKidneys } from "./renalParts";
+import { cerebellum } from "./zoomPath";
 import { closeStomach } from "./stomachWall";
 import { archBranch, archCut } from "./outerHeart";
 import { biologicalMaterial } from "./labTissue";
@@ -66,7 +67,9 @@ function pigment(layer: LayerId, name: string) {
       if (clearEye.test(name)) return "#cfe6ee";
       if (/^lens/i.test(name)) return "#e6e3cf";
       if (/^retina/i.test(name)) return "#d8734f";
-      return /gyrus|cortex|cereb|brain/i.test(name) ? "#d29b88" : "#f8bf54";
+      if (/gyrus|gyri|cortex|cereb|brain|temporal pole|occipital pole|cuneus|parietal lobule|temporal plane/i.test(name) || cerebellum.test(name)) return "#d29b88";
+      // O fundo dos sulcos também é córtex, só que na sombra dos giros.
+      return /sulcus|sulci|^lat_fis/i.test(name) ? "#a26e61" : "#f8bf54";
     case "organs":
       if (/lung/i.test(name)) return "#b57575";
       if (/gallbladder/i.test(name)) return "#677342";
