@@ -199,9 +199,9 @@ export function miolo(kind: Solid = "figado") {
       for (let i = 0; i < 9; i++) { const y = -5.4 + i * 1.32 + (i === 4 ? 0.95 : 0); if (i === 5) continue; const l = curve([[0, y, top(y) + 0.02], [0, y + 0.2, top(y) - 0.7], [0, y - 0.1, top(y) - 1.4 - rnd() * 0.6]], 18).map((p): P2 => [p[1], p[2]]); beams.push({ g: band(offset(l, (_, k) => -0.055 * (1 - 0.75 * (k / 18))), offset(l, (_, k) => 0.055 * (1 - 0.75 * (k / 18))), 0.01) }); }
       for (const [y, z] of honeycomb(0.55, 0.5, 0.0082, 0.4, rnd)) if (near([y, z], 0.5) && inside([y, z], 0.01) && isles.some(([c, R]) => Math.hypot(y - c[0], z - c[1]) < R * 0.97) && rnd() < 0.8) cells.push({ p: [0.009, y, z], s: 0.0034, c: vary("#ffffff", 0.3, rnd) });
       // Polpa vermelha: os sinusoides, canais largos cheios de sangue, e entre eles os cordões. Cada grão da textura é uma célula do tamanho real, de 7 a 8 µm.
-      const lakes: Part[] = [], linings: Part[] = [], bend = (u: number, v: number): P2 => [1.75 * u + 0.12 * Math.sin(4 * v + 2 * u), v + 0.13 * Math.sin(3.4 * u + v)];
+      const lakes: Part[] = [], linings: Part[] = [], bend = (u: number, v: number): P2 => [3.6 * u + 0.16 * Math.sin(5 * v + 2 * u) + 0.05 * Math.sin(23 * v), v + 0.16 * Math.sin(7 * u + 1.3 * v) + 0.03 * Math.sin(31 * u + 9 * v)];
       let lake: P2 = [0.6, -0.3], best = 9;
-      for (const o of packed(honeycomb(1.6, 2.5, 0.066, 0.75, rnd), 0.075, { n: 12, gap: 0.011, soft: 2 })) {
+      for (const o of packed(honeycomb(0.8, 2.5, 0.058, 0.95, rnd), 0.075, { n: 22, gap: 0.0075, soft: 1 })) {
         const c = bend(...o.at), shape = o.r.map((r, i): P2 => { const a = (i / o.r.length) * Math.PI * 2; return bend(o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r); });
         if (!inside(c, 0.07) || isles.some(([p, R]) => Math.hypot(c[0] - p[0], c[1] - p[1]) < R + 0.06)) continue;
         lakes.push({ g: sheet(shape, 0.004), c: vary("#ffffff", 0.16, rnd) });
@@ -215,7 +215,7 @@ export function miolo(kind: Solid = "figado") {
       vessels(kit, art);
       flat("Trabécula", beams, "#ecd2c4", { lines: ["z", 0.03, 0.3] });
       dots("Linfócito", cells, "#7d5fb8");
-      kit.mark("Polpa branca", 0.012, 0.18, -0.02); kit.mark("Centro germinativo", 0.012, -0.05, -0.2); kit.mark("Polpa vermelha", 0.0, 0.72, 0.35); kit.mark("Sinusoide do baço", 0.01, ...lake); kit.mark("Cordão do baço", 0.01, lake[0] - 0.02, lake[1] + 0.036); kit.mark("Trabécula", 0.012, -5.4 + 4 * 1.32 + 1.09, top(0) - 0.45); kit.mark("Artéria", 0.03, art[0].at[0], art[0].at[1]);
+      kit.mark("Polpa branca", 0.012, 0.18, -0.02); kit.mark("Centro germinativo", 0.012, -0.05, -0.2); kit.mark("Polpa vermelha", 0.0, 0.15, -0.85); kit.mark("Sinusoide do baço", 0.01, ...lake); kit.mark("Cordão do baço", 0.01, lake[0] - 0.02, lake[1] + 0.036); kit.mark("Trabécula", 0.012, -5.4 + 4 * 1.32 + 1.09, top(0) - 0.45); kit.mark("Artéria", 0.03, art[0].at[0], art[0].at[1]);
       const m = nodes.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)), q = art.find((a) => Math.abs(a.at[1] - m[1]) < 0.2 && Math.abs(a.at[0] - m[0]) < 0.4);
       if (q) kit.marks[kit.marks.length - 1].p = [0.03, ...q.at];
     } else {
@@ -287,7 +287,7 @@ export function miolo(kind: Solid = "figado") {
     body(lung ? "Alvéolos" : "Tecido erétil", spec.flesh, spec.look, "tampa");
     rear(lung ? "Alvéolos" : "Tecido erétil", () => low, (x, y) => skin(x, y) - cap, lung ? "#b5665f" : "#9c4a44", { rough: 0.6, soft: 0.35, grain: 6, tone: 0.1, pebble: [lung ? 0.24 : 0.4, 1, 0.55] }, "bloco");
     // Esponja: cada bolha é aberta no corte, com a parede bem fina entre elas.
-    const step = lung ? 0.235 : 0.5, N = lung ? 16 : 36, seeds = field(step, 0.6, step * 0.45, 5, lung ? -7.4 : -6.6), cells = packed(seeds, step * 0.72, { n: N, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
+    const step = lung ? 0.235 : 0.5, N = lung ? 20 : 36, seeds = field(step, 0.6, step * 0.45, 5, lung ? -7.4 : -6.6), cells = packed(seeds, step * 0.72, { n: N, gap: lung ? 0.006 : 0.05, soft: lung ? 0 : 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
     // Ductos alveolares: corredores de ar sem parede própria. Os alvéolos dos dois lados se abrem neles.
     const lanes = (lung ? [[[0.98, -0.62], [1.12, -0.1], [0.86, 0.42], [0.5, 0.66]], [[0.42, -1.12], [0.02, -1.5], [-0.42, -1.78], [-0.6, -2.4]], [[0.42, -0.78], [-0.2, -0.66], [-0.78, -0.5], [-1.2, 0.1]]] : []).map((l) => curve(l.map(([y, z]): P3 => [0, y, z]), 40).map((p): P2 => [p[1], p[2]]));
     const air = (p: P2) => Math.min(9, ...lanes.flat().map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))), mouths: Part[] = [];
@@ -305,9 +305,8 @@ export function miolo(kind: Solid = "figado") {
       if (lung && near(c, 0.75)) for (let k = 0; k < 18; k++) { const a = k * 0.7 + rnd(), r = (0.25 + 0.7 * rnd()) * step * 0.36; nets.push({ g: tube(curve(Array.from({ length: 5 }, (_, i): P3 => { const q = a + i * 0.5, rr = r * (1 + 0.15 * Math.sin(i * 2 + k)); return [0.03 - deep * Math.sqrt(Math.max(0, 1 - (rr / (step * 0.42)) ** 2)), c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr]; }), near(c, 0.6) ? 12 : 9), 0.0042, near(c, 0.6) ? 5 : 3, near(c, 0.6) ? {} : { cap: 0 }) }); }
       if (!lung && near(c, 1.8)) for (let k = 0; k < 60; k++) { const a = rnd() * 6.28, r = rnd() ** 0.5 * step * 0.32; blood.push({ p: [-deep * 0.7 + rnd() * deep * 0.4, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.002, 0.0042, 0.0042] }); }
     }
-    flat(lung ? "Alvéolo" : "Espaço cavernoso", bowls, lung ? "#f3b3a9" : "#c9423c", lung ? { grain: 5, tone: 0.06, rough: 0.6, gloss: 0.12, soft: 0.5, pebble: [0.021, 0.35, 0.62] } : { grain: 5, tone: 0.06, bump: 0.08, rough: 0.34, gloss: 0.45, soft: 0.55 });
+    flat(lung ? "Alvéolo" : "Espaço cavernoso", bowls, lung ? "#f2a196" : "#c9423c", lung ? { grain: 5, tone: 0.06, rough: 0.6, gloss: 0.12, soft: 0.5, pebble: [0.018, 0.2, 0.6] } : { grain: 5, tone: 0.06, bump: 0.08, rough: 0.34, gloss: 0.45, soft: 0.55 });
     if (lanes.length) {
-      kit.joined("Ducto alveolar", lanes.map((l) => ({ g: surface(40, 10, (u, v) => { const i = Math.round(u * 40), p = l[Math.min(l.length - 1, i)], q = l[Math.min(l.length - 1, i + 1)], o = l[Math.max(0, i - 1)], d = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, a = v * Math.PI, w = 0.2 * Math.cos(a); return [-0.05 - 0.2 * Math.sin(a), p[0] - ((q[1] - o[1]) / d) * w, p[1] + ((q[0] - o[0]) / d) * w]; }) })), kit.matter("#c17c73", { both: true, rough: 0.8, soft: 0.4, grain: 5 }));
       flat("Alvéolos", mouths, "#8d4d47");
       kit.mark("Ducto alveolar", -0.1, ...lanes[0][14]);
     }
@@ -319,8 +318,8 @@ export function miolo(kind: Solid = "figado") {
       const c: P2 = [0.72, -0.95], a = round(c, 0.36, 40, 0.02, 2), b = Array.from({ length: 40 }, (_, k): P2 => { const q = (k / 40) * Math.PI * 2, r = 0.25 + 0.022 * Math.sin(q * 9); return [c[0] + Math.cos(q) * r, c[1] + Math.sin(q) * r]; });
       flat("Bronquíolo", [{ g: band([...a, a[0]], [...b, b[0]], 0.024) }], "#c4665f", { lines: ["y", 0.03, 0.35] });
       // O tubo escurece para dentro: assim se vê que ele é oco.
-      [[0.02, -0.12, "#d99186"], [-0.12, -0.3, "#a9665d"], [-0.3, -0.55, "#74403a"], [-0.55, -0.9, "#432220"]].forEach(([from, to, color]) => kit.add("Bronquíolo", tube([[to as number, c[0], c[1]], [from as number, c[0], c[1]]], 0.262, 40, { cap: 0 }), kit.matter(color as string, { both: true, soft: 0.3, rough: 0.9 })));
-      flat("Bronquíolo", [{ g: sheet(round(c, 0.27, 24, 0, 1), -0.88) }], "#1f0f0e");
+      kit.add("Bronquíolo", surface(2, 40, (u, v) => { const q = v * Math.PI * 2; return [mix(0.022, -0.11, u), c[0] + Math.cos(q) * 0.262, c[1] + Math.sin(q) * 0.262]; }), kit.matter("#b9736a", { both: true, soft: 0.4, rough: 0.9 }));
+      flat("Bronquíolo", ["#8a4f48", "#6b3b36", "#4f2a27", "#381c1a", "#251110"].map((color, i) => ({ g: sheet(round(c, 0.265 - i * 0.03, 30, 0.01, i), -0.108 + i * 0.002), c: color })), "#ffffff", { tone: 0.03 });
       vessels(kit, [{ at: [1.24, -0.8], r: 0.15, vein: true }, { at: [-0.95, -1.3], r: 0.12 }], 0.03, ["Veia pulmonar", "Artéria pulmonar"]);
       kit.mark("Bronquíolo", 0.03, 0.72, -0.64); kit.mark("Artéria pulmonar", 0.05, 1.24, -0.8); kit.mark("Veia pulmonar", 0.05, -0.95, -1.3); kit.mark("Capilar", -0.05, -0.16, 0.05);
       const m = way.filter((p) => Math.hypot(...p) > 0.3).sort((p, q) => Math.hypot(p[0] + 0.5, p[1] - 0.2) - Math.hypot(q[0] + 0.5, q[1] - 0.2))[0];
