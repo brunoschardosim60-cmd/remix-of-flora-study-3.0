@@ -21,7 +21,7 @@ const shortcuts = [
   ["questions", "Questões", "Múltipla escolha com fonte", ListChecks],
   ["library", "Biblioteca", "Exames, fichas e referências", Search],
   ["exam", "Simulado", "Prova com tempo marcado", ClipboardCheck],
-  ["osce", "Prova prática", "Caso clínico em etapas, como na prova OSCE", Stethoscope],
+  ["osce", "Prova prática", "Estações com casos, como na prova OSCE", Stethoscope],
 ] as const;
 type Destination = typeof shortcuts[number][0] | "atlas3d" | "review" | "plan";
 
