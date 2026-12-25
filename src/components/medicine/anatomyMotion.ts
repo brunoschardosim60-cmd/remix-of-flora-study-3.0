@@ -73,6 +73,8 @@ export function activity(raw: string, layer: string) {
   if (cardiacPart(raw)?.vessel === "artery" || /aorta|pulmonary trunk|coronary artery/i.test(raw)) return 6;
   // A pele é uma peça só, do tamanho do corpo: a onda das peças compridas viraria faixas atravessando a pessoa.
   if (layer === "surface") return 20;
+  // O diafragma não incha como os outros músculos: a cúpula desce com o ar que entra, e a borda fica presa às costelas.
+  if (/^diaphragm$/i.test(raw)) return 21;
   if (layer === "muscular") return 7;
   if (/urinary.bladder/i.test(raw)) return 8;
   if (/lens\./i.test(raw)) return 9;
@@ -83,7 +85,7 @@ export function activity(raw: string, layer: string) {
 
 export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: Vector4, accent: boolean) {
   const compile = base.onBeforeCompile;
-  base.customProgramCacheKey = () => "flora-living-7";
+  base.customProgramCacheKey = () => "flora-living-8";
   base.onBeforeCompile = (shader, renderer) => {
     compile.call(base, shader, renderer);
     shader.uniforms.bodyClock = { value: clock };
@@ -129,6 +131,8 @@ export function movingMaterial(base: MeshStandardMaterial, kind: number, clock: 
     delta=(mat3(modelMatrix)*normal)*sin(3.14159265*t)*.0025*amplitude;
  }else if(organKind==8.){
     delta=(mat3(modelMatrix)*normal)*sin(t*3.14159265)*.003*amplitude;
+ }else if(organKind==21.){
+    delta.y=-.019*smoothstep(1.09,1.23,world.y)*air;
  }else if(organKind==9.){
     delta.z=sign(normal.z)*.0006*amplitude;
  }

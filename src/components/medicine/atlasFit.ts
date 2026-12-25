@@ -316,6 +316,8 @@ export function follow(mesh: Mesh, name: string, p: Vector3) {
   const fit = fitOf(name);
   return fit && !fit.both && fitted.get(mesh) ? fit.move(p, true) : p;
 }
+/** A malha está guardada para voltar à forma do outro perfil: não pode ser trocada por outra. */
+export const keepsShape = (mesh: Mesh) => original.has(mesh);
 export function fitProfile(mesh: Mesh, name: string, female: boolean) {
   const fit = fitOf(name);
   if (!fit || fitted.get(mesh) === female || (!fit.both && !female && !original.has(mesh))) return;
