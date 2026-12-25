@@ -16,7 +16,7 @@ const OBJECTIVES = [
   { value: "enem",       label: "ENEM",              emoji: "📝", desc: "Vestibular nacional" },
   { value: "vestibular", label: "Vestibular",         emoji: "🎓", desc: "FUVEST, UNICAMP..." },
   { value: "concurso",   label: "Concurso público",   emoji: "⚖️",  desc: "Federal, estadual, municipal" },
-  { value: "faculdade",  label: "Faculdade",           emoji: "📚", desc: "Matérias do curso" },
+  { value: "faculdade",  label: "Faculdade",           emoji: "📚", desc: "Medicina e outros cursos" },
   { value: "aprender",   label: "Aprender por conta", emoji: "🧠", desc: "Sem prova específica" },
 ] as const;
 
