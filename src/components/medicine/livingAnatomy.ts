@@ -341,7 +341,7 @@ export function livingEntries(p: BodyProgram, isFemale: boolean): BodyProgram["p
       {
         name: "Superfície corporal",
         pattern: "VH_F_skin",
-        info: "É a pele do corpo inteiro. Deixe-a mais transparente para ver por dentro.",
+        info: "É a pele do corpo inteiro. Protege o que está por dentro e ajuda a controlar a temperatura.",
       },
     ];
   return [...entries, ...add.map(([name, pattern, info]) => ({ name, pattern, info }))];
