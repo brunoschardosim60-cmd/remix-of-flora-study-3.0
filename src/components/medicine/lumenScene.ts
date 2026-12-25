@@ -39,7 +39,9 @@ import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
 import { lookBehind, riseOf } from "./lumenLook";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
-import { lump, mix, painted, sheet, smooth, tuftLoops } from "./lumenShapes";
+import { blushAt, doorMargin, doorPatch, doorsOf } from "./lumenDoor";
+import { sacWall } from "./lumenSac";
+import { closeSeam, lump, mix, painted, sheet, smooth, tuftLoops } from "./lumenShapes";
 import {
   FUR_BUDGET,
   FUR_FAR,
@@ -324,15 +326,29 @@ vec4 tri(sampler2D t) {
         #include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + pigment*.22 + (tissue.r-.5)*.17,.26,.64);
       `)
+      // Na quina de uma abertura a normal interpolada vira para longe do olho e a borda sairia preta.
+      .replace("#include <normal_fragment_maps>", `
+        #include <normal_fragment_maps>
+        vec3 toEye = normalize(vViewPosition);
+        float facing = dot(normal, toEye);
+        if (facing < 0.16) normal = normalize(normal + toEye * (0.16 - facing));
+      `)
+      // O brilho forte encosta num teto e puxa para a cor do tecido: a parede perto da lâmpada não vira branco puro.
       .replace("#include <tonemapping_fragment>", `
+        float peak = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
+        if (peak > 0.5) {
+          vec3 own = diffuseColor.rgb / max(0.001, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+          float calm = 0.5 + ${vascular ? "0.17" : "0.42"} * (1.0 - exp(-(peak - 0.5) / 0.5));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb / peak, own, ${vascular ? "0.85" : "0.6"} * smoothstep(0.5, 1.4, peak)) * calm;
+        }
         if (uExitRad > 0.0) {
           vec3 exitDelta = vTri - uExitPos;
           float exitAlong = -dot(exitDelta, uExitDir);
           float exitRad = length(exitDelta + uExitDir * exitAlong);
-          float exitWindow = smoothstep(-uExitRad * 0.3, 0.0, exitAlong) * smoothstep(uExitRad * 3.5, uExitRad * 1.4, exitRad);
-          float exitSpill = smoothstep(uExitRad * 3.2, 0.0, exitAlong) * exitWindow;
+          float exitWindow = smoothstep(-uExitRad * 0.3, 0.0, exitAlong) * (1.0 - smoothstep(uExitRad * 1.4, uExitRad * 3.5, exitRad));
+          float exitSpill = (1.0 - smoothstep(0.0, uExitRad * 3.2, exitAlong)) * exitWindow;
           gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.94, 0.88) * (exitSpill * exitSpill * 0.65);
-          float exitLip = pow(smoothstep(uExitRad * 1.15, 0.0, exitAlong), 2.0) * exitWindow;
+          float exitLip = pow(1.0 - smoothstep(0.0, uExitRad * 1.15, exitAlong), 2.0) * exitWindow;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, uExitRim), exitLip);
         }
         #include <tonemapping_fragment>
@@ -372,6 +388,9 @@ vec4 tri(sampler2D t) {
       })
       .map((r) => r.room),
   );
+  /** Portas das salas, com a borda exata. No ceco os lábios da valva ileocecal entram na sala: ali a borda já é outra. */
+  const doors = rooms.map(({ room, index, region }) => region.id === "ceco" ? [] : doorsOf(P, room, (region) => Math.abs(region - index) <= 1 && clips[region].includes(room), { ...rest, voiding: 1 }));
+  const isSac = (region: number) => !!route.regions[region].features?.some((f) => f.kind === "sphere");
   // O capilar do glomérulo termina escondido dentro do novelo, sem ponta aberta na cápsula.
   const tuftClip = route.regions.map((_, index) => {
     const next = route.regions[index + 1];
@@ -502,6 +521,8 @@ vec4 tri(sampler2D t) {
     const index: number[] = [];
     for (let i = 0; i < rows - 1; i++) {
       if (P.route.regions[P.rings[from + i].region].bare && P.route.regions[P.rings[from + i + 1].region].bare) continue;
+      // O saco alveolar é uma peça inteira, feita à parte.
+      if (own && isSac(P.rings[from + i].region) && isSac(P.rings[from + i + 1].region)) continue;
       for (let j = 0; j < RADIAL; j++) {
         const a = i * cols + j,
           b = a + cols;
@@ -606,7 +627,16 @@ vec4 tri(sampler2D t) {
 
   let bladder: { room: Room; wall: T.Mesh; water: T.Mesh; span: [number, number] } | undefined;
   // Salas: bexiga, ceco e cápsula. O elipsoide é aberto onde os tubos chegam e saem.
-  rooms.forEach(({ room, index, region }) => {
+  route.regions.forEach((region, index) => {
+    if (isSac(index)) keep(new T.Mesh(sacWall(P, index, region.color, rest), material));
+  });
+  rooms.forEach(({ room, index, region }, order) => {
+    for (const door of doors[order]) for (const g of doorPatch(room, region, door)) keep(new T.Mesh(g, material));
+    /** Furos com remendo abrem um pouco mais: quem desenha a borda é o remendo. */
+    const margin = (i: number) => {
+      const door = doors[order].find((d) => Math.abs(d.ring - i) * P.step < d.r * 2.4 + 0.4);
+      return door ? doorMargin(door.r) : -0.04;
+    };
     const around = P.rings.map((ring, i) => ({ ring, i })).filter(({ ring }) => Math.abs(ring.region - index) <= 1 && clips[ring.region].includes(room) && Math.abs(insideRoom(room, ring.c)) < ring.r + 0.6);
     const q = new T.Vector3(),
       arm = new T.Vector3(),
@@ -626,7 +656,8 @@ vec4 tri(sampler2D t) {
       out.set(room.center[0] + q.x * room.radii[0] * swell, room.center[1] + q.y * room.radii[1] * swell, room.center[2] + q.z * room.radii[2] * swell);
       let gap = -9,
         before = 0,
-        space: number | undefined;
+        space: number | undefined,
+        beyond = -0.04;
       around.forEach(({ ring, i }, k) => {
         arm.copy(out).sub(ring.c);
         const along = arm.dot(ring.t);
@@ -641,19 +672,23 @@ vec4 tri(sampler2D t) {
         space = near ? walls[k](angleOf(ring, arm)) - far : undefined;
         if (space === undefined || (!between && Math.abs(along) > P.step * 0.56)) return;
         // Entre dois anéis vale a média dos dois: de anel em anel a borda da porta sairia em dentes.
-        if (between && lastSpace !== undefined && last !== along) gap = Math.max(gap, mix(lastSpace, space, last / (last - along)));
-        else if (!follows || !around[k + 1] || around[k + 1].i !== i + 1) gap = Math.max(gap, space);
+        const found = between && lastSpace !== undefined && last !== along ? mix(lastSpace, space, last / (last - along)) : !follows || !around[k + 1] || around[k + 1].i !== i + 1 ? space : -9;
+        if (found > gap) {
+          gap = found;
+          beyond = margin(i);
+        }
       });
-      // O tubo acaba na parede da sala; a sala avança um pouco para dentro dele, para não abrir fresta.
-      open[n] = Math.max(gap - 0.04, -0.6);
+      // O tubo acaba na parede da sala; sem remendo, a sala avança um pouco para dentro dele, para não abrir fresta.
+      open[n] = Math.max(gap + beyond, -0.6);
       for (const port of bores) if (port.region === region) open[n] = Math.max(open[n], insideBore(port, out));
       // Um anel mais vermelho em volta de cada porta.
-      if (gap > -0.5) color.lerp(new T.Color("#c9706a"), 0.5 * (1 - smooth(-gap / 0.45)));
+      if (gap > -0.5) color.lerp(new T.Color("#c9706a"), blushAt(-gap));
       colors.set([color.r, color.g, color.b], n * 3);
       n++;
     });
     g.setAttribute("color", new T.BufferAttribute(colors, 3));
     g.setAttribute("aOpen", new T.BufferAttribute(open, 1));
+    closeSeam(g, rows, cols, "both");
     if (region.id !== "bexiga") return keep(new T.Mesh(g, material));
     // Bexiga cheia: a mesma parede, esticada e com as pregas alisadas, guardada como segunda forma.
     const taut = { ...room, folds: room.folds * 0.15 };
@@ -664,6 +699,7 @@ vec4 tri(sampler2D t) {
       const swell = roomSwell(q.y > -0.45 ? taut : room, q);
       stretched(room, out.set(room.center[0] + q.x * room.radii[0] * swell, room.center[1] + q.y * room.radii[1] * swell, room.center[2] + q.z * room.radii[2] * swell), 1);
     });
+    closeSeam(full, rows, cols, "both");
     g.morphAttributes = { position: [full.attributes.position], normal: [full.attributes.normal] };
     const wall = keep(new T.Mesh(g, material));
     wall.frustumCulled = false;
@@ -2426,6 +2462,8 @@ vec4 tri(sampler2D t) {
     choose(name: string): LumenPick | undefined {
       const mark = marks.filter((m) => m.name === name).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
       if (!mark) {
+        // O nome discreto de um trecho não tem ponto: o destaque da estrutura anterior sai da tela.
+        picked = undefined;
         const reg = route.regions.find((r) => r.name === name);
         return reg ? { name: reg.name, region: reg.id } : undefined;
       }

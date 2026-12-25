@@ -31,7 +31,7 @@ export function roomSwell(room: Room, q: T.Vector3, tint?: T.Color) {
   }
   const weave = soft(Math.sin(4.3 * q.x + 2.1 * Math.sin(3.1 * q.y + 1.2) + 1.4 * q.z)) * soft(Math.sin(4.9 * q.z + 1.8 * Math.sin(2.7 * q.x) - 2.2 * q.y));
   const fold = (1 - weave) ** 5;
-  tint?.lerp(tone.set("#f0cdbf"), 0.35 * fold * calm);
+  tint?.lerp(tone.set("#eabfb0"), 0.22 * fold * calm);
   return 1 - room.folds * fold * calm + dig;
 }
 /** Distância até a parede da sala, em cm: positiva do lado de dentro. */

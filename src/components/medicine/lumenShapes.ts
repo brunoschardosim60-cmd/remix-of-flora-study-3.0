@@ -38,6 +38,29 @@ export function sheet(rows: number, cols: number, at: (v: number, w: number, out
   return g;
 }
 
+/** Junta as normais da emenda (primeira e última coluna) e, com `poles`, as do polo do fim ou dos dois: sem isto aparece um risco ou uma estrela. */
+export function closeSeam(g: T.BufferGeometry, rows: number, cols: number, poles?: "end" | "both") {
+  const n = g.attributes.normal as T.BufferAttribute,
+    a = new T.Vector3(),
+    b = new T.Vector3();
+  for (let r = 0; r <= rows; r++) {
+    const first = r * (cols + 1),
+      last = first + cols;
+    a.fromBufferAttribute(n, first).add(b.fromBufferAttribute(n, last)).normalize();
+    n.setXYZ(first, a.x, a.y, a.z);
+    n.setXYZ(last, a.x, a.y, a.z);
+  }
+  for (const row of poles === "both" ? [0, rows] : poles ? [rows] : []) {
+    a.set(0, 0, 0);
+    // A volta ao lado do polo diz para onde ele aponta.
+    const near = row ? row - 1 : 1;
+    for (let c = 0; c < cols; c++) a.add(b.fromBufferAttribute(n, near * (cols + 1) + c));
+    a.normalize();
+    for (let c = 0; c <= cols; c++) n.setXYZ(row * (cols + 1) + c, a.x, a.y, a.z);
+  }
+  return g;
+}
+
 /** Pinta a peça, para usar o mesmo material das paredes. */
 export function painted<G extends T.BufferGeometry>(geometry: G, tint: string | ((p: T.Vector3, out: T.Color) => void)) {
   const at = geometry.attributes.position,

@@ -377,8 +377,42 @@ function alveolusCup(s: number, theta: number, around: number, spacing: number) 
   const w = turn - col;
   const size = 0.78 + 0.22 * hash(row, col);
   const d = ((v - 0.5) / (0.5 * size)) ** 2 + ((w - 0.5) / (0.5 * size)) ** 2;
-  return d >= 1 ? 0 : Math.sqrt(1 - d) * (0.65 + 0.35 * hash(col, row));
+  // A borda desce em curva: com degrau, a parede saía rasgada em pétalas de papel.
+  return d >= 1 ? 0 : smooth((1 - d) * 1.35) * (0.65 + 0.35 * hash(col, row));
 }
+/**
+ * Alvéolos encostados uns nos outros, como favos: fileiras alternadas, cada um um pouco fora do lugar, com septos
+ * finos e redondos entre eles. Devolve 0 no alto do septo e até 1 no fundo.
+ */
+function alveolusCell(s: number, theta: number, around: number, spacing: number) {
+  const x = s / spacing,
+    y = (theta / (2 * Math.PI)) * around,
+    row = Math.floor(x);
+  let near = Infinity,
+    own = 0;
+  const far: number[] = [];
+  for (let a = row - 1; a <= row + 1; a++) {
+    const shift = a & 1 ? 0.5 : 0,
+      col = Math.floor(y - shift);
+    for (let b = col - 1; b <= col + 1; b++) {
+      const k = ((b % around) + around) % around,
+        d = Math.hypot(x - a - 0.5 - 0.24 * (hash(a, k) - 0.5), y - shift - b - 0.5 - 0.24 * (hash(k, a) - 0.5));
+      if (d < near) {
+        near = d;
+        own = hash(a + 3, k);
+      }
+      far.push(d);
+    }
+  }
+  // Distância até o vizinho, com a passagem de um para outro alisada.
+  let sum = -1;
+  for (const d of far) sum += Math.exp(-9 * (d - near));
+  const gap = Math.max(0, -Math.log(Math.max(1e-6, sum)) / 9),
+    edge = Math.sqrt(gap * gap + 0.02) - 0.14;
+  return (0.7 + 0.3 * own) * smooth(edge * 1.3);
+}
+/** Poros miúdos ficam soltos na parede; alvéolos ocupam a parede toda. */
+const cupAt = (s: number, theta: number, around: number, spacing: number) => (spacing < 0.4 ? alveolusCup : alveolusCell)(s, theta, around, spacing);
 const wrap = (x: number) => x - Math.PI * 2 * Math.floor((x + Math.PI) / (Math.PI * 2));
 const bump = (u: number, at: number, width: number) => Math.exp(-(((u - at) / width) ** 2));
 
@@ -713,7 +747,9 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       });
     } else if (f.kind === "chamber") {
       const squeeze = f.squeeze ? contraction(state.beat ?? 0.6, f.squeeze) : 0;
-      const swell = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) ** 0.6;
+      // Nasce e some em curva suave: um degrau na boca da câmara vira um anel preto ou branco.
+      const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, u))),
+        swell = arc ** 0.6 * smooth(arc / 0.28);
       const R = f.radius * (1 - 0.2 * squeeze);
       shapes.push((_, rho) => rho + (Math.max(rho, R) - rho) * swell);
     } else if (f.kind === "valve") {
@@ -769,7 +805,7 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
     } else if (f.kind === "alveoli") {
       const g = f.depth * smooth(u / 0.12) * (1 - smooth((u - 0.85) / 0.12)),
         full = calm || !f.breath ? 1 : 1 + f.breath * state.breath;
-      shapes.push((theta, rho) => (rho + g * Math.min(1, rho / 0.5) * alveolusCup(s, theta, f.around, f.spacing)) * full);
+      shapes.push((theta, rho) => (rho + g * Math.min(1, rho / 0.5) * cupAt(s, theta, f.around, f.spacing)) * full);
     } else if (f.kind === "split") {
       const t = f.merge ? 1 - u : u,
         at = toward(f.axis),
@@ -852,7 +888,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "valve") {
       out.lerp(new T.Color("#d29a8b"), 0.6 * bump(ring.u, f.at, f.width * 0.9));
     } else if (f.kind === "alveoli") {
-      const pit = alveolusCup(ring.s, theta, f.around, f.spacing);
+      const pit = cupAt(ring.s, theta, f.around, f.spacing);
       // Poros escuros nas paredes furadas; nos alvéolos, o fundo é rosado pelos capilares.
       out.lerp(new T.Color(f.spacing < 0.4 ? "#4a1216" : "#b8484c"), (f.spacing < 0.4 ? 0.75 : 0.4) * pit * smooth(ring.u / 0.12));
     } else if (f.kind === "mound" && f.height > 0) {
