@@ -107,6 +107,9 @@ describe("saldo da semana e rascunho de prova", () => {
     expect(subjects.map(item => item.module)).toEqual(["Anatomia", "Histologia", "", ""]);
     expect(examDraft(plan, exam, today, 8, 20, ["Anatomia", "Histologia"])
       .map(item => item.title)).toEqual(["Estudar Anatomia", "Estudar Anatomia", "Estudar Histologia", "Revisar tudo"]);
+    expect(examDraft({ ...plan, entries: [...plan.entries, ...subjects] }, exam, today, 8, 20, ["Anatomia"])).toEqual([]);
+    const other = subjects.map(item => ({ ...item, title: "Estudar para Outra prova", module: "" }));
+    expect(examDraft({ ...plan, entries: [...plan.entries, ...other] }, exam, today, 8, 20)).toHaveLength(4);
     const distantExam = { ...exam, date: "2027-01-15" };
     const spread = examDraft({ ...plan, entries: [distantExam, busy] }, distantExam, today, 8, 20).map(item => item.date);
     expect(spread).toHaveLength(6);

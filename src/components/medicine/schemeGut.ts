@@ -94,7 +94,10 @@ export function gutScheme() {
     flow.put(v, Math.min(size, hall[i] * s.scale[i] * 0.8), q.setFromAxisAngle(spin, turn));
   };
   const bump = (x: number, w0: number) => Math.exp(-((x / w0) ** 2));
+  let shown = -1;
   b.update = (t, step, level) => {
+    // Ao trocar de etapa, os órgãos que saem de cena voltam ao repouso.
+    if (step !== shown) { shown = step; for (const s of [soft, flex, push]) s.set(() => 1); }
     const u = t * 4 - step, on = (s: number) => (step === s ? during(0.08, 0.97, u, 0.14) : 0), force = 0.55 + 0.45 * level;
     food.start(); chyme.start(); juice.start(); villi.start(); cells.start(); feed.start(); bile.start(); enzyme.start(); wet.start(); firm.start(); water.start();
     // O bolo desce com a onda logo atrás dele.
