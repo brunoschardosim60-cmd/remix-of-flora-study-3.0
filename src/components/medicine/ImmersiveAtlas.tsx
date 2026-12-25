@@ -33,7 +33,7 @@ const outerOrgans: Partial<Record<OrganKey,OuterOrgan>> = { heart:"heart", lungs
 /** Por onde o zoom entra em cada órgão que não tem passeio próprio. */
 const doorway: Partial<Record<OrganKey,DeepTarget>> = { kidneys:{layer:"organs",raw:"Kidney.r"}, liver:{layer:"organs",raw:"Liver"}, brain:{layer:"nervous",raw:"Precentral gyrus.r"} };
 /** Barras que passam na frente do corpo; no celular, o cartão da peça também. */
-const bars = ".ia-regions,.ia-launch,.ia-views,.ia-info,.ia-coach";
+const bars = ".ia-launch,.ia-views,.ia-info";
 /** Quem já aproximou uma vez não precisa mais do aviso. */
 const learned = "flora.atlas.zoom";
 const knows = () => { try { return localStorage.getItem(learned)==="1"; } catch { return false; } };
@@ -234,19 +234,34 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   useEffect(()=>{ if (!system) api.current?.show(stack,marked,solo,hidden,coverings); },[system,stack,marked,solo,hidden,coverings]);
   useEffect(()=>{ if (!system) api.current?.region(only && !solo && !organView ? region : null, spread); },[system,only,region,spread,solo,organView]);
   useEffect(()=>{ api.current?.rotate(spin); },[spin]);
-  // O corpo fica no espaço livre entre as barras de cima e de baixo.
+  // O corpo fica no espaço livre entre as barras de cima e de baixo (e o painel lateral, quando aberto).
+  const ready = !lost && !pending && !failed.length;
   const framed = !system && !travelling && !diving && !touring && !pathology && engineId > 0;
   const settled = useRef(false);
+  const showRegionTools = !system && !part && !organView && region !== "Corpo";
+  const showCoach = !system && !taught && ready && zoomable && !touring && !close && !diving && !part && !organView;
   useLayoutEffect(()=>{
     const scene = canvas.current?.parentElement, atlas = api.current;
     if (!framed || !scene || !atlas) return;
-    const measure = () => { const {top,bottom} = covered(scene,bars); atlas.inset(0,0,bottom,top,settled.current ? 420 : 0); settled.current = true; };
+    const measure = () => {
+      const box = scene.getBoundingClientRect();
+      const {top,bottom} = covered(scene,bars);
+      const panelEl = scene.querySelector<HTMLElement>(".ia-panel");
+      const pr = panelEl?.getBoundingClientRect();
+      const leftInset = pr && pr.width < box.width * 0.45 ? pr.right - box.left : 0;
+      const toolsEl = scene.querySelector<HTMLElement>(".ia-tools");
+      const tr = toolsEl?.getBoundingClientRect();
+      const rightInset = tr && tr.width < box.width * 0.25 ? box.right - tr.left : 0;
+      atlas.inset(leftInset, rightInset, bottom, top, settled.current ? 420 : 0);
+      settled.current = true;
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(scene);
-    for (const bar of scene.querySelectorAll(bars)) watch.observe(bar);
-    return ()=>watch.disconnect();
-  },[framed,engineId,part,organView,task]);
+    for (const bar of scene.querySelectorAll(bars + ",.ia-panel,.ia-tools")) watch.observe(bar);
+    window.addEventListener("resize", measure);
+    return ()=>{ watch.disconnect(); window.removeEventListener("resize", measure); };
+  },[framed,engineId,part,organView,task,region,panel,showRegionTools,showCoach]);
   useLayoutEffect(()=>{ const atlas = api.current; return framed ? ()=>atlas?.inset(0,0,0,0,420) : undefined; },[framed,engineId]);
   useEffect(()=>{
     if (system) return;
@@ -390,8 +405,15 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   const count = layers.filter(l=>stack[l.id]>0).length;
   const active = depth===null ? (count===1 ? label(layers.find(l=>stack[l.id])!.id) : "Combinação manual") : Number.isInteger(depth) ? presets[depth] :
     presets[Math.floor(depth)] + " → " + presets[Math.ceil(depth)];
-  const ready = !lost && !pending && !failed.length;
-  return <div className="ia-lab" data-flight={travelling || undefined} data-deep={diving ? (deepLevel ? "dentro" : "corpo") : undefined} data-near={close===1 && zoomable || undefined} data-outer={touring && !diving || undefined} ref={lab} aria-label="Atlas 3D imersivo">
+  const toolsButtons = (
+    <>
+      <button onClick={()=>flight.current ? flight.current.nudge(1) : api.current?.zoom(.78)} aria-label="Aproximar"><Plus/><span>Zoom +</span></button>
+      <button onClick={()=>flight.current ? flight.current.nudge(-1) : api.current?.zoom(1.28)} aria-label="Afastar"><Minus/><span>Zoom −</span></button>
+      <button onClick={()=>setSpin(!spin)} aria-label={spin?"Pausar giro":"Girar automaticamente"} aria-pressed={spin}>{spin?<Pause/>:<Orbit/>}<span>{spin?"Pausar":"Girar"}</span></button>
+      <button onClick={()=>system ? motion.recenter() : focus(region)} aria-label="Recentrar"><Focus/><span>Centrar</span></button>
+    </>
+  );
+  return <div className="ia-lab" data-motion={system && !diving ? "true" : undefined} data-flight={travelling || undefined} data-deep={diving ? (deepLevel ? "dentro" : "corpo") : undefined} data-near={close===1 && zoomable || undefined} data-outer={touring && !diving || undefined} ref={lab} aria-label="Atlas 3D imersivo">
     <header className="ia-top">
       {travelling ?
         <button aria-label="Sair do zoom" onClick={()=>setTrip({level:"corpo",organ:trip.organ,exit:true})}><ArrowLeft/><span>Atlas</span></button> :
@@ -411,19 +433,42 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
             <button aria-pressed={panel==="search"} aria-label="Buscar estrutura" title="Buscar estrutura" onClick={()=>choosePanel("search")}><Search/><span>Buscar</span></button>
             <button aria-pressed={panel==="organs"} aria-label="Estudar órgãos" title="Estudar órgãos" onClick={()=>choosePanel("organs")}><BookOpen/><span>Órgãos</span></button>
           </>}
-          <button aria-pressed={!!task} aria-label={task ? "Sair do teste":"Teste prático"} title={task ? "Sair do teste":"Teste prático"} onClick={()=>{if(task)reset();else{setScore(0);setAttempts(0);startQuiz(0);}}}><CircleHelp/><span>{task?"Sair do teste":"Teste prático"}</span></button>
+          <button aria-pressed={!!task} aria-label={task ? "Sair do teste":"Teste prático"} title={task ? "Sair do teste":"Teste prático"} onClick={()=>{if(task)reset();else{setScore(0);setAttempts(0);startQuiz(0);}}}><CircleHelp/><span>{task?"Sair":"Teste"}</span></button>
         </>}
       </nav>
       {document.fullscreenEnabled && <button className="ia-full" aria-label={full?"Sair da tela cheia":"Tela cheia"} onClick={()=>{if(full)void document.exitFullscreen();else void lab.current?.requestFullscreen().catch(()=>{});}}>{full?<Minimize/>:<Maximize/>}</button>}
+      {!travelling && !diving && !touring && !pathology && (
+        <div className="ia-subbar">
+          {system ? (
+            <>
+              {motion.subbar}
+              {!motion.schematic && <div className="ia-tools ia-tools-inline">{toolsButtons}</div>}
+            </>
+          ) : (
+            <>
+              <div className="ia-regions">
+                <div className="ia-regions-full">
+                  {regions.map(r=><button key={r} aria-pressed={region===r && !strayed && !part && !organView} onClick={()=>{setSpread(0);focus(r);}}>{r}</button>)}
+                </div>
+                <label className="ia-regions-compact">
+                  <span className="sr-only">Região do corpo</span>
+                  <select aria-label="Região do corpo" value={region} onChange={e=>{setSpread(0);focus(e.target.value as Region);}}>
+                    {regions.map(r=><option key={r} value={r}>{r}</option>)}
+                  </select>
+                </label>
+              </div>
+              {showRegionTools && <div className="ia-region-tools">
+                <button aria-pressed={only} onClick={()=>{setOnly(!only);if(only)setSpread(0);}}>{only?"Mostrar o corpo todo":"Ver só "+regionPhrase[region]}</button>
+                <label>Separar peças<input type="range" min={0} max={1} step={0.01} value={spread} aria-label={"Separar as peças: "+region} onChange={e=>{setOnly(true);setSpread(Number(e.target.value));}}/></label>
+              </div>}
+            </>
+          )}
+        </div>
+      )}
     </header>
-    <div className="ia-scene">
+    <div className="ia-scene" data-region-tools={showRegionTools || undefined} data-mv-left={system && motion.panelLeft ? "true" : undefined} data-mv-right={system && motion.panelRight ? "true" : undefined} data-mv-caption={system && motion.hasCaption ? (motion.captionOpen ? "open" : "closed") : undefined} data-mv-schematic={system && motion.schematic ? "true" : undefined}>
       <canvas ref={canvas} aria-label="Modelo tridimensional. Arraste para girar, use a roda ou pinça para ampliar." />
       {system && !diving && motion.overlays}
-      {!system && <div className="ia-regions">{regions.map(r=><button key={r} aria-pressed={region===r && !strayed && !part && !organView} onClick={()=>{setSpread(0);focus(r);}}>{r}</button>)}</div>}
-      {!system && !part && !organView && region!=="Corpo" && <div className="ia-region-tools">
-        <button aria-pressed={only} onClick={()=>{setOnly(!only);if(only)setSpread(0);}}>{only?"Mostrar o corpo todo":"Ver só "+regionPhrase[region]}</button>
-        <label>Separar peças<input type="range" min={0} max={1} step={0.01} value={spread} aria-label={"Separar as peças: "+region} onChange={e=>{setOnly(true);setSpread(Number(e.target.value));}}/></label>
-      </div>}
       {!system && panel && !task && <aside className="ia-panel">
         <div className="ia-line"><strong>{panel==="layers"?"Camadas":panel==="search"?"Estruturas":panel==="inside"?"Por dentro do corpo":"Estudo de órgãos"}</strong>
           <button aria-label="Fechar painel" onClick={()=>setPanel(null)}><X/></button></div>
@@ -463,12 +508,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
           <button className="ia-organ" onClick={()=>navigate("?lab=heart")}><Microscope/>Laboratório · tecido, célula e molécula<ChevronRight/></button>
         </>}
       </aside>}
-      {!motion.schematic && <div className="ia-tools">
-        <button onClick={()=>flight.current ? flight.current.nudge(1) : api.current?.zoom(.78)} aria-label="Aproximar"><Plus/></button>
-        <button onClick={()=>flight.current ? flight.current.nudge(-1) : api.current?.zoom(1.28)} aria-label="Afastar"><Minus/></button>
-        <button onClick={()=>setSpin(!spin)} aria-label={spin?"Pausar giro":"Girar automaticamente"} aria-pressed={spin}>{spin?<Pause/>:<Orbit/>}</button>
-        <button onClick={()=>system ? motion.recenter() : focus(region)} aria-label="Recentrar"><Focus/></button>
-      </div>}
+      {!motion.schematic && <div className="ia-tools ia-tools-float">{toolsButtons}</div>}
       {!ready && <div role="status" className="ia-status">{lost ? <>O dispositivo não iniciou o WebGL 2.<button onClick={()=>navigate("/medicina/anatomia/atlas")}>Abrir atlas 2D</button></> :
         failed.length ? <>Falha ao carregar {failed.join(", ")}<button onClick={()=>api.current?.retry()}>Tentar novamente</button></> :
         <><i/>Preparando modelos 3D · {pending} {pending===1?"arquivo":"arquivos"}</>}</div>}
@@ -519,7 +559,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
             <button className="ia-tour ia-coronary" title="Viajar com o sangue pelas artérias do coração" onClick={()=>setTrip({organ:"heart",level:"orgao",coronary:true})}><HeartPulse/><span>Seguir o sangue</span><Play/></button>
           </div>
         </>}
-      {!taught && ready && zoomable && !touring && !close && !diving && !part && !organView && <div className="ia-coach" role="note"><Microscope/>{window.matchMedia?.("(pointer: coarse)").matches ? "Abra dois dedos e entre, até o átomo" : "Role a roda sobre qualquer parte e entre nela, até o átomo"}</div>}
+      {showCoach && <div className="ia-coach" role="note"><Microscope/>{window.matchMedia?.("(pointer: coarse)").matches ? "Abra dois dedos e entre, até o átomo" : "Role a roda sobre qualquer parte e entre nela, até o átomo"}</div>}
       <a className="ia-credit" href="/medicine/models/ATTRIBUTION.md" target="_blank" rel="noreferrer">{system ? motion.credit : "Z-Anatomy · CC BY-SA 4.0"}</a>
     </div>
     {zoomable && <Suspense fallback={diving ? <div className="ia-bottom"/> : null}><DeepZoom key={engineId} atlas={api.current!} canvas={canvas.current!} parts={atlasParts} target={deep}
