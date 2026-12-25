@@ -382,6 +382,15 @@ function alveolusCup(s: number, theta: number, around: number, spacing: number) 
   // A borda desce em curva: com degrau, a parede saía rasgada em pétalas de papel.
   return d >= 1 ? 0 : smooth((1 - d) * 1.35) * (0.65 + 0.35 * hash(col, row));
 }
+/** Centro (fora da grade) e fundura de cada alvéolo, guardados: a parede pergunta por eles milhares de vezes. */
+const cells = new Map<number, [number, number, number]>();
+function cellOf(a: number, k: number) {
+  const key = a * 64 + k;
+  let cell = cells.get(key);
+  if (!cell) cells.set(key, (cell = [0.5 + 0.24 * (hash(a, k) - 0.5), 0.5 + 0.24 * (hash(k, a) - 0.5), hash(a + 3, k)]));
+  return cell;
+}
+const cellFar = new Float64Array(9);
 /**
  * Alvéolos encostados uns nos outros, como favos: fileiras alternadas, cada um um pouco fora do lugar, com septos
  * finos e redondos entre eles. Devolve 0 no alto do septo e até 1 no fundo.
@@ -391,24 +400,26 @@ function alveolusCell(s: number, theta: number, around: number, spacing: number)
     y = (theta / (2 * Math.PI)) * around,
     row = Math.floor(x);
   let near = Infinity,
-    own = 0;
-  const far: number[] = [];
+    own = 0,
+    n = 0;
   for (let a = row - 1; a <= row + 1; a++) {
     const shift = a & 1 ? 0.5 : 0,
       col = Math.floor(y - shift);
     for (let b = col - 1; b <= col + 1; b++) {
-      const k = ((b % around) + around) % around,
-        d = Math.hypot(x - a - 0.5 - 0.24 * (hash(a, k) - 0.5), y - shift - b - 0.5 - 0.24 * (hash(k, a) - 0.5));
+      const cell = cellOf(a, ((b % around) + around) % around),
+        dx = x - a - cell[0],
+        dy = y - shift - b - cell[1],
+        d = Math.sqrt(dx * dx + dy * dy);
       if (d < near) {
         near = d;
-        own = hash(a + 3, k);
+        own = cell[2];
       }
-      far.push(d);
+      cellFar[n++] = d;
     }
   }
   // Distância até o vizinho, com a passagem de um para outro alisada.
   let sum = -1;
-  for (const d of far) sum += Math.exp(-9 * (d - near));
+  for (let k = 0; k < 9; k++) if (cellFar[k] - near < 1.6) sum += Math.exp(-9 * (cellFar[k] - near));
   const gap = Math.max(0, -Math.log(Math.max(1e-6, sum)) / 9),
     edge = Math.sqrt(gap * gap + 0.02) - 0.14;
   return (0.7 + 0.3 * own) * smooth(edge * 1.3);
