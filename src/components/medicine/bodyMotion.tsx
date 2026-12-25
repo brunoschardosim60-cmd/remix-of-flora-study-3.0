@@ -130,9 +130,10 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
       const middle = scene.left + scene.width / 2, box = captionBox.current?.getBoundingClientRect();
       const c = box && box.right > middle ? box : undefined;
       const of = [program.key, growth, open, Math.round(scene.width)].join("/");
-      if (tallest.current.of !== of) tallest.current = { of, px: open ? 180 : 0 };
+      const same = tallest.current.of === of, before = tallest.current.px;
+      if (!same) tallest.current = { of, px: open ? 180 : 0 };
       if (c) tallest.current.px = Math.max(tallest.current.px, scene.bottom - c.top);
-      api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, Math.max(bars.bottom, c ? tallest.current.px : 0), bars.top ? bars.top + 8 : 0, ms);
+      api.inset(l ? l.right - scene.left : 0, r ? scene.right - r.left : 0, Math.max(bars.bottom, c ? tallest.current.px : 0), bars.top ? bars.top + 8 : 0, same && tallest.current.px > before ? 420 : ms);
     };
     measure();
     back.current = false;

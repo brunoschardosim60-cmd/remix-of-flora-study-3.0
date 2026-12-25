@@ -17,8 +17,8 @@ import { cutGut } from "./gutParts";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, MeshBasicMaterial, Box3, DirectionalLight, DoubleSide, HemisphereLight,
-  MathUtils, Matrix3, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene, type Material,
-  TOUCH, Vector2, Vector3, WebGLRenderer, SRGBColorSpace, PCFShadowMap,
+  MathUtils, Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, Raycaster, Scene, type Material,
+  OrthographicCamera, TOUCH, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, SRGBColorSpace, PCFShadowMap,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -861,20 +861,69 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   /** O que pode tapar uma peça: tudo o que está à vista (no modo em movimento, só o sistema em estudo). */
   const solid = () => [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id) && (!live || !!subset?.has(p.id) && p.mesh.material!==outline)).map(p=>p.mesh);
+  /** Voltas em torno do corpo, em radianos, para achar de onde a peça aparece. */
+  const turns = [0,.8,-.8,1.6,-1.6,2.4,-2.4,Math.PI];
+  const uncut = (item: { point: Vector3; object: unknown }) => !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0) && !((item.object as Mesh).material as MeshStandardMaterial).clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
+  /**
+   * Olha a peça de cada lado numa imagem pequena, ela em branco e o resto em preto. Devolve de onde sai o raio para cada ponto à vista,
+   * do meio para fora. Com raios, a mesma busca passava por milhões de triângulos.
+   */
+  function glimpse(mesh: Mesh, seen: Mesh[], box: Box3, dirs: Vector3[]) {
+    const n = 96, stage = new Scene(), sheet = new WebGLRenderTarget(n,n), bytes = new Uint8Array(n*n*4), whole = new Uint8Array(n*n*4), others = new Group(), paints = new Map<string,MeshBasicMaterial>();
+    const center = box.getCenter(new Vector3()), r = Math.max(.004,box.getSize(new Vector3()).length()/2), eye = new OrthographicCamera(-r,r,r,-r,0,2.4);
+    for (const one of seen.includes(mesh) ? seen : [...seen,mesh]) {
+      const cuts = (one.material as MeshStandardMaterial).clippingPlanes ?? null, key = (one===mesh)+":"+(cuts?.map(p=>p.normal.toArray()+"/"+p.constant).join(";") ?? "");
+      if (!paints.has(key)) paints.set(key,new MeshBasicMaterial({ color: one===mesh ? "#ffffff" : "#000000", side: DoubleSide, clippingPlanes: cuts }));
+      const copy = new Mesh(one.geometry,paints.get(key));
+      copy.matrixAutoUpdate = false; copy.matrix.copy(one.matrixWorld);
+      (one===mesh ? stage : others).add(copy);
+    }
+    stage.add(others);
+    // Em volta do ponto, 1 cm da peça tem de estar livre.
+    const reach = Math.max(1,Math.ceil(.01/(2*r/n)));
+    const before = renderer.getRenderTarget(), right = new Vector3(), up = new Vector3();
+    try {
+      return dirs.map(dir => {
+        eye.position.copy(center).addScaledVector(dir,1.2); eye.lookAt(center); eye.updateMatrixWorld();
+        renderer.setRenderTarget(sheet); renderer.render(stage,eye);
+        renderer.readRenderTargetPixels(sheet,0,0,n,n,bytes);
+        others.visible = false; renderer.render(stage,eye); others.visible = true;
+        renderer.readRenderTargetPixels(sheet,0,0,n,n,whole);
+        const hiddenAt = (x: number, y: number) => x>=0 && y>=0 && x<n && y<n && whole[4*(y*n+x)]>127 && bytes[4*(y*n+x)]<=127;
+        const narrow = (x: number, y: number) => { for (let j=-reach;j<=reach;j++) for (let i=-reach;i<=reach;i++) if (i*i+j*j<=reach*reach && hiddenAt(x+i,y+j)) return true; return false; };
+        right.setFromMatrixColumn(eye.matrixWorld,0); up.setFromMatrixColumn(eye.matrixWorld,1);
+        const lit = (x: number, y: number) => x>=0 && y>=0 && x<n && y<n && bytes[4*(y*n+x)]>127;
+        const open: { x: number; y: number; far: number; tight: boolean }[] = [];
+        for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
+          if (!lit(x,y)) continue;
+          const u = (x+.5)/n*2-1, v = (y+.5)/n*2-1, inner = lit(x-1,y) && lit(x+1,y) && lit(x,y-1) && lit(x,y+1);
+          const tight = narrow(x,y);
+          open.push({ x: u, y: v, tight, far: Math.hypot(u,v)+(inner ? 0 : .5)+(tight ? 2 : 0) });
+        }
+        open.sort((a,b)=>a.far-b.far);
+        const free = open.filter(o=>!o.tight), list = free.length ? free : open, step = Math.max(1,Math.floor(list.length/14));
+        return list.filter((_,i)=>i%step===0).slice(0,14).map(({x,y,tight})=>({ start: eye.position.clone().addScaledVector(right,x*r).addScaledVector(up,y*r), tight }));
+      });
+    } finally {
+      renderer.setRenderTarget(before);
+      sheet.dispose();
+      for (const paint of paints.values()) paint.dispose();
+    }
+  }
   /** Onde o raio encosta na peça, se nada estiver na frente. Quem tapou por último é testado primeiro: em peça escondida, quase sempre é ele de novo. */
   function openHit(mesh: Mesh, seen: Mesh[]) {
-    const whole = (item: { point: Vector3; object: unknown }) => !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0) && !((item.object as Mesh).material as MeshStandardMaterial).clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
-    const hit = ray.intersectObject(mesh,false).find(whole);
+    const hit = ray.intersectObject(mesh,false).find(uncut);
     if (!hit) return;
     for (let i = 0; i < seen.length; i++) {
       const other = seen[i];
-      if (other === mesh || !ray.intersectObject(other,false).some(h=>h.distance<hit.distance && whole(h))) continue;
+      if (other === mesh || !ray.intersectObject(other,false).some(h=>h.distance<hit.distance && uncut(h))) continue;
       if (i) { seen.splice(i,1); seen.unshift(other); }
       return;
     }
     return hit;
   }
-  type Spot = { point: Vector3; normal: Vector3; score: number };
+  /** `tight`: só aparece por uma fresta, com outra peça por cima em volta. */
+  type Spot = { point: Vector3; normal: Vector3; score: number; tight?: boolean };
   /** Peças entre a câmera e o ponto, olhando de `from`. */
   function blockers(mesh: Mesh, point: Vector3, from: Vector3, seen: Mesh[]) {
     ray.set(point.clone().addScaledVector(from,1.2),from.clone().negate());
@@ -901,11 +950,43 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if (cost<least) { least = cost; best = one; }
     }
     if (!best) return null;
-    const from = facing(best.normal), right = new Vector3().crossVectors(new Vector3(0,1,0),from).normalize(), up = new Vector3().crossVectors(from,right), away = new Set<string>();
-    for (let x=-3;x<=3;x++) for (let y=-3;y<=3;y++) for (const id of blockers(mesh,best.point.clone().addScaledVector(right,x*.03).addScaledVector(up,y*.03),from,seen)) away.add(id);
-    away.delete(String(mesh.userData.atlasId));
-    clearWay(away);
+    clearWay(curtain(mesh,best.point,facing(best.normal),seen));
     return best;
+  }
+  /**
+   * As peças na frente de um quadrado de 20 cm em volta do ponto. A profundidade da peça procurada é medida com raios só nela,
+   * e as outras são conferidas pelos próprios vértices: bem mais rápido do que raios no corpo todo.
+   */
+  function curtain(mesh: Mesh, point: Vector3, from: Vector3, seen: Mesh[]) {
+    const right = new Vector3().crossVectors(new Vector3(0,1,0),from).normalize(), up = new Vector3().crossVectors(from,right), away = new Set<string>(), half = .105, cell = .03;
+    const depth: number[] = [], box = new Box3(), size = new Vector3(), v = new Vector3(), m = new Matrix4(), look = new Matrix4().makeBasis(right,up,from).setPosition(point).invert();
+    for (let y=-3;y<=3;y++) for (let x=-3;x<=3;x++) {
+      ray.set(point.clone().addScaledVector(right,x*cell).addScaledVector(up,y*cell).addScaledVector(from,1.2),from.clone().negate());
+      const hit = ray.intersectObject(mesh,false)[0];
+      // Bem no meio, vale o plano do ponto mesmo onde a peça não chega; mais longe, o que não a tapa pode ficar.
+      depth.push(hit ? 1.2-hit.distance : Math.max(Math.abs(x),Math.abs(y))<2 ? 0 : Infinity);
+    }
+    for (const other of seen) {
+      if (other===mesh) continue;
+      const geometry = other.geometry, pos = geometry.attributes.position;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      box.copy(geometry.boundingBox!).applyMatrix4(m.multiplyMatrices(look,other.matrixWorld));
+      if (box.isEmpty() || box.min.x>half || box.max.x<-half || box.min.y>half || box.max.y<-half || box.max.z<=.002) continue;
+      // Peça grande e de poucos triângulos pode cobrir o quadrado sem ter vértice nele: aí decidem os raios.
+      const coarse = pos.count<200 && box.getSize(size).length()>.1;
+      let front = false;
+      for (let i=0;i<pos.count && !front;i++) {
+        v.fromBufferAttribute(pos,i).applyMatrix4(m);
+        if (Math.abs(v.x)<half && Math.abs(v.y)<half) front = v.z>depth[(Math.round(v.y/cell)+3)*7+Math.round(v.x/cell)+3]+.002;
+      }
+      for (let y=-3;y<=3 && coarse && !front;y++) for (let x=-3;x<=3 && !front;x++) {
+        ray.set(point.clone().addScaledVector(right,x*cell).addScaledVector(up,y*cell).addScaledVector(from,1.2),from.clone().negate());
+        const hit = ray.intersectObject(other,false)[0];
+        front = !!hit && 1.2-hit.distance>depth[(y+3)*7+x+3]+.002;
+      }
+      if (front) away.add(String(other.userData.atlasId));
+    }
+    return away;
   }
 
   let start: Vector2 | null = null;
@@ -1049,26 +1130,24 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       // Pontos da própria peça, dos mais próximos do meio para os mais distantes.
       const spots = Array.from({ length: 36 }, (_, i) => new Vector3().fromBufferAttribute(pos,Math.floor((i+.5)/36*pos.count)).applyMatrix4(mesh.matrixWorld))
         .sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center));
-      const found: Spot[] = [], seen = solid();
+      const found: Spot[] = [], seen = solid(), away = turns.map(turn=>now.clone().applyAxisAngle(new Vector3(0,1,0),turn));
       let best: Spot | undefined;
-      for (const turn of [0,.8,-.8,1.6,-1.6,2.4,-2.4,Math.PI]) {
-        const from = now.clone().applyAxisAngle(new Vector3(0,1,0),turn);
-        spots.forEach((spot,i) => {
-          if (best && best.score > 1.6-Math.abs(turn)*.25-i*.012) return;
-          ray.set(spot.clone().addScaledVector(from,1.2),from.clone().negate());
-          const hit = openHit(mesh,seen);
-          if (!hit?.face) return;
-          const normal = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
-          if (normal.dot(from) < 0) normal.negate();
-          // Vale mais a face virada para quem olha, perto do meio da peça e do lado em que o corpo já está.
-          const score = normal.dot(from)*1.6-Math.abs(turn)*.25-i*.012;
-          const one = { point: hit.point.clone(), normal, score };
-          found.push(one);
-          if (!best || score > best.score) best = one;
-        });
-      }
+      // A placa de vídeo diz de que lados a peça aparece e em que pontos; só neles se mede a superfície.
+      glimpse(mesh,seen,box,away).forEach((starts,n) => starts.forEach(({ start, tight },i) => {
+        ray.set(start,away[n].clone().negate());
+        const hit = ray.intersectObject(mesh,false).find(uncut);
+        if (!hit?.face) return;
+        const normal = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
+        if (normal.dot(away[n]) < 0) normal.negate();
+        // Vale mais a face virada para quem olha, perto do meio da peça e do lado em que o corpo já está.
+        const score = normal.dot(away[n])*1.6-Math.abs(turns[n])*.25-i*.03;
+        const one = { point: hit.point.clone(), normal, score, tight };
+        found.push(one);
+        if (!best || score > best.score) best = one;
+      }));
       // A câmera para de frente para a superfície, e dali outra peça pode tapar o ponto (o fígado, na frente do pâncreas).
-      const open = found.sort((a,b)=>b.score-a.score).slice(0,24).find(({ point, normal }) => {
+      const open = found.sort((a,b)=>b.score-a.score).slice(0,24).find(({ point, normal, tight }) => {
+        if (tight) return false;
         const from = facing(normal);
         ray.set(point.clone().addScaledVector(from,1.2),from.clone().negate());
         return !!openHit(mesh,seen);
