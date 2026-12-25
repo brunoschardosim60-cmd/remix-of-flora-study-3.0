@@ -1,5 +1,5 @@
 import * as T from "three";
-import { retreat } from "./deepFibre";
+import { retreat, shellUp } from "./deepFibre";
 import { Kit, curve, honeycomb, mix, packed, slab, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 import { band, layers, offset, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 
@@ -16,7 +16,7 @@ export function lamina(kind: Sheet = "fascia") {
   kit.haze = 13;
   kit.back = "#170d0f";
   kit.root.add(lid);
-  const layer = layers(kit, lid, W, -13, 13, 120), bow = (y: number, x: number, k = 1) => 0.09 * k * (Math.sin(y * 0.6 + 0.4) - Math.sin(0.4)) + 0.04 * k * Math.sin(x * 0.8 + y);
+  const wide = kind === "dente" || kind === "valva", layer = layers(kit, lid, W, -13, 13, 120, 0, wide ? 0.3 : 0), bow = (y: number, x: number, k = 1) => 0.09 * k * (Math.sin(y * 0.6 + 0.4) - Math.sin(0.4)) + 0.04 * k * Math.sin(x * 0.8 + y);
   /** Camadas empilhadas a partir da altura `z`: cada uma com sua grossura. */
   const pile = (z: number, list: [name: string, thick: number, color: string, look: Look][], wave = 1) => {
     const at: [number, number][] = [];
@@ -58,6 +58,8 @@ export function lamina(kind: Sheet = "fascia") {
     const upper = list.slice(0, first).reduce((a, l) => a + l[1], 0), at = pile(upper + list[first][1] * 0.5, list), end = at[at.length - 1];
     if (kind === "fascia") layer("Músculo", () => -9, (x, y) => end[0] + bow(y, x), "#a53d38", { grain: 4, tone: 0.12, pebble: [0.09, 1, 0.4], soft: 0.4 });
     if (kind === "esclera") { layer("Retina", (x, y) => end[0] - 0.24 + bow(y, x), (x, y) => end[0] + bow(y, x), "#ecc4a8", { lines: ["y", 0.035, 0.35], grain: 6, soft: 0.5 }); name("Retina", 0.25, end[0] - 0.12); }
+    // Dos dois lados do folheto corre sangue.
+    if (kind === "valva") layer("Sangue", () => -11, (x, y) => end[0] - 0.004 + bow(y, x), "#8f1d24", { grain: 5, tone: 0.16, bump: 0.2, soft: 0.5, gloss: 0.5, pebble: [0.05, 0.7, 0.35] });
     const z = (i: number) => (at[i][0] + at[i][1]) / 2;
     seeds("Núcleo da célula", at[first + spec.n - 1][0], at[first][1], 190);
     const lanes: Parameters<typeof vessels>[1] = [];
@@ -152,7 +154,7 @@ export function lamina(kind: Sheet = "fascia") {
     const top: Depth = (x, y) => 0.75 + 0.16 * Math.sin(y * 0.9) + 0.1 * Math.sin(x * 0.7), mid: Depth = (_, y) => -0.55 + 0.24 * Math.sin(y * 1.1 + 0.3) + 0.03 * Math.sin(y * 9), low: Depth = (_, y) => -3.3 + 0.35 * Math.sin(y * 0.9);
     layer("Esmalte", mid, top, "#f6f3ea", { grain: 1.4, tone: 0.05, bump: 0.05, rough: 0.14, gloss: 0.9, soft: 0.65, lines: ["z", 0.055, 0.1] });
     layer("Dentina", low, mid, "#ecd9ae", { grain: 2, tone: 0.09, bump: 0.12, rough: 0.4, soft: 0.5, lines: ["z", 0.03, 0.26] });
-    layer("Polpa", () => -9, low, "#d9776e", { grain: 4, tone: 0.18, bump: 0.35, soft: 0.5 });
+    layer("Polpa", () => -18, low, "#d9776e", { grain: 4, tone: 0.18, bump: 0.35, soft: 0.5 });
     const lanes = [-3.4, -1.1, 0.9, 3.1].flatMap((y, i) => [{ at: [y, -4.4 - 0.3 * (i % 2)] as P2, r: 0.14 }, { at: [y + 0.42, -4.6] as P2, r: 0.18, vein: true }]);
     vessels(kit, lanes);
     flat("Nervo", [-2.2, 0.1, 2.2].map((y) => ({ g: sheet(round([y, -4.7], 0.16, 20, 0.06, y), 0.012) })), "#f0cf62");
@@ -220,6 +222,8 @@ export function lamina(kind: Sheet = "fascia") {
     kit.joined("Capilar", beads, kit.matter("#cf3a35", { gloss: 0.4 }));
     kit.mark("Célula do plexo", 0.012, 0.02, -0.002); kit.mark("Tecido frouxo", 0.01, -0.06, -0.3); kit.mark("Líquor", 0, 0.35, 0.35); kit.mark("Plexo corioideo", -1.6, -0.5, -0.2);
   }
+  if (kind === "dente") { kit.back = "#5a2a28"; shellUp(kit, 4.6, 13, 4.6); }
+  if (kind === "valva") { kit.back = "#4a1014"; shellUp(kit, 1.6, 6, 2.2); }
   if (lid.children.length) retreat(kit, lid);
   return kit;
 }

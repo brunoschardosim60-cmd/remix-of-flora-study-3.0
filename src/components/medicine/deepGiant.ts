@@ -1,5 +1,6 @@
 import * as T from "three";
-import { Kit, blob, curve, join, matrixOf, mix, slab, smooth, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { shellUp } from "./deepFibre";
+import { Kit, blob, curve, join, matrixOf, mix, slab, smooth, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 
 /** Moléculas grandes, inteiras. Unidade: 1 nm. */
 type Part = { g: T.BufferGeometry; c?: T.Color | string };
@@ -159,6 +160,11 @@ export function deposito(kind: "gordura" | "colesterol" = "gordura") {
   kit.add("Gota de gordura", slab((u, w, z) => [mix(-18, -7, u), mix(-26, 26, w), mix(-22, top - 2.4, z)]), kit.matter("#d9ac3c", { grain: 0.5, tone: 0.14, soft: 0.6 }));
   sea(kit, spread(kit, 420, [-18, 5], [-22, 22], [top + 0.8, top + 13]));
   kit.mark(fat ? "Triglicerídeo" : "Colesterol", 0.25, 0, 0); kit.mark("Fosfolipídio", 0, -1.4, top); if (fat) kit.mark("Cauda de gordura", 0, 1.6, -1.8); kit.mark("Água", 0.5, 1.6, top + 3);
+  // A gota segue para o fundo, sempre cheia.
+  kit.back = fat ? "#80621f" : "#7d6230";
+  kit.haze = 75;
+  kit.add("Gota de gordura", surface(50, 50, (u, v) => [-3 + 0.5 * Math.sin(u * 70) * Math.sin(v * 80), mix(-60, 60, v), mix(-90, top - 2.4, u)]), kit.matter("#e2ba4c", { both: true, grain: 0.5, tone: 0.16, bump: 0.2, soft: 0.6, pebble: [1.1, 1, 0.4] }));
+  shellUp(kit, 17, 55, 23);
   return kit;
 }
 
@@ -228,8 +234,14 @@ export function rodopsina() {
   const lit = kit.matter("#ffab3d", { soft: 0.7, glow: 0.4, gloss: 0.5 });
   kit.joined("Retinal", held, lit);
   kit.stream("Luz", new T.SphereGeometry(0.22, 12, 9), kit.matter("#fff6b0", { glow: 1, soft: 1 }), [[3, 0.5, 18], [1.4, 0.2, 8], [0.1, 0, 0]], 4, 0.18, { spread: 0.3 });
+  // Do outro lado do disco há outra membrana igual, a uns 25 nanômetros.
+  bilayer(kit, -25, { X: 4, Y: 30 });
+  kit.back = "#4a2a33";
+  kit.haze = 80;
   water(kit, 460, (p) => Math.abs(p[2]) > 3.4);
+  sea(kit, spread(kit, 420, [-16, 4], [-30, 30], [-22, -13]));
   kit.mark("Retinal", 0.12, 0, 0); kit.mark("Opsina", -1.4, 1.1, 1.7); kit.mark("Fosfolipídio", 0.1, 3.4, 1.95); kit.mark("Cauda de gordura", 0, 3.6, 0.9);
+  shellUp(kit, 17, 55, 23);
   return kit;
 }
 
@@ -237,37 +249,46 @@ export function rodopsina() {
 export function cristalina() {
   const kit = start(947, "#0c1614", 52), rnd = kit.rnd, pairs: Part[] = [], big: Part[] = [], seats: P3[] = [];
   for (let i = 0; i < 4000 && seats.length < 210; i++) { const p: P3 = [-rnd() * 22 - 1.5, kit.between(-24, 24), kit.between(-16, 16)]; if (seats.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > 4.4) && Math.hypot(p[0] + 1.5, p[1], p[2]) > 4) seats.push(p); }
+  // Para o fundo elas continuam, sempre encostadas.
+  for (let i = 0, n = seats.length; i < 6000 && seats.length < n + 300; i++) { const p: P3 = [-rnd() * 9 - 1, kit.between(-36, 36), kit.between(-66, -14)]; if (seats.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > 4.2)) seats.push(p); }
+  kit.back = "#3d5748";
+  kit.haze = 80;
   seats.unshift([-1.5, 0, 0]);
   seats.forEach(([x, y, z], i) => {
-    if (i % 9 === 4) { for (let k = 0; k < 12; k++) { const a = k * 2.39996, h = 1 - ((k + 0.5) / 12) * 2, r = Math.sqrt(1 - h * h) * 2.6; big.push({ g: blob([1.25, 1.35, 1.2], 0.2, k + i, 12, 9).translate(x + Math.cos(a) * r, y + h * 2.6, z + Math.sin(a) * r), c: vary("#ffffff", 0.12, rnd) }); } return; }
+    if (i % 9 === 4) { for (let k = 0; k < 12; k++) { const a = k * 2.39996, h = 1 - ((k + 0.5) / 12) * 2, r = Math.sqrt(1 - h * h) * 2.6; big.push({ g: blob([1.25, 1.35, 1.2], 0.2, k + i, i < 211 ? 12 : 8, i < 211 ? 9 : 6).translate(x + Math.cos(a) * r, y + h * 2.6, z + Math.sin(a) * r), c: vary("#ffffff", 0.12, rnd) }); } return; }
     const a = i ? rnd() * 6.28 : 0.5, b = i ? (rnd() - 0.5) * 2 : 0, d: P3 = [Math.sin(b) * 0.6, Math.cos(a), Math.sin(a)], tone = i % 3 ? "#a9dcb4" : "#c4e59a";
-    for (const s of [-1, 1]) pairs.push({ g: blob([1.45, 1.5, 1.4], 0.2, i + s, i < 14 ? 26 : 13, i < 14 ? 18 : 10).translate(x + d[0] * s * 1.25, y + d[1] * s * 1.25, z + d[2] * s * 1.25), c: tone });
+    for (const s of [-1, 1]) pairs.push({ g: blob([1.45, 1.5, 1.4], 0.2, i + s, i < 14 ? 26 : i < 211 ? 13 : 9, i < 14 ? 18 : i < 211 ? 10 : 7).translate(x + d[0] * s * 1.25, y + d[1] * s * 1.25, z + d[2] * s * 1.25), c: tone });
   });
   kit.joined("Cristalina", pairs, kit.matter("#ffffff", { soft: 0.75, gloss: 0.6, rough: 0.2, grain: 1.1, tone: 0.1, bump: 0.35, pebble: [0.7, 0.5, 0.2] }));
   kit.joined("Cristalina que protege as outras", big, kit.matter("#8fc4ea", { soft: 0.7, gloss: 0.5, grain: 1.1, tone: 0.1, bump: 0.35 }));
   water(kit, 520);
   kit.mark("Cristalina", 0.05, 0.9, 0.5);
   const c = seats.filter((_, i) => i % 9 === 4).sort((p, q) => Math.hypot(p[0] * 0.8, p[1] - 5, p[2]) - Math.hypot(q[0] * 0.8, q[1] - 5, q[2]))[0]; kit.mark("Cristalina que protege as outras", c[0] + 3.2, c[1], c[2]);
+  shellUp(kit, 17, 55, 23);
   return kit;
 }
 
 /** O cristal do esmalte de perto: fileiras de átomos que se repetem sem falha. */
 export function rede() {
-  const kit = start(953, "#121519", 60), rnd = kit.rnd, faces: Part[] = [], film: Item[] = [], ca: Item[] = [], p4: Item[] = [], hex = (y: number, z: number, a: number, b: number): P2[] => Array.from({ length: 6 }, (_, k) => { const t = (k / 6) * turn; return [y + Math.cos(t) * a, z + Math.sin(t) * b]; }), list: [number, number, number][] = [[0, -12.99, 0], [40, -1, -0.6], [-41, -20, -1.2], [20, 15, -1.6], [-22, 14, -0.8], [21, -36, -0.5], [-21, -40, -1.8]];
+  const kit = start(953, "#6d675b", 120), rnd = kit.rnd, faces: Part[] = [], film: Item[] = [], ca: Item[] = [], p4: Item[] = [], hex = (y: number, z: number, a: number, b: number): P2[] => Array.from({ length: 6 }, (_, k) => { const t = (k / 6) * turn; return [y + Math.cos(t) * a, z + Math.sin(t) * b]; }), list: [number, number, number][] = [[0, -12.99, 0]];
+  // Os cristais se encostam, com um filme fino de água entre eles, e seguem para fora da tela por todos os lados.
+  for (let i = -4; i <= 4; i++) for (let j = -7; j <= 3; j++) if (i || j) list.push([i * 32.4 + (rnd() - 0.5) * 0.6, -12.99 + (j + (i % 2 ? 0.5 : 0)) * 27, -0.3 - rnd() * 2.2]);
   for (const [y, z, x] of list) { const o = hex(y, z, 21, 15); faces.push({ g: slab((u, v, q) => { const i = v * 6, k = Math.floor(i) % 6, l = (k + 1) % 6, f = i % 1; return [mix(-60, x, u), mix(y, mix(o[k][0], o[l][0], f), 0.02 + 0.98 * q), mix(z, mix(o[k][1], o[l][1], f), 0.02 + 0.98 * q)]; }, 1, 6, 1), c: vary("#ffffff", 0.08, rnd) }); }
+  kit.add("Cristal do esmalte", surface(30, 30, (u, v) => [-7, mix(-150, 150, v), mix(-200, 70, u)]), kit.matter("#a39a87", { both: true, soft: 0.4, grain: 0.4 }));
   kit.joined("Cristal do esmalte", faces, kit.matter("#ece6d6", { soft: 0.55, gloss: 0.8, rough: 0.16, grain: 0.6, tone: 0.05 }));
   // Camadas de átomos na face cortada e na de cima, perto da chegada.
   const step = 0.94, high = -12.99 + 15 * Math.sin(Math.PI / 3);
-  for (let i = -16; i <= 16; i++) for (let j = 0; j < 22; j++) { const y = i * step + (j % 2) * step * 0.5, z = high - j * step * 0.866 - 0.2; if (Math.hypot(y, z) > 15) continue; ca.push({ p: [0.05, y, z], s: 0.24 }); p4.push({ p: [0.08, y + step * 0.5, z - step * 0.28], s: 0.17 }); }
+  for (let i = -23; i <= 23; i++) for (let j = 0; j < 34; j++) { const y = i * step + (j % 2) * step * 0.5, z = high - j * step * 0.866 - 0.2; if (Math.abs(y) / 21 + Math.abs(z + 12.99) / (15 * 1.732) > 0.97) continue; ca.push({ p: [0.05, y, z], s: 0.24 }); p4.push({ p: [0.08, y + step * 0.5, z - step * 0.28], s: 0.17 }); }
   for (let i = -16; i <= 16; i++) for (let j = 0; j < 24; j++) { const y = i * step + (j % 2) * step * 0.5, x = -0.3 - j * 0.69; if (Math.abs(y) > 10.3) continue; ca.push({ p: [x, y, high + 0.06], s: 0.24 }); p4.push({ p: [x - 0.34, y + step * 0.45, high + 0.08], s: 0.17 }); }
   const at = ca.reduce((a, b) => (Math.hypot(...b.p) < Math.hypot(...a.p) ? b : a)).p.slice() as P3;
-  kit.many("Cálcio", new T.SphereGeometry(1, 11, 8), kit.matter("#5fdc7c", { soft: 0.6, gloss: 0.5 }), ca);
-  kit.many("Fosfato", new T.SphereGeometry(1, 9, 7), kit.matter("#ff9b2f", { soft: 0.6, gloss: 0.4 }), p4);
+  kit.many("Cálcio", new T.SphereGeometry(1, 8, 6), kit.matter("#5fdc7c", { soft: 0.6, gloss: 0.5 }), ca);
+  kit.many("Fosfato", new T.SphereGeometry(1, 7, 5), kit.matter("#ff9b2f", { soft: 0.6, gloss: 0.4 }), p4);
   // Entre um cristal e outro sobra um filme fino de água e proteína.
-  for (let i = 0; i < 700; i++) { const p: P3 = [kit.between(-14, 1), kit.between(-30, 30), kit.between(-30, 22)]; if (list.every(([y, z]) => Math.abs(p[1] - y) / 21 + Math.max(0, Math.abs(p[2] - z) / 13 - 0.5) > 1.02 || Math.abs(p[2] - z) > 13.1)) film.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5] }); }
+  for (let i = 0; i < 26000 && film.length < 700; i++) { const p: P3 = [kit.between(-2.6, 0.2), kit.between(-52, 46), kit.between(-60, 36)]; if (list.every(([y, z]) => Math.abs(p[2] - z) > 13.1 || Math.abs(p[1] - y) + Math.abs(p[2] - z) * 0.808 > 21.1)) film.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5] }); }
   sea(kit, film, 0.2);
   for (const o of kit.root.children) o.position.set(-at[0], -at[1], -at[2]);
   kit.mark("Cálcio", 0.2, 0, 0); kit.mark("Fosfato", 0.2, step * 1.5, -step * 0.28); kit.mark("Cristal do esmalte", 0.1, -6, -16);
+  shellUp(kit, 24, 95, 42);
   return kit;
 }
 
@@ -288,7 +309,7 @@ export function hialuronato() {
 export function fibrilina() {
   const kit = start(991, "#0c1419", 62), rnd = kit.rnd, step = 2.7, own: Item[] = [], ca: Item[] = [], far: Item[] = [];
   const wire = (cx: number, cy: number, home: boolean) => {
-    for (let c = 0; c < 8; c++) for (let k = -14; k <= 13; k++) {
+    for (let c = 0; c < 8; c++) for (let k = -30; k <= 13; k++) {
       const z = k * step + (c % 4) * 0.68 * (home && !c ? 0 : 1), a = (c / 8) * turn + 0.035 * z, r = 4.35 + 0.18 * Math.sin(k * 2.1 + c), p: P3 = [cx + Math.cos(a) * r, cy + Math.sin(a) * r, z], big = (k + c * 3 + 40) % 7 === 0;
       if (home) {
         own.push({ p, s: big ? 1.16 : 1, x: [0.2 * Math.sin(k * 1.7), 0.2 * Math.cos(k * 2.3 + c), 1], spin: k * 1.9, c: big ? "#d99f7e" : vary("#efd9a8", 0.1, rnd) });
@@ -298,16 +319,19 @@ export function fibrilina() {
     }
   };
   wire(-5.55, 0, true);
-  for (const [x, y] of [[-8, 13], [-7, -13.2], [-19, 5], [-18, -8], [-21, 18], [-20, -20], [-31, -2], [-30, 11]]) wire(x, y, false);
+  for (const [x, y] of [[-8, 13], [-7, -13.2], [-19, 5], [-18, -8], [-21, 18], [-20, -20], [-31, -2], [-30, 11], [-11, 27], [-10, -28], [-14, 40], [-13, -41]]) wire(x, y, false);
   // Peça de um pedaço: 2,7 nm de comprimento, deitada na direção do fio.
   const skin = kit.matter("#ffffff", { soft: 0.75, gloss: 0.35, rough: 0.35, grain: 1.1, tone: 0.1, bump: 0.35, pebble: [0.62, 0.5, 0.2] });
   kit.crowd("Fibrilina", (fine) => blob([1.52, 1.14, 1.14], 0.18, 5, fine ? 26 : 14, fine ? 18 : 10), skin, own, 14);
-  kit.many("Fibrilina", blob([1.52, 1.14, 1.14], 0.16, 5, 9, 7), skin, far);
+  kit.many("Fibrilina", blob([1.52, 1.14, 1.14], 0.16, 5, 7, 5), skin, far);
   kit.many("Cálcio preso na proteína", new T.SphereGeometry(1, 14, 10), kit.matter("#7df06d", { glow: 0.35, tone: 0 }), ca);
   water(kit, 900, (p) => Math.hypot(p[0] + 5.55, p[1]) > 6.4, [-16, 16], [-14, 8]);
   kit.mark("Fibrilina", 0, 0, 0);
   const c = ca.reduce((a, b) => (Math.hypot(b.p[0], b.p[1] - 1, b.p[2] - 4) < Math.hypot(a.p[0], a.p[1] - 1, a.p[2] - 4) ? b : a));
   kit.mark("Cálcio preso na proteína", ...c.p);
+  kit.back = "#33424a";
+  kit.haze = 85;
+  shellUp(kit, 17, 55, 23);
   return kit;
 }
 

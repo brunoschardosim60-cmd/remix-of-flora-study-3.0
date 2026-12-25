@@ -1,5 +1,5 @@
 import * as T from "three";
-import { retreat } from "./deepFibre";
+import { retreat, shellUp } from "./deepFibre";
 import { Kit, curve, honeycomb, mix, packed, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 import { band, layers, offset, round, sheet, vessels, type Depth } from "./deepSlice";
 
@@ -23,7 +23,7 @@ const looks: Record<Solid, Flesh> = {
   prostata: { cap: 0.25, shell: "Cápsula", skin: "#dba394", flesh: "#c98278", look: { grain: 5, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.35] } },
   seminal: { cap: 0.2, shell: "Adventícia", skin: "#ecc6b2", flesh: "#c98278", look: { grain: 5, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.35] } },
   rim: { cap: 0.13, shell: "Cápsula do rim", skin: "#a8503f", flesh: "#c37463", look: { grain: 6, tone: 0.12, pebble: [0.05, 0.9, 0.35] } },
-  pulmao: { cap: 0.05, shell: "Pleura", skin: "#eaa79c", flesh: "#d9938b", look: { grain: 5, tone: 0.12 }, back: "#140c0e" },
+  pulmao: { cap: 0.05, shell: "Pleura", skin: "#eaa79c", flesh: "#d9938b", look: { grain: 5, tone: 0.12 } },
   eretil: { cap: 0.9, shell: "Túnica albugínea", skin: "#ede0d2", flesh: "#c5786c", look: { grain: 5, tone: 0.12, bump: 0.25, lines: ["x", 0.06, 0.3] } },
   omento: { cap: 0.02, shell: "Peritônio", skin: "#f1cd72", flesh: "#efc45f", look: { grain: 3, tone: 0.1, pebble: [0.11, 0.9, 0.35], soft: 0.5, gloss: 0.25 }, coat: { pebble: [0.11, 0.6, 0.25] } },
   gordura: { cap: 0.03, shell: "Tecido conjuntivo", skin: "#f3d694", flesh: "#efc45f", look: { grain: 3, tone: 0.1, pebble: [0.11, 0.9, 0.35], soft: 0.5, gloss: 0.25 }, coat: { pebble: [0.11, 0.6, 0.25] } },
@@ -34,12 +34,13 @@ export type Part = { g: T.BufferGeometry; c?: T.Color | string };
 export type Flesh = { cap: number; shell: string; skin: string; flesh: string; look: Look; back?: string; down?: number; coat?: Look };
 /** Bancada dos órgãos maciços: monta a capa e entrega os ajudantes que desenham na face cortada. */
 export function bench(spec: Flesh, seed: number, roof?: Depth) {
-  const kit = new Kit(seed), rnd = kit.rnd, W = 9, low = -9, lid = new T.Group(), down = spec.down ?? 0.85, cap = spec.cap;
+  const kit = new Kit(seed), rnd = kit.rnd, W = 9, low = -14, lid = new T.Group(), down = spec.down ?? 0.85, cap = spec.cap;
   kit.unit = 1e-3;
-  kit.haze = 13;
-  kit.back = spec.back ?? "#170d0f";
+  kit.haze = 16;
+  // O fundo é o próprio tecido, na penumbra: longe, a cena se perde nele, e não no preto.
+  kit.back = new T.Color(spec.back ?? spec.flesh).multiplyScalar(spec.back ? 1 : 0.4);
   kit.root.add(lid);
-  const skin: Depth = roof ?? ((x, y) => down + 0.1 * Math.sin(y * 0.7 + 0.6) + 0.05 * Math.sin(x * 0.9 + y) - (0.1 * Math.sin(0.6))), layer = layers(kit, lid, W, -13, 13, 110), wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.3, soft: 0.5, gloss: 0.5 };
+  const skin: Depth = roof ?? ((x, y) => down + 0.1 * Math.sin(y * 0.7 + 0.6) + 0.05 * Math.sin(x * 0.9 + y) - (0.1 * Math.sin(0.6))), layer = layers(kit, lid, W, -13, 13, 110, 0, 0.28), wet: Look = { grain: 3, tone: 0.1, bump: 0.14, rough: 0.3, soft: 0.5, gloss: 0.5 };
   layer(spec.shell, (x, y) => skin(x, y) - cap, skin, spec.skin, { ...wet, ...(spec.coat ?? { lines: ["y", 0.06, 0.14] }) });
   const body = (name: string, color = spec.flesh, look = spec.look, only?: "tampa" | "bloco") => layer(name, () => low, (x, y) => skin(x, y) - cap, color, { rough: 0.5, soft: 0.45, ...look }, only);
   const top = (y: number) => skin(0, y) - cap, inside = (p: P2, gap = 0) => p[1] < top(p[0]) - gap, FY = 6.4, FZ = -6.6;
@@ -48,14 +49,14 @@ export function bench(spec: Flesh, seed: number, roof?: Depth) {
   const home = (list: P2[]) => { const h = list.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)); const [dy, dz] = h; for (const p of list) { p[0] -= dy; p[1] -= dz; } return h; };
   const flat = (name: string, parts: Part[], color: string, look: Look = {}) => parts.length && kit.joined(name, parts, kit.matter(color, { both: true, grain: 9, tone: 0.1, bump: 0.12, soft: 0.45, ...look }));
   const ring = (c: P2, r: number, t: number, x: number, seed: number, wob = 0.05, n = 26): Part => { const a = round(c, r, n, wob, seed); a.push(a[0]); return { g: band(a, offset([...a], 0).map((p) => [c[0] + (p[0] - c[0]) * (1 - t / r), c[1] + (p[1] - c[1]) * (1 - t / r)] as P2), x), c: vary("#ffffff", 0.12, rnd) }; };
-  const dots = (name: string, items: Item[], color: string, look: Look = {}) => kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 3), kit.matter(color, { soft: 0.5, ...look }), items, 0.4);
+  const dots = (name: string, items: Item[], color: string, look: Look = {}) => kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 3), kit.matter(color, { soft: 0.5, ...look }), items, 0.22);
   const near = (p: P2, r: number) => Math.hypot(...p) < r;
   /** Nada passa da cápsula. */
   const low2 = (p: P2): P2 => [p[0], Math.min(p[1], top(p[0]) + 0.004)];
   /** Tecido de sustentação que entra pela cápsula e divide o órgão. */
   const septa = (cells: ReturnType<typeof packed>, name: string, color: string, width: number, x = 0.004) => flat(name, cells.map((o) => { const a = o.r.map((r, k): P2 => { const q = (k / o.r.length) * Math.PI * 2; return low2([o.at[0] + Math.cos(q) * r, o.at[1] + Math.sin(q) * r]); }); a.push(a[0]); return { g: band(a, a.map((p) => { const l = Math.hypot(p[0] - o.at[0], p[1] - o.at[1]) || 1; return low2([p[0] + ((p[0] - o.at[0]) / l) * width, p[1] + ((p[1] - o.at[1]) / l) * width]); }), x) }; }), color, { lines: ["y", 0.05, 0.2] });
   /** Fecha a cena: o nome da capa e a tampa que se abre. */
-  const done = (y = -0.3) => { kit.mark(spec.shell, 0.01, y, skin(0, y) - cap * 0.5); retreat(kit, lid); return kit; };
+  const done = (y = -0.3) => { kit.mark(spec.shell, 0.01, y, skin(0, y) - cap * 0.5); shellUp(kit, 2.6, 8.5, 3.2); retreat(kit, lid); return kit; };
   return { kit, rnd, W, low, lid, down, cap, skin, layer, wet, body, top, inside, field, home, flat, ring, dots, near, low2, septa, done, FY, FZ };
 }
 
@@ -165,7 +166,7 @@ export function miolo(kind: Solid = "figado") {
     home(pack);
     for (const p of pack) if (Math.hypot(p[0] / 0.68, p[1] / 0.52) < 0.72 + rnd() * 0.28 && inside(p, r)) cells.push({ p: [0.001, ...p], s: r, c: tints[Math.floor(rnd() ** (kind === "hipofise" ? 1.2 : 1) * tints.length)] });
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.35, soft: 0.5 }));
-    kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.35);
+    kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.2);
     if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 16, 12), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); const seen = fat.map((i) => i.p).reduce((a, b) => (Math.hypot(b[1] - 0.7, b[2] + 0.45) < Math.hypot(a[1] - 0.7, a[2] + 0.45) ? b : a)); kit.mark("Célula de gordura", 0.04, seen[1], seen[2]); }
     vessels(kit, [[-1.5, -0.5], [1.7, -0.9], [0.5, -2.4], [-2.9, -2.2], [3.2, -2.6]].map((at, i) => ({ at: at as P2, r: 0.05 + 0.02 * (i % 3), vein: i % 2 > 0 })));
     kit.mark(name, 0.01, 0.02, 0.0);
@@ -266,18 +267,18 @@ export function miolo(kind: Solid = "figado") {
     const t0 = field(0.064, 0.2, 0.03, 0.6, -0.6).find((p) => Math.hypot(...p) > 0.24 && p[0] < 0) ?? [-0.3, 0];
     kit.mark("Túbulo", 0.006, t0[0], t0[1]);
   } else if (kind === "pulmao" || kind === "eretil") {
-    const lung = kind === "pulmao", rear = layers(kit, lid, W, -13, 13, 110, lung ? -0.115 : -0.24);
+    const lung = kind === "pulmao", rear = layers(kit, lid, W, -13, 13, 110, lung ? -0.115 : -0.24, 0.28);
     body(lung ? "Alvéolos" : "Tecido erétil", spec.flesh, spec.look, "tampa");
     rear(lung ? "Alvéolos" : "Tecido erétil", () => low, (x, y) => skin(x, y) - cap, lung ? "#b5665f" : "#9c4a44", { rough: 0.6, soft: 0.35, grain: 6, tone: 0.1, pebble: [lung ? 0.24 : 0.4, 1, 0.55] }, "bloco");
     // Esponja: cada bolha é aberta no corte, com a parede bem fina entre elas.
-    const step = lung ? 0.235 : 0.5, seeds = field(step, 0.6, step * 0.45, 4.6, -4.6), cells = packed(seeds, step * 0.72, { n: 16, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
+    const step = lung ? 0.235 : 0.5, seeds = field(step, 0.6, step * 0.45, 5, lung ? -7.4 : -6.6), cells = packed(seeds, step * 0.72, { n: 16, gap: lung ? 0.007 : 0.05, soft: 2 }), h = cells.reduce((a, b) => (Math.hypot(...b.at) < Math.hypot(...a.at) ? b : a)), sh: P2 = [h.at[0] + h.r[0] + (lung ? 0.004 : 0.02), h.at[1]], bowls: Part[] = [], rims: Part[] = [], nets: Part[] = [], blood: Item[] = [];
     const way: P2[] = [];
     for (const o of cells) {
       const c: P2 = [o.at[0] - sh[0], o.at[1] - sh[1]], big = lung && Math.hypot(c[0] - 0.72, c[1] + 0.95) < 0.42;
       if (!inside(c, step * 0.42) || big) continue;
       way.push(c);
       const rim = o.r.map((r, k): P2 => { const a = (k / o.r.length) * Math.PI * 2; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }), deep = step * (lung ? 0.42 : 0.5);
-      bowls.push({ g: surface(5, 16, (u, v) => { const i = v * 16, a = Math.floor(i) % 16, b = (a + 1) % 16, f = i % 1, p: P2 = [mix(rim[a][0], rim[b][0], f), mix(rim[a][1], rim[b][1], f)], s = Math.cos(u * Math.PI * 0.5); return [0.02 - Math.sin(u * Math.PI * 0.5) * deep, c[0] + (p[0] - c[0]) * (0.02 + 0.98 * s ** 0.7), c[1] + (p[1] - c[1]) * (0.02 + 0.98 * s ** 0.7)]; }), c: vary("#ffffff", 0.14, rnd) });
+      bowls.push({ g: surface(near(c, 1.6) ? 5 : 3, 16, (u, v) => { const i = v * 16, a = Math.floor(i) % 16, b = (a + 1) % 16, f = i % 1, p: P2 = [mix(rim[a][0], rim[b][0], f), mix(rim[a][1], rim[b][1], f)], s = Math.cos(u * Math.PI * 0.5); return [0.02 - Math.sin(u * Math.PI * 0.5) * deep, c[0] + (p[0] - c[0]) * (0.02 + 0.98 * s ** 0.7), c[1] + (p[1] - c[1]) * (0.02 + 0.98 * s ** 0.7)]; }), c: vary("#ffffff", 0.14, rnd) });
       rims.push({ g: band([...rim, rim[0]], [...rim, rim[0]].map((p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]); return [p[0] + ((p[0] - c[0]) / l) * (lung ? 0.009 : 0.055), p[1] + ((p[1] - c[1]) / l) * (lung ? 0.009 : 0.055)] as P2; }), 0.021) });
       if (lung && near(c, 1.5)) for (let k = 0; k < 9; k++) { const a = k * 0.7 + rnd(), r = (0.25 + 0.7 * rnd()) * step * 0.36; nets.push({ g: tube(curve(Array.from({ length: 5 }, (_, i): P3 => { const q = a + i * 0.5, rr = r * (1 + 0.15 * Math.sin(i * 2 + k)); return [0.03 - deep * Math.sqrt(Math.max(0, 1 - (rr / (step * 0.42)) ** 2)), c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr]; }), 12), 0.0042, 5) }); }
       if (!lung) for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, r = rnd() ** 0.5 * step * 0.32; blood.push({ p: [-deep * 0.7 + rnd() * deep * 0.4, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.008, 0.02, 0.02] }); }
