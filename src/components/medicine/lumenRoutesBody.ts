@@ -120,6 +120,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Forame interventricular", at: ["forame", 0.55], toward: { superior: 1, anterior: 0.3 } },
       { name: "Plexo corioide do terceiro ventrículo", at: ["terceiro", 0.4], toward: { superior: 1 } },
       { name: "Plexo corioide do quarto ventrículo", at: ["quarto", 0.45], toward: { posterior: 1, superior: 0.4 } },
+      { name: "Abertura mediana", at: ["quarto", 0.98], toward: { superior: 1 } },
       { name: "Abertura lateral esquerda", at: ["quarto", 0.7], toward: { left: 1 }, depth: 0.05 },
       { name: "Abertura lateral direita", at: ["quarto", 0.7], toward: { right: 1 }, depth: 0.05 },
     ],

@@ -2,7 +2,7 @@ import * as T from "three";
 import { describe, expect, it } from "vitest";
 import { medicalSources } from "@/lib/medicineData";
 import {
-  angleOf, breathing, contraction, landmarkPoint, listedIds, lumenForPart, lumenHref, lumenRoutes, placeAt, prepareRoute, resolveRoute,
+  angleOf, breathing, contraction, landmarkPoint, listedIds, lumenForPart, lumenHref, lumenRoutes, placeAt, placeNow, prepareRoute, resolveRoute,
   ringWall, routeIds, startAt, valveOpen, vectorOf, wallRadius, type FlowState, type PreparedRoute, type RouteId,
 } from "./lumenRoutes";
 import { leafPoint, valvesOf } from "./lumenValve";
@@ -218,10 +218,18 @@ describe("Por dentro · medidas e movimento", () => {
   it("o título do cartão fala do trecho certo do coração", () => {
     const P = prepared("sangue"),
       { stations } = lumenRoutes.sangue;
-    const titleAt = (s: number) => stations.filter((st) => P.sAt(...st.at) <= s + (st.lead ?? 0.8)).at(-1)!.title;
+    const titleAt = (s: number) => stations[placeNow(P, stations, s).station].title;
     for (const [name, title] of [["atrio-direito", "Átrio direito"], ["ventriculo-direito", "Ventrículo direito"], ["tronco-pulmonar", "Tronco pulmonar"], ["atrio-esquerdo", "Átrio esquerdo"], ["ventriculo-esquerdo", "Ventrículo esquerdo"], ["aorta-ascendente", "Aorta ascendente"], ["arco", "Arco da aorta"]])
       for (const u of [0.05, 0.5]) expect(titleAt(P.sAt(name, u)), name).toBe(title);
     expect(titleAt(P.stop)).toBe("Aorta descendente");
+    // Passou da valva: cartão e "Você está aqui" já falam do vaso que vem depois.
+    for (const [valve, title, next] of [["valva-aortica", "Aorta ascendente", "aorta-ascendente"], ["valva-pulmonar", "Tronco pulmonar", "tronco-pulmonar"]]) {
+      const at = valvesOf(P, still).find((v) => v.region.id === valve)!.s;
+      expect(titleAt(at + 0.25)).toBe(title);
+      expect(placeNow(P, stations, at + 0.25).region.id).toBe(next);
+      expect(titleAt(at)).not.toBe(title);
+      expect(placeNow(P, stations, at).region.id).toBe(valve);
+    }
   });
 
   it("enche o pulmão em 2 s e esvazia em 3 s, 12 vezes por minuto", () => {

@@ -82,7 +82,8 @@ export function doorPatch(room: Room, region: Region, door: Door) {
       const edge = rim[Math.round(w * n) % n];
       away.copy(edge).sub(center).normalize();
       local(q.copy(edge).addScaledVector(away, wide * v), out).normalize();
-      const swell = roomSwell(room, out);
+      // Um fio à frente da parede da sala, para as duas não disputarem o mesmo ponto da tela.
+      const swell = roomSwell(room, out) * 0.997;
       out.set(room.center[0] + out.x * room.radii[0] * swell, room.center[1] + out.y * room.radii[1] * swell, room.center[2] + out.z * room.radii[2] * swell);
     },
     (v, _w, tint, p) => {

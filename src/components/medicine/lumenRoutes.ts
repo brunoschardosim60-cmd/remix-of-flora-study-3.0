@@ -929,3 +929,18 @@ export function airflowAt(time: number) {
   const t = (time / 4) % 1;
   return t < 0.4 ? Math.sin((Math.PI * t) / 0.4) : -0.66 * Math.sin((Math.PI * (t - 0.4)) / 0.6);
 }
+
+/** Trecho e texto do cartão para onde a câmera está. Passada uma valva, tudo já fala do que vem depois dela. */
+export function placeNow(P: PreparedRoute, stations: Station[], s: number, back = false) {
+  const { regions } = P.route;
+  const valves = back ? [] : regions.flatMap((r, i) => (r.features ?? []).flatMap((f) => (f.kind === "valve" ? [{ i, s: P.sAt(r.id, f.at) + 0.12 }] : []))),
+    crossed = valves.find((v) => s >= v.s && s < P.spans[regions[v.i].id][1]);
+  const here = regions.findIndex((r) => P.spans[r.id] && s >= P.spans[r.id][0] && s < P.spans[r.id][1]),
+    region = regions[crossed ? Math.min(regions.length - 1, crossed.i + 1) : here] ?? regions[0];
+  let station = 0;
+  stations.forEach((st, i) => {
+    const shut = valves.some((v) => s < v.s && st.at[0] === regions[v.i + 1]?.id);
+    if ((P.sAt(...st.at) <= s + (back ? 0.2 : (st.lead ?? 0.8)) && !shut) || (crossed && st.at[0] === region.id)) station = i;
+  });
+  return { region, station };
+}

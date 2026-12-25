@@ -344,7 +344,7 @@ vec4 tri(sampler2D t) {
         if (peak > 0.5) {
           vec3 own = diffuseColor.rgb / max(0.001, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
           float calm = 0.5 + ${vascular ? "0.17" : "0.42"} * (1.0 - exp(-(peak - 0.5) / 0.5));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb / peak, own, ${vascular ? "0.85" : "0.6"} * smoothstep(0.5, 1.4, peak)) * calm;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb / peak, own, ${vascular ? "0.85" : "0.6"} * ${vascular ? "smoothstep(0.45, 1.0, peak)" : "smoothstep(0.5, 1.4, peak)"}) * calm;
         }
         if (uExitRad > 0.0) {
           vec3 exitDelta = vTri - uExitPos;
@@ -637,9 +637,10 @@ vec4 tri(sampler2D t) {
   });
   rooms.forEach(({ room, index, region }, order) => {
     for (const door of doors[order]) for (const g of doorPatch(room, region, door)) keep(new T.Mesh(g, material));
+    const doorNear = (i: number) => doors[order].find((d) => Math.abs(d.ring - i) * P.step < d.r * 2.4 + 0.4);
     /** Furos com remendo abrem um pouco mais: quem desenha a borda é o remendo. */
     const margin = (i: number) => {
-      const door = doors[order].find((d) => Math.abs(d.ring - i) * P.step < d.r * 2.4 + 0.4);
+      const door = doorNear(i);
       return door ? doorMargin(door.r) : -0.04;
     };
     const around = P.rings.map((ring, i) => ({ ring, i })).filter(({ ring }) => Math.abs(ring.region - index) <= 1 && clips[ring.region].includes(room) && Math.abs(insideRoom(room, ring.c)) < ring.r + 0.6);
@@ -662,7 +663,8 @@ vec4 tri(sampler2D t) {
       let gap = -9,
         before = 0,
         space: number | undefined,
-        beyond = -0.04;
+        beyond = -0.04,
+        by = -1;
       around.forEach(({ ring, i }, k) => {
         arm.copy(out).sub(ring.c);
         const along = arm.dot(ring.t);
@@ -681,13 +683,23 @@ vec4 tri(sampler2D t) {
         if (found > gap) {
           gap = found;
           beyond = margin(i);
+          by = i;
         }
       });
       // O tubo acaba na parede da sala; sem remendo, a sala avança um pouco para dentro dele, para não abrir fresta.
       open[n] = Math.max(gap + beyond, -0.6);
+      // Fora do tubo, a folga só vale junto da borda: onde o tubo passa rente à parede antes de sair, ela fica inteira.
+      let away = -gap;
+      if (gap < 0 && gap > -0.5 && by >= 0) {
+        const door = doorNear(by);
+        if (door) {
+          away = Math.sqrt(Math.min(...door.rim.map((edge) => edge.distanceToSquared(out))));
+          open[n] = Math.min(open[n], Math.max(-0.6, beyond - away));
+        }
+      }
       for (const port of bores) if (port.region === region) open[n] = Math.max(open[n], insideBore(port, out));
       // Um anel mais vermelho em volta de cada porta.
-      if (gap > -0.5) color.lerp(new T.Color("#c9706a"), blushAt(-gap));
+      if (gap > -0.5) color.lerp(new T.Color("#c9706a"), blushAt(away));
       colors.set([color.r, color.g, color.b], n * 3);
       n++;
     });
@@ -970,7 +982,7 @@ vec4 tri(sampler2D t) {
           rho = wallRadius(P, i, theta, rest),
           // Para os lados o vinco se abre e some na parede: o cordão afina e afunda nela.
           out = Math.min(1, rho / (0.8 * ring.r)),
-          thick = 0.07 * ring.r * smooth((ring.u - 0.35) / 0.5) * (1 - 0.8 * smooth(out));
+          thick = 0.055 * ring.r * smooth((ring.u - 0.35) / 0.5) * (1 - 0.8 * smooth(out));
         return { p: pointOn(ring, theta, rho + thick * (0.35 + 0.75 * smooth(out * 1.3))), thick, t: ring.t, rho };
       });
     const [a, b] = [sideOf(Math.PI / 2), sideOf(-Math.PI / 2)].map((side) => side.filter((x) => x.rho > x.thick * 0.5));
@@ -1060,8 +1072,9 @@ vec4 tri(sampler2D t) {
   }
   if (exit) {
     // Luz suave vinda de fora para iluminar as pregas em volta da saída.
-    const sun = new T.PointLight("#fff3e2", 0.5 * exit.rad * exit.rad, exit.rad * 6, 2);
-    sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.rad * 0.45);
+    const sun = new T.PointLight("#fff3e2", (exit.slit ? 0.25 : 0.5) * exit.rad * exit.rad, exit.rad * 6, 2);
+    // Na fenda ela fica mais longe, para não marcar duas manchas claras no meio dos lábios.
+    sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.slit ? 0.32 : exit.rad * 0.45);
     keep(sun);
     daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.rad, exit.rim, exit.slit);
   }
@@ -1258,7 +1271,7 @@ vec4 tri(sampler2D t) {
       if (!has) return 0;
       const ringRooms = clips[P.rings[i].region];
       if (!ringRooms.length) return 1;
-      // Não planta microvilosidades onde a parede foi recortada por uma sala (ex.: cápsula de Bowman).
+      // As microvilosidades começam um pouco depois da boca, para nenhuma ficar espetada para fora dela.
       const first = slot * perRing;
       let kept = 0;
       for (let k = 0; k < perRing; k++) {
@@ -1266,7 +1279,7 @@ vec4 tri(sampler2D t) {
         if (layer.along.getX(idx) < -1e5) continue;
         layer.mesh.getMatrixAt(idx, furScratch.m);
         furScratch.root.setFromMatrixPosition(furScratch.m);
-        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.004)) {
+        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.3)) {
           layer.mesh.setMatrixAt(idx, furScratch.m.makeScale(0, 0, 0));
           layer.along.setX(idx, -1e6);
           layer.move.setXYZW(idx, 0, 1, 1, 0);
@@ -2101,6 +2114,26 @@ vec4 tri(sampler2D t) {
     }
   }
 
+  /** O vão recortado de uma abertura não conta: o olhar passa por ele. */
+  function throughGap(h: T.Intersection) {
+    const open = (h.object as T.Mesh).geometry.attributes.aOpen as T.BufferAttribute | undefined;
+    return !!open && !!h.face && (open.getX(h.face.a) + open.getX(h.face.b) + open.getX(h.face.c)) / 3 > 0;
+  }
+  /** De dentro de uma sala, só se vê o tubo de fora pela porta: o resto fica atrás da parede. */
+  function behindRoomWall(point: T.Vector3) {
+    const step = new T.Vector3();
+    return rooms.some(({ room }, order) => {
+      if (!doors[order].length || insideRoom(room, camera.position) <= 0 || insideRoom(room, point) > 0) return false;
+      let lo = 0,
+        hi = 1;
+      for (let k = 0; k < 14; k++) {
+        const half = (lo + hi) / 2;
+        if (insideRoom(room, step.lerpVectors(camera.position, point, half)) > 0) lo = half;
+        else hi = half;
+      }
+      return !doors[order].some((door) => door.center.distanceTo(step) < door.r * 1.15);
+    });
+  }
   /** Nomes das estruturas que a câmera enxerga agora. */
   function visibleNames() {
     const labels: LumenLabel[] = [];
@@ -2122,9 +2155,12 @@ vec4 tri(sampler2D t) {
       .sort((a, b) => +!!a.mark.soft - +!!b.mark.soft || Math.abs(a.front) - Math.abs(b.front));
     for (const { mark, n, front } of order) {
       if (labels.length > (w < 760 ? 5 : 8)) break;
-      const inRoom = !!route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region].room;
+      const markRegion = route.regions[P.rings[Math.min(P.rings.length - 1, Math.round(mark.s / P.step))].region],
+        inRoom = !!markRegion.room,
+        // Dentro da mesma sala nada tapa; de fora dela, a parede do tubo tapa, menos onde foi recortada.
+        together = inRoom && (regionAt(ringAt(s).i) === markRegion || insideRoom(markRegion.room!, camera.position) > 0);
       if (mark.near && front > mark.near) continue;
-      if (front < (inRoom ? -5 : -1.2) || front > (mark.sign || inRoom ? 7 : range) || (mark.sign && front > nearest + 1.2)) continue;
+      if (front < (inRoom ? -5 : -1.2) || front > (mark.sign ? 5 : inRoom ? 7 : range) || (mark.sign && front > nearest + 1.2)) continue;
       // Paredes que se movem (esfíncteres, glote) levam o ponto junto.
       if (!mark.p && !mark.soft) Object.assign(mark, landmarkPoint(P, route.landmarks[n], state));
       // O nome da valva fica preso a um folheto, aberta ou fechada.
@@ -2138,6 +2174,11 @@ vec4 tri(sampler2D t) {
       // A língua sobe e desce com a mandíbula.
       if (jaw && mark.p && mark.name === "Língua") withJaw(mark.point.set(...mark.p).sub(jaw.origin), jaw.shut, jaw.side).add(jaw.origin);
       const p = mark.point.clone().project(camera);
+      // De perto, o centro de uma das entradas sai da tela antes dela: a placa fica na beira.
+      if (mark.sign && front > 0.4 && Math.abs(p.x) < 1.5 && Math.abs(p.y) < 1.7) {
+        p.x = Math.max(-0.8, Math.min(0.8, p.x));
+        p.y = Math.max(-0.8, Math.min(0.8, p.y));
+      }
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.92) continue;
       // Só nomeia o que a câmera enxerga: um esfíncter fechado ou uma curva escondem o que vem depois.
       toward.copy(mark.point).sub(camera.position);
@@ -2152,7 +2193,8 @@ vec4 tri(sampler2D t) {
       const walls = parts.filter((c) => P.rings[c.to].s >= lo && P.rings[c.from].s <= hi).flatMap((c) => c.meshes.slice(0, 1));
       // Uma valva no caminho do olhar também tapa: fechada, esconde as cordas; o nome dela mesma não conta.
       const doorsShut = valves.filter((v) => v !== gate && v.meshes[0].visible && v.s > lo - 0.5 && v.s < hi + 0.5).flatMap((v) => v.meshes);
-      if (sight.intersectObjects(inRoom ? [] : [...walls, ...doorsShut], false).length) continue;
+      if (sight.intersectObjects(together ? [] : [...walls, ...doorsShut], false).some((h) => !inRoom || !throughGap(h))) continue;
+      if (!inRoom && behindRoomWall(mark.point)) continue;
       // Na boca, os dentes escondem o que está atrás. Na mastigação, o nome só volta depois de uma mordida inteira sem ser tapado.
       if (veils.length && P.spans.istmo && mark.s <= P.spans.istmo[1] + 0.5) {
         // A comida que passa na frente também tapa. As peças se movem: a esfera que as envolve é refeita.
@@ -2165,6 +2207,8 @@ vec4 tri(sampler2D t) {
         y = ((1 - p.y) / 2) * h;
       // As duas tonsilas têm o mesmo nome: perto uma da outra, basta uma vez.
       if (labels.some((l) => l.name === mark.name && Math.hypot(l.x - x, l.y - y) < 260)) continue;
+      // Com a placa da divisão à vista, o ramo já tem nome.
+      if (mark.soft && front > nearest && labels.some((l) => l.sign)) continue;
       // O nome do trecho só entra onde sobra espaço.
       if (mark.soft && labels.some((l) => mark.name.startsWith(l.name) || (Math.abs(l.x - x) < 190 && Math.abs(l.y - y) < 42))) continue;
       labels.push({ name: mark.name, x, y, sign: back || sense < 0 ? undefined : mark.sign, soft: mark.soft });
@@ -2220,12 +2264,7 @@ vec4 tri(sampler2D t) {
     scene.traverseVisible((o) => {
       if (o instanceof T.Mesh && !((o.material instanceof T.MeshBasicMaterial || o.material instanceof T.ShaderMaterial) && !o.userData.name)) seen.push(o);
     });
-    const hit = sight.intersectObjects(seen, false).find((h) => {
-      // O vão recortado de uma abertura não conta: o olhar passa por ele.
-      const open = (h.object as T.Mesh).geometry.attributes.aOpen as T.BufferAttribute | undefined;
-      if (!open || !h.face) return true;
-      return (open.getX(h.face.a) + open.getX(h.face.b) + open.getX(h.face.c)) / 3 <= 0;
-    });
+    const hit = sight.intersectObjects(seen, false).find((h) => !throughGap(h));
     if (!hit) return (picked = undefined);
     const p = hit.point,
       own = readName(hit.object);

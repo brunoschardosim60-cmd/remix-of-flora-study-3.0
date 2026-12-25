@@ -63,6 +63,15 @@ describe("viagem por dentro num caminho só", () => {
     expect(screen.getByRole("button", { name: /Recomeçar/ })).toBeTruthy();
   });
 
+  it("olhar para trás pausa a viagem", async () => {
+    await open("?lumen=via-aerea");
+    await goTo(last().prepared.sAt("traqueia", 0.5));
+    expect(last().play).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Olhar para trás" }));
+    await act(async () => {});
+    expect(last().play).toHaveBeenLastCalledWith(false);
+  });
+
   it("deixa entrar no pulmão esquerdo no mesmo lugar, sem parar", async () => {
     await open("?lumen=via-aerea");
     const { prepared } = last(),

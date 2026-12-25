@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Apple, ArrowLeft, ChevronDown, ChevronUp, Droplets, FastForward, Gauge, HeartPulse, Pause, Play, RotateCcw, Tag, Undo2, Utensils, Volume2, VolumeX, Waves, Wind, X } from "lucide-react";
 import { medicalSources } from "@/lib/medicineData";
-import { cardiac, listedIds, lumenRoutes, placeAt, pumpAt, startAt, type RouteId } from "./lumenRoutes";
+import { cardiac, listedIds, lumenRoutes, placeAt, placeNow, pumpAt, startAt, type RouteId } from "./lumenRoutes";
 import { flowOf } from "./lumenNames";
 import { lumenScene, type LumenFrame, type LumenPick } from "./lumenScene";
 import { cardNamesMatch, placeLabels, type Box, type LabelMemory } from "./lumenLabels";
@@ -219,13 +219,12 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
     if (done) setPlaying(false);
   }, [done]);
 
-  const positions = useMemo(() => (P ? route.stations.map((st) => P.sAt(...st.at)) : []), [P, route]);
-  // Na volta, quem chega a um trecho já lê o texto dele ao entrar.
-  const station = route.stations[P ? positions.reduce((best, at, i) => (at <= frame.s + (frame.back ? 0.2 : (route.stations[i].lead ?? 0.8)) ? i : best), 0) : 0];
+  const now = P ? placeNow(P, route.stations, frame.s, frame.back) : { region: route.regions[0], station: 0 };
+  const station = route.stations[now.station];
   const title = (frame.back && station.back?.title) || station.title;
   const text = (frame.back && station.back?.text) || station.text;
   const source = medicalSources[(frame.back && station.back?.sourceId) || station.sourceId];
-  const region = route.regions.find((r) => P?.spans[r.id] && frame.s >= P.spans[r.id][0] && frame.s < P.spans[r.id][1]) ?? route.regions[0];
+  const region = now.region;
   const pump = pumpAt(route, region);
   const food = !!region.cargo && !region.cargo.clear;
   const flow = flowOf(route, region);
@@ -473,7 +472,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
           )}
         </article>
 
-        {ready && P && <LumenMap id={id} route={route} prepared={P} s={frame.s} go={go} />}
+        {ready && P && <LumenMap id={id} route={route} prepared={P} s={frame.s} name={region.name} go={go} />}
 
         <div className="lx-move">
           <button
@@ -496,7 +495,11 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
             <ChevronDown />
             <span>Recuar</span>
           </button>
-          <button aria-label={frame.behind ? "Olhar para a frente" : "Olhar para trás"} aria-pressed={frame.behind} onClick={() => engine?.turn(!frame.behind)}>
+          <button aria-label={frame.behind ? "Olhar para a frente" : "Olhar para trás"} aria-pressed={frame.behind} onClick={() => {
+              // Para olhar para trás a viagem para, e a vista fica no lugar.
+              if (!frame.behind) setPlaying(false);
+              engine?.turn(!frame.behind);
+            }}>
             <Undo2 />
             <span>{frame.behind ? "Olhar à frente" : "Olhar para trás"}</span>
           </button>
