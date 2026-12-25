@@ -192,7 +192,7 @@ export const organRecipes = {
 
   // ---- Urina
   rim: lump("Rim", "rim", ["Rim em corte", "Na casca do rim ficam os glomérulos, novelos de vasos de sangue bem finos, os capilares, que filtram o sangue.", "Em volta deles há muitos tubinhos. Neles o corpo pega de volta o que é útil.", "openstaxKidney"], [
-    scene(100e-6, "Glomérulo", "Um novelo de capilares dentro de uma cápsula. A pressão do sangue empurra água e coisas pequenas para fora.", "As células com braços, abraçadas nos capilares, são os podócitos.", "openstaxKidney", async () => (await organs()).glomerulo()),
+    scene(100e-6, "Glomérulo", "Um novelo de capilares dentro de uma cápsula. A pressão do sangue empurra água e coisas pequenas para fora.", "As células com braços são os podócitos. Os pés finos delas cobrem os capilares e se encaixam como dedos cruzados.", "openstaxKidney", async () => (await organs()).glomerulo()),
     scene(2.2e-6, "O filtro do rim", "São três camadas: a parede furada do capilar, a membrana basal e os pés dos podócitos.", "Células do sangue e proteínas grandes ficam. Água, sais e glicose passam.", "openstaxKidney", async () => (await inner()).filtro()),
     scene(46e-9, "Fenda do filtro", "Entre um pé e outro há uma fenda, fechada por uma rede bem fina.", "Só o que é muito pequeno atravessa. A albumina, uma proteína do sangue, fica para trás.", "histPodocytes", async () => (await giant()).fendaRim()),
     scene(1.3e-9, "Ureia", "O resto do uso das proteínas. O fígado fabrica, e o rim joga fora na urina.", "É pequena e se mistura bem com a água. Por isso passa fácil pelo filtro.", "siuLiver", async () => (await mol()).ureia()),

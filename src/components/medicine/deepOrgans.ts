@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ground, mitos, nuclei, dome, ranked } from "./deepCells";
 import { Kit, blob, curve, honeycomb, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { cables, crimp, grid, opening, sleeve, strays, tenders, threads, toss, type Hatch, type Thread } from "./deepMuscle";
@@ -290,31 +291,132 @@ export function seminifero() {
   return kit;
 }
 
+/** Tubo fechado em volta de um caminho que corre sobre uma bola. Guarda em cada ponto o lugar ao longo dele e em volta dele, para a capa de pés. */
+function clothed(path: P3[], heart: T.Vector3, r: number, sides: number) {
+  const n = path.length, pos: number[] = [], nor: number[] = [], foot: number[] = [], index: number[] = [], at = (i: number) => new T.Vector3(...path[((i % n) + n) % n]);
+  for (let i = 0, run = 0; i <= n; i++) {
+    const p = at(i), t = at(i + 1).sub(at(i - 1)).normalize(), u = p.clone().sub(heart), v = new T.Vector3();
+    u.addScaledVector(t, -u.dot(t)).normalize();
+    v.crossVectors(t, u);
+    for (let k = 0; k <= sides; k++) {
+      const a = (k / sides) * Math.PI * 2, q = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+      pos.push(p.x + q.x * r, p.y + q.y * r, p.z + q.z * r); nor.push(q.x, q.y, q.z); foot.push(run, (k / sides) * 6);
+      if (i && k) { const c = i * (sides + 1) + k, b = c - sides - 1; index.push(b - 1, b, c, b - 1, c, c - 1); }
+    }
+    run += p.distanceTo(at(i + 1));
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); g.setAttribute("foot", new T.Float32BufferAttribute(foot, 2));
+  g.setIndex(index);
+  return g;
+}
+/** Capa dos podócitos: nervuras ao longo do capilar e, saindo delas, pés que se encaixam nos pés da nervura vizinha. É desenho por conta, sem imagem: de perto continua nítido. */
+function interlaced(m: T.MeshPhysicalMaterial) {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, renderer) => {
+    before.call(m, s, renderer);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "attribute vec2 foot; varying vec2 vFoot;\n#include <common>").replace("#include <begin_vertex>", "vFoot=foot;\n#include <begin_vertex>");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "varying vec2 vFoot;\n#include <common>")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec2 ft=vFoot+vec2(.09,.5)*(vec2(dNoise(vRoot*1.9),dNoise(vRoot*1.9+7.))-.5)*2.;
+        float fr=floor(ft.y), fv=fract(ft.y), fp=ft.x/.115+.37*fr, fu=fract(fp), mine=step(.5,fu), fa=abs(fract(fu*2.)-.5)*2.;
+        float tip=mix(fv,1.-fv,mine), fw=fwidth(vFoot.x)/.115*4.+.05, wide=.8-.22*smoothstep(.45,.95,tip);
+        float toe=(1.-smoothstep(wide-fw,wide+fw,fa))*(1.-smoothstep(.86,.93,tip)), rib=1.-smoothstep(.09,.17,min(fv,1.-fv));
+        float shown=1.-smoothstep(.35,.9,fwidth(vFoot.x)/.115), body=max(toe,rib), rise=max(toe*sqrt(max(0.,1.-fa*fa*.9)),rib*1.25);
+        vec3 plain=diffuseColor.rgb;
+        plain*=mix(.86,1.1,mod(fr+mine,2.));
+        diffuseColor.rgb=mix(diffuseColor.rgb*.82,mix(vec3(.36,.15,.16),plain,body),shown);`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        { vec3 px=dFdx(-vViewPosition), py=dFdy(-vViewPosition), r1=cross(py,normal), r2=cross(normal,px); float det=dot(px,r1);
+          normal=normalize(abs(det)*normal-.03*shown*sign(det)*(dFdx(rise)*r1+dFdy(rise)*r2)); }`);
+  };
+  m.customProgramCacheKey = () => "flora-deep-feet";
+  return m;
+}
+
 /** Rim: o glomérulo, um novelo de capilares coberto por células com pés. */
 export function glomerulo() {
-  const kit = start(503, "#3a1f1a"), rnd = kit.rnd, r = 0.52, open: Part[] = [], shut: Part[] = [], feet: Part[] = [], cores: Item[] = [], loops: P3[][] = [];
-  // A alça da chegada fica aberta no corte; as outras formam o novelo atrás.
-  const home = curve([[-1.6, -5.6, -1.9], [-0.2, -3.2, -0.9], [0, -1.2, -r - 0.02], [0, 1.2, -r - 0.02], [-0.2, 3.3, -1.2], [-1.7, 5.4, -2.6]], 70), halfTube = (path: P3[], rad: number) => surface(path.length - 1, 12, (u, v) => { const i = Math.round(u * (path.length - 1)), a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[1] - a[1], b[2] - a[2]) || 1, n: P2 = [-(b[2] - a[2]) / l, (b[1] - a[1]) / l], t = Math.PI * v; return [path[i][0] - Math.sin(t) * rad, path[i][1] + n[0] * Math.cos(t) * rad, path[i][2] + n[1] * Math.cos(t) * rad]; });
-  open.push({ g: halfTube(home, r) });
-  for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 2.2 + (i % 5) * 0.72, c: P3 = [-2.2 - (i % 4) * 1.05, Math.cos(a) * q * 1.05, -4.3 + Math.sin(a) * q * 0.95], w = 1.5 + rnd(); loops.push(curve([[c[0], c[1] - w, c[2]], [c[0] + 0.5, c[1] - w * 0.4, c[2] + 0.9], [c[0] + 0.6, c[1] + w * 0.4, c[2] + 0.8], [c[0], c[1] + w, c[2] - 0.2], [c[0] - 0.4, c[1] + w * 0.3, c[2] - 1.0], [c[0] - 0.4, c[1] - w * 0.6, c[2] - 0.9]], 44, true)); shut.push({ g: tube(loops[i], r * (0.85 + rnd() * 0.2), 12, { closed: true }), c: vary("#ffffff", 0.12, rnd) }); }
-  kit.joined("Capilar do glomérulo", open, kit.matter("#ee8a7c", { both: true, soft: 0.6, gloss: 0.4, grain: 3, tone: 0.06, holes: [0.09, 0.22, 0.4] }));
-  kit.joined("Capilar do glomérulo", shut, kit.matter("#e0605a", { soft: 0.55, gloss: 0.4, grain: 3, tone: 0.08 }));
-  kit.stream("Hemácia", redCell(0.36, 16, 8), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), home, 13, 0.05, { spread: 0.05, loose: 0.12 });
-  // Podócito: corpo gordo e pés que abraçam o vaso, um dedo de cada vizinho.
-  const podo = (path: P3[], mid: number, side: number, seed: number, plain = false) => {
-    const p = path[mid], out = 1.15, c: P3 = [p[0] - 0.25 * side, p[1], p[2] + out];
-    feet.push({ g: blob([0.62, 0.85, 0.5], 0.14, seed, plain ? 14 : 24, plain ? 10 : 16).translate(...c), c: vary("#ffffff", 0.08, rnd) });
-    cores.push({ p: [c[0] + 0.42, c[1], c[2] + 0.02], s: [0.2, 0.34, 0.28] });
-    for (let k = -4; k <= 4; k++) {
-      const q = path[Math.max(2, Math.min(path.length - 3, mid + k * 3))], d = (k / 4) * 1.0;
-      feet.push({ g: tube(curve([[c[0], c[1] + d * 0.45, c[2] - 0.1], [q[0] + 0.02, mix(c[1], q[1], 0.75) + d * 0.1, q[2] + r + 0.36], [q[0] - 0.05, q[1], q[2] + r + 0.06], [q[0] - 0.5, q[1], q[2] + 0.12]], plain ? 9 : 16), (f) => 0.12 * (1 - 0.45 * f), plain ? 5 : 8), c: vary("#ffffff", 0.1, rnd) });
-      for (let j = -2; j <= 2; j++) if (k % 2 === 0) feet.push({ g: tube(curve([[q[0] - 0.02, q[1] + j * 0.03, q[2] + r + 0.09], [q[0] - 0.06 - 0.12 * Math.abs(j), q[1] + j * 0.13, q[2] + r + 0.045], [q[0] - 0.1 - 0.2 * Math.abs(j), q[1] + j * 0.22, q[2] + r + 0.02]], plain ? 4 : 8), 0.036, plain ? 4 : 6), c: vary("#ffffff", 0.1, rnd) });
+  const kit = start(503, "#3a1f1a"), rnd = kit.rnd, r = 0.52, feet: Part[] = [], cores: Item[] = [], v3 = (p: P3) => new T.Vector3(...p);
+  // A alça da chegada fica aberta no corte: é a janela para ver o sangue. Ela serpenteia, e as outras formam o novelo atrás.
+  const home = curve([[-2.0, -2.2, -6.2], [-0.9, -2.5, -5.1], [-0.15, -3.2, -4.0], [0, -3.5, -2.8], [0, -2.9, -1.6], [0, -1.9, -0.85], [0, -0.9, -r - 0.02], [0, 0.9, -r - 0.02], [0, 1.9, -0.95], [0, 2.7, -1.9], [0, 3.6, -2.5], [-0.15, 4.2, -3.6], [-0.9, 4.2, -5.0], [-2.0, 3.9, -6.3]], 130);
+  /** O lado de fora da alça, no plano do corte. */
+  const beside = (i: number): P2 => { const p = home[Math.max(0, i - 1)], q = home[Math.min(home.length - 1, i + 1)], l = Math.hypot(q[1] - p[1], q[2] - p[2]) || 1; return [-(q[2] - p[2]) / l, (q[1] - p[1]) / l]; };
+  kit.add("Capilar do glomérulo", surface(home.length - 1, 20, (u, v) => { const i = Math.round(u * (home.length - 1)), n = beside(i), t = Math.PI * v; return [home[i][0] - Math.sin(t) * r, home[i][1] + n[0] * Math.cos(t) * r, home[i][2] + n[1] * Math.cos(t) * r]; }), kit.matter("#ee8a7c", { both: true, soft: 0.6, gloss: 0.4, grain: 3, tone: 0.06, holes: [0.09, 0.22, 0.4] }));
+  const cells = kit.stream("Hemácia", redCell(0.36, 28, 10), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), home, 21, 0.035, { spread: 0.05, loose: 0.12 });
+  // O novelo: em cada lóbulo um capilar dobrado, que vai e volta em grampos sobre uma bola.
+  type Lane = { path: P3[]; heart: T.Vector3 };
+  const lanes: Lane[] = [], spots: P3[] = [[-3.0, 3.7, -1.2], [-3.0, 0.4, -0.5], [-3.0, -2.9, -1.0], [-2.7, 5.6, -4.0], [-2.95, 2.3, -3.5], [-2.45, -0.8, -3.6], [-2.95, -4.1, -3.6], [-2.4, 4.1, -6.8], [-2.35, 0.9, -6.6], [-2.4, -2.3, -6.6], [-2.5, -5.3, -6.2], [-2.6, 2.6, -9.0], [-2.5, -0.8, -9.3], [-2.6, -3.9, -8.9]];
+  // De onde a câmera olha nesta cena: serve para pôr corpos e núcleos no lado que se vê.
+  const seen = new T.Vector3(0.61, 0.27, 0.75);
+  for (const [i, spot] of spots.entries()) {
+    const heart = v3(spot), turn = new T.Quaternion().setFromEuler(new T.Euler(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28)), n = 4, big = 1.56 + 0.12 * (i % 2), s = rnd() * 6.28;
+    let path = Array.from({ length: 190 }, (_, k): P3 => { const t = (k / 190) * Math.PI * 2, a = t + 0.22 * Math.sin(2 * t + s), b = Math.PI / 2 + 1.02 * Math.cos(n * t) + 0.16 * Math.sin(5 * t + s), q = big * (1 + 0.09 * Math.sin(3 * t + s)); return v3([Math.sin(b) * Math.cos(a) * q, Math.sin(b) * Math.sin(a) * q, Math.cos(b) * q]).applyQuaternion(turn).add(heart).toArray() as P3; });
+    // A emenda da volta fica atrás, onde não se vê.
+    const back = path.reduce((a, p, k) => (v3(p).dot(seen) < v3(path[a]).dot(seen) ? k : a), 0);
+    path = [...path.slice(back), ...path.slice(0, back)];
+    lanes.push({ path, heart });
+  }
+  // Por fora, a capa contínua de pés dos podócitos, encaixados como dedos cruzados.
+  const coats = lanes.map(({ path, heart }) => clothed(path, heart, r + 0.03, 16)), coat = mergeGeometries(coats);
+  coats.forEach((g) => g.dispose());
+  kit.add("Pé do podócito", coat, interlaced(kit.matter("#9ccbd3", { soft: 0.5, gloss: 0.3, grain: 3, tone: 0.06, bump: 0.06 })));
+  kit.many("Capilar do glomérulo", new T.SphereGeometry(1.25, 18, 12), kit.matter("#6f4a4c", { soft: 0.3 }), spots.map((p): Item => ({ p })));
+  // Podócito: corpo gordo e braços que se dividem e se deitam nos capilares.
+  const podo = (path: P3[], mid: number, out: T.Vector3, size: number, count: number, seed: number, open = false) => {
+    const p = v3(path[mid]), along = v3(path[(mid + 2) % path.length]).sub(p), d = out.clone().normalize(), e1 = along.addScaledVector(d, -along.dot(d)).normalize(), e2 = d.clone().cross(e1), c = p.clone().addScaledVector(d, r + 0.4 * size);
+    /** Desce de cima até encostar no capilar mais próximo. */
+    const drape = (at: T.Vector3, lift: number) => { const q = at.clone(); let gone = 0; for (let s = 0; s < 30; s++) { let gap = 9; for (const l of path) gap = Math.min(gap, Math.hypot(l[0] - q.x, l[1] - q.y, l[2] - q.z)); gap -= r + lift; if (gap < 0.012) return q; gone += gap * 0.9; if (gone > 1.35) break; q.addScaledVector(d, -gap * 0.9); } return null; };
+    const tint = vary("#ffffff", 0.08, rnd), limb = (from: T.Vector3, a: number, long: number, thick: number, thin: number, lifts: number, sides: number): T.Vector3[] => {
+      const way = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)), bend = e1.clone().multiplyScalar(-Math.sin(a)).addScaledVector(e2, Math.cos(a)), sag = (rnd() - 0.5) * 0.6, pts = [from];
+      // O braço termina onde o capilar acaba: não fica nenhum solto no ar.
+      for (const f of [0.28, 0.46, 0.64, 0.82, 1]) { const q = drape(from.clone().addScaledVector(way, long * f).addScaledVector(bend, sag * f * f * long).addScaledVector(d, 0.35 * lifts), 0.025 + 0.07 * lifts * (1 - f)); if (!q) break; pts.push(q); }
+      if (pts.length < 3) return pts;
+      feet.push({ g: tube(curve(pts.map((q) => q.toArray() as P3), sides > 7 ? 15 : 9), (f) => mix(thick, thin, f ** 0.8), sides), c: tint });
+      return pts;
+    };
+    feet.push({ g: blob([0.74 * size, 0.56 * size, 0.46 * size], 0.09, seed, 28, 18).applyMatrix4(new T.Matrix4().makeBasis(e1, e2, d).setPosition(c)), c: tint });
+    // O núcleo aparece no lado virado para quem olha.
+    const face = seen.clone().addScaledVector(d, 0.5).normalize();
+    const sit = c.clone().addScaledVector(face, 0.36 * size);
+    cores.push({ p: sit.toArray() as P3, x: face.toArray() as P3, s: [0.2 * size, 0.3 * size, 0.27 * size] });
+    for (let k = 0; k < count; k++) {
+      const a = ((k + 0.35 * rnd()) / count) * Math.PI * 2, way = e1.clone().multiplyScalar(Math.cos(a) * 0.5 * size).addScaledVector(e2, Math.sin(a) * 0.38 * size), from = c.clone().add(way).addScaledVector(d, -0.16 * size);
+      // Nenhum braço passa na frente da janela aberta.
+      if (open && way.x > 0.05) continue;
+      const pts = limb(from, a, 0.85 + 0.35 * rnd(), 0.125 * size, 0.045, 1, 9);
+      if (pts.length > 3) for (const s of [-1, 1]) limb(pts[s > 0 ? 2 : 3], a + s * (0.6 + 0.4 * rnd()), 0.4 + 0.25 * rnd(), 0.055, 0.03, 0, 6);
     }
   };
-  podo(home, 41, 1, 3); podo(home, 22, 1, 6); podo(home, 58, 1, 9);
-  loops.forEach((l, i) => { if (i % 2 === 0) { const top = l.reduce((a, b, k) => (b[2] > l[a][2] ? k : a), 0); podo(l, Math.max(14, Math.min(30, top)), 1, i, true); } });
-  kit.joined("Podócito", feet, kit.matter("#8fc0c9", { soft: 0.6, gloss: 0.35, grain: 3, tone: 0.08, bump: 0.15 }));
+  const nearest = (y: number) => home.reduce((a, p, i) => (Math.abs(p[1] - y) + (p[2] < -3 ? 9 : 0) < Math.abs(home[a][1] - y) + (home[a][2] < -3 ? 9 : 0) ? i : a), 0), outer = (i: number, side: number) => { const n = beside(i); return new T.Vector3(-0.25, n[0] * side, n[1] * side); };
+  const flank = home[nearest(0)][2] + beside(nearest(0))[1] > home[nearest(0)][2] ? 1 : -1;
+  for (const [y, side, seed] of [[2.75, 1, 3], [-2.45, 1, 6], [0.35, -1, 9], [3.4, -1, 12]] as P3[]) { const i = nearest(y); podo(home, i, outer(i, side * flank), 1, 8, seed, true); }
+  for (const [i, { path, heart }] of lanes.entries()) {
+    const taken: T.Vector3[] = [], order = path.map((_, k) => k).sort((a, b) => v3(path[b]).dot(seen) - v3(path[a]).dot(seen));
+    for (const k of order) {
+      const p = v3(path[k]), out = p.clone().sub(heart).normalize();
+      if (taken.length > 1) break;
+      if (out.dot(seen) < 0.3 || (p.x > -1.3 && home.some((q) => Math.hypot(q[1] - p.y, q[2] - p.z) < 1.3)) || taken.some((q) => q.distanceTo(p) < 1.9)) continue;
+      taken.push(p);
+      podo(path, k, out, 0.92, 6, i * 2 + taken.length);
+    }
+  }
+  kit.joined("Podócito", feet, kit.matter("#8fc0c9", { soft: 0.6, gloss: 0.35, grain: 3, tone: 0.08, bump: 0.1 }));
   nuclei(kit, cores);
+  // Na beirada do corte, os pés aparecem um ao lado do outro, dos dois lados da alça.
+  const fringe: Part[] = [];
+  let run = 0;
+  for (let i = 1; i < home.length - 1; i++) {
+    const a = v3(home[i]), b = v3(home[i + 1]), l = a.distanceTo(b), n0 = beside(i), n1 = beside(i + 1);
+    for (; run < l; run += 0.056) {
+      const f = run / l, c = a.clone().lerp(b, f), n: P2 = [mix(n0[0], n1[0], f), mix(n0[1], n1[1], f)];
+      for (const s of [flank, -flank]) {
+        if (s === flank && Math.abs(c.y) < 0.9 && c.z > -1) continue;
+        fringe.push({ g: tube([0, 0.36, 0.78].map((t): P3 => { const q = (r + 0.022) * Math.cos(t); return [c.x + 0.006 - (r + 0.022) * Math.sin(t), c.y + n[0] * s * q, c.z + n[1] * s * q]; }), 0.02, 5, { cap: 0.6 }), c: Math.round(run / 0.056 + i) % 2 ? "#ffffff" : "#d6ecef" });
+      }
+    }
+    run -= l;
+  }
+  kit.joined("Pé do podócito", fringe, kit.matter("#8fc0c9", { soft: 0.6, gloss: 0.3 }));
   // Pés dos podócitos na chegada: tiras lado a lado, com uma fresta entre elas.
   kit.joined("Pé do podócito", Array.from({ length: 34 }, (_, i) => { const y = -0.86 + i * 0.052; return { g: tube(curve([[0.004, y, 0.012], [-0.09, y + 0.01, 0.008], [-0.2, y - 0.008, -0.03], [-0.32, y, -0.12]], 10), 0.019, 6), c: i % 2 ? "#ffffff" : "#d6ecef" }; }), kit.matter("#8fc0c9", { soft: 0.6, gloss: 0.3 }));
   // Cápsula em volta, com o começo do túbulo.
@@ -352,7 +454,8 @@ export function glomerulo() {
   const shown = faces.reduce((a, b) => (Math.hypot(b[1] - 2.5, b[2] + 15) < Math.hypot(a[1] - 2.5, a[2] + 15) ? b : a));
   kit.mark("Túbulo", ...shown);
   kit.stream("Filtrado", new T.SphereGeometry(0.05, 12, 9), kit.matter("#f2d97c", { glow: 0.3, soft: 0.8 }), [[0.35, -4.6, 1.3], [0.4, -0.4, 1.7], [0.3, 4.2, 1.1], [0, 7.0, -1.8]], 60, 0.035, { spread: 0.8 });
-  kit.mark("Podócito", -0.1, home[41][1] + 0.3, home[41][2] + 1.45); kit.mark("Capilar do glomérulo", -0.45, -1.5, -0.75); kit.mark("Pé do podócito", 0.01, 0.25, 0.02); kit.mark("Hemácia", 0.2, 0.7, -r); kit.mark("Cápsula de Bowman", -3, 0, 2.9); kit.mark("Filtrado", 0.4, -1.2, 1.7);
+  { const i = nearest(2.75), n = beside(i), o = flank * (r + 0.5); kit.mark("Podócito", 0.5, home[i][1] + n[0] * o + 0.3, home[i][2] + n[1] * o); }
+  kit.mark("Capilar do glomérulo", -0.45, -1.35, -0.62); kit.mark("Pé do podócito", 0.01, 0.25, 0.02); kit.follow("Hemácia", cells, 0, 0.9, -r); kit.mark("Cápsula de Bowman", -3, 0, 2.9); kit.mark("Filtrado", 0.4, -1.2, 1.7);
   return kit;
 }
 
