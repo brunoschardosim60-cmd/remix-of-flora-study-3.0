@@ -2,6 +2,7 @@ import {useTheme} from "next-themes";
 import {Moon,Sun} from "lucide-react";
 import { AcademicHome } from "@/components/medicine/AcademicHome";
 import { medicineStorage } from "@/lib/medicineStorage";
+import { saveAtlas3DCard, sendPieceToNotebook } from "@/lib/atlas3DActions";
 import { medicineWriter, waitForMedicineSave } from "@/lib/medicineSync";
 import type { Json } from "@/integrations/supabase/types";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
@@ -467,6 +468,21 @@ function MedicineWorkspace({ userId }: { userId: string }) {
     if(!saveMedicineState("notebook_context", {...context,origin:NAV.find(item=>item.id===context.section)?.label})){toast.error("Não foi possível guardar a seleção.");return;}
     navigate("/notebooks?origem=medicina");
   };
+  /** Do corpo 3D a pessoa segue explorando: a peça espera pelo caderno, com as outras. */
+  const sendPiece = (piece: Parameters<typeof sendPieceToNotebook>[1]) => {
+    const total = sendPieceToNotebook(userId, piece);
+    if (!total) { toast.error("Não foi possível guardar a peça."); return; }
+    toast.success(`${piece.label}: guardado para o caderno`, {
+      description: total > 1 ? `${total} peças esperando, todas para a mesma página.` : undefined,
+      action: { label: "Abrir caderno", onClick: () => navigate("/notebooks?origem=medicina") },
+    });
+  };
+  const create3DCard = (card: Parameters<typeof saveAtlas3DCard>[1]) => {
+    const result = saveAtlas3DCard(userId, card);
+    if (result === "saved") toast.success("Cartão salvo em Meus cartões.");
+    else if (result === "duplicate") toast.info("Você já tem este cartão.");
+    else toast.error(result === "full" ? "Você já tem 100 cartões com foto. Apague alguns para criar outros." : "Não foi possível salvar o cartão.");
+  };
   const updateLevel = (next: MedicineLevel) => {
     if (next === level) return;
     setLevel(next);
@@ -558,7 +574,7 @@ function MedicineWorkspace({ userId }: { userId: string }) {
             pending={pendingReviews.length} go={go} open3D={openScene} resume={last ? { label: last.label, open: () => go(last.id) } : undefined}
             tutor={openFlora} syncFailed={hasSyncError} />}
           {section === "atlas" && <div className="med-section-wrap"><BodyAtlas level={level} activeLayer={activeLayer} onLayerChange={setActiveLayer} selected={selectedStructure} onSelect={setSelectedStructure} onOpen3D={open3D} />{selectedStructure && <div className="med-atlas-actions">{hasPlace(selectedStructure.id) && <button onClick={() => open3D(selectedStructure.id)}><Rotate3D /> Ver no boneco 3D</button>}<button onClick={() => toggleFavorite(selectedStructure.id)}>{favoriteIds.includes(selectedStructure.id) ? <Check /> : <BookOpen />}{favoriteIds.includes(selectedStructure.id) ? "Salva para revisão" : "Salvar para revisão"}</button>{sickOrgan[selectedStructure.id] && <button onClick={() => openScene(`${SECTION_PATHS.atlas3d}?patologia=${sickOrgan[selectedStructure.id]}`)}><Microscope /> Saudável e doente</button>}<button onClick={() => go("questions")}><ListChecks /> Fazer questões</button><button onClick={() => sendToNotebook({ section: "atlas", label: selectedStructure.name, structureId: selectedStructure.id })}><NotebookPen /> Enviar ao Caderno</button><button onClick={() => { const source = medicalSources[selectedStructure.sourceId]; openFlora(`Explique a estrutura anatômica ${selectedStructure.name}${selectedStructure.latin ? ` (${selectedStructure.latin})` : ""}, no nível ${level}. Use como base estes dados revisados do Atlas Flora: região: ${selectedStructure.region}; sistema: ${selectedStructure.system}; descrição: ${selectedStructure.summary}; função: ${selectedStructure.function}${selectedStructure.relations ? `; relações: ${selectedStructure.relations}` : ""}. Fonte indicada: ${source?.organization ?? "fonte científica cadastrada"} — ${source?.title ?? selectedStructure.sourceId}. Se algo não estiver sustentado por esses dados, diga claramente que precisa ser conferido na fonte. Uso exclusivamente educacional; não faça diagnóstico nem prescrição.`); }}><Sparkles /> Explicar com a Flora</button></div>}</div>}
-          {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading dark"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio onLearningEvent={(event) => recordLearning({ ...event, category: "anatomia", competency: "anatomia", sourceSection: "atlas3d" })} /></Suspense>}
+          {section === "atlas3d" && <Suspense fallback={<div className="med-3d-route-loading dark"><Rotate3D /><strong>Carregando o ambiente tridimensional…</strong><span>Preparando iluminação, câmera e estruturas.</span></div>}><Anatomy3DStudio onLearningEvent={(event) => recordLearning({ ...event, category: "anatomia", competency: "anatomia", sourceSection: "atlas3d" })} onSendToNotebook={sendPiece} onCreateCard={create3DCard} /></Suspense>}
           {section === "instruments" && <InstrumentsStudio quizId={reviewKind==="instrument"?reviewTarget:undefined} level={level} onLearningEvent={(event) => recordLearning({ ...event, category: "instrumentos", competency: "instrumentos", sourceSection: "instruments" })} />}
           {section === "systems" && <SystemsSection level={level} onOpenAtlas={(layer, structure) => { setActiveLayer(layer); if (structure) setSelectedStructure(structure); go("atlas"); }} onOpen3D={(structure) => open3D(structure.id)} onOpenQuestions={() => go("questions")} onOpenNotebook={(context) => sendToNotebook({ section: "systems", ...context })} onLearningEvent={(event) => recordLearning({ ...event, category: "questoes", competency: "fisiologia", sourceSection: "systems" })} />}
           {section === "practice" && <PracticeSection level={level} structure={practiceStructure} input={practiceInput} result={practiceResult} onInput={setPracticeInput} onSubmit={() => {

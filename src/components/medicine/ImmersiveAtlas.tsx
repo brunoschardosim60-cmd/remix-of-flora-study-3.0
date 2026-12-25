@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, Heart, HeartPulse, MoveHorizontal, Play, Route } from "lucide-react";
+import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, Heart, HeartPulse, MoveHorizontal, Play, Route, NotebookPen, Layers2 } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
 import { emptyStack, layers, peel, quizChallenges, quizTopics, regionPhrase, views, type LayerId, type Part, type QuizTopic, type Region, type Stack } from "./atlasLayers";
 import { answerAtlasQuiz, createAtlasQuiz, currentAtlasQuizItem, isAtlasQuizDone, type AtlasQuizRound } from "./atlasQuiz";
@@ -58,7 +58,12 @@ const examples = ["batata da perna","3ª costela","nervo ciático","céu da boca
 /** Na lista da busca cabem as primeiras; escrevendo mais, ela afina. */
 const shown = 120;
 
-export function ImmersiveAtlas({ translate, onLearningEvent }: { translate: Translate; onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void }) {
+export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, onCreateCard }: {
+  translate: Translate;
+  onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void;
+  onSendToNotebook?: (piece: { label: string; english: string; explanation?: string }) => void;
+  onCreateCard?: (card: { title: string; layer: string; image?: string }) => void;
+}) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const organParam = params.get("orgao");
@@ -593,6 +598,8 @@ export function ImmersiveAtlas({ translate, onLearningEvent }: { translate: Tran
           <button onClick={()=>{if(solo)clearSelection();else isolate(part);}}><Focus/>{solo?(organView?"Voltar ao órgão":"Voltar ao corpo"):"Isolar"}</button>
           {!solo && <button onClick={()=>api.current?.fit(part.id)}>Ampliar</button>}
           {!solo && <button onClick={()=>{setHidden([...hidden,part.id]);setPart(null);}}><EyeOff/>Ocultar</button>}
+          <button type="button" onClick={()=>onSendToNotebook?.({label:part.title,english:english(part.raw),explanation:organInfo&&`Parte de: ${organInfo.name}. ${organInfo.function}`})}><NotebookPen/>Pôr no caderno</button>
+          <button type="button" onClick={()=>onCreateCard?.({title:part.title,layer:label(part.layer),image:api.current?.photo(part.id)})}><Layers2/>Virar cartão</button>
         </div>
       </aside>}
       <div className="ia-views">{side.map((name,i)=><button key={name} onClick={()=>{setSpin(false);api.current?.turn(i);}}>{name}</button>)}</div>

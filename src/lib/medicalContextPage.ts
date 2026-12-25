@@ -16,6 +16,8 @@ export type MedicalNotebookContext = {
   image?: string;
   imageAlt?: string;
   sourceId?: string;
+  /** Peças do corpo 3D enviadas uma depois da outra: todas vão para a mesma página. */
+  pieces?: { label: string; summary?: string }[];
 };
 
 export function contextPages(incomingContext: MedicalNotebookContext) {
@@ -51,7 +53,7 @@ export function contextPages(incomingContext: MedicalNotebookContext) {
         <h1>${escapeNotebookText(incomingContext.label)}</h1>
         <p><strong>Origem:</strong> ${escapeNotebookText(incomingContext.origin ?? incomingContext.section)}</p>
         ${contextImage ? `<img src="${escapeNotebookText(contextImage)}" alt="${escapeNotebookText(incomingContext.imageAlt ?? incomingContext.label)}" />` : ""}
-        ${incomingContext.summary ? `<h2>Visão geral</h2><p>${escapeNotebookText(incomingContext.summary)}</p>` : ""}
+        ${incomingContext.pieces?.length ? incomingContext.pieces.map((piece) => `<h2>${escapeNotebookText(piece.label)}</h2><p>${escapeNotebookText(piece.summary ?? "")}</p>`).join("") : incomingContext.summary ? `<h2>Visão geral</h2><p>${escapeNotebookText(incomingContext.summary)}</p>` : ""}
         ${contextSource ? `<blockquote><strong>Fonte para conferência:</strong> ${escapeNotebookText(contextSource.title)} — ${escapeNotebookText(contextSource.organization)}</blockquote>` : ""}
         <h2>Relações importantes</h2><p><br><br></p>
         <h2>Minhas anotações</h2><p><br><br><br></p>

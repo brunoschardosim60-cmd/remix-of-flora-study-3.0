@@ -868,6 +868,25 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   canvas.addEventListener("webglcontextlost",callbacks.lost);
   return {
     frame,fit,arrange,tick,positionView,
+    /** Foto pequena e quadrada da peça escolhida, do lugar de onde a pessoa está olhando: o que a tapa na tela também a tapa na foto. */
+    photo(id: string) {
+      const mesh = records.get(id)?.mesh, paper = document.createElement("canvas"), pen = paper.getContext("2d");
+      if (!mesh?.visible || travelling || !pen || !canvas.width || !canvas.height) return;
+      const bounds = new Box3().setFromObject(mesh), center = bounds.getCenter(new Vector3()), size = bounds.getSize(new Vector3());
+      const eye = camera.clone(), square = Math.min(canvas.width,canvas.height);
+      eye.clearViewOffset();
+      eye.lookAt(center);
+      const half = Math.max(.02,size.length()*.75)/eye.position.distanceTo(center)*canvas.height/square;
+      eye.fov = Math.min(70,2*Math.atan(half)*180/Math.PI);
+      eye.updateProjectionMatrix();
+      renderer.render(scene,eye);
+      paper.width = paper.height = 288;
+      pen.fillStyle = "#1b2a28";
+      pen.fillRect(0,0,288,288);
+      pen.drawImage(canvas,(canvas.width-square)/2,(canvas.height-square)/2,square,square,0,0,288,288);
+      renderer.render(scene,camera);
+      return paper.toDataURL("image/jpeg",.78);
+    },
     // A viagem usa o mesmo contexto WebGL. O atlas conserva as camadas e a pose para a volta.
     takeCamera(landmark: RegExp, fallback: Vector3) {
       travelling = true;
