@@ -2,7 +2,7 @@ import * as T from "three";
 import type { Part } from "./atlasLayers";
 import type { createAtlas } from "./atlasRenderer";
 import { branchFor } from "./deepBranches";
-import { deepComposite, type Glow, type Porthole, type View } from "./deepComposite";
+import { deepComposite, type Glow, type Passage, type View } from "./deepComposite";
 import { fromBody, graft, toBody, turned as turnedTo, type Graft } from "./deepGraft";
 import { mix, smooth, type Mark } from "./deepKit";
 import { deepLabels, type Area, type Spot } from "./deepLabels";
@@ -77,7 +77,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   const sizes = new WeakMap<DeepStep, { reach: number; front: number }>();
   const none = new T.Vector3(), bodyCam = new T.PerspectiveCamera();
   /** Como o tecido se encaixa na superfície da peça, e o que faltava girar ao entrar nela. */
-  let bond: Graft | undefined, skew: { q: T.Quaternion; aim: T.Vector3; k: number } | undefined, veiled = false, restful = 0;
+  let bond: Graft | undefined, skew: { q: T.Quaternion; aim: T.Vector3; k: number } | undefined, restful = 0;
 
   /** Estruturas em que se entrou, no máximo uma por cena. */
   const turns = new Map<number, Way>();
@@ -537,56 +537,45 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     return { camera: view.camera, geometry: to!.mesh!.geometry, matrix: placeOf(to as Piece), power: lit.power * (big ? 0.6 : 0.9), inner, spot: at ? lamp.set(at.x / 2 + 0.5, at.y / 2 + 0.5) : undefined };
   }
   const reach = (n: number) => sizes.get(hold!.route.steps[n - 1])?.reach ?? usual, here = new T.Vector2(), mark3 = new T.Vector3();
-  /** Onde fica na tela (0 a 1) o alvo por onde a cena `n` cresce: no corpo, o ponto tocado; lá dentro, a chegada. */
+  /** Onde fica na tela (0 a 1) o alvo de onde a cena `n` surge: no corpo, o ponto tocado; lá dentro, a chegada. */
   function centreOf(n: number, inner: View) {
     if (n === 1) mark3.copy((bond ?? join()).skin).divideScalar(slot(1)!.stage!.kit.unit); else mark3.set(0, 0, 0);
     mark3.project(inner.camera);
     return here.set(mark3.x / 2 + 0.5, mark3.y / 2 + 0.5);
   }
-  /** Põe na tela a posição `at`: a cena de fora e, no alvo dela, a de dentro crescendo. Devolve quem está em destaque. */
-  function paint(at: number, pose: Pose, dt: number): { main: number; view: View; inner: boolean; done: number; grown: number } {
-    const route = hold!.route, now = nest(at, pose.height, route.marks, halts(), reach), n = now.inner, late = n ? slot(n)?.shown ?? 0 : 0;
-    for (const s of slots.values()) s.shown = s.ready ? Math.min(1, s.shown + dt / 0.45) : 0;
-    mixer!.frame(now.outer ? 1 : smooth(at / 0.3));
-    if (!n || !ready(n) || late <= 0) {
-      const only = ready(now.outer) ? now.outer : n ?? now.outer, view = viewOf(only, at, pose);
-      mixer!.render(view, undefined, undefined, glow(only, view, 0, dt));
-      return { main: only, view, inner: false, done: 1, grown: 0 };
-    }
-    // Voltando de um salto, a cena de fora pode ainda não estar pronta: ela surge aos poucos em volta.
-    const around = now.outer ? slot(now.outer)?.shown ?? 0 : 1, inner = viewOf(n, at, pose);
-    if (!ready(now.outer) || around <= 0) { mixer!.render(inner); return { main: n, view: inner, inner: false, done: 1, grown: 0 }; }
-    // Passada a marca, a de fora está grande demais para mostrar algo novo: a última imagem dela só continua crescendo.
-    const still = now.outer > 0 && at > now.outer, held = still ? poseOf(now.outer) : pose, outer = viewOf(now.outer, still ? now.outer : at, held);
-    // Superfície virada para longe de quem olha: o tecido não aparece por trás do corpo.
-    const facing = at > 0 ? 1 : smooth((hold!.normal.dot(space!.camera.position.clone().sub(hold!.point).normalize()) - 0.12) / 0.3), gone = 1 - smooth(around), fade = swap?.to.scene === now.outer ? 1 - smooth(swap.k) : 1;
-    const hole: Porthole = {
-      at: centreOf(n, inner), radius: now.radius, birth: now.birth * smooth(late) * facing * fade, back: Math.max(now.back, gone), full: Math.max(now.full, gone), match: now.match, soften: now.soften,
-      stretch: pose.height / held.height, keep: [still ? 3 : now.radius > 0.3 ? 1 : 0, now.radius < 0.1 ? 3 : now.radius < 0.2 ? 1 : 0],
-    };
-    const done = Math.max(now.done, gone) * hole.birth, grown = now.radius * hole.birth, main = done > 0.5 ? n : now.outer;
-    mixer!.render(outer, inner, hole, done > 0.5 ? glow(n, inner, 0, dt, true) : still ? undefined : glow(now.outer, outer, grown, dt));
-    return { main, view: done > 0.5 ? inner : outer, inner: done > 0.5, done: Math.abs(done * 2 - 1), grown: done > 0.5 ? 0 : grown };
+  /** Onde está na tela (0 a 1) a estrutura da cena `n` em que se está entrando. */
+  function aimOf(n: number, view: View) {
+    mark3.copy(turns.get(n)?.spot ?? none).divideScalar(slot(n)!.stage!.kit.unit).project(view.camera);
+    return here.set(mark3.x / 2 + 0.5, mark3.y / 2 + 0.5);
   }
-  /** Salto entre escalas distantes: as duas continuam andando no mesmo sentido enquanto uma cresce dentro da outra. */
+  /** Põe na tela a posição `at`: a cena de fora cresce sozinha e, com o alvo já enchendo a tela, a de dentro surge no lugar dela. Devolve quem está em destaque. */
+  function paint(at: number, pose: Pose, dt: number): { main: number; view: View; inner: boolean; done: number; grown: number } {
+    const now = nest(at, pose.height, hold!.route.marks, halts(), reach), { outer: o, inner: n } = now, late = n ? slot(n)?.shown ?? 0 : 0;
+    for (const s of slots.values()) s.shown = s.ready ? Math.min(1, s.shown + dt / 0.45) : 0;
+    mixer!.frame(o ? 1 : smooth(at / 0.3));
+    const inner = n && ready(n) && late > 0 ? viewOf(n, at, pose) : undefined;
+    // Voltando de um salto, a cena de fora pode ainda não estar pronta: ela surge aos poucos em volta.
+    const around = o ? slot(o)?.shown ?? 0 : 1, gone = inner ? 1 - smooth(around) : 0;
+    if (inner && (!ready(o) || around <= 0)) { mixer!.render(inner); return { main: n!, view: inner, inner: false, done: 1, grown: 0 }; }
+    // Passada a marca, a de fora está grande demais para mostrar algo novo: a última imagem dela só continua crescendo.
+    const still = o > 0 && at > o, held = still ? poseOf(o) : pose, outer = viewOf(o, still ? o : at, held), left = o ? smooth((at - o + 0.14) / 0.12) : 0;
+    const fade = swap?.to.scene === o ? 1 - smooth(swap.k) : 1, birth = inner ? Math.max(now.birth * smooth(late) * fade, gone) : 0;
+    const pass: Passage = {
+      at: inner ? centreOf(n!, inner) : o ? aimOf(o, outer) : here.set(0.5, 0.5), birth, back: Math.max(now.back * smooth(late) * fade, gone), match: now.match, soften: now.soften,
+      stretch: pose.height / held.height, keep: still ? 3 : 0,
+    };
+    const over = birth > 0.5, grown = over ? 0 : Math.max(birth, left);
+    mixer!.render(outer, inner, pass, over ? glow(n!, inner!, 0, dt, true) : still ? undefined : glow(o, outer, grown, dt));
+    return { main: over ? n! : o, view: over ? inner! : outer, inner: over, done: over ? birth * 2 - 1 : (1 - birth * 2) * (1 - left), grown };
+  }
+  /** Salto entre escalas distantes: as duas continuam andando no mesmo sentido enquanto uma dá lugar à outra. */
   function jump({ from, to, k }: { from: number; to: number; k: number }) {
     const low = Math.min(from, to), high = Math.max(from, to), e = to > from ? smooth(k) : 1 - smooth(k), a = sceneAt(low), b = sceneAt(high);
     const go = reduced ? 0 : 1, outAt = low <= 0 ? low : low + 0.3 * e * go, inAt = Math.max(0.02, high - 0.4 * (1 - e) * go);
     const outer = viewOf(a, outAt, low <= 0 ? bodyPose() : poseOf(outAt)), pose = poseOf(inAt), inner = viewOf(b, inAt, pose);
     mixer!.frame(a ? 1 : e);
-    mixer!.render(outer, inner, { at: centreOf(b, inner), radius: go ? Math.exp(mix(-3, 0.9, e)) : 50, birth: go ? smooth(e / 0.14) : e, back: go ? smooth((e - 0.4) / 0.5) : e, full: go ? smooth((e - 0.7) / 0.3) : 1, match: go * (1 - smooth(e / 0.7)), soften: go * 0.03 * smooth(e / 0.6), stretch: 1, keep: [0, 0] });
+    mixer!.render(outer, inner, { at: centreOf(b, inner), birth: e, back: go ? smooth((e - 0.4) / 0.5) : e, match: go * (1 - smooth(e / 0.7)), soften: go * 0.03 * smooth(e / 0.6), stretch: 1, keep: 0 });
     return { main: e > 0.5 ? b : a, view: e > 0.5 ? inner : outer, inner: e > 0.5, done: Math.abs(e * 2 - 1), grown: 0 };
-  }
-  /** No corpo, de perto: o tecido já aparece no ponto tocado, pequenino, e cresce com ele. */
-  function veil() {
-    if (!hold || p > 0 || leap || !ready(1)) { space!.renderer.render(space!.scene, space!.camera); return; }
-    paint(Math.min(p, -1e-4), bodyPose(), 1 / 60);
-  }
-  function cover() {
-    const show = !!hold && !!mixer && ready(1) && p <= 0 && nest(p, atlas.height(hold.point), hold.route.marks, halts(), reach).birth > 0;
-    if (show !== veiled) { veiled = show; atlas.veil(show ? veil : undefined); }
-    // Parado, basta metade dos quadros para o tecido seguir vivo.
-    if (show && (Math.abs(goal - p) > 1e-3 || (slot(1)?.shown ?? 1) < 1 || Math.floor(beat * 30) !== Math.floor((beat - 1 / 60) * 30))) atlas.draw();
   }
   const point = new T.Vector3(), inst = new T.Matrix4();
   /** Ponto da cena para onde um nome aponta agora; nada, se a peça está escondida. */
@@ -638,7 +627,6 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     const w = canvas.clientWidth, h = canvas.clientHeight, small = w < 700;
     if (p <= 0 && !leap) {
       leave();
-      cover();
       seenLevel = -1;
       front = swap = later = undefined;
       ring.hidden = true;
@@ -725,7 +713,6 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       raf = 0;
       hold = undefined;
       aimed = undefined;
-      cover();
     }
   }
   raf = requestAnimationFrame((now) => { before = now; loop(now); });
@@ -985,7 +972,6 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       host.removeEventListener("wheel", relayWheel);
       for (const type of hints) host.removeEventListener(type, hint);
       labels.dispose();
-      atlas.veil();
       if (p > 0 && hold) atlas.near(hold.point, bodyHeight(near(), first()), 1);
       leave();
       for (const s of slots.values()) s.stage?.dispose();

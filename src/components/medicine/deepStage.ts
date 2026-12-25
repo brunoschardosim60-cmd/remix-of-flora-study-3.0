@@ -95,37 +95,32 @@ export const seam = 0.12;
 /** Até onde uma cena preenche a tela em volta do alvo, em alturas da marca dela, quando ninguém mediu. */
 export const usual = 0.6;
 export type Nest = {
-  /** Cena em volta (0 é o corpo) e a que nasce dentro dela. */
+  /** Cena em volta (0 é o corpo) e a que surge no lugar dela. */
   outer: number; inner?: number;
-  /** Raio da janela em volta do alvo, em alturas de tela: é um tamanho real, por isso cresce junto com o zoom. */
-  radius: number;
-  /** De 0 a 1: a de dentro surgiu; o fundo dela entrou; ela já cobre tudo; a cor ainda segue a de fora. */
-  birth: number; back: number; full: number; match: number;
+  /** De 0 a 1: quanto a de dentro já surgiu, do alvo para as beiradas da tela; o fundo dela entrou; a cor ainda segue a de fora. */
+  birth: number; back: number; match: number;
   /** Desfoque da cena de fora, ampliada além do que ela mostra bem. */
   soften: number;
-  /** Quanto a de dentro já tomou a tela: decide de quem são os nomes. */
-  done: number;
 };
-const alone = (outer: number): Nest => ({ outer, radius: 0, birth: 0, back: 0, full: 0, match: 0, soften: 0, done: 0 });
+/** Quanto da régua dura a passagem: aproxima cerca de uma vez e meia enquanto uma cena dá lugar à outra. */
+const span = 0.14;
 /**
- * Quais cenas aparecem em `p` e com que tamanho. A de dentro nasce pequenina no alvo da de fora, na escala dela,
- * e cresce com o zoom até cobrir a tela sozinha; nada é trocado de repente.
+ * Quais cenas aparecem em `p`. A de fora cresce sozinha até o alvo encher a tela; só então a de dentro surge,
+ * no mesmo lugar e no mesmo tamanho, e já cobre tudo na parada dela. Longe do alvo nada da próxima cena aparece.
  */
 export function nest(p: number, height: number, marks: number[], halts: number[], reach: (scene: number) => number = () => usual): Nest {
   const count = marks.length - 1;
   for (let n = 0; n < count; n++) {
-    // A parada de cada escala mostra só ela; a próxima começa a surgir logo depois.
-    const start = n ? Math.max(n - 0.66, halts[n - 1] + 0.05) : -Infinity, end = n ? n + 0.34 : Math.min(0.34, halts[0] - 0.01);
-    if (p < start) return alone(n);
+    // Do corpo para o tecido: assim que o bloco de tecido passa das beiradas da tela. Nas outras: logo antes da parada da cena nova.
+    const late = n ? 0 : Math.max(0, Math.log(0.55 / reach(1)) / Math.log(marks[0] / marks[1]));
+    const end = n ? halts[n] - 0.01 : Math.min(halts[0] - 0.02, late + 0.2), start = n ? Math.max(end - span, halts[n - 1] + 0.05) : Math.min(late, end - 0.1);
     if (p >= end) continue;
-    const base = (reach(n + 1) * marks[n]) / height, birth = smooth((base - 0.03) / 0.05) * (n ? smooth((p - start) / 0.13) : 1);
-    if (birth <= 0) return alone(n);
-    const radius = base * (1 + 1.2 * smooth((p - n + 0.02) / 0.24));
+    const u = Math.max(0, (p - start) / (end - start));
     return {
-      outer: n, inner: n + 1, radius, birth,
-      back: smooth((p - n - 0.02) / (end - n - 0.03)), full: smooth((p - n - 0.1) / (end - n - 0.1)),
-      match: 1 - smooth((radius - 0.15) / 0.6), soften: 0.022 * smooth((radius - 0.15) / 0.6), done: smooth((radius - 0.3) / 0.4),
+      outer: n, inner: u > 0 ? n + 1 : undefined, birth: smooth(u), back: smooth((u - 0.25) / 0.75), match: 1 - smooth((u - 0.3) / 0.7),
+      // Ampliada muito além da marca dela, a cena de fora vai perdendo o foco.
+      soften: n ? 0.02 * smooth((Math.log(marks[n - 1] / height) - 1.6) / 2) : 0,
     };
   }
-  return alone(count);
+  return { outer: count, birth: 0, back: 0, match: 0, soften: 0 };
 }

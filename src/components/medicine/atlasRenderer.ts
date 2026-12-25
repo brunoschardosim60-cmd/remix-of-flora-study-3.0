@@ -282,8 +282,6 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }
     return base = { center: new Vector3(0,.865,0), height: Math.max(2.05,headroom()*Math.max(1.84,views.Corpo[3]/freeAspect())*1.03) };
   }
-  /** Quem desenha o corpo no lugar do atlas: o zoom, quando o tecido já aparece na superfície. */
-  let veil: (() => void) | undefined;
   // A pessoa levou a câmera, com o zoom ou girando: mudar o tamanho da tela não a tira de lá.
   let roamed = false;
   function render() {
@@ -301,7 +299,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if (dress) carryLamp();
     const now = performance.now(), again = hook?.(Math.min(.1,(now-before)/1000));
     before = now;
-    if (veil) veil(); else renderer.render(scene,camera);
+    renderer.render(scene,camera);
     if (animating || arc || again || orbit.autoRotate) draw();
   }
   /** Um passo da volta em torno do órgão: a câmera anda num arco, sem atravessar a peça. */
@@ -885,8 +883,6 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       focus(point,height/2/Math.tan(MathUtils.degToRad(camera.fov/2)),side);
     },
     gliding: () => animating || !!arc,
-    /** O corpo continua do atlas (giro, luz, camadas), mas quem põe a imagem na tela é `next`. */
-    veil(next?: () => void) { if (next === veil) return; veil = next; draw(); },
     /** Posição da câmera e do centro do giro: serve para saber se alguém girou o boneco no meio do caminho. */
     pose() { return [...camera.position.toArray(), ...orbit.target.toArray()]; },
     /** Onde um ponto do corpo aparece na tela (de 0 a 1), ou nada se estiver fora dela. */

@@ -10,15 +10,15 @@ export type View = {
   /** Cor do fundo e começo e fim da névoa. Sem eles é o corpo do atlas, que passa sem retoque. */
   back?: T.Color; fog?: T.Vector2;
 };
-/** A janela por onde a cena de dentro aparece na de fora: presa ao alvo e do tamanho dele. Ver `Nest`. */
-export type Porthole = {
+/** A passagem de uma cena para a outra. Ver `Nest`. */
+export type Passage = {
   /** Onde o alvo está na tela, de 0 a 1 (y para cima). */
   at: T.Vector2;
-  radius: number; birth: number; back: number; full: number; match: number; soften: number;
+  birth: number; back: number; match: number; soften: number;
   /** Altura da tela agora sobre a altura em que a de fora é desenhada: abaixo de 1, a imagem pronta ainda cresce. */
   stretch: number;
-  /** Por quantos quadros a imagem de cada uma pode ser reaproveitada. */
-  keep: [outer: number, inner: number];
+  /** Por quantos quadros a imagem da cena de fora pode ser reaproveitada. */
+  keep: number;
 };
 /** Que peça aparece em cada quadradinho de uma parte da tela (linhas de baixo para cima): número dela na lista, mais 1; e qual exemplar, ou a que profundidade. */
 export type Look = { cells: Uint8Array; cols: number; rows: number; eye: T.PerspectiveCamera };
@@ -46,28 +46,28 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       // Reaproveitar a imagem de um quadro atrás: onde o alvo estava nela e quanto ela cresceu desde então.
       placeA: { value: new T.Vector3(0.5, 0.5, 1) }, placeB: { value: new T.Vector3(0.5, 0.5, 1) }, centre: { value: new T.Vector2(0.5, 0.5) },
       focusA: { value: 0 }, focusB: { value: 0 }, bare: { value: false },
-      radius: { value: 0 }, birth: { value: 0 }, backing: { value: 0 }, full: { value: 0 }, match: { value: 0 }, tint: { value: false }, soften: { value: 0 }, lens: { value: 1.866 },
+      corner: { value: 1 }, birth: { value: 0 }, backing: { value: 0 }, match: { value: 0 }, tint: { value: false }, soften: { value: 0 },
       aspect: { value: 1 }, tall: { value: 800 }, fine: { value: true }, frame: { value: 1 }, aura: { value: null as T.Texture | null }, shine: { value: 0 }, spot: { value: new T.Vector3() },
     },
     vertexShader: `varying vec2 at; varying vec3 gain;
       uniform sampler2D colorA, colorB; uniform vec3 backA, placeA, placeB; uniform vec2 centre; uniform bool bare;
-      uniform float radius, birth, aspect, tall; uniform bool tint;
-      // Cor média da cena de fora em volta do alvo e da de dentro: na emenda, uma começa com a cor da outra.
-      vec3 mean(sampler2D tex, vec3 place, float a, float b, vec3 back, float fill){
-        float lod=log2(max(1.,radius*tall*.4)); vec4 sum=vec4(0.);
-        for(int i=0;i<20;i++){ float t=float(i)*2.39996, r=radius*mix(a,b,fract(float(i)*.618));
+      uniform float birth, aspect, tall; uniform bool tint;
+      // Cor média de cada cena em volta do alvo: a de dentro começa com a cor da de fora.
+      vec3 mean(sampler2D tex, vec3 place, vec3 back, float fill){
+        float lod=log2(max(1.,tall*.16)); vec4 sum=vec4(0.);
+        for(int i=0;i<20;i++){ float t=float(i)*2.39996, r=.42*fract(float(i)*.618);
           vec2 uv=centre+vec2(cos(t)/aspect,sin(t))*r; uv=place.xy+(clamp(uv,.02,.98)-centre)*place.z;
           vec4 c=textureLod(tex,uv,lod); c+=vec4(back,1.)*(1.-c.a)*fill; sum+=c; }
         return sum.a>.5?sum.rgb/sum.a:vec3(-1.);
       }
       void main(){ at=uv; gain=vec3(1.);
-        if(tint&&birth>0.){ vec3 a=mean(colorA,placeA,.9,1.5,backA,bare?0.:1.), b=mean(colorB,placeB,.1,.8,vec3(0.),0.);
+        if(tint&&birth>0.){ vec3 a=mean(colorA,placeA,backA,bare?0.:1.), b=mean(colorB,placeB,vec3(0.),0.);
           if(a.x>=0.&&b.x>=0.) gain=clamp((a+.006)/(b+.006),.35,2.8); }
         gl_Position=vec4(position.xy,0.,1.); }`,
     fragmentShader: `varying vec2 at; varying vec3 gain;
       uniform sampler2D colorA, colorB, depthA, depthB, aura; uniform float shine; uniform vec3 spot;
       uniform vec2 clipA, clipB, fogB, centre; uniform vec3 backA, backB, placeA, placeB;
-      uniform float focusA, focusB, aspect, tall, radius, birth, backing, full, match, soften, lens, frame; uniform bool fine, bare;
+      uniform float focusA, focusB, aspect, tall, corner, birth, backing, match, soften, frame; uniform bool fine, bare;
       float far(sampler2D d, vec2 uv, vec2 c){ return c.x*c.y/mix(c.y,c.x,texture2D(d,uv).x); }
       float shade(float dz){ return smoothstep(.0012,.011,dz)*(1.-smoothstep(.07,.22,dz)); }
       float contact(sampler2D d, vec2 uv, vec2 c){
@@ -93,15 +93,12 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float soft(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y); }
       void main(){
-        float inside=0., rim=0.; vec2 uvb=placeB.xy+(at-centre)*placeB.z; float zb=0.; bool solid=false;
+        float inside=0.; vec2 uvb=placeB.xy+(at-centre)*placeB.z; float zb=0.; bool solid=false;
         if(birth>0.){
-          // A janela é uma bola em volta do alvo, presa a ele: cresce com o zoom e tem a beirada irregular, como o tecido.
+          // Surge do alvo para as beiradas, numa faixa tão larga quanto a tela: não há contorno que se veja.
           zb=far(depthB,uvb,clipB); solid=zb<clipB.y*.97;
-          vec2 v=(at-centre)*vec2(aspect,1.); float dz=solid?(zb/focusB-1.)*lens*.55:0.;
-          float rough=(soft(v/radius*3.1+7.)-.5)*.3+(soft(v/radius*8.3)-.5)*.14, q=length(vec3(v,dz))/radius+rough;
-          inside=birth*max(1.-smoothstep(.62,1.34,q),full);
-          // Na beirada a cor é a de fora; no meio, a cor própria aparece antes.
-          rim=mix(match,1.,smoothstep(.2,.95,q)*(1.-full));
+          vec2 v=(at-centre)*vec2(aspect,1.); float d=length(v)/corner+(soft(v*5.+7.)-.5)*.3+(soft(v*15.)-.5)*.12;
+          inside=smoothstep(0.,1.,birth*1.7-.7*clamp(d,0.,1.));
         }
         vec4 color=vec4(0.);
         if(inside<.999||!solid){
@@ -112,7 +109,7 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
         float graded=bare?backing:1.;
         if(inside>0.){
           vec4 b=layer(colorB,depthB,uvb,clipB,focusB,false,0.);
-          b.rgb*=mix(vec3(1.),gain,rim);
+          b.rgb*=mix(vec3(1.),gain,match);
           // A névoa da cena de dentro termina no que está atrás dela, e não num fundo preto.
           if(solid) b.rgb+=smoothstep(fogB.x,fogB.y,zb)*(color.rgb-backB)*b.a;
           color=color*(1.-b.a*inside)+b*inside;
@@ -148,18 +145,13 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
     renderer.setRenderTarget(target);
     try { renderer.render(view.scene, view.camera); } finally { renderer.setRenderTarget(null); renderer.clippingPlanes = cuts; }
   }
-  /** Desenha uma das cenas. `span`: só o quadrado em volta do alvo, com esse meio lado (em alturas de tela). `keep`: aproveita a imagem anterior por até tantos quadros. */
-  function layer(i: number, view: View, factor: number, at: T.Vector2, span = Infinity, keep = 0) {
+  /** Desenha uma das cenas. `keep`: aproveita a imagem anterior por até tantos quadros. */
+  function layer(i: number, view: View, factor: number, at: T.Vector2, keep = 0) {
     const target = targets[i], shot = shots[i], w = Math.max(1, Math.round(size.x * factor)), h = Math.max(1, Math.round(size.y * factor));
     const place = (i ? material.uniforms.placeB : material.uniforms.placeA).value as T.Vector3, grown = view.height / shot.height;
     if (shot.scene === view.scene && shot.age < keep && target.width === w && target.height === h && grown > 0.8 && grown < 1.04) shot.age++;
     else {
       target.setSize(w, h);
-      target.scissorTest = span < 1.2;
-      if (target.scissorTest) {
-        const r = Math.ceil(span * h), x = Math.max(0, Math.floor(at.x * w - r)), y = Math.max(0, Math.floor(at.y * h - r));
-        target.scissor.set(x, y, Math.max(1, Math.min(w, Math.ceil(at.x * w + r)) - x), Math.max(1, Math.min(h, Math.ceil(at.y * h + r)) - y));
-      }
       clips[i].set(view.camera.near, view.camera.far);
       shoot(target, view);
       shot.scene = view.scene; shot.height = view.height; shot.at.copy(at); shot.age = 0;
@@ -232,22 +224,22 @@ export function deepComposite(renderer: T.WebGLRenderer, software: boolean) {
       slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 14 && ease > 0.55) { ease -= 0.15; slow = 0; }
     },
-    render(outer: View, inner?: View, hole?: Porthole, glow?: Glow) {
+    render(outer: View, inner?: View, pass?: Passage, glow?: Glow) {
       renderer.getDrawingBufferSize(size);
-      const factor = Math.min(1, ((software ? 720 : 2048) * ease) / Math.max(size.x, size.y), ease < 1 ? ease : 1), u = material.uniforms, two = !!inner && !!hole, at = hole?.at ?? centre;
-      // Pequena ou borrada, uma cena não precisa ser refeita a cada quadro: a imagem anterior cresce no lugar.
-      layer(0, outer, factor, at, Infinity, two ? hole.keep[0] : 0);
+      const factor = Math.min(1, ((software ? 720 : 2048) * ease) / Math.max(size.x, size.y), ease < 1 ? ease : 1), u = material.uniforms, at = pass?.at ?? centre, two = !!inner && !!pass && pass.birth > 0;
+      // Borrada, a cena de fora não precisa ser refeita a cada quadro: a imagem anterior cresce no lugar.
+      layer(0, outer, factor, at, pass?.keep);
+      u.placeA.value.z *= pass?.stretch ?? 1;
+      u.soften.value = pass?.soften ?? 0;
+      u.birth.value = two ? pass.birth : 0;
+      u.backing.value = two ? pass.back : 0;
+      u.match.value = two && !software ? pass.match : 0;
+      u.tint.value = u.match.value > 0;
       if (two) {
-        const span = hole.full > 0 ? Infinity : hole.radius * 1.6 + 0.02;
-        layer(1, inner, factor, at, span, hole.keep[1]);
-        u.placeA.value.z *= hole.stretch;
+        layer(1, inner, factor, at);
         u.backB.value.copy(inner.back!); u.fogB.value.copy(inner.fog!); u.focusB.value = inner.focus;
-        u.lens.value = 0.5 / Math.tan(T.MathUtils.degToRad(inner.camera.fov / 2));
-        u.radius.value = Math.max(1e-4, hole.radius); u.backing.value = hole.back; u.full.value = hole.full; u.soften.value = hole.soften;
-        u.match.value = software ? 0 : hole.match;
-        u.tint.value = !software && hole.full < 1;
-      } else { u.backing.value = u.soften.value = u.match.value = u.full.value = 0; u.tint.value = false; }
-      u.birth.value = two ? hole.birth : 0;
+        u.corner.value = Math.hypot(Math.max(at.x, 1 - at.x) * (size.x / size.y), Math.max(at.y, 1 - at.y));
+      }
       u.centre.value.copy(at);
       u.aspect.value = size.x / size.y;
       u.tall.value = targets[0].height;

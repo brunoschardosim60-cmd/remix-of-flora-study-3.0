@@ -9,29 +9,35 @@ const kinds = Object.keys(recipes) as (keyof typeof recipes)[];
 const routes = kinds.map((kind) => ({ kind, ...recipes[kind]({ radius: 0.003, name: "" }) }));
 const at = (r: (typeof routes)[number], p: number) => nest(p, p > 0 ? heightAt(r.marks, p) : bodyHeight(p, r.marks[0]), r.marks, haltsOf(r.steps));
 
-it("a cena de dentro nasce pequena e nunca aparece ou some de repente", () => {
+it("a cena de dentro surge aos poucos, e a de fora só sai depois de coberta", () => {
   const wrong: string[] = [];
   for (const r of routes) {
     let was = at(r, -1.4);
-    for (let p = -1.4; p <= last; p += 0.005) {
+    for (let p = -1.4; p <= last; p += 0.002) {
       const now = at(r, p), say = (what: string) => wrong.push(`${r.kind} em ${p.toFixed(3)}: ${what}`);
       if (now.outer !== was.outer) {
         // Troca de par: a de dentro já cobria tudo, com o fundo dela.
-        if (now.outer !== was.outer + 1 || Math.min(was.full, was.back) < 0.97) say("trocou antes de cobrir");
-      } else if (now.inner && was.inner) {
-        if (now.radius < was.radius * 0.999) say("a janela encolheu");
-        for (const k of ["birth", "back", "full", "match", "soften"] as const) if (Math.abs(now[k] - was[k]) > 0.09) say(k + " pulou");
-      } else if (now.inner && now.birth > 0.12) say("surgiu de repente");
+        if (now.outer !== was.outer + 1 || Math.min(was.birth, was.back) < 0.97 || now.inner) say("trocou antes de cobrir");
+      } else for (const k of ["birth", "back", "match", "soften"] as const) if (now.inner && was.inner && Math.abs(now[k] - was[k]) > 0.09) say(k + " pulou");
+      if (now.inner && !was.inner && now.birth > 0.05) say("surgiu de repente");
       was = now;
     }
   }
   expect(wrong).toEqual([]);
 });
-it("a janela cresce junto com o zoom, presa ao tamanho real do alvo", () => {
-  for (const r of routes) for (let n = 1; n < last; n++) {
-    const a = at(r, n - 0.3), b = at(r, n - 0.15);
-    if (a.inner && b.inner) expect(b.radius / a.radius, `${r.kind} ${n}`).toBeCloseTo(heightAt(r.marks, n - 0.3) / heightAt(r.marks, n - 0.15), 1);
+it("nada da próxima cena aparece antes de o alvo encher a tela", () => {
+  for (const r of routes) {
+    const halts = haltsOf(r.steps);
+    // No corpo, nem um pedaço do tecido; lá dentro, só perto da parada seguinte, com a cena nova quase do tamanho em que ela vai ficar.
+    for (let p = -1.4; p <= 0; p += 0.02) expect(at(r, p).inner, `${r.kind} no corpo`).toBeUndefined();
+    for (let n = 1; n < last; n++) for (let p = halts[n - 1] + 0.01; p < halts[n]; p += 0.01) {
+      const now = at(r, p);
+      if (now.inner) expect(heightAt(r.marks, p) / heightAt(r.marks, halts[n]), `${r.kind} ${n} em ${p.toFixed(2)}`).toBeLessThan(2.4);
+    }
   }
+});
+it("em cada parada a cena dela está inteira na tela, sem resto da anterior", () => {
+  for (const r of routes) haltsOf(r.steps).forEach((p, i) => { const now = at(r, p); expect([now.outer, now.inner], `${r.kind} ${i}`).toEqual([i + 1, undefined]); });
 });
 it("a primeira parada mostra só o tecido", () => {
   for (const r of routes) expect(at(r, haltsOf(r.steps)[0]).outer, r.kind).toBe(1);

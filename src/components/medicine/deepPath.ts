@@ -76,5 +76,7 @@ export function routeWith(base: DeepRoute, turns: Iterable<Pick<Turn, "scene" | 
 }
 /** Onde se está, em palavras: a peça, o tecido e cada estrutura em que se entrou, até a escala `level`. */
 export function trailOf(title: string, route: DeepRoute, turns: Map<number, Pick<Turn, "name">>, level: number) {
-  return [title.split(" · ")[0], ...Array.from({ length: level }, (_, i) => (i === 0 ? route.tissue : turns.get(i)?.name ?? route.steps[i].title))];
+  const part = title.split(" · ")[0];
+  // Num órgão o tecido tem o mesmo nome da peça: "Estômago › Parede do estômago", e não "Estômago › Estômago".
+  return [part, ...Array.from({ length: level }, (_, i) => (i === 0 ? (route.tissue === part ? route.steps[0].title : route.tissue) : turns.get(i)?.name ?? route.steps[i].title))];
 }
