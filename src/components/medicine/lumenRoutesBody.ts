@@ -221,8 +221,8 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       },
     ],
     landmarks: [
-      { name: "Chegada do ducto hepático esquerdo", at: ["hepatico-comum", 0.16], toward: { left: 1 }, depth: 0.05 },
-      { name: "Ducto cístico", at: ["cistico", 0.5], toward: { right: 1, anterior: 0.3 }, depth: 0.2 },
+      { name: "Chegada do ducto hepático esquerdo", at: ["hepatico-comum", 0.16], toward: { left: 1 }, depth: 0.05, near: 1.7 },
+      { name: "Ducto cístico", at: ["cistico", 0.5], toward: { right: 1, anterior: 0.3 }, depth: 0.2, near: 1.7 },
       { name: "Ducto pancreático principal", at: ["ampola", 0.1], toward: { left: 1, posterior: 0.3 }, depth: 0.2 },
       { name: "Esfíncter da ampola", at: ["ampola", 0.6], toward: { anterior: 1 } },
     ],
