@@ -91,7 +91,9 @@ export type Feature =
    * Epiglote: lâmina que sobe da parede anterior.
    * `swallow`: quanto ela gira na deglutição, em radianos, até se dobrar sobre a glote.
    */
-  | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; swallow?: number; color?: string };
+  | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; swallow?: number; /** Quanto ela já se inclina para trás em repouso. */ lean?: number; color?: string }
+  /** Entrada da laringe: um colar na parede da frente, com um recesso piriforme de cada lado. `rise`: quanto ela sobe ao engolir. */
+  | { kind: "larynx"; at: number; rise: number };
 
 export type Mode = "air" | "urine" | "blood" | "bile" | "csf" | "chyme";
 /** Cavidade larga (bexiga, ceco, cápsula): um elipsoide com portas onde os tubos chegam e saem. */
@@ -104,7 +106,7 @@ export type Room = {
   marks?: { toward: Combo; size: number; depth: number; color?: string }[];
 };
 /** Conteúdo que vai à frente da câmera. `size` é a fração da luz, `gap` a distância entre pedaços em cm e `stray` o quanto se espalham. */
-export type Cargo = { count: number; size: number; gap: number; stray: number; color: string; sink?: number; clear?: boolean; /** O quanto cada pedaço ainda tem a cor do alimento de origem (1) ou a cor de todos (0). */ mixed?: number; /** 1: os pedaços formam um bolo só. */ cluster?: number; /** Quanto líquido corre junto. */ wet?: number; /** Restos que ficam grudados na parede. */ trace?: number; /** Encosta na parede de trás, longe da laringe. */ rear?: number; /** Distância da câmera, em cm, quando não é a de costume. */ front?: number };
+export type Cargo = { count: number; size: number; gap: number; stray: number; color: string; sink?: number; clear?: boolean; /** O quanto cada pedaço ainda tem a cor do alimento de origem (1) ou a cor de todos (0). */ mixed?: number; /** 1: os pedaços formam um bolo só. */ cluster?: number; /** Quanto líquido corre junto. */ wet?: number; /** Restos que ficam grudados na parede. */ trace?: number; /** Encosta na parede de trás, longe da laringe. */ rear?: number; /** Quanto o bolo se divide em dois, um de cada lado da laringe. */ part?: number; /** Distância da câmera, em cm, quando não é a de costume. */ front?: number };
 export type Region = {
   id: string;
   name: string;
@@ -632,7 +634,7 @@ export function pointOn(ring: Ring, theta: number, radius: number, out = new T.V
  * Raio da fenda glótica na direção phi (0 = anterior): fina na frente, onde as pregas vocais se juntam, mais larga
  * perto de trás e redonda no fim.
  */
-function glottisRadius(phi: number, r: number, open: number) {
+export function glottisRadius(phi: number, r: number, open: number) {
   const dx = Math.abs(Math.sin(phi)),
     dy = Math.cos(phi),
     L = r * 0.92,

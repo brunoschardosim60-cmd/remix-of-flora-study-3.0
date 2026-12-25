@@ -38,6 +38,7 @@ import { insideRoom, roomSwell, stretched, urineLevel } from "./lumenRoom";
 import { contentName, partAt, readName } from "./lumenNames";
 import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
 import { lookBehind, riseOf } from "./lumenLook";
+import { larynxCollar } from "./lumenLarynx";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
 import { closesIn, stepCells, type Barrier, type Cell } from "./lumenCells";
@@ -888,6 +889,8 @@ float triBroad(sampler2D t) {
     });
   }
 
+  /** Ponto do nome da epiglote: ele vai com a folha quando ela se dobra. */
+  let lid: ((fold: number, out: T.Vector3) => void) | undefined;
   type Leaf = Extract<Feature, { kind: "leaf" }>;
   /** Epiglote: folha de borda arredondada, côncava para trás, que sobe da parede da frente. Na deglutição se dobra sobre a glote. */
   function epiglottis(f: Leaf, root: T.Vector3, along: T.Vector3, outward: T.Vector3, rho: number) {
@@ -895,7 +898,7 @@ float triBroad(sampler2D t) {
       rise = along.clone().negate(),
       back = outward.clone().negate();
     const at = (fold: number) => {
-      const phi = fold * (f.swallow ?? 0);
+      const phi = mix(f.lean ?? 0, f.swallow ?? 0, fold);
       const main = rise.clone().multiplyScalar(Math.cos(phi)).addScaledVector(back, Math.sin(phi));
       const curl = back.clone().multiplyScalar(Math.cos(phi)).addScaledVector(rise, -Math.sin(phi));
       return (v: number, w: number, out: T.Vector3) => {
@@ -919,7 +922,10 @@ float triBroad(sampler2D t) {
       at(0)(v, 0.25, p);
       nearby.push(p);
     }
-    if (f.swallow && route.mode === "chyme") foldable("leaf", body, 34, 44, at);
+    if (f.swallow && route.mode === "chyme") {
+      foldable("leaf", body, 34, 44, at);
+      lid = (fold, out) => void at(fold)(0.62, 0.3, out);
+    }
   }
 
   const enamel = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.16, side: T.DoubleSide });
@@ -1185,6 +1191,19 @@ float triBroad(sampler2D t) {
         const theta = angleOf(ring, vectorOf(f.toward ?? { anterior: 1 }));
         const rho = wallRadius(P, i, theta, state);
         epiglottis(f, pointOn(ring, theta, rho * 0.97), ring.t, pointOn(ring, theta, 1).sub(ring.c).normalize(), rho);
+      } else if (f.kind === "larynx") {
+        const i = Math.round(P.sAt(region.id, f.at) / P.step),
+          ring = P.rings[i],
+          theta = angleOf(ring, vectorOf({ anterior: 1 })),
+          root = pointOn(ring, theta, wallRadius(P, i, theta, state)),
+          collar = keep(new T.Mesh(larynxCollar(root, ring.t, ring.c.clone().sub(root).normalize()), material), "Entrada da laringe");
+        // Ao engolir, a laringe sobe ao encontro da epiglote, que sobe com ela.
+        const flap = scene.children.filter((o) => o.userData.name === "Epiglote");
+        folding.push({
+          of: "leaf",
+          built: 0,
+          shape: (fold) => [collar, ...flap].forEach((o) => o.position.copy(ring.t).multiplyScalar(-f.rise * fold)),
+        });
       } else if (f.kind === "hairs") {
         // Pelos do vestíbulo: apontam para a narina, como um filtro na entrada.
         const index = route.regions.indexOf(region);
@@ -1453,7 +1472,7 @@ float triBroad(sampler2D t) {
       /** Restos presos à parede, por onde o alimento já passou. */
       rest: crumbs ? many(lump([1, 1, 1], 0.12, 22, 5), { roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3 }, crumbs, "@residue") : undefined,
       // Tudo muda aos poucos de um trecho para o outro.
-      now: { ...first, sink: first.sink ?? 0, mixed: first.mixed ?? 0, cluster: first.cluster ?? 0, wet: first.wet ?? 0, rear: first.rear ?? 0, front: 1.4, show: 0 },
+      now: { ...first, sink: first.sink ?? 0, mixed: first.mixed ?? 0, cluster: first.cluster ?? 0, wet: first.wet ?? 0, rear: first.rear ?? 0, part: first.part ?? 0, front: 1.4, show: 0 },
       tint: new T.Color(first.color),
       tints: route.regions.map((r) => new T.Color((r.cargo ?? first).color)),
       phase: 0,
@@ -1617,6 +1636,8 @@ float triBroad(sampler2D t) {
     /** Deglutição: o palato fecha o nariz e a epiglote fecha a laringe, cada um no seu tempo. */
     palate = 0,
     leaf = 0,
+    /** Quanto o bolo já desceu depois que a epiglote se fechou. */
+    dive = 0,
     loop = 0,
     /** O quanto o olhar ainda procura o caminho do nariz, antes de engolir. */
     seeking = 1,
@@ -1923,6 +1944,7 @@ float triBroad(sampler2D t) {
   }
 
   const ballAt = new T.Vector3(),
+    ballTwin = new T.Vector3(),
     way = new T.Vector3(),
     roll = new T.Quaternion();
   /** Quanto o tubo está aberto na distância `at`, contando a onda e os esfíncteres. */
@@ -1961,9 +1983,17 @@ float triBroad(sampler2D t) {
     const now = load.now,
       k = snap ? 1 : Math.min(1, dt * 1.6);
     now.show += ((want ? 1 : 0) - now.show) * k;
+    // Diante da epiglote em pé, o bolo espera em cima; ela se dobra e só então ele desce. Aberta de novo, chega outro bolo.
+    if (gulp) {
+      const waited = dive;
+      dive = leaf > 0.6 ? Math.min(1, dive + dt / 1.1) : leaf < 0.25 ? 0 : dive;
+      if (waited > 0.5 && !dive) now.show = 0;
+    }
+    const front = gulp && s > P.spans.istmo[1] && s < gulp[1] ? mix(Math.min(now.front, 1.1), now.front, smooth(dive)) : now.front,
+      part = now.part * (gulp ? smooth(dive * 1.6) : 1);
     if (want) {
       for (const key of ["count", "size", "gap", "stray"] as const) now[key] += (want[key] - now[key]) * k;
-      for (const key of ["sink", "mixed", "cluster", "wet", "rear"] as const) now[key] += ((want[key] ?? 0) - now[key]) * k;
+      for (const key of ["sink", "mixed", "cluster", "wet", "rear", "part"] as const) now[key] += ((want[key] ?? 0) - now[key]) * k;
       now.front += ((want.front ?? 0.95 + here.r * Math.min(1, here.aspect) * (0.55 + 0.9 * now.size)) - now.front) * k;
       load.tint.lerp(color.set(want.color), k);
     }
@@ -1980,10 +2010,10 @@ float triBroad(sampler2D t) {
       // Poucos pedaços vão juntos com a câmera; o quimo e a pasta escorrem devagar.
       if (working) load.phase += (dt * 0.22 * smooth((now.count - 4) / 5) * (1 - now.cluster)) / long;
       // O bolo: uma bola só, que encosta numa parede e na outra.
-      const mid = Math.min(P.length - 0.05, s + now.front + 0.25),
+      const mid = Math.min(P.length - 0.05, s + front + 0.25),
         tube = gapAt(mid),
         ring = ringAt(mid).a;
-      const ball = Math.min(tube.half * size, tube.room * 0.88),
+      const ball = Math.min(tube.half * size, tube.room * 0.88) * (1 - 0.28 * part),
         longer = Math.min(1.7, (tube.half * size) / Math.max(1e-3, ball));
       const [bx, by] = bounce(clockNow, 0.37);
       eyeAt(mid, ballAt);
@@ -1993,7 +2023,7 @@ float triBroad(sampler2D t) {
       ballAt.y -= now.sink * tube.half * now.cluster;
       load.bits.forEach((bit, n) => {
         const u = (((bit.at + load.phase) % 1) + 1) % 1,
-          at = s + now.front + u * long;
+          at = s + front + u * long;
         const { a, b, k: part } = ringAt(at),
           region = route.regions[a.region],
           oral = region.id === "labios" || region.id === "cavidade-oral";
@@ -2016,21 +2046,26 @@ float triBroad(sampler2D t) {
         }
         roll.setFromAxisAngle(bit.axis, clockNow * (0.5 + bit.seed)).multiply(bit.spin);
         // Dentro do bolo, cada pedaço tem o seu lugar, e o conjunto rola.
-        way.copy(bit.way).applyQuaternion(turned.setFromAxisAngle(up.right, clockNow * 0.5));
+        way.copy(bit.way);
+        // Dividido em volta da laringe, uma metade é o espelho da outra.
+        if (part > 0.01 && n % 2) way.lerp(ballTwin.copy(load.bits[n - 1].way).setX(-load.bits[n - 1].way.x), part);
+        way.applyQuaternion(turned.setFromAxisAngle(up.right, clockNow * 0.5));
         const along = way.dot(ring.t);
-        way.multiplyScalar(ball * 0.5).addScaledVector(ring.t, along * ball * 0.5 * (longer - 1)).add(ballAt);
+        way.multiplyScalar(ball * 0.5 * (1 - 0.35 * part)).addScaledVector(ring.t, along * ball * 0.5 * (longer - 1)).add(ballAt);
+        // A laringe fica no meio: metade do bolo passa por um recesso piriforme e metade pelo outro.
+        if (part > 0.01) way.x += (n % 2 ? 1 : -1) * part * Math.max(0, tube.room - ball) * 0.92;
         point.lerp(way, now.cluster);
         if (jaw && jaw.shut + Math.abs(jaw.side) > 0 && s < jaw.to) {
           point.sub(jaw.origin);
           if (point.z > 2) withJaw(point, jaw.shut, jaw.side * 0.4);
           point.add(jaw.origin);
         }
-        const wide = mix(fit, ball * 0.62 * bit.big, now.cluster);
+        const wide = mix(fit, ball * 0.62 * (part > 0.5 && n % 2 ? load.bits[n - 1].big : bit.big), now.cluster);
         let scaleR = wide * mix(stretch, 1, 0.5);
         const nearExit = !!exit && !load.clear && at > P.length - exit.rad * 1.4;
         if (!oral && !region.bare && !region.room && shown > 0.01 && !nearExit) {
           // Mantém o conteúdo inteiro dentro da luz real do tubo, sem cruzar pregas nem haustros.
-          const { i: ri, a: ra } = ringAt(at);
+          const { i: ri, a: ra } = ringAt(part > 0.01 ? mid : at);
           way.copy(point).sub(ra.c);
           way.addScaledVector(ra.t, -way.dot(ra.t));
           const dist = way.length(),
@@ -2312,6 +2347,9 @@ float triBroad(sampler2D t) {
         stretched(bladder.room, mark.point.set(...mark.p), smooth(filled));
         mark.filled = filled;
       }
+      if (lid && mark.name === "Epiglote") lid(smooth(leaf), mark.point);
+      // Tampada, a entrada da laringe não está à vista.
+      if (lid && leaf > 0.4 && mark.name === "Entrada da laringe") continue;
       // A língua sobe e desce com a mandíbula.
       if (jaw && mark.p && mark.name === "Língua") withJaw(mark.point.set(...mark.p).sub(jaw.origin), jaw.shut, jaw.side).add(jaw.origin);
       const p = mark.point.clone().project(camera);
@@ -2350,6 +2388,11 @@ float triBroad(sampler2D t) {
         food.forEach((m) => (m.boundingSphere = null));
         if (hiddenInMouth(veils, camera.position, mark.point, sight) || hiddenInMouth(food, camera.position, mark.point, sight, 0.1)) mark.hidden = reported;
         if (mark.hidden !== undefined && reported - mark.hidden < 1300) continue;
+      }
+      else if (gulp && s < gulp[1] && mark.soft && load?.mesh.visible) {
+        // O nome do trecho não fica escrito em cima do bolo.
+        load.mesh.boundingSphere = null;
+        if (hiddenInMouth([load.mesh], camera.position, mark.point, sight, 0.1)) continue;
       }
       const x = ((p.x + 1) / 2) * w,
         y = ((1 - p.y) / 2) * h;

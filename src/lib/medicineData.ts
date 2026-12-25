@@ -1465,6 +1465,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     url: "https://www.ncbi.nlm.nih.gov/books/NBK554405/",
     reviewedAt: "2026-12-25",
   },
+  statpearlsLaryngopharynx: {
+    title: "StatPearls · Anatomia da laringofaringe",
+    organization: "National Center for Biotechnology Information",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK549913/",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsBronchi: {
     title: "StatPearls · Anatomia do tórax: brônquios",
     organization: "National Center for Biotechnology Information",

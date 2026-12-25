@@ -42,6 +42,8 @@ export const aboutName: Record<string, About> = {
   "Prega vocal": a(airway, "A corda vocal verdadeira: uma dobra branca com a borda livre.", "A borda vibra com o ar que passa e produz o som.", "Nos homens ela costuma ser maior, e a voz sai mais grave."),
   Glote: a(airway, "O conjunto das pregas com a fenda entre elas.", "É por essa fenda que o ar entra na traqueia."),
   "Entrada da laringe": a(airway, "A porta do caminho do ar, na frente da entrada do esôfago.", "Fica aberta para respirar. Ao engolir, a laringe sobe e a epiglote cobre esta entrada."),
+  "Recesso piriforme direito": a("statpearlsLaryngopharynx", "O sulco fundo do lado direito da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Espinha de peixe costuma parar aqui."),
+  "Recesso piriforme esquerdo": a("statpearlsLaryngopharynx", "O sulco fundo do lado esquerdo da entrada da laringe.", "A comida contorna a laringe por aqui e segue para o esôfago.", "Há um de cada lado, com a laringe no meio."),
   "Para a nasofaringe": a(airway, "O caminho que sobe para trás do nariz.", "É por onde o ar do nariz desce. Ao engolir, o palato mole sobe e fecha esta passagem."),
 
   // ───── Boca
