@@ -491,11 +491,13 @@ export function gastrica() {
   kit.stream("Ácido clorídrico", new T.SphereGeometry(0.055, 8, 6), kit.matter("#e8ff8a", { glow: 0.5, soft: 0.8 }), [[0.0, lum, -11], [0.02, lum, 0], [0.0, lum, 11]], 90, 0.05, { spread: 0.13 });
   const juice = kit.stream("Ácido clorídrico", new T.SphereGeometry(0.04, 8, 6), kit.matter("#e8ff8a", { glow: 0.5, soft: 0.8 }), curve([[0.09, 0.28, 0.1], [0.1, -0.2, 0.25], [0.1, -0.7, 0.16], [0.1, -1.1, 0.04], [0.08, -1.6, 0.3], [0.04, lum, 1.6]] as P3[], 30), 16, 0.09, { spread: 0.03 });
   vesselLane(kit, [[-0.7, 1.35, -14], [-0.6, 1.2, -4], [-0.6, 1.3, 1], [-0.65, 1.2, 6], [-0.7, 1.4, 14]], 0.4, { count: 34 });
-  kit.mark("Célula parietal", 0.02, 0.35, -0.55); kit.mark("Canal do ácido", 0.1, -0.62, 0.14); kit.follow("Ácido clorídrico", juice, 0.1, -1.0, 0.1); kit.mark("Luz da glândula", 0, lum, -1.6);
-  const g = grains.filter((q) => Math.abs(q.p[1] - lum) < 2.4).reduce((a, b) => (Math.hypot(b.p[1] - lum, b.p[2] - 1.5) < Math.hypot(a.p[1] - lum, a.p[2] - 1.5) ? b : a));
-  kit.mark("Célula principal do estômago", 0.02, g.p[1] + (g.p[1] > lum ? 0.5 : -0.5), g.p[2]); kit.mark("Grão de enzima", 0.1, g.p[1], g.p[2]);
-  const m = power.reduce((a, b) => (Math.hypot(b.p[1] - 0.1, b.p[2] + 0.7) < Math.hypot(a.p[1] - 0.1, a.p[2] + 0.7) ? b : a));
-  kit.mark("Mitocôndria", 0.06, m.p[1], m.p[2]);
+  // Um nome por célula, espalhados: juntos na célula do meio, eles se cruzavam e um tapava o outro.
+  const nearest = (list: Item[], y: number, z: number) => list.reduce((a, b) => (Math.hypot(b.p[1] - y, b.p[2] - z) < Math.hypot(a.p[1] - y, a.p[2] - z) ? b : a));
+  const grain = nearest(grains, -0.9, -4.4), chiefAt = nearest(grains, -2.4, -3.6), mito = nearest(power, 3.2, 2.2);
+  kit.mark("Célula parietal", 0.02, 0.6, 2.2); kit.mark("Canal do ácido", 0.1, 0, 0.64); kit.follow("Ácido clorídrico", juice, 0.1, -1.0, 0.1); kit.mark("Luz da glândula", 0, lum, -1.6);
+  kit.mark("Célula principal do estômago", 0.02, -3.5, chiefAt.p[2]); kit.mark("Grão de enzima", 0.1, grain.p[1], grain.p[2]);
+  kit.mark("Mitocôndria", 0.06, mito.p[1], mito.p[2]); kit.mark("Capilar", -0.2, 1.25, -1.4);
+  kit.back = "#7d5f78";
   beyond(kit, -10.6, { span: 11 });
   return kit;
 }

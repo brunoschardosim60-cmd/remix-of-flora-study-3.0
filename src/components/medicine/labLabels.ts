@@ -15,7 +15,8 @@ export type FreeArea = { left: number; right: number; top: number; bottom: numbe
 const whole: FreeArea = { left: 0, right: 0, top: 0, bottom: 0, gap: 0.06 };
 // Read the front-most object ID at low resolution. Anchors lie on real
 // visible fragments even for a concave part whose centroid lies outside it.
-export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected: number | null, limit: number, free = whole) {
+export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected: number | null | ReadonlySet<number>, limit: number, free = whole, groupOf?: (id: number) => number) {
+  const wanted = (id: number) => (typeof selected === "object" && selected ? selected.has(id) : id === selected);
   const regions = new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     const id = bytes[4 * i] + 256 * bytes[4 * i + 1] - 1;
@@ -27,9 +28,11 @@ export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected
   }
   const pins: Pin[] = [];
   for (const [id, points] of [...regions].sort((a, b) =>
-    a[0] === selected ? -1 : b[0] === selected ? 1 : b[1].length - a[1].length,
+    +wanted(b[0]) - +wanted(a[0]) || b[1].length - a[1].length,
   )) {
-    if (points.length < 5 && id !== selected) continue;
+    if (points.length < 5 && !wanted(id)) continue;
+    // Uma estrutura feita de várias peças (os brônquios) leva um nome só e não tira o lugar das outras.
+    if (groupOf && pins.some((p) => groupOf(p.id) === groupOf(id))) continue;
     let x = 0,
       y = 0;
     for (const i of points) {
@@ -59,10 +62,10 @@ export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected
         py = 1 - (v + 0.5) / h;
       }
     }
-    const left = px < 0.5;
+    const left = px < 0.5, gap = wanted(id) ? free.gap * 0.55 : free.gap;
     if (
       pins.filter((p) => p.left === left).length >= limit ||
-      pins.some((p) => Math.hypot(p.x - px, p.y - py) < free.gap)
+      pins.some((p) => Math.hypot(p.x - px, p.y - py) < gap)
     )
       continue;
     pins.push({ id, x: px, y: py, left, narrow: limit === 2, row: 0 });
@@ -97,7 +100,7 @@ export function labelPass(
   });
   let bytes = new Uint8Array();
   /** Com `free`, a leitura é mais fina (com o corpo inteiro na tela, cada órgão tem poucos pontos) e só vale o que está à vista. */
-  function read(selected: number | null, free?: FreeArea) {
+  function read(selected: number | null | ReadonlySet<number>, free?: FreeArea, groupOf?: (id: number) => number) {
     const el = renderer.domElement,
       w = free ? Math.max(128, Math.min(512, el.clientWidth)) : 128,
       h = Math.max(32, Math.min(2 * w, Math.round((w * el.clientHeight) / (el.clientWidth || 1))));
@@ -106,7 +109,10 @@ export function labelPass(
     copies.forEach((c, i) => {
       const m = items[i].mesh;
       c.visible = m.visible && m.layers.isEnabled(0);
-      c.renderOrder = m.renderOrder;
+      // No corpo, o que é transparente (córnea, cápsula do rim) só leva nome onde nada cheio aparece através dele.
+      const clear = !!free && (m.material as MeshStandardMaterial).transparent && (m.material as MeshStandardMaterial).opacity < 0.5;
+      c.renderOrder = clear ? -100 : m.renderOrder;
+      c.material.depthWrite = !clear;
       const mat = m.material as MeshStandardMaterial;
       c.material.stencilWrite = mat.stencilWrite;
       c.material.stencilFunc = mat.stencilFunc;
@@ -126,7 +132,7 @@ export function labelPass(
     } finally {
       renderer.setRenderTarget(previous);
     }
-    return pinsFromPixels(bytes, w, h, selected, el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5, free);
+    return pinsFromPixels(bytes, w, h, selected, el.clientWidth < 620 ? 2 : el.clientHeight < 550 ? 3 : 5, free, groupOf);
   }
   return {
     read,

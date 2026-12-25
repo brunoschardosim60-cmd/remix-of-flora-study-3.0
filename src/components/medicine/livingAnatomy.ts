@@ -12,6 +12,8 @@ export type LivingSettings = {
   context: boolean;
   ids: string[];
   targets: string[];
+  /** As peças de cada estrutura da lista: cada estrutura leva um nome só. */
+  groups?: string[][];
   view: BodyView;
 };
 type Entry = [string, string, string];
@@ -94,6 +96,11 @@ const more: Record<string, Entry[]> = {
       "Laringe",
       "arytenoid_cartilage|cricoid_cartilage|thyroid_cartilage|corniculate_cartilage",
       "Caixa de cartilagem entre a garganta e a traqueia. Protege a entrada do ar, e nela ficam as pregas vocais.",
+    ],
+    [
+      "Diafragma",
+      "^diaphragm$",
+      "É o músculo em forma de cúpula embaixo dos pulmões. Quando ele contrai, a cúpula desce, o peito aumenta e o ar entra.",
     ],
   ],
   lymph: [

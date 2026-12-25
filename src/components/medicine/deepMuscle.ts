@@ -131,7 +131,8 @@ export function fasciculo(kind: "musculo" | "tendao" = "musculo") {
   kit.add("Capilar", threads(pipes), kit.matter("#d8302c", { grain: 40, gloss: 0.4, soft: 0.5 }));
   if (!cord) kit.joined("Capilar", Array.from({ length: 13 }, (_, i) => { const y = ((i * 3) % 7) - 3, x = mix(-0.2, 0.82, i / 12); return { g: tube(Array.from({ length: 15 }, (_, n): P3 => { const a = mix(-1.25, 1.25, n / 14); return [x + 0.045 * (n / 14) + 0.006 * Math.sin(n * 0.8 + i), y * 0.1 + Math.sin(a) * 0.0525, seat + Math.cos(a) * 0.0525]; }), 0.0036, 6) }; }).filter((_, i) => ((i * 3) % 7) - 3), kit.matter("#d8302c", { grain: 40, gloss: 0.4, soft: 0.5 }));
   const inside = (): P2 => [kit.between(-0.15, 0.86), kit.between(-0.43, 0.43)];
-  kit.joined(cord ? wrap : "Endomísio", strays(kit, 150, inside, top, { long: 0.22, thin: 0.0011, turn: 0.7, steps: 14 }), kit.matter("#f3dccf", { soft: 0.5 }));
+  // No tendão os fiapos correm quase todos com as fibras, finos e claros: grossos e cruzados, de perto pareciam riscos borrados.
+  kit.joined(cord ? wrap : "Endomísio", strays(kit, cord ? 110 : 150, inside, top, cord ? { long: 0.2, thin: 0.0006, turn: 0.16, steps: 14 } : { long: 0.22, thin: 0.0011, turn: 0.7, steps: 14 }), kit.matter(cord ? "#fffaf0" : "#f3dccf", { soft: cord ? 0.25 : 0.5 }));
   if (cord) {
     // Fibroblastos achatados, em fila entre as cordas.
     kit.many("Fibroblasto", blob([0.02, 0.0036, 0.003], 0.1, 3, 10, 6), kit.matter("#7a5aa8", { soft: 0.6 }), tenders().map(([x, y, z]) => ({ p: [x * k, y * k, z * k] as P3 })));

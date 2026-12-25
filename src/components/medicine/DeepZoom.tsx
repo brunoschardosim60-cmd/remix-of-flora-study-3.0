@@ -112,9 +112,22 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
   useEffect(() => { onLevel(now.level, now.part); }, [now.level, now.part]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { calls.current.onClose(now.close); }, [now.close]);
 
-  // O caminho cresce para a direita: o fim dele, onde se está, fica sempre à vista.
-  const trail = now.trail.join(" › ");
-  useEffect(() => { path.current?.scrollTo({ left: 9e3 }); }, [trail]);
+  // O caminho cresce para a direita. Quando não cabe, os passos do meio viram "…": antes ele rolava e cortava a primeira letra.
+  const trail = now.trail.join(" › "), steps = now.trail.length;
+  const [fold, setFold] = useState({ of: "", n: 0 }), folded = fold.of === trail ? fold.n : 0;
+  useLayoutEffect(() => {
+    const el = path.current;
+    if (!el || el.hidden) return;
+    if (el.scrollWidth > el.clientWidth + 1 && folded < steps - 1) setFold({ of: trail, n: folded + 1 });
+    else el.scrollTo({ left: 9e3 });
+  }, [trail, steps, folded, now.level]);
+  useEffect(() => {
+    const again = () => setFold({ of: "", n: 0 });
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, []);
+  /** Em que passo fica o "…", e quais somem. Só no aperto maior o nome da peça também entra nele. */
+  const dots = folded ? Math.min(folded, steps - 2) : -1, away = (i: number) => i < dots && (i > 0 || folded > steps - 2);
 
   // Vai até a peça pedida assim que o arquivo dela chega e a camada aparece.
   const known = useRef(parts);
@@ -197,7 +210,7 @@ export function DeepZoom({ atlas, canvas, parts, target, quiet, guided, handle, 
             <button key={l.id} aria-pressed={!!stack[l.id]} onClick={() => toggle(l.id)}><i style={{ background: l.tint }} />{l.label}</button>)}</div></>}
       </section>
       <nav className="dz-trail" ref={path} hidden={level < 1} aria-label="Caminho até aqui">
-        {now.trail.map((t, i) => <button key={i} aria-current={i === level ? "location" : undefined} onClick={() => flight.current?.go(i)}><span>{t}</span></button>)}
+        {now.trail.map((t, i) => away(i) ? null : <button key={i} aria-current={i === level ? "location" : undefined} aria-label={i === dots ? t : undefined} title={i === dots ? t : undefined} onClick={() => flight.current?.go(i)}><span>{i === dots ? "…" : t}</span></button>)}
       </nav>
       <div className="dz-ruler" aria-hidden="true"><i ref={ruler} /><span ref={rulerText} /><small ref={rulerNote} /></div>
       <div className="dz-ahead" ref={sign} hidden={!ahead || busy} aria-live="polite"><small>{ahead?.going ? "Entrando em" : "A seguir"}</small><b>{ahead?.name}</b></div>

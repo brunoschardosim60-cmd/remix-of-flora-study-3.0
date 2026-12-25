@@ -206,6 +206,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     hold = { ...hit, route, plain: route };
     turns.clear();
     bond = undefined;
+    atlas.round(hit.point);
     empty = false;
     const now = Math.min(-0.002, rule(atlas.height(hit.point), route.marks[0]));
     goal = clamp(now + (goal - p), floor(), last);
@@ -263,6 +264,8 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   }
   function walk(next: number) {
     const height = next > 0 ? tall(next) : bodyHeight(next, first()), dp = next - p;
+    // De volta ao corpo: o que foi tirado da frente da peça escondida volta ao lugar.
+    if (dp < 0 && next < 0 && height > 0.6) atlas.close();
     if (!hold) { atlas.near(undefined, height, 1, undefined, dp < 0 ? clamp(-dp / Math.max(1e-3, p - floor()), 0, 1) : 0); return; }
     // Ao chegar, a peça vai para o meio da tela e a superfície fica de frente.
     const left = Math.max(1e-3, -0.03 - p), k = dp > 0 ? clamp(dp / left, 0, 1) : 0;
@@ -449,6 +452,7 @@ export function deepFlight(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     // Outro botão está levando a câmera (região, órgão, volta ao corpo): o zoom acompanha em vez de brigar.
     if (p <= 0 && atlas.gliding()) {
       hold = undefined; aimed = undefined; faced = undefined;
+      atlas.close();
       p = goal = clamp(rule(atlas.height(), plainFirst), floor(), -0.002);
       speed = 0; tour = undefined; want = undefined;
       return;
