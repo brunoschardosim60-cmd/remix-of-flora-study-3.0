@@ -1,151 +1,201 @@
 /* Modo "Em movimento" do atlas: mesmas cores, painéis e barras do modo Explorar. */
 .ia-mode {display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#081519;flex-shrink:0}
-.ia-lab .ia-mode button {min-height:32px;padding:0 11px;color:var(--sub)}
+.ia-lab .ia-mode button {min-height:40px;padding:0 11px;color:var(--sub);font-size:13px}
 .ia-lab .ia-mode button[aria-pressed=true] {background:#97ead024;color:var(--mint)}
 .ia-top .ia-brand {margin-right:14px}
 .ia-lab .ia-top nav {margin-left:auto}
 
 .mv-pickers {display:flex;gap:6px;min-width:0}
-.ia-lab .mv-pickers select {height:36px;min-width:0;max-width:230px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);font:550 13px system-ui,sans-serif;padding:0 8px}
+.ia-lab .mv-pickers select {height:44px;min-width:0;max-width:280px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);font:550 13px system-ui,sans-serif;padding:0 10px}
 .ia-lab .mv-pickers select:disabled {opacity:.5}
-.ia-lab .mv-pickers select:last-child {max-width:104px}
 
 /* Vistas do corpo, no lugar das regiões do modo Explorar. */
+.mv-views-full,.mv-growth-views {display:flex;align-items:center;gap:2px}
+.mv-views-compact {display:none;align-items:center}
+.mv-views-compact select {height:44px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);font:550 13px system-ui,sans-serif;padding:0 12px}
 .mv-views .mv-names {border-left:1px solid var(--line);border-radius:0 7px 7px 0;margin-left:4px}
-.mv-views .mv-tag {padding:6px 12px;font:600 12px system-ui,sans-serif;color:var(--mint)}
+.mv-views .mv-tag {padding:6px 12px;font:600 12.5px system-ui,sans-serif;color:var(--mint)}
+
+/* Legenda das bolinhas de sangue: no tablet deitado fica no canto inferior esquerdo; no tablet em pé fica na subbarra acima da cena; no celular vira botão compacto de uma linha dentro da cena. */
+.mv-blood-key {display:flex;flex-direction:column;gap:4px;padding:7px 12px;border-radius:10px;background:var(--plate);border:1px solid var(--line)}
+.mv-blood-key-corner {position:absolute;left:16px;bottom:48px;z-index:2;box-shadow:0 8px 22px #04141840;max-width:min(340px,calc(100% - 24px));pointer-events:none}
+.ia-scene[data-mv-left] .mv-blood-key-corner {left:272px}
+.mv-blood-key-bar {display:none;align-items:center;text-align:center;background:#081519;flex-basis:100%;order:5}
+.ia-lab .mv-blood-key.mv-blood-key-mobile {display:none}
+.ia-lab .mv-blood-help {width:14px;height:14px;color:var(--sub);flex-shrink:0}
+.mv-blood-dots {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;font:600 12.5px/1.3 system-ui,sans-serif}
+.mv-blood-dots span {display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mv-blood-dots i {width:10px;height:10px;border-radius:50%;flex:0 0 10px}
+.mv-blood-dots .mv-red i {background:#ff936f}
+.mv-blood-dots .mv-blue i {background:#74e9ff}
+.ia-lab .mv-blood-key small {font:450 12px/1.35 system-ui,sans-serif;text-transform:none;letter-spacing:0;color:#d2e1df}
 
 /* Painel da esquerda: estrutura em destaque, lista e prática. */
 .mv-panel .mv-current {padding:6px 0 10px}
 .mv-panel .mv-current h3 {font:20px/1.2 Georgia,serif;color:var(--ice);margin:4px 0}
 .mv-panel .mv-current p {margin:4px 0 10px}
-.ia-lab .mv-panel .ia-enter {margin-top:6px;white-space:normal;text-align:left;min-height:36px}
-.ia-lab .mv-panel .ia-organ {min-height:38px;padding:6px 0;white-space:normal;text-align:left}
+.ia-lab .mv-panel .ia-enter {margin-top:6px;white-space:normal;text-align:left;min-height:44px}
+.ia-lab .mv-panel .ia-organ {min-height:44px;padding:8px 0;white-space:normal;text-align:left}
 .ia-lab .mv-panel .ia-organ svg {width:14px;height:14px;opacity:.6}
 .ia-lab .mv-panel .ia-organ:disabled {opacity:.35}
-.mv-practice {display:flex;flex-direction:column;gap:2px}
+.mv-practice {display:flex;flex-direction:column;gap:4px}
 .mv-practice strong {color:var(--ice);font-size:15px}
 .mv-practice small {margin-bottom:6px}
 .mv-practice p {color:var(--ice) !important}
-.ia-lab .mv-quiet {margin-top:6px;border:1px solid var(--line)}
-.mv-check {display:flex;align-items:center;gap:9px;color:var(--ice);font-size:13px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
-.ia-lab .ia-panel .mv-check input {width:16px;height:16px;margin:0;accent-color:var(--mint)}
-.mv-range {display:block;color:var(--ice);font-size:13px;padding:9px 0 4px;border-top:1px solid var(--line)}
-.ia-lab .ia-panel .mv-range input {width:100%;margin:8px 0 0;padding:0;border:0;background:none;accent-color:var(--mint)}
-.ia-lab .mv-legend {font-size:12px;color:var(--sub);margin:0 0 8px}
-.mv-red {color:#ffac89}
-.mv-blue {color:#84e6ff}
-.ia-lab .mv-source {display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.ia-lab .mv-quiet {margin-top:6px;border:1px solid var(--line);min-height:44px}
+.mv-check {display:flex;align-items:center;gap:9px;color:var(--ice);font-size:13px;min-height:44px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.ia-lab .ia-panel .mv-check input {width:18px;height:18px;margin:0;accent-color:var(--mint)}
+.mv-range {display:block;color:var(--ice);font-size:13px;padding:10px 0 6px;border-top:1px solid var(--line)}
+.mv-range-first {border-top:0;padding-top:4px}
+.ia-lab .ia-panel .mv-range input {width:100%;height:44px;margin:0;padding:0;border:0;background:none;accent-color:var(--mint)}
+.ia-lab .mv-help {display:block;margin-top:4px;font:450 12px/1.45 system-ui,sans-serif;text-transform:none;letter-spacing:0;color:var(--sub)}
+.mv-profile-group {padding:10px 0 4px;border-top:1px solid var(--line)}
+/* No tablet e no computador esses quatro botões já ficam ao lado da cena. */
+.mv-camera-group {display:none}
+.mv-camera {display:grid;grid-template-columns:1fr 1fr}
+.mv-field-label {display:block;color:var(--ice);font-size:13px;margin-bottom:4px}
+.ia-lab .mv-legend {font-size:12px;line-height:1.5;color:var(--sub);margin:0 0 10px}
+.mv-red {color:#ff936f}
+.mv-blue {color:#74e9ff}
+.ia-lab .mv-source {display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--sub);font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .ia-lab .mv-source svg {width:13px;height:13px}
 
 /* Painel da direita: etapas do processo. */
-.ia-info.mv-steps {width:min(330px,30%);max-height:calc(100% - 96px);top:76px;scrollbar-width:thin;scrollbar-color:#526b6c transparent}
-.mv-seg {display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;margin:8px 0 4px}
-.ia-lab .mv-seg button {flex:1;min-height:30px;font-size:12px;padding:0 6px}
+.ia-info.mv-steps {width:min(330px,30%);max-height:calc(100% - 24px);top:12px;right:84px;scrollbar-width:thin;scrollbar-color:#526b6c transparent}
+.mv-seg {display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;margin:6px 0 4px}
+.ia-lab .mv-seg button {flex:1;min-height:44px;font-size:12.5px;padding:0 8px}
 .mv-step-list {display:grid;gap:2px;margin:10px 0 6px}
-.ia-lab .mv-step {justify-content:flex-start;gap:10px;color:#d2e1df;white-space:normal;text-align:left;min-height:34px}
-.mv-step span {font:600 11px system-ui,sans-serif;color:var(--sub);width:20px}
+.ia-lab .mv-step {justify-content:flex-start;gap:10px;color:#d2e1df;white-space:normal;text-align:left;min-height:44px}
+.mv-step span {font:600 12px system-ui,sans-serif;color:var(--sub);width:22px}
 .mv-step[aria-pressed=true] span {color:var(--mint)}
-.ia-lab .mv-real {border-top:1px solid var(--line);padding-top:8px;margin:4px 0 10px;color:#d6e4e1}
-.ia-lab .mv-answer {min-height:36px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;margin:4px 0;white-space:normal;text-align:left;justify-content:flex-start}
-.ia-lab .mv-note {font-size:11px;margin:10px 0 4px}
+.ia-lab .mv-real {border-top:1px solid var(--line);padding-top:8px;margin:4px 0 10px;color:#d6e4e1;font-size:12.5px}
+.ia-lab .mv-answer {min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;margin:4px 0;white-space:normal;text-align:left;justify-content:flex-start}
+.ia-lab .mv-note {font-size:12px;margin:10px 0 4px}
 .mv-steps .ia-actions {margin-top:6px}
 
 /* Legenda da etapa: no meio da cena, entre os painéis e acima dos botões de vista. */
-.mv-caption {position:absolute;z-index:2;left:50%;bottom:64px;transform:translateX(-50%);width:min(560px,calc(100% - 40px));padding:10px 16px 12px;border-radius:12px;background:var(--plate);border:1px solid var(--line);box-shadow:0 12px 28px #04141829}
-.ia-scene:has(.mv-panel):has(.mv-steps) .mv-caption {left:calc(50% - 75px);width:min(560px,calc(100% - 720px))}
-.ia-scene:has(.mv-panel):not(:has(.mv-steps)) .mv-caption {left:calc(50% + 100px);width:min(560px,calc(100% - 380px))}
-.ia-scene:not(:has(.mv-panel)):has(.mv-steps) .mv-caption {left:calc(50% - 200px);width:min(560px,calc(100% - 480px))}
-@media (min-width:1000px) {.ia-scene:not(:has(.mv-panel)) .mv-caption[data-aside=true] {left:18px;bottom:46px;width:min(330px,calc(50% - 190px));transform:none}
+.mv-caption {position:absolute;z-index:2;left:50%;bottom:70px;transform:translateX(-50%);width:min(560px,calc(100% - 40px));padding:10px 16px 12px;border-radius:12px;background:var(--plate);border:1px solid var(--line);box-shadow:0 12px 28px #04141829}
+.ia-scene[data-mv-left][data-mv-right] .mv-caption {left:calc(50% - 75px);width:min(560px,calc(100% - 720px))}
+.ia-scene[data-mv-left]:not([data-mv-right]) .mv-caption {left:calc(50% + 100px);width:min(560px,calc(100% - 380px))}
+.ia-scene:not([data-mv-left])[data-mv-right] .mv-caption {left:calc(50% - 200px);width:min(560px,calc(100% - 480px))}
+@media (min-width:1000px) {.ia-scene:not([data-mv-left]) .mv-caption[data-aside=true] {left:18px;bottom:46px;width:min(330px,calc(50% - 190px));transform:none}
  .mv-caption[data-aside=true] header {flex-wrap:wrap}
  .mv-caption[data-aside=true] h3 {flex:1 1 100%}}
 .mv-caption header {display:flex;align-items:center;gap:10px}
 .mv-caption h3 {margin:0;flex:1;min-width:0}
-.ia-lab .mv-caption h3 button {width:100%;min-height:30px;justify-content:flex-start;gap:10px;padding:0;font:18px/1.25 Georgia,serif;color:var(--ice);text-align:left;white-space:normal}
+.ia-lab .mv-caption h3 button {width:100%;min-height:44px;justify-content:flex-start;gap:10px;padding:0;font:18px/1.25 Georgia,serif;color:var(--ice);text-align:left;white-space:normal}
 .mv-caption h3 span {display:grid;place-items:center;flex-shrink:0;width:24px;height:24px;border-radius:50%;background:#97ead02a;color:var(--mint);font:600 12px system-ui,sans-serif}
 .ia-lab .mv-caption h3 svg {width:16px;height:16px;opacity:.7;transition:transform .2s}
 .mv-caption[data-open=false] h3 svg {transform:rotate(180deg)}
 .ia-lab .mv-told p {margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#dce9e6;animation:mvTell .45s ease-out}
 .mv-step-list > [data-now=true] {border-radius:9px;background:#97ead014}
 .mv-step-list .mv-told {padding:0 12px 11px}
-.ia-scene:has(.mv-steps) .ia-hint,.ia-scene:has(.mv-panel) .ia-credit {display:none}
+.ia-scene[data-mv-right] .ia-hint,.ia-scene[data-mv-left] .ia-credit {display:none}
 .mv-steps > .mv-inside {margin:0 0 10px}
-.mv-look {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-.mv-look small {margin-right:3px}
-.ia-lab .mv-look button {min-height:28px;padding:0 10px;font-size:12px;border:1px solid #97ead04d;border-radius:14px;color:var(--mint);background:#97ead012}
+.mv-look {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mv-look small {margin-right:3px;font-size:12px}
+.ia-lab .mv-look button {min-height:44px;padding:0 12px;font-size:12.5px;border:1px solid #97ead04d;border-radius:22px;color:var(--mint);background:#97ead012}
 .ia-lab .mv-look button[aria-pressed=true] {background:#97ead038}
-.ia-lab .mv-inside {flex-shrink:0;min-height:28px;padding:0 10px;font-size:12px;border:1px solid #ffdf9d55;border-radius:14px;color:#ffe4ad;background:#ffdf9d12}
+.ia-lab .mv-inside {flex-shrink:0;min-height:44px;padding:0 12px;font-size:12.5px;border:1px solid #ffdf9d55;border-radius:22px;color:#ffe4ad;background:#ffdf9d12}
 .mv-inside em {font-style:normal;white-space:pre}
-.ia-lab .mv-inside svg {width:13px;height:13px}
+.ia-lab .mv-inside svg {width:14px;height:14px}
 @keyframes mvTell {from{opacity:0;transform:translateY(5px)}}
 @media(prefers-reduced-motion:reduce){.ia-lab .mv-told p{animation:none}}
 
 /* Linha do tempo, no lugar da barra de camadas. */
-.ia-lab .ia-bottom.mv-bottom {gap:18px}
+.ia-lab .ia-bottom.mv-bottom {gap:16px}
 .ia-lab .mv-transport {display:flex;align-items:center;gap:4px}
-.ia-lab .mv-transport button {width:38px;height:38px;padding:0;color:var(--ice)}
+.ia-lab .mv-transport button {width:44px;height:44px;padding:0;color:var(--ice)}
 .ia-lab .mv-transport .mv-play {width:46px;height:46px;border-radius:50%;background:#97ead02a;color:var(--mint)}
-.ia-lab .mv-time {display:flex;flex-direction:column;gap:2px}
-.ia-lab .mv-time small {text-transform:none;letter-spacing:0;font-size:12px;color:var(--ice)}
-.ia-lab .mv-speed {height:34px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);padding:0 6px}
-.ia-lab .mv-dial {display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);min-width:0}
-.mv-dial span {max-width:150px;line-height:1.25}
-.mv-dial input {width:110px;accent-color:var(--mint)}
-.mv-dial output {color:var(--ice);width:36px}
+.ia-lab .mv-time {display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.ia-lab .mv-time small {text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ice)}
+.ia-lab .mv-speed {height:44px;min-width:56px;border-radius:8px;border:1px solid var(--line);background:#132a31;color:var(--ice);font-size:13px;padding:0 10px}
 
 /* Etiquetas com linha até a peça. */
 .mv-pins,.ia-lab .mv-pins svg {position:absolute;inset:0;pointer-events:none}
 .ia-lab .mv-pins svg {width:100%;height:100%;stroke-width:1.3}
 .ia-lab .mv-pins line {stroke:#ffdf9d;stroke-width:1.3}
 .ia-lab .mv-pins circle {fill:#ffdf9d}
-.ia-lab .mv-pins button {pointer-events:auto;position:absolute;transform:translateY(-50%);max-width:170px;min-height:27px;padding:4px 8px;white-space:normal;text-align:left;
-  font:600 11px/1.26 system-ui,sans-serif;background:#0b232bed;border:1px solid #ffdf9d66;color:#ffedcb;overflow-wrap:anywhere}
+.ia-lab .mv-pins button {pointer-events:auto;position:absolute;transform:translateY(-50%);max-width:170px;min-height:32px;padding:5px 9px;white-space:normal;text-align:left;
+  font:600 12px/1.25 system-ui,sans-serif;background:#0b232bed;border:1px solid #ffdf9d66;color:#ffedcb;overflow-wrap:anywhere}
+.ia-lab .mv-pins button::after {content:"";position:absolute;inset:-6px -4px}
 .ia-lab .mv-pins button[aria-pressed=true] {color:#99fcd4;border-color:#99fcd4;background:#0f3437}
 
 /* Esquema didático, em cena própria por cima do corpo. */
 .mv-schematic {position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at center,#224653,#10252e 70%)}
 .mv-schematic canvas {position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
 .ia-scene .mv-views {z-index:2}
-.mv-schematic span {position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:6px 12px;border-radius:9px;background:var(--plate);border:1px solid var(--line);font-size:12px;color:var(--ice);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
-.ia-lab .mv-schematic button {position:absolute;right:22px;top:50%;transform:translateY(-50%);width:38px;height:38px;background:var(--plate);border:1px solid var(--line);color:var(--ice)}
-.ia-scene:has(.mv-schematic) .ia-views {display:none}
+.mv-schematic span {position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:6px 12px;border-radius:9px;background:var(--plate);border:1px solid var(--line);font-size:12.5px;color:var(--ice);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.ia-lab .mv-schematic button {position:absolute;right:22px;top:50%;transform:translateY(-50%);width:44px;height:44px;background:var(--plate);border:1px solid var(--line);color:var(--ice)}
+.ia-scene[data-mv-schematic] .ia-views {display:none}
 /* O esquema encolhe para a legenda não cobrir a parte de baixo dele. */
-.ia-scene:has(.mv-schematic) .mv-caption {bottom:14px}
-.ia-scene:has(.mv-caption[data-open=true]) .mv-schematic canvas {top:40px;height:calc(100% - 200px)}
+.ia-scene[data-mv-schematic] .mv-caption {bottom:14px}
+.ia-scene[data-mv-caption=open] .mv-schematic canvas {top:40px;height:calc(100% - 200px)}
 
 @media(max-width:1280px){.ia-top .ia-brand{display:none}}
-/* No modo em movimento sobra espaço no topo: os três botões mantêm o nome. */
-@media(min-width:960px){.ia-lab .ia-top:has(.mv-pickers) nav span{display:inline}}
 @media(max-width:1040px){
- .ia-info.mv-steps {width:min(290px,34%);right:62px}
- .ia-lab .mv-dial span {display:none}
+ .ia-info.mv-steps {width:min(290px,34%);right:86px}
+}
+@media(max-width:959px){
+ .mv-blood-key-corner {display:none}
+ .mv-blood-key-bar {display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:4px 12px;padding:5px 10px}
 }
 @media(max-width:820px){
- .med-app .ia-lab:has(.mv-pickers) {grid-template-rows:auto minmax(0,1fr) auto}
- .ia-top:has(.mv-pickers) {flex-wrap:wrap;row-gap:6px;padding-block:6px}
+ .med-app .ia-lab[data-motion] {grid-template-rows:auto minmax(0,1fr) auto}
+ .ia-lab[data-motion] .ia-top {flex-wrap:wrap;row-gap:6px;padding-block:6px}
  .ia-top .mv-pickers {order:10;width:100%}
  .ia-lab .mv-pickers select {flex:1;max-width:none}
- .ia-lab .ia-mode button {padding:0 8px}
+ .ia-lab .ia-mode button {padding:0 10px}
  .ia-info.mv-steps {left:10px;right:10px;width:auto;top:auto;bottom:6px;max-height:58%}
- .ia-lab .ia-bottom.mv-bottom {flex-wrap:wrap;gap:6px 10px;padding:6px 12px}
- .ia-lab .mv-time {flex:1 1 60%;order:2;padding:0;min-width:0}
- /* O nome da etapa já está na legenda. Em duas linhas ele mudaria a altura da barra, e o corpo pularia. */
- .ia-lab .mv-time small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .ia-lab .mv-transport {order:1}
- .ia-lab .mv-speed {order:3}
- .ia-lab .mv-dial {order:4;flex:1 1 0}
- .ia-lab .mv-dial span {display:block;max-width:96px;font-size:11px}
- .ia-lab .mv-dial input {flex:1;min-width:0;width:auto}
- /* No celular os painéis abrem por cima da legenda; ela ocupa a largura toda. */
- .ia-scene .mv-caption,.ia-scene:has(.mv-panel) .mv-caption,.ia-scene:has(.mv-steps) .mv-caption {left:10px !important;right:10px;bottom:58px;width:auto !important;transform:none;padding:8px 12px 10px}
- .ia-scene:has(.mv-schematic) .mv-caption {bottom:10px}
- .ia-scene:has(.mv-caption) .ia-tools {top:58px;right:10px;transform:none}
+ .ia-lab .ia-bottom.mv-bottom {flex-wrap:nowrap;gap:10px;padding:8px 12px}
+ .ia-lab .ia-bottom.mv-bottom .mv-time {order:0;flex:1;min-width:0;padding:0}
+ .ia-lab .ia-bottom.mv-bottom .mv-transport {order:0;flex:0 0 auto}
+ .ia-lab .ia-bottom.mv-bottom .mv-speed {order:0;flex:0 0 auto}
+ /* No tablet em pé e celular os painéis abrem por cima da legenda; ela ocupa a largura toda. */
+ .ia-scene .mv-caption,.ia-scene[data-mv-left] .mv-caption,.ia-scene[data-mv-right] .mv-caption {left:10px !important;right:10px;bottom:68px;width:auto !important;transform:none;padding:10px 14px 12px}
+ .ia-scene[data-mv-schematic] .mv-caption {bottom:10px}
+ .ia-scene[data-mv-caption] .ia-tools {top:14px;right:8px;transform:none}
  .ia-lab .mv-caption h3 button {font-size:16px;gap:8px}
  .mv-inside em {display:none}
  .ia-lab .mv-told p {font-size:13px;line-height:1.45}
- .ia-lab .mv-speed {padding:0 2px}
- .mv-dial output {display:none}
- .ia-lab .mv-pins button {font-size:10px;padding:3px 5px;max-width:120px}
+ .ia-lab .mv-pins button {font-size:12px;padding:4px 8px;max-width:136px}
 }
-@media(max-width:470px){
- .ia-lab .ia-mode button svg {display:none}
+@media(max-width:600px){
+ .med-app .ia-lab[data-motion] .ia-top {padding:4px 6px;gap:4px 6px}
+ .med-app .ia-lab[data-motion] .ia-top nav button {min-height:44px;padding:2px 6px}
+ .med-app .ia-lab[data-motion] .ia-top .ia-mode {flex:0 0 100%;padding:2px}
+ .med-app .ia-lab[data-motion] .ia-top .ia-mode button {min-height:44px;font-size:12.5px}
+ .ia-lab[data-motion] .ia-top .mv-pickers {order:10;flex:1 1 0;width:auto;min-width:0}
+ .ia-lab[data-motion] .mv-pickers select {width:100%;padding:0 8px;font-size:12.5px}
+ .ia-lab[data-motion] .ia-top .ia-subbar {order:11;flex:1 1 0;width:auto;min-width:0;border-top:0;padding:0;gap:4px;flex-wrap:nowrap;justify-content:stretch}
+ .ia-lab[data-motion] .mv-views {width:100%;flex:1 1 0;min-width:0;padding:0;border:0;background:none;gap:4px;overflow:visible}
+ .mv-views-full {display:none}
+ .mv-views-compact {display:flex;flex:1 1 0;min-width:0}
+ .mv-views-compact select {width:100%;min-width:0;padding:0 8px;font-size:12.5px}
+ .ia-lab[data-motion] .mv-views .mv-names {flex:0 0 auto;min-height:44px;padding:0 9px;margin-left:0;border:1px solid var(--line);border-radius:8px;background:#132a31;font-size:12.5px}
+ .ia-lab[data-motion] .mv-views .mv-names[aria-pressed=true] {background:#193b39;border-color:#97ead066;color:var(--mint)}
+ .mv-growth-views {width:100%;flex:1 1 0;min-width:0;gap:4px}
+ .ia-lab[data-motion] .mv-growth-views button {flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:#132a31;color:var(--ice);font-size:12px}
+ .ia-lab[data-motion] .mv-growth-views button[aria-pressed=true] {background:#193b39;border-color:#97ead066;color:var(--mint)}
+ .ia-lab[data-motion] .ia-tools.ia-tools-float {display:none}
+ .mv-camera-group {display:block}
+ .ia-lab .mv-blood-key.mv-blood-key-bar {display:none}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile {display:flex;flex-direction:column;align-items:center;gap:4px;position:absolute;top:4px;left:50%;transform:translateX(-50%);z-index:2;width:max-content;max-width:calc(100% - 16px);min-height:44px;padding:6px 10px;border-radius:10px;background:var(--plate);border:1px solid var(--line);white-space:normal;text-align:center;color:var(--ice)}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile .mv-blood-dots {flex-wrap:nowrap;gap:8px;font-size:12px}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile .mv-blood-dots span {gap:5px}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile .mv-blood-dots i {width:8px;height:8px;flex:0 0 8px}
+ .ia-lab .mv-blood-key.mv-blood-key-mobile small {font-size:12px;line-height:1.35}
+ .ia-lab .ia-bottom.mv-bottom {flex-wrap:nowrap;gap:6px;padding:5px 8px}
+ .ia-lab .ia-bottom.mv-bottom .mv-transport {order:0;flex:0 0 auto;gap:0}
+ .ia-lab .ia-bottom.mv-bottom .mv-transport button,.ia-lab .ia-bottom.mv-bottom .mv-transport .mv-play {width:44px;height:44px}
+ .ia-lab .ia-bottom.mv-bottom .mv-time {order:0;flex:1 1 0;min-width:0;padding:0;gap:2px}
+ .ia-lab .ia-bottom.mv-bottom .mv-time small {font-size:12px;line-height:1.15;white-space:normal}
+ .ia-lab .ia-bottom.mv-bottom .mv-speed {order:0;flex:0 0 auto;margin-left:0;min-width:48px;padding:0 6px;font-size:12.5px}
+ .ia-lab[data-motion] .ia-views {bottom:6px;padding:2px}
+ .ia-scene .mv-caption,.ia-scene[data-mv-left] .mv-caption,.ia-scene[data-mv-right] .mv-caption {padding:6px 12px 6px;bottom:58px}
+ .ia-lab .mv-told p {margin:2px 0 6px;font-size:12.5px;line-height:1.38}
+ .mv-look {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;-webkit-overflow-scrolling:touch}
+ .mv-look::-webkit-scrollbar {display:none}
+ .mv-look small {flex:0 0 auto;white-space:nowrap}
+ .ia-lab .mv-look button {flex:0 0 auto;min-height:44px;padding:0 10px;font-size:12px}
 }
