@@ -165,6 +165,20 @@ export async function heartFacts(shapes: Shape[]): Promise<HeartFacts> {
   const walls: Wall[] = [];
   const feed = [right.sections.map((s, k) => ({ s, k, own: 0 })), left.sections.map((s, k) => ({ s, k, own: owner.left[k] }))].flat().filter(({ own }) => own >= 0);
   const v = new Vector3(), scale = new Vector3();
+  // A parede tem dezenas de milhares de pontos: cada caixinha de 6 mm guarda só os cortes que podem ser os mais próximos dela.
+  type Near = { feed: typeof feed; pipes: typeof pipes };
+  const box = 0.006, reach3 = box * Math.sqrt(3), boxes = new Map<string, Near>();
+  const nearBy = ({ x, y, z }: Vector3): Near => {
+    const cell = [x, y, z].map((n) => Math.floor(n / box)), key = cell.join();
+    let found = boxes.get(key);
+    if (!found) {
+      const [cx, cy, cz] = cell.map((n) => (n + 0.5) * box), best = [Infinity, Infinity, Infinity];
+      const far = feed.map(({ s, own }) => { const d = Math.hypot(s.p.x - cx, s.p.y - cy, s.p.z - cz) - s.r; if (d < best[own]) best[own] = d; return d; });
+      found = { feed: feed.filter(({ own }, i) => far[i] <= best[own] + reach3), pipes: pipes.filter(({ p, r }) => Math.hypot(p.x - cx, p.y - cy, p.z - cz) - r <= 0.011 + reach3 / 2) };
+      boxes.set(key, found);
+    }
+    return found;
+  };
   for (let piece = 0; piece < shapes.length; piece++) {
     const { raw, position, matrix } = shapes[piece];
     if (!wallPart.test(raw)) continue;
@@ -174,8 +188,8 @@ export async function heartFacts(shapes: Shape[]): Promise<HeartFacts> {
     const size = scale.setFromMatrixScale(place).x || 1;
     for (let i = 0; i < n; i++) {
       v.fromArray(position, i * 3).applyMatrix4(place);
-      const d = [Infinity, Infinity, Infinity];
-      for (const { s, k, own } of feed) {
+      const d = [Infinity, Infinity, Infinity], close = nearBy(v);
+      for (const { s, k, own } of close.feed) {
         const far = Math.hypot(s.p.x - v.x, s.p.y - v.y, s.p.z - v.z) - s.r;
         if (far < d[own]) { d[own] = far; near[i * 3 + own] = k; }
       }
@@ -186,7 +200,7 @@ export async function heartFacts(shapes: Shape[]): Promise<HeartFacts> {
       let fat = 0, rise = 0;
       // A aurícula é uma bolsa solta por cima dos sulcos: a gordura fica embaixo dela.
       const flap = only >= 0 && /^Aurícula/.test(heartName(raw, { x: v.x * 1000, y: (v.y - 1.3) * 1000, z: v.z * 1000 }) ?? "");
-      for (const { p, r, groove } of pipes) {
+      for (const { p, r, groove } of close.pipes) {
         if (flap) break;
         const far = Math.hypot(p.x - v.x, p.y - v.y, p.z - v.z) - r;
         if (far > 0.011) continue;
