@@ -158,6 +158,14 @@ Todos os arquivos abaixo foram obtidos pela API oficial do NIH 3D em 28 de agost
 
 Esses três ativos e adaptações das próprias malhas permanecem sob CC BY-SA 4.0. Os nomes traduzidos são auxiliares; a nomenclatura original é preservada nos detalhes da estrutura.
 
+## `flora-heart-interior-v2.glb`
+
+Coração por dentro montado pelo Flora sobre `nih-hra-heart-interior-v1.glb`, que continua no diretório sem alteração.
+
+- Do modelo do NIH vêm a forma das quatro cavidades e a face externa do ventrículo esquerdo. Atribuição: Kristen Browne; Heidi Schlehlein. 2022. 3D Reference Organ for Heart, Female v1.2. https://doi.org/10.48539/HBM384.VWVH.465, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Feitos por código no mesmo espaço: espessura das paredes, trabéculas, músculos papilares, cordas tendíneas, folhetos, válvulas em meia-lua, músculos pectíneos, banda moderadora, gordura do sulco e o começo dos grandes vasos. São desenho didático, não segmentação de exame.
+- Os scripts estão em `scripts/coracao/`.
+
 ## `zanatomy-organ-heart-v1.glb`, `zanatomy-organ-brain-v1.glb`, `zanatomy-organ-spleen-v1.glb` e `zanatomy-organ-eye-v1.glb`
 
 - Fonte imediata e otimização GLB: [FSichi/anatomy-atlas](https://github.com/FSichi/anatomy-atlas).
