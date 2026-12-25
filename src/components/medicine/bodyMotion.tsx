@@ -8,7 +8,7 @@ import { everyday, extensions, programs } from "./bodySystems";
 import { placenta } from "./placentalStudy";
 import { bodyGroups, eyePose, livingEntries, type BodyView } from "./livingAnatomy";
 import { useMotionClock } from "./motionClock";
-import { InsideButton, PinLayer, Schematic, StepCaption, StepText, Timeline } from "./MotionScenes";
+import { InsideButton, NamesSwitch, PinLayer, Schematic, StepCaption, StepText, Timeline, type NamesMode } from "./MotionScenes";
 import { holdAt, insideOf, realPace, stepFocus } from "./motionSteps";
 import { covered } from "./sceneRoom";
 import "./bodyMotion.css";
@@ -84,7 +84,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const [context, setContext] = useState(true);
   const [choice, choose] = useState(0);
   const [pins, setPins] = useState<Pins>([]);
-  const [names, setNames] = useState(true);
+  const [names, setNames] = useState<NamesMode>("all");
   const [blood, setBlood] = useState(true);
   const [bloodInfo, setBloodInfo] = useState(false);
   const [touched, label] = useState("");
@@ -104,7 +104,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const signal = program.key === "nerve" && !growth && !testing && view !== "Isolar";
   const dotted = flow || air || signal;
   const schematic = view === "Esquema";
-  const labels = names && !testing && !growth && !schematic;
+  const labels = names !== "off" && !testing && !growth && !schematic;
 
   // Os painéis laterais cobrem parte da cena: a câmera enquadra só o espaço entre eles.
   const leftBox = useRef<HTMLElement>(null);
@@ -536,7 +536,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
             </div>
           </>
         )}
-        {!growth && !testing && !schematic && <button className="mv-names" aria-pressed={names} onClick={() => setNames(!names)}>Nomes</button>}
+        {!growth && !testing && !schematic && <NamesSwitch mode={names} onMode={(mode) => { setNames(mode); if (mode === "quiz") run(false); }} />}
       </div>
       {bloodLegend("bar")}
     </>
@@ -562,7 +562,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
       )}
       {schematic && <Schematic program={program} growth={growth} clock={clock} level={level} pause={() => run(false)} />}
       {labels && (
-        <PinLayer near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
+        <PinLayer key={program.key + names} hide={names === "quiz"} near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
       )}
       {hasCaption && (
         <StepCaption box={captionBox} aside={view === "Corpo"} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} />
@@ -598,6 +598,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
   const zoomable = active && !schematic && !growth && !testing;
   const hint = loading
     ? "Preparando as estruturas…"
+    : labels && names === "quiz" ? "Toque em cada ? para ver o nome e toque de novo para esconder"
     : (testing && testing.answer === undefined ? "Qual é a estrutura?" : growth ? touched || "Toque no esquema para identificar" : item?.name ?? steps[phase].name) + " · arraste para girar, role para aproximar";
   const credit = specimen ? "Placenta · HRA" : female ? "Corpo feminino · HRA e Z-Anatomy" : "Corpo masculino · Z-Anatomy";
 
