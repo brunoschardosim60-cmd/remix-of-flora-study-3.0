@@ -30,9 +30,10 @@ export function beyond(kit: Kit, z0: number, { span = 12, fall = 0.22, rise = 0.
       // O que anda sem parar usa os mesmos lugares da peça original.
       if (moving) { const copy = new T.InstancedMesh(g, from.material, 0); copy.instanceMatrix = many.instanceMatrix; copy.instanceColor = many.instanceColor; copy.count = many.count; copy.frustumCulled = false; put(kit.own(copy), from, parent); continue; }
       if (!keep.length) continue;
-      let shape: T.BufferGeometry = g;
-      // De longe, uma bola simples basta.
-      if (g.type === "SphereGeometry" && g.index!.count > 190 || g.type === "CapsuleGeometry" && g.index!.count > 300) {
+      // De longe, basta a forma simples: a mesma que a cena já usa nas peças iguais que ficam na beirada.
+      const size = (q: T.BufferGeometry) => q.index?.count ?? q.attributes.position.count;
+      let shape = list.reduce((a, m) => ((m as T.InstancedMesh).isInstancedMesh && m.name === from.name && m.material === from.material && size(m.geometry) < size(a) ? m.geometry : a), g);
+      if (shape === g && g.type === "SphereGeometry" && g.index!.count > 190 || g.type === "CapsuleGeometry" && g.index!.count > 300) {
         g.computeBoundingBox();
         const half = g.boundingBox!.getSize(new T.Vector3()).multiplyScalar(0.5), mid = g.boundingBox!.getCenter(new T.Vector3());
         shape = kit.own(new T.SphereGeometry(1, 8, 4).scale(half.x, half.y, half.z).translate(mid.x, mid.y, mid.z));
@@ -201,8 +202,8 @@ export function cilio() {
 export function microtubulo() {
   const kit = new Kit(373), rnd = kit.rnd, R = 11.2, step = 4.05;
   kit.unit = 1e-9;
-  kit.haze = 80;
-  kit.back = "#101517";
+  kit.haze = 150;
+  kit.back = "#7d4c50";
   const alpha: Item[] = [], beta: Item[] = [], farA: Item[] = [], farB: Item[] = [], turn = (Math.PI * 2) / 13;
   const wall = (cy: number, cz: number, from: number, count: number, lone: boolean) => {
     for (let p = 0; p < count; p++) for (let k = 0; k < 44; k++) {
@@ -214,8 +215,27 @@ export function microtubulo() {
   // O segundo tubo encosta no primeiro e divide parte da parede com ele.
   wall(19.4, -R + 2.5, 4.5 + 6.5 - 13 / 2 + 5.2, 10, false);
   const lookA = kit.matter("#5fb58a", { grain: 0.9, tone: 0.18, bump: 0.45, soft: 0.5 }), lookB = kit.matter("#4b9fc0", { grain: 0.9, tone: 0.18, bump: 0.45, soft: 0.5 });
-  kit.many("Tubulina alfa", blob([2.35, 2.5, 2.4], 0.13, 3, 26, 18), lookA, alpha);
-  kit.many("Tubulina beta", blob([2.35, 2.5, 2.4], 0.13, 8, 26, 18), lookB, beta);
+  // O resto do cílio, no lugar certo: os outros pares em roda, os dois tubos do meio, os raios e, por fora de tudo, a membrana.
+  const mid = -R - 86, ring = 86, coarse = (seed: number) => blob([2.35, 2.5, 2.4], 0.1, seed, 6, 4), more: [Item[], Item[]] = [[], []], core: Item[] = [], spokes: { g: T.BufferGeometry }[] = [];
+  const barrel = (cy: number, cz: number, r: number, count: number, from: number, long: number, put: (k: number) => Item[]) => { for (let p = 0; p < count; p++) for (let k = 0; k < long; k++) { const a = from + p * turn; put(k).push({ p: [-1.4 - k * step - ((p * 3 * step) / 13) % (step * 2) - 3 * rnd(), cy + Math.cos(a) * r, cz + Math.sin(a) * r], c: vary("#ffffff", 0.14, rnd) }); } };
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI / 2 + (i / 9) * Math.PI * 2, b = a - 0.22, near = Math.sin(a) > -0.2;
+    for (let k = 0; k < (near ? 6 : 3); k++) { const x = -12 - k * 24; spokes.push({ g: tube(curve([[x, Math.cos(a) * (ring - R - 2), mid + Math.sin(a) * (ring - R - 2)], [x - 2, Math.cos(a) * 58, mid + Math.sin(a) * 58], [x, Math.cos(a) * 38, mid + Math.sin(a) * 38]], 8), 1.9, 7) }, { g: blob([3.6, 4.4, 4.4], 0.2, i + k, 9, 7).translate(x, Math.cos(a) * 36, mid + Math.sin(a) * 36) }); }
+    if (!i) continue;
+    barrel(Math.cos(a) * ring, mid + Math.sin(a) * ring, R, 13, 0, near ? 20 : 10, (k) => more[k % 2]);
+    barrel(Math.cos(b) * (ring + 3), mid + Math.sin(b) * (ring + 3), R, 10, b - 2.2, near ? 20 : 10, (k) => more[k % 2]);
+  }
+  for (const s of [-1, 1]) barrel(s * 15.5, mid, R, 13, 0, 30, () => core);
+  kit.many("Tubulina alfa", coarse(3), lookA, more[0]);
+  kit.many("Tubulina beta", coarse(8), lookB, more[1]);
+  kit.many("Par central", coarse(5), kit.matter("#e9b34c", { grain: 0.9, tone: 0.18, bump: 0.4, soft: 0.5 }), core);
+  kit.joined("Raio", spokes, kit.matter("#d98f86", { grain: 0.7, tone: 0.16, bump: 0.3, soft: 0.6 }));
+  kit.add("Membrana do cílio", surface(30, 60, (u, v) => { const a = Math.PI / 2 + mix(1.25, Math.PI * 2 - 1.25, v); return [mix(-420, 30, u), Math.cos(a) * 124, mid + Math.sin(a) * 124]; }), kit.matter("#e0a896", { both: true, pebble: [1.1, 0.8, 0.3], grain: 0.12, tone: 0.16, bump: 0.2, soft: 0.6 }));
+  const loose: Item[] = [];
+  for (let i = 0; i < 700; i++) { const a = rnd() * Math.PI * 2, r = 118 * Math.sqrt(rnd()), y = Math.cos(a) * r, z = mid + Math.sin(a) * r, d = Math.abs(r - ring); if (d < 17 || Math.abs(z - mid) < 14 && Math.abs(y) < 30 || z > -26) continue; loose.push({ p: [-rnd() * 150, y, z], x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: 0.8 + rnd() * 0.9, c: vary("#ffffff", 0.2, rnd) }); }
+  kit.many("Proteína dissolvida", blob([2.1, 1.7, 1.6], 0.2, 4, 7, 5), kit.matter("#c98a7e", { grain: 0.8, tone: 0.16, bump: 0.3, soft: 0.6 }), loose);
+  kit.many("Tubulina alfa", blob([2.35, 2.5, 2.4], 0.13, 3, 14, 10), lookA, alpha);
+  kit.many("Tubulina beta", blob([2.35, 2.5, 2.4], 0.13, 8, 14, 10), lookB, beta);
   kit.many("Tubulina alfa", blob([2.35, 2.5, 2.4], 0.13, 3, 10, 7), lookA, farA);
   kit.many("Tubulina beta", blob([2.35, 2.5, 2.4], 0.13, 8, 10, 7), lookB, farB);
   // Dineína: caminha pelo tubo vizinho gastando ATP. É isso que dobra o cílio.
@@ -230,5 +250,6 @@ export function microtubulo() {
   kit.mark("Tubulina alfa", a.p[0] + 1, a.p[1] - 0.6, a.p[2] + 2.2);
   kit.mark("Tubulina beta", b.p[0], b.p[1], b.p[2] + 2.4);
   kit.pin("Dineína", walkers[0].g, 2, 0.5, 5);
+  kit.mark("Raio", -12, 0, -R - 24); kit.mark("Par central", -2, 15.5, mid + R + 1);
   return kit;
 }

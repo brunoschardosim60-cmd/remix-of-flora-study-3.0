@@ -1,4 +1,5 @@
 import * as T from "three";
+import { dome } from "./deepCells";
 import { retreat, shellUp } from "./deepFibre";
 import { Kit, curve, honeycomb, mix, packed, surface, tube, vary, type Item, type Look, type P2, type P3 } from "./deepKit";
 import { band, layers, offset, round, sheet, vessels, type Depth } from "./deepSlice";
@@ -49,7 +50,7 @@ export function bench(spec: Flesh, seed: number, roof?: Depth) {
   const home = (list: P2[]) => { const h = list.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)); const [dy, dz] = h; for (const p of list) { p[0] -= dy; p[1] -= dz; } return h; };
   const flat = (name: string, parts: Part[], color: string, look: Look = {}) => parts.length && kit.joined(name, parts, kit.matter(color, { both: true, grain: 9, tone: 0.1, bump: 0.12, soft: 0.45, ...look }));
   const ring = (c: P2, r: number, t: number, x: number, seed: number, wob = 0.05, n = 26): Part => { const a = round(c, r, n, wob, seed); a.push(a[0]); return { g: band(a, offset([...a], 0).map((p) => [c[0] + (p[0] - c[0]) * (1 - t / r), c[1] + (p[1] - c[1]) * (1 - t / r)] as P2), x), c: vary("#ffffff", 0.12, rnd) }; };
-  const dots = (name: string, items: Item[], color: string, look: Look = {}) => kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 3), kit.matter(color, { soft: 0.5, ...look }), items, 0.22);
+  const dots = (name: string, items: Item[], color: string, look: Look = {}) => kit.crowd(name, (fine) => dome(fine ? 5 : 3, fine ? 6 : 3), kit.matter(color, { soft: 0.5, ...look }), items, 0.22);
   const near = (p: P2, r: number) => Math.hypot(...p) < r;
   /** Nada passa da cápsula. */
   const low2 = (p: P2): P2 => [p[0], Math.min(p[1], top(p[0]) + 0.004)];
@@ -99,7 +100,7 @@ export function miolo(kind: Solid = "figado") {
     const sacs: Item[] = [], holes: Item[] = [], size = 0.026, area = 0.75, pack = honeycomb(area, area, size * 2.05, 0.35, rnd);
     home(pack);
     for (const p of pack) if (inside(p, size) && rnd() > (Math.hypot(...p) / area - 0.7) * 2.6) { sacs.push({ p: [-size * 0.55, ...p], s: size * (0.88 + rnd() * 0.22), c: kind === "salivar" && Math.sin(p[0] * 9) * Math.cos(p[1] * 8) > 0.15 ? "#d5dcef" : vary("#ffffff", 0.2, rnd) }); holes.push({ p: [size * 0.36, ...p], s: [size * 0.1, size * 0.2, size * 0.2] }); }
-    kit.many("Ácino", new T.SphereGeometry(1, 18, 13), kit.matter(spec.flesh, { pebble: [size * 0.36, 0.8, 0.35], soft: 0.5, grain: 9, tone: 0.08 }), sacs);
+    kit.many("Ácino", dome(10, 11), kit.matter(spec.flesh, { pebble: [size * 0.36, 0.8, 0.35], soft: 0.5, grain: 9, tone: 0.08 }), sacs);
     dots("Luz da glândula", holes, "#6a2f4a");
     const ducts: Part[] = [], line: Part[] = [], pipes: { at: P2; r: number; vein?: boolean }[] = [];
     cells.forEach((o, i) => { const p: P2 = [o.at[0] + o.r[3] * 0.98, o.at[1] + o.r[3] * 0.9]; if (!inside(p, 0.15) || Math.hypot(...p) < 0.35) return; if (i % 2) { ducts.push(ring(p, 0.1, 0.035, 0.012, i, 0.03, 18)); line.push({ g: sheet(round(p, 0.066, 16, 0.03, i), 0.011) }); } else pipes.push({ at: p, r: 0.055 + rnd() * 0.03, vein: i % 4 > 1 }); });
@@ -166,8 +167,8 @@ export function miolo(kind: Solid = "figado") {
     home(pack);
     for (const p of pack) if (Math.hypot(p[0] / 0.68, p[1] / 0.52) < 0.72 + rnd() * 0.28 && inside(p, r)) cells.push({ p: [0.001, ...p], s: r, c: tints[Math.floor(rnd() ** (kind === "hipofise" ? 1.2 : 1) * tints.length)] });
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.35, soft: 0.5 }));
-    kit.crowd(name, (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.2);
-    if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 16, 12), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); const seen = fat.map((i) => i.p).reduce((a, b) => (Math.hypot(b[1] - 0.7, b[2] + 0.45) < Math.hypot(a[1] - 0.7, a[2] + 0.45) ? b : a)); kit.mark("Célula de gordura", 0.04, seen[1], seen[2]); }
+    kit.crowd(name, (fine) => dome(fine ? 5 : 3, fine ? 6 : 4), kit.matter(kind === "hipofise" ? "#ffffff" : spec.flesh, { soft: 0.6, grain: 60, tone: 0.08 }), cells, 0.2);
+    if (kind === "paratireoide") { const fat: Item[] = field(0.95, 1.1, 0.1).filter((p) => !near(p, 0.4)).map((p) => ({ p: [-0.02, ...p] as P3, s: 0.05 + rnd() * 0.02 })); kit.many("Célula de gordura", new T.SphereGeometry(1, 12, 9), kit.matter("#f6d480", { soft: 0.8, gloss: 0.5 }), fat); const seen = fat.map((i) => i.p).reduce((a, b) => (Math.hypot(b[1] - 0.7, b[2] + 0.45) < Math.hypot(a[1] - 0.7, a[2] + 0.45) ? b : a)); kit.mark("Célula de gordura", 0.04, seen[1], seen[2]); }
     vessels(kit, [[-1.5, -0.5], [1.7, -0.9], [0.5, -2.4], [-2.9, -2.2], [3.2, -2.6]].map((at, i) => ({ at: at as P2, r: 0.05 + 0.02 * (i % 3), vein: i % 2 > 0 })));
     kit.mark(name, 0.01, 0.02, 0.0);
     kit.mark("Artéria", 0.03, -1.5, -0.5);
@@ -309,7 +310,7 @@ export function miolo(kind: Solid = "figado") {
     for (const d of drops) { d.p[1] -= h[0]; d.p[2] -= h[1] + 0.052; }
     const oil = kit.matter("#f6cf6c", { soft: 0.7, gloss: 0.5, rough: 0.28, tone: 0.04 }), by = (d: Item) => Math.hypot(d.p[1], d.p[2]) < 1.1;
     kit.many("Célula de gordura", new T.SphereGeometry(1, 14, 10), oil, drops.filter(by));
-    kit.many("Célula de gordura", new T.SphereGeometry(1, 7, 5), oil, drops.filter((d) => !by(d)));
+    kit.many("Célula de gordura", dome(4, 5), oil, drops.filter((d) => !by(d)));
     const lanes: Part[] = [];
     for (let i = 0; i < 40; i++) { const y = kit.between(-4, 4), z = kit.between(-3.4, down - 0.4), a = rnd() * 6; lanes.push({ g: tube(curve([[0.03, y, z], [0.045, y + 0.2 * Math.cos(a), z + 0.2 * Math.sin(a)], [0.03, y + 0.42 * Math.cos(a + 0.4), z + 0.42 * Math.sin(a + 0.4)]], 12), 0.007, 5) }); }
     kit.joined("Capilar", lanes, kit.matter("#d8413c", { gloss: 0.4, soft: 0.5 }));

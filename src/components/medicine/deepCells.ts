@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Kit, blob, column, curve, honeycomb, join, mix, packed, redCell, slab, smooth, strand, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { Kit, blob, column, curve, honeycomb, join, loft, mix, packed, redCell, slab, smooth, strand, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 import { wool } from "./deepSlice";
 
 /** Revestimentos de uma camada só, vistos no corte. A luz do órgão fica em cima. Unidade: 10 µm. */
@@ -28,13 +28,25 @@ const specs: Record<Lining, Spec> = {
   secretora: { h: 2.4, w: 0.85, top: "liso", name: "Célula secretora", tone: "#dfa07e" },
 };
 
+/**
+ * Muitas peças pequenas e iguais, em três capítulos: `0` as que a câmera encosta (capricho), `1` as que se veem na parada, `2` as de longe.
+ * Assim o tablet só gasta desenho onde o olho chega.
+ */
+export function ranked(kit: Kit, name: string, shape: (rank: 0 | 1 | 2) => T.BufferGeometry, m: T.Material, items: Item[]) {
+  const far = (i: Item) => { const d = Math.hypot(i.p[0], i.p[1], i.p[2]); return d < 1.5 ? 0 : d < 5 ? 1 : 2; };
+  for (const rank of [0, 1, 2] as const) { const list = items.filter((i) => far(i) === rank); if (list.length) kit.many(name, shape(rank), m, list); }
+}
+/** Metade de bolinha, virada para quem olha o corte: as costas ficam dentro do tecido e não aparecem. */
+export const dome = (w: number, h: number) => new T.SphereGeometry(1, w, h, Math.PI / 2, Math.PI);
 /** Núcleo com nucléolo, no corte. */
 export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
-  kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 16 : 9, fine ? 11 : 6), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
-  kit.crowd("Nucléolo", (fine) => new T.SphereGeometry(1, fine ? 9 : 5, fine ? 7 : 4), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
+  // Os que não estão virados para lado nenhum são desenhados pela metade da frente.
+  const plain = items.every((i) => !i.x && !i.spin);
+  ranked(kit, "Núcleo da célula", (rank) => (rank && plain ? dome([0, 8, 5][rank], [0, 9, 5][rank]) : new T.SphereGeometry(1, [16, 12, 8][rank], [11, 8, 6][rank])), kit.matter(color, { grain: 4, tone: 0.3, bump: 0.3, soft: 0.6 }), items);
+  ranked(kit, "Nucléolo", (rank) => (rank ? dome(rank === 1 ? 4 : 3, rank === 1 ? 4 : 3) : new T.SphereGeometry(1, 9, 7)), kit.matter("#3f2470", { soft: 0.4 }), items.map((i) => ({ p: [i.p[0] + (Array.isArray(i.s) ? Math.min(...i.s) : (i.s ?? 1)) * 0.82, i.p[1] + 0.05, i.p[2] + 0.06], s: 0.055 })));
 }
 /** Mitocôndrias no corte. */
-export const mitos = (kit: Kit, items: Item[]) => kit.crowd("Mitocôndria", (fine) => new T.CapsuleGeometry(0.5, 1.4, fine ? 4 : 1, fine ? 9 : 5).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
+export const mitos = (kit: Kit, items: Item[]) => ranked(kit, "Mitocôndria", (rank) => new T.CapsuleGeometry(0.5, 1.4, [4, 2, 1][rank], [9, 5, 4][rank]).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
 /** A superfície do epitélio segue para o fundo, até sair da tela: de longe, um mosaico simples. */
 const far = (kit: Kit, name: string, tone: string, size: number, X0: number) => kit.add(name, slab((u, v, q) => [mix(-60, X0 + 0.3, u), mix(-34, 34, v), mix(-3, -0.06, q)]), kit.matter(tone, { pebble: [size, 0.8, 0.4], grain: 2, tone: 0.1, soft: 0.6, rough: 0.4, gloss: 0.25 }));
 /** Chão do epitélio: membrana basal, tecido frouxo e um capilar com sangue passando. */
@@ -56,10 +68,16 @@ export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 34,
   else kit.mark("Tecido do cérebro", 0, 0.4, z - 3.2);
 }
 
-/** Tufo de cílios de uma célula, de altura 1 (o balanço vem do material). */
+/** Topo de uma célula visto de cima: a borda arredondada e o lado, sem o fundo, que ninguém vê. */
+const tile = (o: { at: P2; r: number[] }, z0: number, z1: number, round: number, top: number) => {
+  const mean = o.r.reduce((a, b) => a + b, 0) / o.r.length, ring = (z: number, s: number) => o.r.map((r, i): P3 => { const a = (i / o.r.length) * Math.PI * 2; return [o.at[0] + Math.cos(a) * r * s, o.at[1] + Math.sin(a) * r * s, z]; });
+  return loft([ring(z0, 1), ...[1.57, 0.9, 0.35].map((a) => ring(z1 - round * (1 - Math.cos(a)) + top * Math.cos(a) * mean, (mean - round + round * Math.sin(a)) / mean))], false);
+};
+/** Tufo de cílios de uma célula, de altura 1 (o balanço vem do material). A ponta afina no fim. */
 const tuft = (rnd: () => number, count: number, half: number, thin: number, sides: number, steps: number, wild = 0) => join(Array.from({ length: count }, (_, i) => {
   const a = i * 2.39996, r = Math.sqrt((i + 0.5) / count) * half, x = Math.cos(a) * r, y = Math.sin(a) * r, l = 0.86 + rnd() * 0.16, bx = (rnd() - 0.5) * wild, by = (rnd() - 0.5) * wild;
-  return { g: tube(Array.from({ length: steps + 1 }, (_, k): P3 => { const f = k / steps; return [x + bx * f * f, y + by * f * f, f * l]; }), thin, sides, { cap: 0.6 }) };
+  const at = Array.from({ length: steps + 1 }, (_, k) => (k === steps ? 1 : (k / (steps - 1)) * 0.93));
+  return { g: tube(at.map((f): P3 => [x + bx * f * f, y + by * f * f, f * l]), (k) => thin * (k > 0.99 ? 0.45 : 1), sides, { cap: 0 }) };
 }));
 
 export function epitelio(kind: Lining = "absortiva") {
@@ -91,7 +109,7 @@ export function epitelio(kind: Lining = "absortiva") {
   }
   kit.joined(s.name, cells, kit.matter(s.tone, wet));
   if (cups.length) kit.joined(s.other ?? "Célula caliciforme", cups, kit.matter(s.other ? "#c78ba8" : "#c7d3e8", { ...wet, gloss: 0.4 }));
-  if (beads.length) kit.many(s.load?.[0] ?? (s.other ? "Grão de secreção" : "Muco"), new T.SphereGeometry(1, 9, 7), kit.matter(s.load?.[1] ?? (s.other ? "#f3dfae" : "#dcecf8"), { soft: 0.8, gloss: 0.5, tone: 0.04 }), beads);
+  if (beads.length) kit.many(s.load?.[0] ?? (s.other ? "Grão de secreção" : "Muco"), dome(6, 6), kit.matter(s.load?.[1] ?? (s.other ? "#f3dfae" : "#dcecf8"), { soft: 0.8, gloss: 0.5, tone: 0.04 }), beads);
   if (small.length) kit.joined("Célula basal", small, kit.matter("#c97f94", wet));
   nuclei(kit, cores);
   if (power.length) mitos(kit, power);
@@ -103,7 +121,7 @@ export function epitelio(kind: Lining = "absortiva") {
   for (const o of tops) {
     if (o.at[0] > -0.75) continue;
     const cup = rnd() < (s.cup ?? 0);
-    (cup ? mucous : plain).push({ g: column(o, flat ? -0.16 : -0.7, flat ? 0 : 0.03, { round: flat ? 0.03 : 0.09, top: cup ? 0.3 : flat ? 0.05 : 0.1, steps: 1 }), c: vary("#ffffff", 0.15, rnd) });
+    (cup ? mucous : plain).push({ g: tile(o, flat ? -0.16 : -0.7, flat ? 0 : 0.03, flat ? 0.03 : 0.09, cup ? 0.3 : flat ? 0.05 : 0.1), c: vary("#ffffff", 0.15, rnd) });
     if (!cup) heads.push({ x: o.at[0], y: o.at[1] });
   }
   kit.joined(s.name, plain, kit.matter(s.tone, wet));
@@ -114,18 +132,19 @@ export function epitelio(kind: Lining = "absortiva") {
     // Microvilosidades: na célula da chegada, uma por uma; nas outras, uma escova.
     const rods: Item[] = [], y0 = edge[home] + 0.04, y1 = edge[home + 1] - 0.04;
     for (const [y, x] of honeycomb(0.52, 0.22, 0.0135, 0.12, rnd)) { const xx = x - 0.225; if (y > y0 && y < y1 && xx < 0.002) rods.push({ p: [xx, y, 0.0], s: [1, 1, 0.92 + rnd() * 0.12] }); }
-    kit.many("Microvilosidade", tube([[0, 0, 0], [0, 0, 0.05], [0, 0, 0.1]], 0.0052, 6, { cap: 0.9 }), kit.matter("#f3b9a4", { soft: 0.7, gloss: 0.3, tone: 0.03 }), rods);
+    kit.many("Microvilosidade", tube([[0, 0, 0], [0, 0, 0.097], [0, 0, 0.102], [0, 0, 0.105]], (k) => 0.0052 * [1, 1, 0.78, 0.35][Math.round(k * 3)], 6, { cap: 0 }), kit.matter("#f3b9a4", { soft: 0.7, gloss: 0.3, tone: 0.03 }), rods);
     const brush = kit.matter("#efaf9c", { soft: 0.75, grain: 9, tone: 0.08, bump: 0.1, lines: ["z", 0.018, 0.4] }), rows: typeof cells = [];
     for (let i = 0; i + 1 < edge.length; i++) if (kinds[i] !== "cup" && i !== home) rows.push({ g: slab((u, v, q) => [mix(-0.7, 0, u), mix(edge[i] + 0.03, edge[i + 1] - 0.03, v), 0.03 + 0.05 * (1 - (2 * v - 1) ** 2) + q * (0.1 + 0.012 * Math.sin(v * 60 + i))], 1, 24, 1), c: vary("#ffffff", 0.06, rnd) });
     kit.joined("Microvilosidade", rows, brush);
-    kit.joined("Microvilosidade", tops.filter((o) => heads.some((q) => q.x === o.at[0] && q.y === o.at[1])).map((o) => ({ g: column(o, 0.02, 0.17, { round: 0.04, top: 0.1, steps: 1 }).scale(1, 1, 1), c: vary("#ffffff", 0.1, rnd) })), brush);
+    kit.joined("Microvilosidade", tops.filter((o) => heads.some((q) => q.x === o.at[0] && q.y === o.at[1])).map((o) => ({ g: tile(o, 0.02, 0.17, 0.04, 0.1), c: vary("#ffffff", 0.1, rnd) })), brush);
     kit.mark("Microvilosidade", 0, y0 + 0.12, 0.06);
   } else if (s.top !== "liso") {
-    const still = s.top === "estereo", len = still ? 1.35 : 0.62, near: Item[] = [], far: Item[] = [], coat = (sway: number) => kit.matter(still ? "#efc0ae" : "#f6d8c4", { soft: 0.8, gloss: 0.3, tone: 0.04, grain: 4, sway: still ? undefined : [sway, 7.5, 0.9] });
-    for (let i = 0; i + 1 < edge.length; i++) if (kinds[i] !== "cup") for (const x of [-0.24, -0.62]) near.push({ p: [x, (edge[i] + edge[i + 1]) / 2, 0.02], s: [1, 1, len] });
-    for (const q of heads) (q.x > -2.4 && Math.abs(q.y) < 4.2 ? near : far).push({ p: [q.x, q.y, 0.04], spin: 0, s: [1, 1, len] });
-    kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, still ? 32 : 28, w * 0.42, still ? 0.02 : 0.0135, 4, 5, still ? 0.34 : 0.05), coat(0.62), near);
+    const still = s.top === "estereo", len = still ? 1.35 : 0.62, near: Item[] = [], far: Item[] = [], last: Item[] = [], coat = (sway: number) => kit.matter(still ? "#efc0ae" : "#f6d8c4", { soft: 0.8, gloss: 0.3, tone: 0.04, grain: 4, sway: still ? undefined : [sway, 7.5, 0.9] });
+    for (let i = 0; i + 1 < edge.length; i++) if (kinds[i] !== "cup") for (const x of [-0.24, -0.62]) (Math.abs(edge[i]) < 4.5 ? near : far).push({ p: [x, (edge[i] + edge[i + 1]) / 2, 0.02], s: [1, 1, len] });
+    for (const q of heads) (q.x > -1.7 && Math.abs(q.y) < 3.4 ? near : q.x > -5 && Math.abs(q.y) < 6.5 ? far : last).push({ p: [q.x, q.y, 0.04], spin: 0, s: [1, 1, len] });
+    kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, still ? 30 : 28, w * 0.42, still ? 0.02 : 0.0135, 4, 5, still ? 0.34 : 0.05), coat(0.62), near);
     kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, 14, w * 0.42, still ? 0.03 : 0.022, 3, 3, still ? 0.34 : 0.05), coat(0.62), far);
+    if (last.length) kit.many(still ? "Estereocílio" : "Cílio", tuft(rnd, 9, w * 0.42, still ? 0.042 : 0.032, 3, 2, still ? 0.34 : 0.05), coat(0.62), last);
     kit.mark(still ? "Estereocílio" : "Cílio", -0.2, (edge[home + 1] + edge[home]) / 2 + 0.1, len * 0.7);
     if (kind === "ciliada") {
       // O muco prende a poeira e a esteira de cílios o empurra.

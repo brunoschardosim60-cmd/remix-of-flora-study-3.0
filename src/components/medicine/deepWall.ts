@@ -55,7 +55,7 @@ const bends: Record<Wall, number> = { estomago: 13, delgado: 11, grosso: 13, ves
 /** Órgãos que têm gordura encostada por fora. */
 const padded: Wall[] = ["estomago", "delgado", "grosso", "esofago", "bexiga", "ureter", "traqueia"];
 /** Os nomes mais úteis para quem começa, na ordem: na tela cabem poucos. Os outros vêm depois. */
-const order = ["Epitélio", "Camada que descama", "Camada que fica", "Miométrio", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Músculo cruzado", "Músculo liso", "Músculo estriado", "Cartilagem hialina", "Osso", "Serosa", "Adventícia", "Perimétrio", "Submucosa", "Vilosidade", "Prega da tuba", "Artéria espiral", "Lâmina própria", "Gordura", "Muscular da mucosa", "Plexo nervoso"];
+const order = ["Mucosa", "Epitélio", "Camada que descama", "Camada que fica", "Miométrio", "Músculo oblíquo", "Músculo circular", "Músculo longitudinal", "Músculo cruzado", "Músculo liso", "Músculo estriado", "Cartilagem hialina", "Osso", "Serosa", "Adventícia", "Perimétrio", "Submucosa", "Vilosidade", "Glândula do estômago", "Prega da tuba", "Artéria espiral", "Lâmina própria", "Gordura", "Muscular da mucosa", "Plexo nervoso"];
 
 /** Enrola em volta do espaço de dentro tudo o que fica atrás do corte (x < 0), como a parede de um tubo de raio `R`. A face do corte não muda. */
 function roll(parent: T.Object3D, R: number) {
@@ -230,10 +230,12 @@ export function parede(kind: Wall = "estomago") {
   const whole = spec.coats.reduce((a, c) => a + c[1] + 0.025, 0) + (spec.bone ? 1.5 : 0) + 0.16;
   const under2 = (d: number): Depth => (x, y) => mix(deep(x, y), floor + 0.1 * amp, 0.94 * smooth(d / whole)) - d + 0.03 * Math.sin(y * 1.1 + d * 3);
   const names = { l: "Músculo longitudinal", c: "Músculo circular", o: "Músculo cruzado" };
+  // No estômago o quadro é mais para dentro: mais acima, o nome do músculo ficaria atrás do cartão.
+  const high = kind === "estomago" ? 0.3 : 1.5;
   spec.coats.forEach(([way, thick, name, tint], i) => {
     const color = new T.Color(tint ?? (spec.striated ? "#a8423c" : "#c4665f")).multiplyScalar(1 - i * 0.08).getStyle(), a = z, look = { grain: 7, tone: 0.12, bump: 0.16, rough: 0.6, soft: 0.35, ...(way === "c" ? { dots: [spec.striated ? 0.05 : 0.03, 0.42] as P2, lines: ["x", 0.06, 0.2] as ["x", number, number] } : { lines: [way === "l" ? "y" : "z", 0.045, 0.4] as ["y" | "z", number, number] }) };
     layer(name ?? names[way], under2(a + thick), a ? under2(a) : deep, color, look);
-    kit.mark(name ?? names[way], 0.02, (1.5 - i * 0.9) * near, under2(a + thick / 2)(0, (1.5 - i * 0.9) * near));
+    kit.mark(name ?? names[way], 0.02, (high - i * 0.9) * near, under2(a + thick / 2)(0, (high - i * 0.9) * near));
     z += thick + 0.025;
     if (!spec.unit) return;
     // Parede grossa: feixes que se cruzam em todas as direções, cortados de topo, de lado e de través.
@@ -269,7 +271,8 @@ export function parede(kind: Wall = "estomago") {
   const out = 0.16;
   layer(spec.coat, under2(z + out), under2(z), /Serosa|Perim/.test(spec.coat) ? "#f0cdbf" : "#efd3b8", { grain: 3, tone: 0.1, bump: 0.12, rough: 0.28, soft: 0.55, gloss: /Serosa|Perim/.test(spec.coat) ? 0.4 : 0.15, lines: ["y", 0.05, 0.12] });
   kit.mark(spec.coat, 0.02, 0.4 * near, under2(z + out / 2)(0, 0.4 * near));
-  kit.middle = [0, 0, under2(z + out)(0, 0) / 2];
+  // No estômago a parada mostra a face de dentro, onde ficam os furinhos das glândulas, e não só o músculo.
+  kit.middle = [0, 0, kind === "estomago" ? -1 : under2(z + out)(0, 0) / 2];
 
   // Vasos: os maiores correm por fora e na submucosa e mandam ramos para dentro.
   const pipe = (y: number, r: number, color: string, name: string) => {
@@ -312,6 +315,7 @@ export function parede(kind: Wall = "estomago") {
     if (kind !== "boca") kit.many("Neurônio", new T.SphereGeometry(1, 8, 6), kit.matter("#8a5fb8", { soft: 0.5 }), cells);
     kit.mark(nerves, 0.04, knots[6].p[1], knots[6].p[2]);
   }
+  if (kind === "estomago") kit.mark("Mucosa", -0.6, -1.75, top(-0.6, -1.75) + 0.01);
   kit.mark("Epitélio", 0.01, -0.02, -spec.skin * 0.4);
   if (!womb) kit.mark("Lâmina própria", 0.01, 0.62 * near, under(0, 0.62 * near) + spec.mucosa * 0.25);
   if (spec.thin) kit.mark(fine, 0.01, -0.9 * near, under(0, -0.9 * near) - spec.thin / 2);
