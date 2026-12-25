@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Microscope, BookOpen, Check, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Focus, Layers, Maximize, Minimize, Minus, MousePointer2, Orbit, Pause, Plus, RotateCcw, Search, Undo2, X, Heart, HeartPulse, MoveHorizontal, Play, Route } from "lucide-react";
 import { createAtlas } from "./atlasRenderer";
-import { challenges, emptyStack, layers, peel, regionPhrase, views, type LayerId, type Part, type Region, type Stack } from "./atlasLayers";
+import { emptyStack, layers, peel, quizChallenges, quizTopics, regionPhrase, views, type LayerId, type Part, type QuizTopic, type Region, type Stack } from "./atlasLayers";
+import { answerAtlasQuiz, createAtlasQuiz, currentAtlasQuizItem, isAtlasQuizDone, type AtlasQuizRound } from "./atlasQuiz";
 import { ScaleExplorer, type Destination } from "./ScaleExplorer";
 import { ZoomLadder } from "./ZoomLadder";
 import { inOrgan, isOrganKey, organForPart, organKeys, organLayer, zoomHref, zoomLevels, zoomOrgans, type OrganKey, type ZoomLevel } from "./zoomPath";
@@ -20,7 +21,7 @@ import "./deep-zoom.css";
 
 type Engine = ReturnType<typeof createAtlas>;
 type Translate = Parameters<typeof createAtlas>[1]["translate"];
-const presets = ["Pele", "Músculos", "Esqueleto", "Vísceras"];
+const presets = ["Pele", "Músculos", "Esqueleto", "Órgãos"];
 const regions = Object.keys(views) as Region[];
 const startDepth = 1.5;
 const label = (layer:LayerId) => layers.find(l=>l.id===layer)?.label;
@@ -57,7 +58,7 @@ const examples = ["batata da perna","3ª costela","nervo ciático","céu da boca
 /** Na lista da busca cabem as primeiras; escrevendo mais, ela afina. */
 const shown = 120;
 
-export function ImmersiveAtlas({ translate }: { translate: Translate }) {
+export function ImmersiveAtlas({ translate, onLearningEvent }: { translate: Translate; onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const organParam = params.get("orgao");
@@ -89,10 +90,10 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   // Peça pedida pela busca ou pelo atlas 2D: a camada liga sozinha e a peça abre quando o modelo chega.
   const [wanted,setWanted] = useState<{layer:LayerId; raw:string; level?:number; solo?:boolean}|null>(null);
   const [full,setFull] = useState(false);
-  const [quiz,setQuiz] = useState<number|null>(null);
+  const [quiz,setQuiz] = useState<AtlasQuizRound<(typeof quizChallenges)[number]>|null>(null);
+  const [quizPicking,setQuizPicking] = useState(false);
+  const [quizTopic,setQuizTopic] = useState<QuizTopic|null>(null);
   const [guess,setGuess] = useState<Part|null>(null);
-  const [score,setScore] = useState(0);
-  const [attempts,setAttempts] = useState(0);
   const [organView,setOrganView] = useState<OrganKey|null>(null);
   // `?patologia=` abre o painel de patologia direto (endereço antigo da tela de Patologia e revisão de erros).
   const [pathology,setPathology] = useState<PathologyOrganId|null>(()=>{
@@ -130,7 +131,8 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   sinks.current = motion;
   // Peças do Human Reference Atlas só existem no modo em movimento; o atlas lista as do Z-Anatomy.
   const atlasParts = useMemo(()=>catalog.filter(p=>!p.id.startsWith("hra-")),[catalog]);
-  const task = quiz===null ? null : challenges[quiz];
+  const task = quiz && !isAtlasQuizDone(quiz) ? currentAtlasQuizItem(quiz) ?? null : null;
+  const quizMode = quizPicking || !!quiz;
   const partOrgan = part ? organForPart(part.raw) : undefined;
   const [trip, setTrip] = useState<Destination | null>(() => {
     const entry = zoomLevels.find(z => z.id === params.get("escala"));
@@ -138,13 +140,13 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       tour: params.get("percurso") === "1", coronary: organParam==="heart" && entry.id==="orgao" && params.get("fluxo")==="coronario" } : null;
   });
   const [step, setStep] = useState<ZoomLevel>("corpo");
-  const travelling = !system && !task && !lost && !!trip && engineId > 0 && (atlasParts.length > 0 || !pending);
+  const travelling = !system && !quizMode && !lost && !!trip && engineId > 0 && (atlasParts.length > 0 || !pending);
   const organIds = useMemo(()=>organView ? atlasParts.filter(p=>inOrgan(organView,p.raw)).map(p=>p.id) : null,[atlasParts,organView]);
   // Coração e pulmões isolados abrem no passeio por fora, no próprio boneco.
   const outer = organView ? outerOrgans[organView] : undefined;
-  const touring = !system && !task && !lost && !trip && !deep && !pathology && !solo && !part && !!outer && engineId > 0 && (organIds?.length ?? 0) > 20;
+  const touring = !system && !quizMode && !lost && !trip && !deep && !pathology && !solo && !part && !!outer && engineId > 0 && (organIds?.length ?? 0) > 20;
   // De prontidão em toda tela que mostra o corpo, e no passeio por fora: basta aproximar.
-  const zoomable = !task && !lost && !trip && !pathology && engineId > 0 && (system ? motion.zoomable : atlasParts.length > 0 || !!deep);
+  const zoomable = !quizMode && !lost && !trip && !pathology && engineId > 0 && (system ? motion.zoomable : atlasParts.length > 0 || !!deep);
   const diving = zoomable && (close===2 || (!system && !!deep));
   function goToScale(level: ZoomLevel, key?: OrganKey) {
     if (!key || (!trip && level === "corpo")) return;
@@ -191,19 +193,15 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   const inside = part ? lumenForPart(part.title + " " + part.id) : undefined;
   // Globo ocular e o que fica dentro dele abrem o olho em corte; músculos e ossos da órbita, não.
   const eyePart = !!part && /eyeball|bulbo do olho|globo ocular|\bcornea\b|córnea|\blens\b|cristalino|\biris\b|íris|retina|sclera|esclera|choroid|coroide|ciliary body|corpo ciliar|vitreous|vítreo|optic nerve|nervo óptico/i.test(part.title + " " + part.id + " " + part.raw);
-  const correct = !!(task && guess && task.pattern.test(guess.raw));
+  const correct = !!(task && guess && guess.layer === task.layer && task.pattern.test(guess.raw));
   const picker = useRef<(p:Part|null)=>void>(()=>{});
   picker.current = p => {
     if (system) { motion.pick(p); return; }
     // No zoom, quem cuida do toque é o próprio zoom.
     if (diving || touring) return;
     if (task) {
-      if (!p || correct) return;
+      if (!p || guess) return;
       setGuess(p);
-      if (!guess) {
-        setAttempts(n=>n+1);
-        if (task.pattern.test(p.raw)) setScore(n=>n+1);
-      }
     } else {
       if (!p && solo) return;
       setPart(p);
@@ -390,13 +388,30 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     api.current?.frame(next);
   }
   function reset() {
-    setCoverings(false); setHidden([]); setQuiz(null); setGuess(null); focus("Tronco");
+    setCoverings(false); setHidden([]); setQuiz(null); setQuizPicking(false); setQuizTopic(null); setGuess(null); focus("Tronco");
     compose(peel(startDepth),startDepth);
   }
-  function startQuiz(index:number) {
-    setQuiz(index); setGuess(null); setPanel(null); setHidden([]);
-    compose({...emptyStack,skeletal:1});
-    focus(challenges[index].region);
+  function startQuiz(topic:QuizTopic) {
+    const round = createAtlasQuiz(quizChallenges.filter(challenge=>challenge.topic===topic));
+    setQuizTopic(topic); setQuizPicking(false); setQuiz(round); setGuess(null); setPanel(null); setHidden([]);
+    const first = currentAtlasQuizItem(round)!;
+    compose({...emptyStack,[first.layer]:1});
+    focus(first.region);
+  }
+  function nextQuiz() {
+    if (!quiz || !task) return;
+    onLearningEvent?.({
+      id:`atlas3d:${quizTopic}:${task.name}`,
+      label:task.name,
+      correct,
+    });
+    const next = answerAtlasQuiz(quiz,correct);
+    setQuiz(next); setGuess(null);
+    const following = currentAtlasQuizItem(next);
+    if (following) {
+      compose({...emptyStack,[following.layer]:1});
+      focus(following.region);
+    }
   }
   function isolate(p:Part) {
     if (diving) { setDeep({id:p.id}); if (cramped()) setPanel(null); return; }
@@ -418,7 +433,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     const organKey = organView ?? partOrgan;
     const target = key ?? (organKey ? systemFor[organKey] : undefined);
     setPart(null); setSolo(false); setOrganView(null); setPathology(null);
-    setOnly(false); setSpread(0); setQuiz(null); setGuess(null);
+    setOnly(false); setSpread(0); setQuiz(null); setQuizPicking(false); setQuizTopic(null); setGuess(null);
     // O painel do atlas fica guardado para quando voltar ao modo Explorar.
     panelBefore.current = panel; setPanel(null);
     // Vindo do atlas, o corpo continua o mesmo (Z-Anatomy); o perfil feminino fica a um toque.
@@ -459,21 +474,21 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       <div className="ia-mode" role="group" aria-label="Modo do atlas">
         <button aria-pressed={!system && panel!=="inside"} onClick={()=>{if(system)setParams({});else if(panel==="inside")setPanel(null);}}><Compass/>Explorar</button>
         <button aria-pressed={system} onClick={()=>{if(!system)enterMotion();}}><Play/>Em movimento</button>
-        <button aria-pressed={!system && panel==="inside"} title="Entrar no corpo e viajar por dentro" onClick={()=>{if(task)reset();if(system){panelBefore.current="inside";setParams({});}else choosePanel("inside");}}><Route/>Por dentro</button>
+        <button aria-pressed={!system && panel==="inside"} title="Entrar no corpo e viajar por dentro" onClick={()=>{if(quizMode)reset();if(system){panelBefore.current="inside";setParams({});}else choosePanel("inside");}}><Route/>Por dentro</button>
       </div>
       {system ? !diving && motion.header : travelling && organ && <ZoomLadder current={step} organ={organ} onZoom={goToScale} compact />}
       <nav aria-label="Ferramentas do atlas">
         {system ? !diving && motion.nav : <>
-          {!task && <>
+          {!quizMode && <>
             <button aria-pressed={panel==="layers"} aria-label="Camadas" title="Camadas" onClick={()=>choosePanel("layers")}><Layers/><span>Camadas</span></button>
             <button aria-pressed={panel==="search"} aria-label="Buscar estrutura" title="Buscar estrutura" onClick={()=>choosePanel("search")}><Search/><span>Buscar</span></button>
             <button aria-pressed={panel==="organs"} aria-label="Estudar órgãos" title="Estudar órgãos" onClick={()=>choosePanel("organs")}><BookOpen/><span>Órgãos</span></button>
           </>}
-          <button aria-pressed={!!task} aria-label={task ? "Sair do teste":"Teste prático"} title={task ? "Sair do teste":"Teste prático"} onClick={()=>{if(task)reset();else{setScore(0);setAttempts(0);startQuiz(0);}}}><CircleHelp/><span>{task?"Sair":"Teste"}</span></button>
+          <button aria-pressed={quizMode} aria-label={quizMode ? "Sair do teste":"Teste prático"} title={quizMode ? "Sair do teste":"Teste prático"} onClick={()=>{if(quizMode)reset();else setQuizPicking(true);}}><CircleHelp/><span>{quizMode?"Sair":"Teste"}</span></button>
         </>}
       </nav>
       {document.fullscreenEnabled && <button className="ia-full" aria-label={full?"Sair da tela cheia":"Tela cheia"} onClick={()=>{if(full)void document.exitFullscreen();else void lab.current?.requestFullscreen().catch(()=>{});}}>{full?<Minimize/>:<Maximize/>}</button>}
-      {!travelling && !diving && !touring && !pathology && (
+      {!travelling && !diving && !touring && !pathology && !quizMode && (
         <div className="ia-subbar">
           {system ? motion.subbar : (
             <>
@@ -500,7 +515,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
     <div className="ia-scene" data-region-tools={showRegionTools || undefined} data-mv-left={system && motion.panelLeft ? "true" : undefined} data-mv-right={system && motion.panelRight ? "true" : undefined} data-mv-caption={system && motion.hasCaption ? (motion.captionOpen ? "open" : "closed") : undefined} data-mv-schematic={system && motion.schematic ? "true" : undefined}>
       <canvas ref={canvas} aria-label="Modelo tridimensional. Arraste para girar, use a roda ou pinça para ampliar." />
       {system && !diving && motion.overlays}
-      {!system && panel && !task && <aside className="ia-panel">
+      {!system && panel && !quizMode && <aside className="ia-panel">
         <div className="ia-line"><strong>{panel==="layers"?"Camadas":panel==="search"?"Estruturas":panel==="inside"?"Por dentro do corpo":"Estudo de órgãos"}</strong>
           <button aria-label="Fechar painel" onClick={()=>setPanel(null)}><X/></button></div>
         {panel==="layers" && <>
@@ -543,7 +558,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       {!ready && <div role="status" className="ia-status">{lost ? <>O dispositivo não iniciou o WebGL 2.<button onClick={()=>navigate("/medicina/anatomia/atlas")}>Abrir atlas 2D</button></> :
         failed.length ? <>Falha ao carregar {failed.join(", ")}<button onClick={()=>api.current?.retry()}>Tentar novamente</button></> :
         <><i/>Preparando modelos 3D · {pending} {pending===1?"arquivo":"arquivos"}</>}</div>}
-      {!system && !task && !part && organView && <aside className="ia-info">
+      {!system && !quizMode && !part && organView && <aside className="ia-info">
         <div className="ia-line"><small>Órgão isolado</small><button aria-label="Voltar ao corpo" onClick={closeOrgan}><X/></button></div>
         <h2>{zoomOrgans[organView].name}</h2>
         <div className="ia-organ-info">
@@ -560,7 +575,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
           <button className="ia-back" onClick={closeOrgan}>Voltar ao corpo</button>
         </div>
       </aside>}
-      {!system && !task && part && <aside className="ia-info">
+      {!system && !quizMode && part && <aside className="ia-info">
         <div className="ia-line"><small>{label(part.layer)} · {solo?"Isolado":"Seleção"}</small><button aria-label="Limpar seleção" onClick={clearSelection}><X/></button></div>
         <h2>{part.title}</h2><p>Em inglês: <span lang="en">{english(part.raw)}</span></p>
         <button className="ia-enter ia-inside" onClick={()=>enterDeep({id:part.id})}><Microscope/>Ver de perto, até o átomo <ChevronRight/></button>
@@ -583,7 +598,7 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       <div className="ia-views">{side.map((name,i)=><button key={name} onClick={()=>{setSpin(false);api.current?.turn(i);}}>{name}</button>)}</div>
       {!system && pathology && <Suspense fallback={null}><AtlasPathology organ={pathology} choose={setPathology} close={()=>setPathology(null)}/></Suspense>}
       {system ? !motion.schematic && <div className="ia-hint"><MousePointer2/> {motion.hint}</div>
-        : !task && !part && !organView && <>
+        : !quizMode && !part && !organView && <>
           <div className="ia-launch" data-open={toursOpen || undefined} ref={launchRef}>
             <div id="ia-tours-menu" className="ia-launch-list">
               <button type="button" className="ia-tour ia-lead" title="Aproximar qualquer parte do corpo até o átomo" onClick={()=>pickTour(()=>enterDeep())}><Microscope/><span>Do corpo ao átomo</span><Play/></button>
@@ -611,10 +626,18 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       onClose={onClose} onZoom={height=>{ setTaught(true); if (system) motion.zoomed(height); else zoomed(height); }} onLevel={setDeepLevel} onExit={exitDeep}/></Suspense>}
     {touring && <Suspense fallback={<div className="ia-bottom"/>}><OuterTour key={outer+":"+engineId} away={diving} handle={tour} atlas={api.current!} canvas={canvas.current!} organ={outer!} loaded={atlasParts.length} start={params.get("passo")}
       onStep={id=>setParams({orgao:outer!,passo:id},{replace:true})} onAtom={enterDeep} onExit={closeOrgan} links={outerLinks(outer!)} other={outer==="heart" ? {label:"Pulmões",go:()=>showOrgan("lungs")} : {label:"Coração",go:()=>showOrgan("heart")}}/></Suspense>}
-    {travelling ? <ScaleExplorer atlas={api.current!} destination={trip} onStep={setStep} onExit={exitScale}/> : diving || touring ? null : system ? motion.bottom : task ? <div className="ia-bottom ia-test" aria-live="polite">
-      <div><small>Identificação · {quiz!+1}/{challenges.length}</small><strong>Encontre no modelo: {task.name}</strong></div>
-      <div>{guess && (correct ? <span><Check/> Acertou!</span> : <span>{guess.title} · Tente novamente</span>)}<small>Primeira tentativa · {score}/{attempts}</small></div>
-      <button onClick={()=>quiz!+1===challenges.length ? reset() : startQuiz(quiz!+1)}>{quiz!+1===challenges.length?"Concluir":correct?"Próxima":"Pular"}<ChevronRight/></button>
+    {travelling ? <ScaleExplorer atlas={api.current!} destination={trip} onStep={setStep} onExit={exitScale}/> : diving || touring ? null : system ? motion.bottom : quizPicking ? <div className="ia-bottom ia-test ia-topics" role="group" aria-label="Escolha o assunto do teste">
+      <div><small>Teste prático</small><strong>O que você quer treinar?</strong></div>
+      {quizTopics.map(topic=><button key={topic.id} onClick={()=>startQuiz(topic.id)}>{topic.label}</button>)}
+    </div> : quiz && isAtlasQuizDone(quiz) ? <div className="ia-bottom ia-test ia-summary" aria-live="polite">
+      <div><small>Rodada concluída</small><strong>Você achou {quiz.found} de 8</strong>
+        <p>{quiz.missed.length ? "Errou ou pulou: "+quiz.missed.map(item=>item.name).join(", ") : "Você não errou nenhuma peça."}</p>
+      </div>
+      <button onClick={()=>quizTopic && startQuiz(quizTopic)}>Treinar de novo</button>
+    </div> : task && quiz ? <div className="ia-bottom ia-test" aria-live="polite">
+      <div><small>{quiz.index < quiz.first.length ? `Identificação · ${quiz.index+1}/8` : `Revisão · ${quiz.index-quiz.first.length+1}/${quiz.repeat.length}`}</small><strong>Encontre no modelo: {task.name}</strong></div>
+      <div>{guess && (correct ? <span><Check/> Acertou!</span> : <span>{guess.title} · Volta no fim</span>)}<small>Acertos · {quiz.found}</small></div>
+      <button onClick={nextQuiz}>{guess ? "Próxima" : "Pular"}<ChevronRight/></button>
     </div> : <div className="ia-bottom">
       <div className="ia-depth"><small><MoveHorizontal/> Revelar camadas</small><strong>{solo?"Estrutura isolada":organView?"Órgão isolado · "+zoomOrgans[organView].name:active}</strong></div>
       <div className="ia-range">

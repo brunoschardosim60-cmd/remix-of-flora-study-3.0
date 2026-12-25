@@ -71,6 +71,15 @@
 .ia-range input::-webkit-slider-thumb {appearance:none;width:17px;height:17px;border-radius:50%;background:#edfff9;border:3px solid #68cdaa;box-shadow:0 0 0 5px #79eeca21}
 .ia-range button {min-height:44px;font-size:12.5px;padding:0 8px}
 .ia-test span {color:var(--mint)}
+.ia-topics {justify-content:center;gap:8px;flex-wrap:wrap}
+.ia-topics button {min-width:100px;min-height:48px;border:1px solid var(--line);color:var(--ice);font-size:14px}
+@media(min-width:701px) {
+ .ia-lab .ia-bottom.ia-topics {flex-wrap:nowrap;padding:8px 14px}
+ .ia-topics button {flex:0 0 auto}
+}
+.ia-summary {gap:12px;flex-wrap:wrap}
+.ia-summary>div {flex:1 1 55%;min-width:220px}
+.ia-summary p {font-size:12px;line-height:1.4;margin:5px 0 0;color:var(--sub)}
 @media(max-width:1040px) {
  .ia-hint {display:none}
  .ia-panel {width:230px;left:12px;padding:10px 12px}
