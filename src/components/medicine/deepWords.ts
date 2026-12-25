@@ -340,6 +340,7 @@ export const deepWords: Record<string, Word> = {
   "Polpa branca": ["Ilhas de células de defesa em volta das artérias pequenas.", "openstaxImmune", "defesa do baço"],
   "Polpa vermelha": ["A parte cheia de hemácias. É aqui que o sangue é filtrado.", "openstaxImmune", "filtra o sangue"],
   "Centro germinativo": ["Onde os linfócitos B se multiplicam.", "openstaxImmune", "fábrica de defesas"],
+  "Cordão do baço": ["Malha de fibras entre os sinusoides. Prende as hemácias velhas, e os macrófagos as engolem.", "statpearlsSpleen", "malha que filtra"],
   "Sinusoide do baço": ["Vaso largo, de parede cheia de aberturas. O sangue passa devagar por ele.", "openstaxVessels", "vaso largo e furado"],
   "Fibra reticular": ["Fio fino de colágeno. Muitos formam uma rede que apoia as células.", "openstaxConnective", "rede de apoio"],
   "Córtex do timo": ["A casca, lotada de linfócitos jovens.", "openstaxImmune"],

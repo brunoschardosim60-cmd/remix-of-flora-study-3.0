@@ -17,7 +17,7 @@ const looks: Record<Solid, Flesh> = {
   hipofise: { cap: 0.08, shell: "Cápsula", skin: "#cf8a86", flesh: "#d9969a", look: { grain: 7, tone: 0.14, pebble: [0.028, 0.85, 0.3] } },
   neuroHipofise: { cap: 0.08, shell: "Cápsula", skin: "#dcae9c", flesh: "#e6c2b4", look: { grain: 5, tone: 0.12, lines: ["z", 0.03, 0.35] } },
   pineal: { cap: 0.07, shell: "Pia-máter", skin: "#c79a92", flesh: "#cfa3a6", look: { grain: 6, tone: 0.14, pebble: [0.024, 0.8, 0.3] } },
-  baco: { cap: 0.13, shell: "Cápsula do baço", skin: "#8d3b46", flesh: "#9c2f3b", look: { grain: 8, tone: 0.2, bump: 0.3, pebble: [0.03, 0.8, 0.35] } },
+  baco: { cap: 0.13, shell: "Cápsula do baço", skin: "#8d3b46", flesh: "#8a2c3c", look: { grain: 8, tone: 0.16, bump: 0.2, pebble: [0.0078, 0.8, 0.4] } },
   timo: { cap: 0.06, shell: "Cápsula", skin: "#e7bfa6", flesh: "#8f6fb0", look: { grain: 8, tone: 0.12, pebble: [0.016, 0.8, 0.3] } },
   testiculo: { cap: 0.55, shell: "Túnica albugínea", skin: "#efe2d6", flesh: "#e8b9a6", look: { grain: 4, tone: 0.12, bump: 0.2 } },
   epididimo: { cap: 0.12, shell: "Cápsula", skin: "#ecccb8", flesh: "#eac4b2", look: { grain: 4, tone: 0.12, bump: 0.2, lines: ["y", 0.05, 0.2] } },
@@ -191,17 +191,29 @@ export function miolo(kind: Solid = "figado") {
     const spleen = kind === "baco";
     body(spleen ? "Polpa vermelha" : "Córtex do timo");
     if (spleen) {
-      const nodes = field(1.55, 0.5, 0.45), outer: Part[] = [], inner: Part[] = [], art: { at: P2; r: number; vein?: boolean }[] = [], beams: Part[] = [], cells: Item[] = [];
+      const nodes = field(1.55, 0.5, 0.45), outer: Part[] = [], inner: Part[] = [], art: { at: P2; r: number; vein?: boolean }[] = [], beams: Part[] = [], cells: Item[] = [], isles: [P2, number][] = [];
       home(nodes);
-      for (const p of nodes) { p[1] -= 0.16; if (!inside(p, 0.4)) continue; const R = 0.3 + rnd() * 0.1; outer.push({ g: sheet(round(p, R, 26, 0.06, p[0]), 0.005), c: vary("#ffffff", 0.1, rnd) }); inner.push({ g: sheet(round([p[0] - 0.03, p[1] - 0.02], R * 0.52, 20, 0.05, p[1]), 0.008) }); art.push({ at: [p[0] + R * 0.68, p[1] + R * 0.3], r: 0.032 }); }
+      for (const p of nodes) { p[1] -= 0.16; if (!inside(p, 0.4)) continue; const R = 0.3 + rnd() * 0.1; isles.push([[...p], R]); outer.push({ g: sheet(round(p, R, 26, 0.06, p[0]), 0.005), c: vary("#ffffff", 0.1, rnd) }); inner.push({ g: sheet(round([p[0] - 0.03, p[1] - 0.02], R * 0.52, 20, 0.05, p[1]), 0.008) }); art.push({ at: [p[0] + R * 0.68, p[1] + R * 0.3], r: 0.032 }); }
       for (let i = 0; i < 9; i++) { const y = -5.4 + i * 1.32 + (i === 4 ? 0.95 : 0); if (i === 5) continue; const l = curve([[0, y, top(y) + 0.02], [0, y + 0.2, top(y) - 0.7], [0, y - 0.1, top(y) - 1.4 - rnd() * 0.6]], 18).map((p): P2 => [p[1], p[2]]); beams.push({ g: band(offset(l, (_, k) => -0.055 * (1 - 0.75 * (k / 18))), offset(l, (_, k) => 0.055 * (1 - 0.75 * (k / 18))), 0.01) }); }
-      for (const [y, z] of honeycomb(0.55, 0.5, 0.0082, 0.4, rnd)) if (near([y, z], 0.5) && inside([y, z], 0.01) && rnd() < 0.8) cells.push({ p: [0.009, y, z], s: 0.0034, c: vary("#ffffff", 0.3, rnd) });
-      flat("Polpa branca", outer, "#a88fd0", { pebble: [0.014, 0.7, 0.3] });
-      flat("Centro germinativo", inner, "#d8c8ec", { pebble: [0.016, 0.7, 0.3] });
+      for (const [y, z] of honeycomb(0.55, 0.5, 0.0082, 0.4, rnd)) if (near([y, z], 0.5) && inside([y, z], 0.01) && isles.some(([c, R]) => Math.hypot(y - c[0], z - c[1]) < R * 0.97) && rnd() < 0.8) cells.push({ p: [0.009, y, z], s: 0.0034, c: vary("#ffffff", 0.3, rnd) });
+      // Polpa vermelha: os sinusoides, canais largos cheios de sangue, e entre eles os cordões. Cada grão da textura é uma célula do tamanho real, de 7 a 8 µm.
+      const lakes: Part[] = [], linings: Part[] = [], bend = (u: number, v: number): P2 => [1.75 * u + 0.12 * Math.sin(4 * v + 2 * u), v + 0.13 * Math.sin(3.4 * u + v)];
+      let lake: P2 = [0.6, -0.3], best = 9;
+      for (const o of packed(honeycomb(1.6, 2.5, 0.066, 0.75, rnd), 0.075, { n: 12, gap: 0.011, soft: 2 })) {
+        const c = bend(...o.at), shape = o.r.map((r, i): P2 => { const a = (i / o.r.length) * Math.PI * 2; return bend(o.at[0] + Math.cos(a) * r, o.at[1] + Math.sin(a) * r); });
+        if (!inside(c, 0.07) || isles.some(([p, R]) => Math.hypot(c[0] - p[0], c[1] - p[1]) < R + 0.06)) continue;
+        lakes.push({ g: sheet(shape, 0.004), c: vary("#ffffff", 0.16, rnd) });
+        if (near(c, 1.3)) { shape.push(shape[0]); linings.push({ g: band(shape, shape.map((p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1; return [p[0] + ((p[0] - c[0]) / l) * 0.004, p[1] + ((p[1] - c[1]) / l) * 0.004] as P2; }), 0.0045) }); }
+        const d = Math.hypot(c[0] - 0.62, c[1] + 0.42); if (d < best) { best = d; lake = c; }
+      }
+      flat("Sinusoide do baço", lakes, "#d0393d", { pebble: [0.0078, 0.9, 0.42], bump: 0.05 });
+      flat("Endotélio do sinusoide", linings, "#e9a5a0");
+      flat("Polpa branca", outer, "#a88fd0", { pebble: [0.0085, 0.8, 0.4] });
+      flat("Centro germinativo", inner, "#d8c8ec", { pebble: [0.011, 0.8, 0.36] });
       vessels(kit, art);
       flat("Trabécula", beams, "#ecd2c4", { lines: ["z", 0.03, 0.3] });
       dots("Linfócito", cells, "#7d5fb8");
-      kit.mark("Polpa branca", 0.012, 0.18, -0.02); kit.mark("Centro germinativo", 0.012, -0.05, -0.2); kit.mark("Polpa vermelha", 0.0, 0.72, 0.35); kit.mark("Trabécula", 0.012, -5.4 + 4 * 1.32 + 1.09, top(0) - 0.45); kit.mark("Artéria", 0.03, art[0].at[0], art[0].at[1]);
+      kit.mark("Polpa branca", 0.012, 0.18, -0.02); kit.mark("Centro germinativo", 0.012, -0.05, -0.2); kit.mark("Polpa vermelha", 0.0, 0.72, 0.35); kit.mark("Sinusoide do baço", 0.01, ...lake); kit.mark("Cordão do baço", 0.01, lake[0] - 0.02, lake[1] + 0.036); kit.mark("Trabécula", 0.012, -5.4 + 4 * 1.32 + 1.09, top(0) - 0.45); kit.mark("Artéria", 0.03, art[0].at[0], art[0].at[1]);
       const m = nodes.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a)), q = art.find((a) => Math.abs(a.at[1] - m[1]) < 0.2 && Math.abs(a.at[0] - m[0]) < 0.4);
       if (q) kit.marks[kit.marks.length - 1].p = [0.03, ...q.at];
     } else {

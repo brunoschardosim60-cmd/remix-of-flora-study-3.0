@@ -1465,6 +1465,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3294195/",
     reviewedAt: "2026-12-25",
   },
+  statpearlsSpleen: {
+    title: "StatPearls · Como o baço funciona",
+    organization: "National Center for Biotechnology Information",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK537307/",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsSwallowing: {
     title: "StatPearls · Anatomia da deglutição",
     organization: "National Center for Biotechnology Information",
