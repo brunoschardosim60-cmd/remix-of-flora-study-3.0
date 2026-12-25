@@ -56,13 +56,13 @@ vec2 lobules(vec3 x){
       shader.fragmentShader = varyings + cells + (zones ? "uniform vec3 zoneTone[5]; uniform float zoneOn; uniform float zonePick; uniform float zoneSeam;\n" : "") + shader.fragmentShader
         .replace("#include <roughnessmap_fragment>", `
       // Gordura amarela em gominhos, com a borda irregular.
-      vec2 fatCell=vFixed.x*skinFat>.05?lobules(p*52.+tissueA*1.4):vec2(1.);
-      float dome=1.-smoothstep(.05,.8,fatCell.x), crease=smoothstep(.0,.24,fatCell.y-fatCell.x), lobule=dome*.55+crease*.45;
-      float fatEdge=vFixed.x+tissueA*.42+(lobule-.5)*.34;
+      vec2 fatCell=vFixed.x*skinFat>.05?lobules(p*46.+tissueA*2.2+tissueB*.5):vec2(1.);
+      float dome=1.-smoothstep(.0,.95,fatCell.x), crease=smoothstep(-.06,.42,fatCell.y-fatCell.x), lobule=dome*.6+crease*.4;
+      float fatEdge=vFixed.x+tissueA*.42+(lobule-.5)*.2;
       float fatCover=smoothstep(.36,.46,fatEdge)*skinFat;
-      vec3 fatTone=mix(vec3(.58,.31,.085),vec3(.93,.69,.33),lobule)*(.95+.34*tissueA);
+      vec3 fatTone=mix(vec3(.66,.38,.12),vec3(.92,.67,.31),lobule)*(.95+.34*tissueA);
       diffuseColor.rgb=mix(diffuseColor.rgb,fatTone,fatCover*.94);
-      relief=mix(relief,(lobule-.5)*2.1+tissueC*.2,fatCover);
+      relief=mix(relief,(lobule-.5)*2.3+tissueC*.25,fatCover);
       // Cor de estudo: conserva a textura do tecido por baixo.
       float grainTone=clamp(.94+tone*1.3,.6,1.35);
       diffuseColor.rgb=mix(diffuseColor.rgb,vOwn.rgb*grainTone,vOwn.a*(1.-.35*fatCover));${zones ? `
