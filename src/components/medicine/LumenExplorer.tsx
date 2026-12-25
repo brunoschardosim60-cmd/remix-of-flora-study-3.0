@@ -5,6 +5,7 @@ import { medicalSources } from "@/lib/medicineData";
 import { cardiac, listedIds, lumenRoutes, placeAt, pumpAt, startAt, type RouteId } from "./lumenRoutes";
 import { flowOf } from "./lumenNames";
 import { lumenScene, type LumenFrame, type LumenPick } from "./lumenScene";
+import { placeLabels, type Box, type LabelMemory } from "./lumenLabels";
 import { aboutOf } from "./lumenAbout";
 import { LumenMap } from "./LumenMap";
 import "./lumen.css";
@@ -24,7 +25,6 @@ const paces = [1, 2, 0.5];
 const resting: LumenFrame = { s: 0, length: 1, stop: 1, back: false, done: false, air: 0, beat: 0, labels: [], behind: false };
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-type Box = { left: number; top: number; right: number; bottom: number };
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
 function textWidth(text: string, font: string) {
@@ -85,6 +85,7 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   const trackBox = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<{ w: number; h: number; obstacles: Box[] }>({ w: 0, h: 0, obstacles: [] });
+  const labelMemory = useRef<LabelMemory>(new Map());
   const serial = useRef(0);
   const shown = useRef(id);
   const coarse = useCoarsePointer();
@@ -326,97 +327,13 @@ export function LumenExplorer({ route: id, start, onRoute }: { route: RouteId; /
   })();
 
   // Afasta etiquetas que se encostariam ou cairiam sobre o cartão, o mapa ou os botões, mantendo o pontinho no lugar.
-  const labels = (() => {
-    const { w: measuredW, h: measuredH, obstacles } = layoutRef.current;
-    const W = measuredW || winWidth;
-    const H = measuredH || window.innerHeight - 180;
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    type Placed = LumenFrame["labels"][number] & {
-      anchorX: number;
-      anchorY: number;
-      boxLeft: number;
-      boxTop: number;
-      boxW: number;
-      boxH: number;
-      flip: boolean;
-      moved: boolean;
-    };
-    const placed: Placed[] = [];
-    const hits = (a: Box, b: Box, pad: number) =>
-      a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
-    const isClear = (left: number, top: number, bw: number, bh: number) => {
-      if (left < 8 || left + bw > W - 8 || top < 8 || top + bh > H - 8) return false;
-      const cand: Box = { left, top, right: left + bw, bottom: top + bh };
-      for (const o of obstacles) if (hits(cand, o, 10)) return false;
-      for (const p of placed)
-        if (hits(cand, { left: p.boxLeft, top: p.boxTop, right: p.boxLeft + p.boxW, bottom: p.boxTop + p.boxH }, 8)) return false;
-      return true;
-    };
-
-    for (const l of [...frame.labels].sort((a, b) => a.y - b.y)) {
-      const flip = !l.sign && l.x > W * 0.6;
-      const boxW = l.sign
-        ? Math.min(220, Math.max(150, W * 0.44))
-        : Math.min(textWidth(l.name, "500 13px system-ui, sans-serif") + 28, W - 20);
-      const boxH = l.sign ? 54 : 28;
-      const baseLeft = l.sign
-        ? clamp(l.x - boxW / 2, 10, Math.max(10, W - boxW - 10))
-        : flip
-          ? clamp(l.x + 6 - boxW, 10, Math.max(10, W - boxW - 10))
-          : clamp(l.x - 6, 10, Math.max(10, W - boxW - 10));
-      const baseTop = clamp(l.y - boxH / 2, 10, Math.max(10, H - boxH - 10));
-
-      let bestLeft = baseLeft;
-      let bestTop = baseTop;
-      let found = isClear(baseLeft, baseTop, boxW, boxH);
-
-      if (!found) {
-        for (let step = 8; step <= 220; step += 8) {
-          if (isClear(baseLeft, baseTop + step, boxW, boxH)) {
-            bestTop = baseTop + step;
-            found = true;
-            break;
-          }
-          if (isClear(baseLeft, baseTop - step, boxW, boxH)) {
-            bestTop = baseTop - step;
-            found = true;
-            break;
-          }
-        }
-      }
-
-      if (!found) {
-        const xCandidates: number[] = [];
-        for (const o of obstacles) {
-          xCandidates.push(clamp(o.right + 12, 10, Math.max(10, W - boxW - 10)));
-          xCandidates.push(clamp(o.left - boxW - 12, 10, Math.max(10, W - boxW - 10)));
-        }
-        let bestDist = Infinity;
-        for (const cx of xCandidates) {
-          for (let step = 0; step <= 140; step += 12) {
-            for (const dy of step === 0 ? [0] : [step, -step]) {
-              const cy = baseTop + dy;
-              if (!isClear(cx, cy, boxW, boxH)) continue;
-              const d = Math.hypot(cx + boxW / 2 - l.x, cy + boxH / 2 - l.y);
-              if (d < bestDist && d <= 240) {
-                bestDist = d;
-                bestLeft = cx;
-                bestTop = cy;
-                found = true;
-              }
-            }
-          }
-        }
-      }
-
-      if (!found) continue;
-      const dotX = flip ? bestLeft + boxW - 6 : bestLeft + 6;
-      const dotY = bestTop + boxH / 2;
-      const moved = !l.sign && Math.hypot(dotX - l.x, dotY - l.y) > 5;
-      placed.push({ ...l, anchorX: l.x, anchorY: l.y, boxLeft: bestLeft, boxTop: bestTop, boxW, boxH, flip, moved });
-    }
-    return placed;
-  })();
+  const { w: stageW, h: stageH, obstacles } = layoutRef.current;
+  const labels = placeLabels(
+    frame.labels,
+    { w: stageW || winWidth, h: stageH || window.innerHeight - 180, obstacles },
+    (text) => textWidth(text, "500 13px system-ui, sans-serif"),
+    labelMemory.current,
+  );
   return (
     <div className="lx">
       <header className="lx-top">
