@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ArrowUpRight, ChevronDown, RotateCcw } from "lucide-react";
 import type { Pin } from "./labLabels";
 import type { BodyProgram } from "./bodySystems";
 import type { MotionClock } from "./motionClock";
 import { processScene } from "./processScene";
+import { schemeScenes } from "./schemeScenes";
+import { schemeStage, type SchemePin } from "./schemeStage";
 
 /** Etiquetas com linha até a peça, sempre no espaço livre entre os painéis. */
 export function PinLayer({ pins, names, selected, onPick, layout, near, hide = false }: {
@@ -22,7 +24,7 @@ export function PinLayer({ pins, names, selected, onPick, layout, near, hide = f
   const [edge, setEdge] = useState({ w: 0, l: 0, r: 0, floor: 1 });
   useLayoutEffect(() => {
     const el = box.current;
-    const scene = el?.parentElement;
+    const scene = el?.closest(".ia-scene") ?? el?.parentElement;
     if (!el || !scene) return;
     const measure = () => {
       const area = el.getBoundingClientRect();
@@ -119,7 +121,7 @@ export function InsideButton({ inside, onInside }: Inside) {
     </button>
   );
 }
-export function StepCaption({ box, order, name, inside, onInside, open, onOpen, aside, ...step }: Step & Omit<Inside, "inside"> & {
+export function StepCaption({ box, order, name, inside, onInside, open, onOpen, aside, extra, ...step }: Step & Omit<Inside, "inside"> & {
   box: RefObject<HTMLElement>;
   /** Em tela larga, fica ao lado do corpo inteiro, que assim usa a altura toda. */
   aside: boolean;
@@ -128,6 +130,8 @@ export function StepCaption({ box, order, name, inside, onInside, open, onOpen, 
   inside: Inside["inside"] | null;
   open: boolean;
   onOpen: (open: boolean) => void;
+  /** Faixa embaixo do texto, mesmo com a legenda recolhida: o traçado do coração. */
+  extra?: ReactNode;
 }) {
   return (
     <section className="mv-caption" aria-label="Etapa atual" ref={box} data-open={open} data-aside={aside}>
@@ -142,6 +146,7 @@ export function StepCaption({ box, order, name, inside, onInside, open, onOpen, 
         {inside && <InsideButton inside={inside} onInside={onInside} />}
       </header>
       {open && <StepText {...step} />}
+      {extra}
     </section>
   );
 }
@@ -163,32 +168,63 @@ export function Timeline({ clock, order, name, onSeek }: { clock: MotionClock; o
 }
 
 /** Esquema didático do processo, em cena própria sobre o corpo. */
-export function Schematic({ program, growth, clock, level, pause }: { program: BodyProgram; growth: boolean; clock: MotionClock; level: number; pause: () => void }) {
+export function Schematic({ program, growth, clock, level, pause, names, layout }: {
+  program: BodyProgram; growth: boolean; clock: MotionClock; level: number; pause: () => void;
+  names: NamesMode;
+  /** Muda quando um painel abre ou fecha: as etiquetas medem o espaço de novo. */
+  layout: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const engine = useRef<ReturnType<typeof processScene>>();
+  const engine = useRef<{ paint: (t: number, level: number) => void; reset: () => void }>();
   const hold = useRef(pause);
   hold.current = pause;
   const [name, setName] = useState("");
   const [fail, setFail] = useState(false);
+  const [pins, setPins] = useState<SchemePin[]>([]);
+  const force = useRef(level);
+  force.current = level / 100;
+  // Cada sistema tem a sua cena: ao trocar, a anterior é solta da memória junto com a tela dela.
   useEffect(() => {
+    const el = canvas.current!, pick = (value: string) => { setName(value); if (value) hold.current(); };
+    let end = () => {};
+    setName(""); setPins([]); setFail(false);
     try {
-      engine.current = processScene(canvas.current!, (value) => { setName(value); if (value) hold.current(); });
-    } catch {
+      const make = growth ? undefined : schemeScenes[program.key];
+      if (make) {
+        const stage = schemeStage(el, pick, setPins);
+        end = stage.dispose;
+        stage.show(make());
+        engine.current = stage;
+      } else {
+        const old = processScene(el, pick);
+        end = old.dispose;
+        engine.current = { paint: (t, k) => old.paint(program.key, growth, t, k), reset: old.reset };
+      }
+      engine.current.paint(clock.now(), force.current);
+    } catch (e) {
+      console.error(e);
       setFail(true);
     }
-    return () => { engine.current?.dispose(); engine.current = undefined; };
-  }, []);
-  useEffect(() => { setName(""); engine.current?.reset(); }, [program, growth]);
-  useEffect(() => {
-    const paint = (t: number) => engine.current?.paint(program.key, growth, t, level / 100);
-    paint(clock.now());
-    return clock.listen(paint);
-  }, [program, growth, clock, level, name]);
+    const stop = clock.listen((t) => engine.current?.paint(t, force.current));
+    return () => { stop(); end(); engine.current = undefined; };
+  }, [program, growth, clock]);
+  useEffect(() => { engine.current?.paint(clock.now(), level / 100); }, [level, name, clock]);
+  const quiz = names === "quiz";
+  // A dica de uso sai da frente da cena no primeiro toque ou depois de alguns segundos.
+  const [hint, setHint] = useState(true);
+  useEffect(() => { setHint(true); const id = window.setTimeout(() => setHint(false), 5000); return () => clearTimeout(id); }, [program, growth, quiz]);
+  const help = quiz && pins.length ? "Toque em cada ? para ver o nome" : "Esquema 3D · gire, amplie ou toque para identificar";
   return (
-    <div className="mv-schematic">
-      <canvas ref={canvas} aria-label={(growth ? program.emb : program.phys) + " em esquema 3D"} />
-      <span>{fail ? "WebGL indisponível" : name || "Esquema 3D · gire, amplie ou toque para identificar"}</span>
+    <div className="mv-schematic" onPointerDown={() => setHint(false)}>
+      <canvas key={program.key + growth} data-full={(!growth && !!schemeScenes[program.key]) || undefined} ref={canvas} aria-label={(growth ? program.emb : program.phys) + " em esquema 3D"} />
+      {(fail || hint || (!quiz && name)) && <span role="status">{fail ? "WebGL indisponível" : (!quiz && name) || help}</span>}
+      {names !== "off" && pins.length > 0 && (
+        <PinLayer key={program.key + names} hide={quiz} near={false} layout={layout} pins={pins} names={names3d(pins)} selected={pins.find((p) => p.name === name)?.index ?? -1}
+          onPick={(i) => { const hit = pins.find((p) => p.index === i)?.name ?? ""; setName(hit === name ? "" : hit); if (hit) hold.current(); }} />
+      )}
       <button aria-label="Recentrar esquema" onClick={() => { engine.current?.reset(); setName(""); }}><RotateCcw /></button>
     </div>
   );
 }
+/** Nome de cada etiqueta, na posição do índice dela. */
+const names3d = (pins: SchemePin[]) => pins.reduce<string[]>((list, p) => { list[p.index] = p.name; return list; }, []);
