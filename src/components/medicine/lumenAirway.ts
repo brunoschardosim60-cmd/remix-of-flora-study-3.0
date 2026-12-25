@@ -183,15 +183,16 @@ const noseStations: Station[] = [
 ];
 const noseLandmarks: Landmark[] = [
   { name: "Pelos do vestíbulo", at: ["vestibulo", 0.45], toward: { inferior: 1 } },
-  { name: "Concha inferior", at: ["cavidade-nasal", 0.35], toward: { right: 1, inferior: 0.8 } },
-  { name: "Concha média", at: ["cavidade-nasal", 0.55], toward: { right: 1, superior: 0.15 } },
-  { name: "Concha superior", at: ["cavidade-nasal", 0.75], toward: { right: 1, superior: 0.95 } },
-  { name: "Septo nasal", at: ["cavidade-nasal", 0.4], toward: { left: 1 } },
-  { name: "Coana direita", at: ["coanas", 0.03], toward: { right: 1 }, depth: 0.42 },
-  { name: "Coana esquerda", at: ["coanas", 0.03], toward: { left: 1 }, depth: 0.42 },
-  { name: "Septo · vômer", at: ["coanas", 0.1], toward: { superior: 1 }, depth: 0.45 },
-  { name: "Óstio da tuba auditiva", at: ["nasofaringe", 0.28], toward: { right: 1, posterior: 0.2 } },
-  { name: "Tonsila faríngea", at: ["nasofaringe", 0.4], toward: { posterior: 1, superior: 0.6 } },
+  { name: "Concha inferior", at: ["cavidade-nasal", 0.56], toward: { right: 1, inferior: 0.8 }, depth: 0.14 },
+  { name: "Concha média", at: ["cavidade-nasal", 0.66], toward: { right: 1, superior: 0.15 }, depth: 0.14 },
+  { name: "Concha superior", at: ["cavidade-nasal", 0.78], toward: { right: 1, superior: 0.95 }, depth: 0.14 },
+  { name: "Septo nasal", at: ["cavidade-nasal", 0.62], toward: { left: 1 }, depth: 0.12 },
+  // Coanas e nasofaringe só aparecem quando a câmera se aproxima do fundo do nariz.
+  { name: "Coana direita", at: ["coanas", 0.03], toward: { right: 1 }, depth: 0.42, near: 2.4 },
+  { name: "Coana esquerda", at: ["coanas", 0.03], toward: { left: 1 }, depth: 0.42, near: 2.4 },
+  { name: "Septo · vômer", at: ["coanas", 0.1], toward: { superior: 1 }, depth: 0.45, near: 2.4 },
+  { name: "Óstio da tuba auditiva", at: ["nasofaringe", 0.28], toward: { right: 1, posterior: 0.2 }, near: 2.6 },
+  { name: "Tonsila faríngea", at: ["nasofaringe", 0.4], toward: { posterior: 1, superior: 0.6 }, near: 2.8 },
   { name: "Úvula", at: ["orofaringe", 0.2], toward: { anterior: 1 }, p: [0, -1.98, 1.85] },
   { name: "Boca", at: ["orofaringe", 0.36], toward: { anterior: 1 }, depth: -1.6 },
   { name: "Língua", at: ["orofaringe", 0.5], toward: { anterior: 1 }, p: [0, -2.7, 3.2] },
@@ -540,7 +541,9 @@ function treeLandmarks(side: Side, lobe: Lobe): Landmark[] {
     { name: "Parede muscular", at: ["bronquiolo", 0.45], toward: { posterior: 1 } },
     { name: "Primeiros alvéolos", at: ["respiratorio", 0.5], toward: { left: 1 } },
     { name: "Abertura de alvéolo", at: ["ducto", 0.55], toward: { anterior: 1 } },
-    { name: "Capilares na parede", at: ["saco", 0.6], toward: { superior: 1 } },
+    // Pontos na cúpula frontal do saco alveolar, à frente da câmera.
+    { name: "Abertura de alvéolo", at: ["saco", 0.92], toward: { left: 1, anterior: 0.45 } },
+    { name: "Capilares na parede", at: ["saco", 0.88], toward: { right: 1, posterior: 0.45 } },
   ];
   if (lobe === "direito-inferior" || lobe === "direito-medio") {
     const middle = lobe === "direito-medio";

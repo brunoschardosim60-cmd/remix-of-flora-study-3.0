@@ -527,6 +527,7 @@ const nephron: Piece = {
     { name: "Glomérulo", at: ["capsula", 0.5], toward: { superior: 1 }, p: [10.9, 21.9, 2.9] },
     { name: "Borda em escova", at: ["proximal", 0.45], toward: { inferior: 1 } },
     { name: "Curva da alça", at: ["alca-ascendente", 0.02], toward: { inferior: 1 } },
+    { name: "Túbulo distal", at: ["distal", 0.48], toward: { left: 1, superior: 0.5 }, depth: 0.15 },
     { name: "Outro túbulo chegando", at: ["coletor", 0.24], toward: { left: 1, anterior: 0.3 }, depth: 0.1 },
     { name: "Outro túbulo chegando", at: ["coletor", 0.62], toward: { anterior: 1, left: 0.3 }, depth: 0.1 },
   ],

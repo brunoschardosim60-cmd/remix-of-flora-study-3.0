@@ -148,6 +148,7 @@ export const aboutName: Record<string, About> = {
   Glomérulo: a(nephron, "Um novelo de capilares com cerca de 0,2 mm.", "A pressão do sangue empurra água e coisas pequenas para fora: é o filtro do rim.", "De 10 a 20% do plasma passa pelo filtro."),
   "Borda em escova": a(nephron, "Uma franja de microvilosidades na parede do túbulo proximal.", "Aumenta a área para devolver água, sal e glicose ao sangue."),
   "Curva da alça": a(nephron, "O ponto mais fundo da alça de Henle, onde o túbulo dá meia-volta.", "Antes dela sai água; depois dela saem sais."),
+  "Túbulo distal": a(tubule, "O último trecho do túbulo antes do ducto coletor.", "Ajusta os sais conforme a necessidade do corpo."),
   "Outro túbulo chegando": a(nephron, "Mais um néfron que entra no mesmo ducto coletor.", "Vários néfrons dividem um ducto só, que leva tudo até a papila."),
   "Entrada do cálice maior inferior": a(kidney, "A abertura do cálice que recolhe a urina da parte de baixo do rim.", "Despeja a urina na pelve renal."),
   "Entrada de outro cálice": a(kidney, "A abertura de outro cálice maior.", "Cada cálice traz a urina de uma região do rim. Todos se juntam na pelve."),
@@ -171,6 +172,7 @@ export const aboutName: Record<string, About> = {
 
   // ───── Encéfalo
   "Plexo corioide": a(brain, "Um tufo de capilares coberto de células, dentro do ventrículo.", "Filtra o sangue e fabrica o líquor.", "São cerca de 500 mL por dia."),
+  "Forame interventricular": a(brain, "O furo que liga o ventrículo lateral ao terceiro.", "Deixa o líquor passar para o meio do cérebro."),
   "Plexo corioide do terceiro ventrículo": a(brain, "O mesmo tecido, no teto do terceiro ventrículo.", "Também fabrica líquor."),
   "Plexo corioide do quarto ventrículo": a(brain, "O mesmo tecido, no quarto ventrículo.", "Também fabrica líquor."),
   "Abertura lateral esquerda": a(brain, "Uma das três saídas do quarto ventrículo. Também se chama forame de Luschka.", "Deixa o líquor sair para o espaço em volta do encéfalo.", "São duas laterais e uma mediana."),

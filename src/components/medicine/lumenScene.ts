@@ -246,6 +246,20 @@ export function lumenScene(
 
   const map = mucosaTexture();
   const clock = { uTime: { value: 0 }, uBreath: { value: 0 } };
+  // Na saída do corpo, a parede perto da boca recebe luz do dia e suaviza a borda até o tom da abertura.
+  const exit = (() => {
+    if (!route.opensOut) return;
+    const ring = P.rings[P.rings.length - 1],
+      base = new T.Color(route.regions[ring.region].color);
+    const rim = base.clone().multiplyScalar(0.45).add(new T.Color(1.35, 1.22, 1.12));
+    return { pos: ring.c.clone(), dir: ring.t.clone(), rad: ring.r, rim };
+  })();
+  const exitUniforms = {
+    uExitPos: { value: exit ? exit.pos : new T.Vector3() },
+    uExitDir: { value: exit ? exit.dir : new T.Vector3(0, 0, 1) },
+    uExitRad: { value: exit ? exit.rad : 0 },
+    uExitRim: { value: exit ? exit.rim : new T.Color() },
+  };
   const material = new T.MeshPhysicalMaterial({
     vertexColors: true,
     map,
@@ -258,7 +272,7 @@ export function lumenScene(
   });
   // Projeção triplanar: a textura é lida pela posição no espaço, sem costura e sem estrela no fundo da bexiga.
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, clock);
+    Object.assign(shader.uniforms, clock, exitUniforms);
     shader.vertexShader =
       "varying vec3 vTri;\nvarying vec3 vTriN;\nattribute float aOpen;\nvarying float vOpen;\nattribute vec3 aMid;\nattribute vec3 aTan;\nattribute float aS;\nattribute vec4 aMove;\n" +
       waves +
@@ -282,6 +296,10 @@ export function lumenScene(
     const tri = `varying vec3 vTri;
 varying vec3 vTriN;
 varying float vOpen;
+uniform vec3 uExitPos;
+uniform vec3 uExitDir;
+uniform float uExitRad;
+uniform vec3 uExitRim;
 vec4 tri(sampler2D t) {
   vec3 w = pow(abs(normalize(vTriN)), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -305,6 +323,19 @@ vec4 tri(sampler2D t) {
       .replace("#include <roughnessmap_fragment>", `
         #include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + pigment*.22 + (tissue.r-.5)*.17,.26,.64);
+      `)
+      .replace("#include <tonemapping_fragment>", `
+        if (uExitRad > 0.0) {
+          vec3 exitDelta = vTri - uExitPos;
+          float exitAlong = -dot(exitDelta, uExitDir);
+          float exitRad = length(exitDelta + uExitDir * exitAlong);
+          float exitWindow = smoothstep(-uExitRad * 0.3, 0.0, exitAlong) * smoothstep(uExitRad * 3.5, uExitRad * 1.4, exitRad);
+          float exitSpill = smoothstep(uExitRad * 3.2, 0.0, exitAlong) * exitWindow;
+          gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.94, 0.88) * (exitSpill * exitSpill * 0.65);
+          float exitLip = pow(smoothstep(uExitRad * 1.15, 0.0, exitAlong), 2.0) * exitWindow;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, uExitRim), exitLip);
+        }
+        #include <tonemapping_fragment>
       `);
   };
 
@@ -863,24 +894,71 @@ vec4 tri(sampler2D t) {
     }
   }
 
-  /** Luz do dia na saída do corpo. */
-  function daylight(center: T.Vector3, facing: T.Vector3, radius: number, edge = "#8fa3a3", fall = 1) {
+  /** Luz do dia nas aberturas para fora do corpo. */
+  function daylight(center: T.Vector3, facing: T.Vector3, radius: number, edge = "#e4cec2", fall = 1) {
     const disc = painted(new T.RingGeometry(0, radius, 40, 12), (p, out) =>
-      out.set("#eef3f1").lerp(probeColor.set(edge), smooth(Math.hypot(p.x, p.y) / (radius * fall))),
+      out.set("#fffaf3").lerp(probeColor.set(edge), smooth(Math.hypot(p.x, p.y) / (radius * fall))),
     );
     disc.applyQuaternion(new T.Quaternion().setFromUnitVectors(up.anterior, facing)).translate(center.x, center.y, center.z);
     keep(new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
+  }
+  /** Abertura final para fora do corpo: clareia aos poucos para o centro e casa com a borda da parede. */
+  function daylightPortal(center: T.Vector3, facing: T.Vector3, radius: number, rim: T.Color) {
+    const mat = new T.ShaderMaterial({
+      fog: true,
+      side: T.DoubleSide,
+      uniforms: T.UniformsUtils.merge([
+        T.UniformsLib.fog,
+        {
+          uRad: { value: radius },
+          uRim: { value: rim.clone() },
+          uCenter: { value: new T.Color(5.2, 4.9, 4.5) },
+        },
+      ]),
+      vertexShader: `
+        varying vec2 vLocal;
+        #include <fog_pars_vertex>
+        void main() {
+          vLocal = position.xy;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }
+      `,
+      fragmentShader: `
+        uniform float uRad;
+        uniform vec3 uRim;
+        uniform vec3 uCenter;
+        varying vec2 vLocal;
+        #include <fog_pars_fragment>
+        void main() {
+          float d = length(vLocal) / uRad;
+          float core = pow(1.0 - smoothstep(0.0, 0.96, d), 1.45);
+          gl_FragColor = vec4(mix(uRim, uCenter, core), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }
+      `,
+    });
+    const mesh = new T.Mesh(new T.CircleGeometry(radius * 1.75, 64), mat);
+    mesh.position.copy(center);
+    mesh.lookAt(center.clone().add(facing));
+    keep(mesh);
   }
   if (route.outside) {
     const ring = P.rings[0],
       bare = !!route.regions[0].bare;
     const at = ring.c.clone().addScaledVector(ring.t, bare ? -2.6 : -0.12);
-    daylight(at, ring.t, bare ? 10 : ring.r * 1.5, bare ? "#4e6268" : "#8fa3a3", bare ? 0.7 : 1);
+    daylight(at, ring.t, bare ? 10 : ring.r * 1.5, bare ? "#4e6268" : "#e4cec2", bare ? 0.7 : 1);
     if (route.regions[0].mirror) daylight(at.clone().setX(-at.x), ring.t.clone().setX(-ring.t.x), ring.r * 1.5);
   }
-  if (route.opensOut) {
-    const ring = P.rings[P.rings.length - 1];
-    daylight(ring.c.clone().addScaledVector(ring.t, 0.1), ring.t, ring.r * 1.7);
+  if (exit) {
+    // Luz suave vinda de fora para iluminar as pregas em volta da saída.
+    const sun = new T.PointLight("#fff3e2", 0.5 * exit.rad * exit.rad, exit.rad * 6, 2);
+    sun.position.copy(exit.pos).addScaledVector(exit.dir, exit.rad * 0.45);
+    keep(sun);
+    daylightPortal(exit.pos.clone().addScaledVector(exit.dir, exit.rad * 0.04), exit.dir, exit.rad, exit.rim);
   }
   // Borda de trás do septo (vômer), onde as duas cavidades nasais se juntam.
   route.regions.forEach((region, index) => {
@@ -1368,8 +1446,11 @@ vec4 tri(sampler2D t) {
   for (const region of route.regions) {
     const span = P.spans[region.id];
     if (!span || region.bare || region.room || region.id.endsWith("-divisao")) continue;
+    // Em tubos finos e curvos o nome discreto se repete mais perto, para não sumir atrás da curva.
+    const midRing = P.rings[Math.min(P.rings.length - 1, Math.round((span[0] + span[1]) / 2 / P.step))];
+    const stepLen = Math.min(6, Math.max(2.6, midRing.r * 7));
     const long = span[1] - span[0],
-      times = Math.max(1, Math.round(long / 6));
+      times = Math.max(1, Math.round(long / stepLen));
     for (let k = 0; k < times; k++) {
       const u = (k + 0.62) / times,
         spots = (["left", "right", "anterior", "posterior", "superior", "inferior"] as Dir[]).map((d) => {
@@ -1381,7 +1462,7 @@ vec4 tri(sampler2D t) {
         });
       const best = spots.sort((a, b) => b.score - a.score)[0];
       // Um trecho curto que já tem o próprio nome escrito não precisa de outro.
-      if (best.score > 0.25 && !marks.some((m) => m.name === region.name && Math.abs(m.s - best.s) < 3)) marks.push({ ...best.mark, s: best.s, point: best.point, soft: true });
+      if (best.score > 0.25 && !marks.some((m) => m.name === region.name && Math.abs(m.s - best.s) < Math.min(3, stepLen * 0.7))) marks.push({ ...best.mark, s: best.s, point: best.point, soft: true });
     }
   }
   const sight = new T.Raycaster();
@@ -1649,7 +1730,24 @@ vec4 tri(sampler2D t) {
           point.add(jaw.origin);
         }
         const wide = mix(fit, ball * 0.62 * bit.big, now.cluster);
-        load.mesh.setMatrixAt(n, m4.compose(point, roll, size3.setScalar(wide * mix(stretch, 1, 0.5)).multiplyScalar(shown)));
+        let scaleR = wide * mix(stretch, 1, 0.5);
+        if (!oral && !region.bare && !region.room && shown > 0.01) {
+          // Mantém o conteúdo inteiro dentro da luz real do tubo, sem cruzar pregas nem haustros.
+          const { i: ri, a: ra } = ringAt(at);
+          way.copy(point).sub(ra.c);
+          way.addScaledVector(ra.t, -way.dot(ra.t));
+          const dist = way.length(),
+            theta = dist > 1e-4 ? angleOf(ra, way) : 0;
+          const wall = Math.min(
+            wallRadius(P, ri, theta, state),
+            wallRadius(P, Math.max(0, ri - 1), theta, state),
+            wallRadius(P, Math.min(P.rings.length - 1, ri + 1), theta, state),
+          );
+          scaleR = Math.min(scaleR, Math.max(0.01, wall * 0.72));
+          const limit = Math.max(0, wall - scaleR * 1.22);
+          if (dist > limit && dist > 1e-4) point.addScaledVector(way, (limit - dist) / dist);
+        }
+        load.mesh.setMatrixAt(n, m4.compose(point, roll, size3.setScalar(scaleR * shown)));
         load.mesh.setColorAt(n, color.copy(load.tint).multiplyScalar(bit.shade).lerp(bit.origin, mixed));
       });
       load.mesh.instanceMatrix.needsUpdate = true;
@@ -1671,13 +1769,24 @@ vec4 tri(sampler2D t) {
         if (drop.s > hi) drop.s = lo + rand() * 0.5;
         const { i, a } = ringAt(drop.s),
           region = route.regions[a.region];
-        const alive = region.cargo && !region.bare && Math.abs(drop.s - s) > 0.6 ? smooth(wet * load.drops - n) : 0;
+        // No intestino grosso e canal anal o conteúdo já está firme: sem fios achatados que atravessam a parede.
+        const dry = !load.clear && /^(ceco|ascendente|flexura|transverso|descendente|sigmoide|reto|canal-anal)$/.test(region.id);
+        const nearExit = !!route.opensOut && drop.s > P.length - 0.6;
+        const alive = region.cargo && !region.bare && !(onWall && dry) && !nearExit && Math.abs(drop.s - s) > 0.6 ? smooth(wet * load.drops - n) : 0;
         const wide = (0.012 + 0.013 * Math.min(2.6, a.r)) * drop.big * mix(1, 1.35, juicy);
-        pointOn(a, drop.theta, alive ? wallRadius(P, i, drop.theta, state) * (onWall ? 0.99 : 0.92 * Math.sqrt(drop.f)) : 0, point);
+        const rWall = alive
+          ? Math.min(
+              wallRadius(P, i, drop.theta, state),
+              wallRadius(P, Math.max(0, i - 1), drop.theta, state),
+              wallRadius(P, Math.min(P.rings.length - 1, i + 1), drop.theta, state),
+            )
+          : 0;
+        const radial = alive ? (onWall ? Math.max(0, rWall - wide * 0.45) : Math.min(rWall * 0.86 * Math.sqrt(drop.f), Math.max(0, rWall - wide * 1.4))) : 0;
+        pointOn(a, drop.theta, radial, point);
         if (onWall) {
           // Fio achatado contra a parede, comprido no sentido em que escorre.
           way.copy(a.c).sub(point).normalize();
-          m4.makeBasis(probe.crossVectors(way, a.t).normalize(), way, a.t).scale(size3.set(wide * 1.2, wide * 0.3, wide * (3 + 6 * drop.f)).multiplyScalar(alive)).setPosition(point);
+          m4.makeBasis(probe.crossVectors(way, a.t).normalize(), way, a.t).scale(size3.set(wide * 1.1, wide * 0.28, wide * (2.2 + 3.5 * drop.f)).multiplyScalar(alive)).setPosition(point);
         } else m4.compose(point, still, size3.setScalar(wide * alive));
         load.juice.setMatrixAt(n, m4);
         load.juice.setColorAt(n, color.copy(load.tints[a.region]).multiplyScalar(drop.shade));
@@ -1697,17 +1806,29 @@ vec4 tri(sampler2D t) {
           slot = ((id % load.crumbs) + load.crumbs) % load.crumbs;
         const { i, a } = ringAt(at),
           region = route.regions[a.region],
-          stay = at > 0 && at < P.length - 0.2 && hashOf(id, 3) < (region.cargo?.trace ?? 0) ? smooth((reachOf - at) / 0.8) * smooth(Math.abs(at - s) / 0.35) : 0;
+          tailFade = route.opensOut ? smooth((P.length - 0.55 - at) / 0.35) : 1,
+          stay = at > 0 && at < P.length - 0.2 && hashOf(id, 3) < (region.cargo?.trace ?? 0) ? smooth((reachOf - at) / 0.8) * smooth(Math.abs(at - s) / 0.35) * tailFade : 0;
         if (!stay) {
           load.rest.setMatrixAt(slot, m4.makeScale(0, 0, 0));
           continue;
         }
         const theta = hashOf(id, 11) * Math.PI * 2,
           wide = Math.min(0.17, a.r * 0.075) * (0.45 + hashOf(id, 17));
-        pointOn(a, theta, wallRadius(P, i, theta, state) * 0.99, point);
+        const rWall = Math.min(
+          wallRadius(P, i, theta, state),
+          wallRadius(P, Math.max(0, i - 1), theta, state),
+          wallRadius(P, Math.min(P.rings.length - 1, i + 1), theta, state),
+        );
+        // Encosta por dentro da parede sem cruzar a mucosa nem as pregas.
+        const fit = Math.min(wide, Math.max(0, rWall * 0.25));
+        if (fit < 0.004) {
+          load.rest.setMatrixAt(slot, m4.makeScale(0, 0, 0));
+          continue;
+        }
+        pointOn(a, theta, Math.max(0, rWall - fit * 0.72), point);
         way.copy(a.c).sub(point).normalize();
         roll.setFromUnitVectors(up.superior, way).multiply(turned.setFromAxisAngle(up.superior, hashOf(id, 23) * 6.28));
-        load.rest.setMatrixAt(slot, m4.compose(point, roll, size3.set(wide, wide * 0.62, wide * (1 + 0.4 * hashOf(id, 31))).multiplyScalar(stay * now.show)));
+        load.rest.setMatrixAt(slot, m4.compose(point, roll, size3.set(fit, fit * 0.55, fit * (1 + 0.35 * hashOf(id, 31))).multiplyScalar(stay * now.show)));
         load.rest.setColorAt(slot, color.copy(load.tints[a.region]).multiplyScalar(0.95 + 0.4 * hashOf(id, 29)));
       }
       load.rest.instanceMatrix.needsUpdate = true;
@@ -1916,7 +2037,7 @@ vec4 tri(sampler2D t) {
     sight.far = 40;
     const seen: T.Object3D[] = [];
     scene.traverseVisible((o) => {
-      if (o instanceof T.Mesh && !(o.material instanceof T.MeshBasicMaterial && !o.userData.name)) seen.push(o);
+      if (o instanceof T.Mesh && !((o.material instanceof T.MeshBasicMaterial || o.material instanceof T.ShaderMaterial) && !o.userData.name)) seen.push(o);
     });
     const hit = sight.intersectObjects(seen, false).find((h) => {
       // O vão recortado de uma abertura não conta: o olhar passa por ele.
