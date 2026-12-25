@@ -26,17 +26,6 @@ const folds: Record<string, number> = {
 };
 /** Aberturas cujo tubo ainda atravessa a parede de outro trecho, e de quais. */
 const tubes: Record<string, string[]> = {
-  "atrio-direito@0.30": ["tricuspide"],
-  "atrio-direito@0.55": ["arteria-pulmonar", "arteria-pulmonar-divisao", "tricuspide"],
-  "atrio-direito@0.78": ["atrio-direito", "atrio-esquerdo", "esofago"],
-  "atrio-esquerdo@0.35": ["vci"],
-  "atrio-esquerdo@0.38": ["aorta-descendente"],
-  "atrio-esquerdo@0.50": ["aorta-descendente", "esofago"],
-  "calice-maior@0.45": ["corpo"],
-  "coletor@0.24": ["proximal"],
-  "coletor@0.80": ["cardia"],
-  "pelve@0.34": ["corpo"],
-  "pelve@0.58": ["corpo"],
 };
 
 const state = { breath: 0.4, voiding: 1, beat: 0.6, time: 0 } as FlowState;
