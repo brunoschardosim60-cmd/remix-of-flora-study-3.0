@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeLabels, type Box, type LabelMemory } from "./lumenLabels";
+import { cardNamesMatch, MAX_LABEL_DISTANCE, placeLabels, type Box, type LabelMemory } from "./lumenLabels";
 
 const wide = (text: string) => text.length * 7;
 const room = (obstacles: Box[] = []) => ({ w: 820, h: 960, obstacles });
@@ -7,11 +7,48 @@ const box = (p: { boxLeft: number; boxTop: number; boxW: number; boxH: number })
 const touch = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 describe("nomes sobre a cena do Por dentro", () => {
+  it("não mostra nome cujo ponto está atrás de um painel", () => {
+    const card: Box = { left: 300, top: 350, right: 500, bottom: 450 };
+    const placed = placeLabels([{ name: "Átrio direito", x: 400, y: 400 }], room([card]), wide, new Map());
+    expect(placed).toHaveLength(0);
+  });
+
+  it("não empurra o nome além da distância limitada", () => {
+    expect(MAX_LABEL_DISTANCE).toBeLessThanOrEqual(90);
+    const nearby = placeLabels([{ name: "Estrutura próxima", x: 400, y: 400 }], room(), wide, new Map());
+    expect(nearby).toHaveLength(1);
+    const near = nearby[0], dotX = near.flip ? near.boxLeft + near.boxW - 6 : near.boxLeft + 6;
+    expect(Math.hypot(dotX - near.anchorX, near.boxTop + near.boxH / 2 - near.anchorY)).toBeLessThanOrEqual(MAX_LABEL_DISTANCE);
+    const panel: Box = { left: 280, top: 350, right: 540, bottom: 610 };
+    const placed = placeLabels([{ name: "Estrutura distante", x: 270, y: 480 }], room([panel]), wide, new Map());
+    expect(placed).toHaveLength(0);
+  });
+
+  it("uma caixa não cobre o ponto de outro nome visível", () => {
+    const labels = [
+      { name: "Estrutura A", x: 300, y: 400 },
+      { name: "Estrutura B", x: 450, y: 400 },
+    ];
+    const placed = placeLabels(labels, room(), wide, new Map());
+    expect(placed).toHaveLength(2);
+    placed.forEach((p) => {
+      for (const other of labels) {
+        if (other.name === p.name) continue;
+        expect(other.x >= p.boxLeft && other.x <= p.boxLeft + p.boxW && other.y >= p.boxTop && other.y <= p.boxTop + p.boxH).toBe(false);
+      }
+    });
+  });
+
+  it("remove repetição de nome no cartão ignorando caixa e acentos", () => {
+    expect(cardNamesMatch("ÁTRIO DIREITO", "Atrio direito")).toBe(true);
+    expect(cardNamesMatch("Átrio direito", "Ventículo direito")).toBe(false);
+  });
+
   it("nenhum nome encosta em outro, no cartão ou no mapa", () => {
     const card: Box = { left: 16, top: 16, right: 312, bottom: 110 }, map: Box = { left: 544, top: 16, right: 804, bottom: 306 };
     const placed = placeLabels([
-      { name: "Coana direita", x: 380, y: 400 }, { name: "Coana esquerda", x: 420, y: 402 }, { name: "Septo · vômer", x: 400, y: 410 },
-      { name: "Palato duro", x: 120, y: 60 }, { name: "Dentes incisivos", x: 600, y: 200 },
+      { name: "Coana direita", x: 380, y: 400 }, { name: "Coana esquerda", x: 420, y: 460 }, { name: "Septo · vômer", x: 400, y: 520 },
+      { name: "Palato duro", x: 350, y: 60 }, { name: "Dentes incisivos", x: 500, y: 200 },
     ], room([card, map]), wide, new Map());
     expect(placed.length).toBeGreaterThanOrEqual(4);
     placed.forEach((a, i) => {
@@ -32,15 +69,14 @@ describe("nomes sobre a cena do Por dentro", () => {
 
   it("passar um nome pelo outro custa no máximo dois saltos, e ele volta para o ponto", () => {
     const memory: LabelMemory = new Map();
-    let last: number | undefined, jumps = 0, shift = 0;
+    const shifts: number[] = [];
     for (let y = 300; y <= 520; y++) {
-      const moving = placeLabels([{ name: "Úvula", x: 300, y: 400 }, { name: "Língua", x: 305, y }], room(), wide, memory).find((p) => p.name === "Língua")!;
-      shift = moving.boxTop + 14 - y;
-      if (last !== undefined && Math.abs(shift - last) > 6) jumps++;
-      last = shift;
+      const moving = placeLabels([{ name: "Úvula", x: 300, y: 400 }, { name: "Língua", x: 305, y }], room(), wide, memory).find((p) => p.name === "Língua");
+      if (moving) shifts.push(moving.boxTop + 14 - y);
     }
+    const jumps = shifts.slice(1).filter((shift, n) => Math.abs(shift - shifts[n]) > 6).length;
     expect(jumps).toBeLessThanOrEqual(3);
-    expect(Math.abs(shift)).toBeLessThan(1);
+    expect(Math.abs(shifts[shifts.length - 1])).toBeLessThan(1);
   });
 
   it("perto da divisa o nome não troca de lado a cada quadro", () => {
