@@ -172,15 +172,22 @@ export function vilosidade() {
 
 /** Cordão umbilical cortado: duas artérias e uma veia, enroladas dentro da geleia. */
 export function cordao() {
-  const kit = new Kit(751), rnd = kit.rnd, lid = new T.Group(), R = 9, X = 16, turn = 0.15;
+  const kit = new Kit(751), rnd = kit.rnd, lid = new T.Group(), R = 9, X = 16, far = 42, turn = 0.15;
   kit.unit = 0.85e-3;
-  kit.haze = 26;
-  kit.back = "#0f1112";
+  kit.haze = 46;
+  kit.back = "#a8917c";
   kit.root.add(lid);
   // O centro do cordão fica abaixo da chegada, que para na geleia, logo depois da capa.
-  const cz = 1.5 - R, bump = (a: number, x: number) => R * (1 + 0.035 * Math.sin(a * 2 + x * turn * 2) + 0.02 * Math.sin(a * 5 + x * 0.4)), at = (a: number, r: number, x: number): P3 => [x, Math.cos(a) * r, cz + Math.sin(a) * r];
-  const skin = kit.matter("#e8e4dc", { grain: 1.6, tone: 0.08, bump: 0.14, rough: 0.2, soft: 0.8, gloss: 0.8, alpha: 0.42, both: true }), hull = (x0: number, x1: number) => surface(26, 90, (u, v) => at(v * 6.2832, bump(v * 6.2832, mix(x0, x1, u)), mix(x0, x1, u)));
-  kit.add("Âmnio", hull(-X, 0), skin).renderOrder = 6;
+  const cz = 1.5 - R, bump = (a: number, x: number) => R * (1 + 0.035 * Math.sin(a * 2 + x * turn * 2) + 0.02 * Math.sin(a * 5 + x * 0.4)), sink = (x: number) => 0.024 * Math.max(0, -x - 13) ** 2, at = (a: number, r: number, x: number): P3 => [x, Math.cos(a) * r, cz + Math.sin(a) * r - sink(x)];
+  const skin = kit.matter("#e8e4dc", { grain: 1.6, tone: 0.08, bump: 0.14, rough: 0.2, soft: 0.8, gloss: 0.8, alpha: 0.42, both: true }), hull = (x0: number, x1: number) => surface(34, 80, (u, v) => at(v * 6.2832, bump(v * 6.2832, mix(x0, x1, u)), mix(x0, x1, u)));
+  kit.add("Âmnio", hull(-far, 0), skin).renderOrder = 6;
+  // O cordão nasce no meio da placenta. O lado dela que olha para o bebê é liso, brilhante e cheio de vasos; no meio há o líquido.
+  const ground = (x: number, y: number) => cz - 21 + 0.7 * Math.sin(x * 0.16 + y * 0.1) + 0.6 * Math.sin(y * 0.21 + 1) - 0.0035 * ((x + far) ** 2 + y * y) * 0.5, root: P2 = [-far + 2, 0];
+  kit.add("Âmnio", surface(60, 60, (u, v) => { const x = mix(-130, 50, u), y = mix(-95, 95, v); return [x, y, ground(x, y)]; }), kit.matter("#c3a3a3", { both: true, grain: 0.5, tone: 0.16, bump: 0.2, soft: 0.6, gloss: 0.7, rough: 0.24 }));
+  const branch = (name: string, tone: string, list: [turn: number, size: number][]) => kit.joined(name, list.flatMap(([a, size]) => { // Cada ramo sai de dentro do vaso de onde nasce.
+      const way = (d: number) => { const f = (d - 3) / 81; return a + 0.1 * f + 0.08 * Math.sin(f * 9 + a * 3); }, line = (from: number, to: number, r: number, bend: number) => { const path = Array.from({ length: 26 }, (_, i): P3 => { const f = i / 25, d = mix(from, to, f), b = (bend ? way(from) + bend * f : way(d)), x = root[0] + Math.cos(b) * d, y = root[1] + Math.sin(b) * d; return [x, y, ground(x, y) + r * 0.35]; }); return { g: tube(path, (k) => r * (1 - 0.6 * k), 9), c: vary("#ffffff", 0.1, rnd) }; }; return [line(3, 94, size, 0), line(24, 80, size * 0.6, 0.55), line(38, 90, size * 0.5, -0.45), line(54, 94, size * 0.4, 0.35)]; }), kit.matter(tone, { gloss: 0.6, soft: 0.5, rough: 0.3 }));
+  branch("Veia do bebê", "#c9544c", [-2.6, -1.5, -0.62, 0.16, 0.95, 2.1].map((a): [number, number] => [a, 1.5]));
+  branch("Artéria do bebê", "#6f5190", [-2.2, -1.12, -0.24, 0.5, 1.4, 2.7].map((a): [number, number] => [a, 1.05]));
   kit.add("Âmnio", hull(0, X), skin, lid).renderOrder = 6;
   const loop = (r: number): P2[] => Array.from({ length: 120 }, (_, i) => { const a = (i / 120) * 6.2832; return [Math.cos(a) * (bump(a, 0) - r), cz + Math.sin(a) * (bump(a, 0) - r)]; });
   kit.add("Geleia de Wharton", sheet(loop(0.1), 0), kit.matter("#d3e3df", { alpha: 0.72, both: true, grain: 0.8, tone: 0.14, bump: 0.2, soft: 0.9, gloss: 0.7, rough: 0.16 })).renderOrder = 4;
@@ -194,7 +201,7 @@ export function cordao() {
   const twist = (r: number, a: number, x0: number, x1: number, n = 60) => Array.from({ length: n }, (_, i): P3 => { const x = mix(x0, x1, i / (n - 1)); return at(a + x * turn, r, x); });
   const vessel = (name: string, r: number, a: number, size: number, wall: number, tone: string, muscle: string, fill: string) => {
     const m = kit.matter(tone, { soft: 0.5, gloss: 0.4, grain: 2, lines: ["x", 0.3, 0.12] });
-    kit.add(name, tube(twist(r, a, -X, 0), size, 22, { cap: 0 }), m);
+    kit.add(name, tube(twist(r, a, -far, 0, 90), size, 22, { cap: 0 }), m);
     kit.add(name, tube(twist(r, a, 0, X), size, 22, { cap: 0 }), m, lid);
     const c: P2 = [Math.cos(a) * r, cz + Math.sin(a) * r], edge = round(c, size, 60, 0.01, 1), hole = round(c, size - wall, 60, name === "Veia umbilical" ? 0.03 : 0.1, 3);
     edge.push(edge[0]); hole.push(hole[0]);
@@ -223,13 +230,13 @@ export function cordao() {
 export function geleiaCordao() {
   const kit = new Kit(757), rnd = kit.rnd, bodies: Part[] = [], cores: Item[] = [], threads: Part[] = [];
   kit.unit = 1e-5;
-  kit.haze = 17;
-  kit.back = "#0f1a1b";
-  kit.add("Geleia de Wharton", slab((u, v, w) => [mix(-13, -4.5, u), mix(-16, 16, v), mix(-26, 26, w)], 1, 12, 20), kit.matter("#8fb3ae", { grain: 0.7, tone: 0.2, bump: 0.3, soft: 0.8, gloss: 0.4 }));
-  for (let i = 0; i < 420; i++) {
-    const a = rnd() * 6.283, l = 2 + rnd() * 3.6, c: P3 = [kit.between(-7, 0.2), kit.between(-14, 14), kit.between(-24, 22)], d: P3 = [(rnd() - 0.5) * 0.5, Math.cos(a), Math.sin(a)];
+  kit.haze = 24;
+  kit.back = "#5f7f7b";
+  kit.add("Geleia de Wharton", slab((u, v, w) => [mix(-13, -4.5, u), mix(-40, 40, v), mix(-24, 30, w)], 1, 20, 20), kit.matter("#8fb3ae", { grain: 0.7, tone: 0.2, bump: 0.3, soft: 0.8, gloss: 0.4 }));
+  for (let i = 0; i < 580; i++) {
+    const wide = i > 400 ? 1.9 : 1, a = rnd() * 6.283, l = 2 + rnd() * 3.6, c: P3 = [kit.between(-7, 0.2), wide * kit.between(-14, 14), kit.between(-23, 22)], d: P3 = [(rnd() - 0.5) * 0.5, Math.cos(a), Math.sin(a)];
     if (Math.hypot(c[0], c[1], c[2]) < 1.6) continue;
-    threads.push({ g: tube(curve([-1, -0.3, 0.4, 1].map((k): P3 => [Math.min(0.4, c[0] + d[0] * k * l), c[1] + d[1] * k * l + 0.35 * Math.sin(k * 3 + i), c[2] + d[2] * k * l + 0.35 * Math.cos(k * 2.4 + i)]), 14), 0.025 + rnd() * 0.05, 5), c: vary("#ffffff", 0.16, rnd) });
+    threads.push({ g: tube(curve([-1, -0.3, 0.4, 1].map((k): P3 => [Math.min(0.4, c[0] + d[0] * k * l), c[1] + d[1] * k * l + 0.35 * Math.sin(k * 3 + i), c[2] + d[2] * k * l + 0.35 * Math.cos(k * 2.4 + i)]), 12), 0.025 + rnd() * 0.05, 4), c: vary("#ffffff", 0.16, rnd) });
   }
   kit.joined("Fibra de colágeno", threads, kit.matter("#eef1e6", { soft: 0.75, gloss: 0.2 }));
   const seats: [P3, number, number][] = [[[-0.5, 1.9, -1.5], 0.5, 1], [[-1.6, -5.6, 3.8], 2.5, 1.05], [[-2.6, 6.2, 5.8], 1.2, 0.95], [[-1.2, -4.6, -8.6], 0.1, 1.1], [[-3.4, 8.8, -9.4], 2, 1], [[-4.2, -11, -2.4], 0.9, 1], [[-3, 1.4, 12.6], 2.8, 1], [[-4.4, -9.6, 12.4], 0.4, 1.1], [[-4, 11.6, 14], 1.6, 0.9], [[-3.6, 0.6, -16.4], 2.2, 1.05], [[-4.6, 12.6, 0.6], 0.3, 1], [[-5, -12.4, -14.6], 1.3, 1]];
@@ -244,6 +251,7 @@ export function geleiaCordao() {
   });
   kit.joined("Célula da geleia", bodies, kit.matter("#d693a6", { grain: 2.4, tone: 0.12, bump: 0.18, soft: 0.65, gloss: 0.3 }));
   nuclei(kit, cores);
+  beyond(kit, -24, { span: 40 });
   kit.mark("Célula da geleia", 0.2, 2.8, -1.1);
   kit.mark("Núcleo da célula", 0.3, 1.9, -1.5);
   kit.mark("Fibra de colágeno", -0.2, -2.6, 1.1);

@@ -86,34 +86,45 @@ export function reticulo(kind: Works = "enzima") {
 
 /** Dentro do núcleo: a capa com poros e o DNA enrolado em bolinhas de proteína. */
 export function cromatina() {
-  const kit = start(811, "#130d1c"), rnd = kit.rnd, edge = 12.5, arc = (y: number) => edge - 0.012 * y * y, skin: Part[] = [], pores: Part[] = [], dense: Part[] = [], beads: Item[] = [], thread: Part[] = [], ribs: Item[] = [], holes = [-16.5, -5.2, 6.4, 17.8];
-  const inPore = (y: number) => holes.some((h) => Math.abs(y - h) < 0.62);
-  kit.add("Citoplasma", slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, 0, u), y, mix(arc(y) + 0.6, 34, q)]; }, 1, 60, 1), kit.matter("#dca79c", { grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5 }));
-  kit.add("Núcleo da célula", slab((u, v, q) => { const y = mix(-W, W, v); return [mix(X0, -0.25, u), y, mix(-36, arc(y), q)]; }, 1, 60, 1), kit.matter("#6f58ad", { grain: 0.7, tone: 0.16, bump: 0.2, soft: 0.5 }));
+  const kit = start(811, "#130d1c"), rnd = kit.rnd, edge = 12.5, arc = (y: number) => edge - 0.012 * y * y, skin: Part[] = [], pores: Part[] = [], dense: Part[] = [], beads: Item[] = [], thread: Part[] = [], ribs: Item[] = [], holes = [-39, -28, -16.5, -5.2, 6.4, 17.8, 29.5, 41], fold = -20, wide = 62;
+  /** O outro lado da capa, visto de dentro. */
+  const back = (y: number) => 2 * fold - arc(y), inPore = (y: number, s = 1) => holes.some((h) => Math.abs(y - s * h) < 0.62);
+  // O núcleo é redondo: a capa dá a volta e fecha do outro lado. O meio dele fica em `fold`.
+  kit.add("Citoplasma", slab((u, v, q) => { const y = mix(-wide, wide, v); return [mix(X0, 0, u), y, mix(Math.max(fold, arc(y) + 0.6), 60, q)]; }, 1, 50, 14), kit.matter("#dca79c", { grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5 }));
+  kit.add("Citoplasma", slab((u, v, q) => { const y = mix(-wide, wide, v); return [mix(X0, 0, u), y, mix(-120, Math.min(fold, back(y) - 0.6), q)]; }, 1, 50, 16), kit.matter("#dca79c", { grain: 0.9, tone: 0.1, bump: 0.16, soft: 0.5 }));
+  kit.add("Núcleo da célula", slab((u, v, q) => { const y = mix(-wide, wide, v); return [mix(X0, -0.25, u), y, mix(Math.min(fold, back(y)), Math.max(fold, arc(y)), q)]; }, 1, 70, 36), kit.matter("#6f58ad", { grain: 0.7, tone: 0.16, bump: 0.2, soft: 0.5 }));
   // Capa dupla do núcleo, interrompida nos poros.
-  let run: P3[] = [];
-  const flush = () => { if (run.length > 2) for (const d of [0, 0.42]) skin.push(...skinLine(run.map((p): P3 => [0.03, p[1], p[2] + d]), 0.04)); run = []; };
-  for (let y = -W; y <= W; y += 0.25) { if (inPore(y)) flush(); else run.push([0.03, y, arc(y)]); }
-  flush();
+  for (const s of [1, -1]) {
+    const line = s > 0 ? arc : back;
+    let run: P3[] = [];
+    const flush = () => { if (run.length > 2) for (const d of [0, 0.42]) skin.push(...skinLine(run.map((p): P3 => [0.03, p[1], p[2] + s * d]), 0.04)); run = []; };
+    for (let y = -51; y <= 51; y += Math.abs(y) < 22 && s > 0 ? 0.25 : 0.5) { if (inPore(y, s)) flush(); else run.push([0.03, y, line(y)]); }
+    flush();
+  }
   kit.joined("Capa do núcleo", skin, kit.matter("#e7b6c2", { soft: 0.6 }));
-  kit.add("Capa do núcleo", surface(10, 90, (u, v) => { const y = mix(-W, W, v); return [u * X0, y, arc(y) + 0.42]; }), kit.matter("#c793ad", { both: true, soft: 0.6, grain: 2 }));
-  for (const h of holes) for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832; pores.push({ g: blob([0.2, 0.2, 0.36], 0.15, k, 10, 8).translate(-0.35 + Math.cos(a) * 0.5, h + Math.sin(a) * 0.5, arc(h) + 0.2) }); }
+  for (const s of [1, -1]) kit.add("Capa do núcleo", surface(10, 110, (u, v) => { const y = mix(-51, 51, v); return [u * X0, y, s > 0 ? arc(y) + 0.42 : back(y) - 0.42]; }), kit.matter("#c793ad", { both: true, soft: 0.6, grain: 2 }));
+  for (const s of [1, -1]) for (const h of holes) for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832; pores.push({ g: blob([0.2, 0.2, 0.36], 0.15, k, 10, 8).translate(-0.35 + Math.cos(a) * 0.5, s * h + Math.sin(a) * 0.5, s > 0 ? arc(h) + 0.2 : back(h) - 0.2) }); }
   kit.joined("Poro do núcleo", pores, kit.matter("#f0c65a", { soft: 0.6 }));
-  for (let i = 0; i < 150; i++) { const y = kit.between(-W, W); if (!inPore(y)) ribs.push({ p: [-rnd() * 4, y, arc(y) + 0.58], s: 0.125 }); }
+  for (let i = 0; i < 210; i++) { const y = kit.between(-48, 48); const s = i % 3 ? 1 : -1; if (!inPore(y, s)) ribs.push({ p: [-rnd() * 4, y, s > 0 ? arc(y) + 0.58 : back(y) - 0.58], s: 0.125 }); }
   dots(kit, "Ribossomo", ribs, "#3c4f9e", {}, [9, 7]);
   // Fio de contas: o DNA dá quase duas voltas em cada conta. Encostado na capa ele fica apertado.
-  const wind = (c: P3, reach: number, count: number, tight: number, seed: number) => { let p: P3 = [...c], a = seed, b = seed * 1.7; const way: P3[] = []; for (let k = 0; k < count; k++) { a += (rnd() - 0.5) * 1.5; b += (rnd() - 0.5) * 1.3; const n: P3 = [p[0] + Math.sin(b) * tight * 0.6, p[1] + Math.cos(a) * tight, p[2] + Math.sin(a) * tight], d = Math.hypot(n[1] - c[1], n[2] - c[2]); if (d > reach) { a += Math.PI * 0.6; continue; } n[0] = Math.min(0.12, Math.max(-1.4, n[0])); if (n[2] > arc(n[1]) - 0.35) { a += 1.2; continue; } p = n; way.push(p); beads.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.036, 0.056, 0.056], c: vary("#ffffff", 0.12, rnd) }); } if (way.length > 3) thread.push({ g: tube(way, 0.013, 4, { cap: 0 }) }); };
-  for (let i = 0; i < 46; i++) { const y = kit.between(-22, 22), z = i < 20 ? arc(y) - 1.6 - rnd() * 1.4 : kit.between(-17, 9); if (!inPore(y) || z < 8) { const r = i < 20 ? 1.7 : 1.4 + rnd() * 1.6; dense.push({ g: blob([1.1, r * 1.5, r], 0.24, i, 24, 16).translate(-0.9, y, z) }); wind([0, y, z], r * 1.1, 130, 0.13, i); } }
+  const wind = (c: P3, reach: number, count: number, tight: number, seed: number) => { let p: P3 = [...c], a = seed, b = seed * 1.7; const way: P3[] = []; for (let k = 0; k < count; k++) { a += (rnd() - 0.5) * 1.5; b += (rnd() - 0.5) * 1.3; const n: P3 = [p[0] + Math.sin(b) * tight * 0.6, p[1] + Math.cos(a) * tight, p[2] + Math.sin(a) * tight], d = Math.hypot(n[1] - c[1], n[2] - c[2]); if (d > reach) { a += Math.PI * 0.6; continue; } n[0] = Math.min(0.12, Math.max(-1.4, n[0])); if (n[2] > arc(n[1]) - 0.35) { a += 1.2; continue; } p = n; way.push(p); beads.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], s: [0.036, 0.056, 0.056], c: vary("#ffffff", 0.12, rnd) }); } if (way.length > 3) { const calm = Math.hypot(c[1], c[2]) > 8; thread.push({ g: tube(calm ? way.filter((_, k) => k % 2 === 0) : way, 0.013, calm ? 3 : 4, { cap: 0 }) }); } };
+  for (let i = 0; i < 58; i++) { const y = i < 46 ? kit.between(-22, 22) : (i % 2 ? 1 : -1) * kit.between(24, 40), z = i < 20 || i > 45 ? arc(y) - 1.6 - rnd() * 1.4 : kit.between(-17, 9); if ((!inPore(y) || z < 8) && z > fold + 1) { const r = i < 20 ? 1.7 : 1.4 + rnd() * 1.6; dense.push({ g: blob([1.1, r * 1.5, r], 0.24, i, 18, 12).translate(-0.9, y, z) }); wind([0, y, z], r * 1.1, Math.abs(y) < 10 ? 110 : 60, 0.13, i); } }
+  // Mais fundo no núcleo e do outro lado da capa, a mesma coisa.
+  for (let i = 0; i < 30; i++) { const lining = i < 16, y = lining ? kit.between(-40, 40) : kit.between(-30, 30), z = lining ? back(y) + 1.6 + rnd() * 1.4 : kit.between(-44, -20); if (z > fold + 2 || (lining && inPore(y, -1))) continue; const r = lining ? 1.7 : 1.4 + rnd() * 1.6; dense.push({ g: blob([1.1, r * 1.5, r], 0.24, i + 60, 18, 12).translate(-0.9, y, z) }); wind([0, y, z], r * 1.1, 60, 0.13, i + 60); }
+  for (let i = 0; i < 20; i++) wind([0, kit.between(-32, 32), kit.between(-44, -19)], 4.2, 110, 0.19, i * 3 + 200);
   kit.joined("Cromatina apertada", dense, kit.matter("#4c3694", { grain: 1.6, tone: 0.2, bump: 0.35, soft: 0.4 }));
-  for (let i = 0; i < 42; i++) wind([0, kit.between(-20, 20), kit.between(-15, 10)], 4.2, 210, 0.19, i * 3);
+  for (let i = 0; i < 40; i++) { const y = i < 33 ? kit.between(-20, 20) : (i % 2 ? 1 : -1) * kit.between(22, 34), z = kit.between(-16, Math.min(10, arc(y) - 5)); wind([0, y, z], 4.2, Math.hypot(y, z) < 12 ? 190 : 110, 0.19, i * 3); }
   // O fio da chegada passa solto pela origem.
   const own: P3[] = Array.from({ length: 90 }, (_, k): P3 => { const f = (k - 45) * 0.2; return [0.14 - 0.05 * Math.cos(f), f + 0.12 * Math.sin(f * 3.3), 0.7 * Math.sin(f * 0.8) + 0.16 * Math.sin(f * 2.7)]; });
   own.forEach((p, k) => k % 1 === 0 && beads.push({ p, x: [0.3, 1, 0.2 * Math.sin(k)], s: [0.036, 0.056, 0.056] }));
   thread.push({ g: tube(own, 0.013, 5) });
-  kit.crowd("Nucleossomo", (fine) => new T.SphereGeometry(1, fine ? 9 : 5, fine ? 7 : 3), kit.matter("#b9a4ec", { soft: 0.7, tone: 0.05, gloss: 0.3 }), beads, 3);
+  kit.crowd("Nucleossomo", (fine) => new T.SphereGeometry(1, fine ? 9 : 4, fine ? 7 : 2), kit.matter("#b9a4ec", { soft: 0.7, tone: 0.05, gloss: 0.3 }), beads, 3);
   kit.joined("Fio de DNA", thread, kit.matter("#f2a24c", { soft: 0.7, glow: 0.12 }));
   kit.add("Nucléolo", blob([3, 5.2, 4.4], 0.12, 9, 40, 28).translate(-2.2, 15.5, -8.5), kit.matter("#3a2878", { grain: 1.3, tone: 0.3, bump: 0.5, soft: 0.35 }));
   kit.mark("Nucleossomo", 0.2, own[45][1], own[45][2]); kit.mark("Fio de DNA", 0.18, own[52][1], own[52][2] + 0.03); kit.mark("Cromatina apertada", 0.15, -2.4, arc(-2.4) - 2.0); kit.mark("Poro do núcleo", 0.2, holes[1], arc(holes[1]) + 0.2); kit.mark("Capa do núcleo", 0.08, 1.2, arc(1.2) + 0.2); kit.mark("Nucléolo", 0.8, 15.5, -7); kit.mark("Citoplasma", 0, 3, 16);
+  kit.back = "#5b4a7e";
+  shellUp(kit, bend.from, bend.to, bend.rise);
   return kit;
 }
 

@@ -37,9 +37,25 @@ export function lamina(kind: Sheet = "fascia") {
     dots("Fibroblasto", Array.from({ length: 60 }, () => { const y = kit.between(-1.3, 1.3); return { p: [0.002, y, kit.between(at[2][0] + 0.01, at[2][1] - 0.01) + bend(y, 0)] as P3, x: [0, 1, 0.1] as P3, s: [0.009, 0.0026, 0.0026] as P3 }; }), "#a5698a");
     ([["Célula do âmnio", 0.09, 0], ["Membrana basal", -0.05, 1], ["Tecido conjuntivo", 0.03, 2]] as [string, number, number][]).forEach(([n, y, i]) => kit.mark(n, 0.004, y, (at[i][0] + at[i][1]) / 2 + bend(y, 0)));
     kit.mark("Líquido amniótico", 0.004, -0.1, 0.09 + bend(-0.1, 0));
+    // Por baixo, o âmnio encosta na placa coriônica: é nela que correm os vasos do bebê. Depois vem o sangue da mãe, com as vilosidades.
+    const plate = -1.25, low = at[2][0];
+    kit.back = "#8a5348";
+    layer("Placa coriônica", (x, y) => plate + bend(y, x), (x, y) => low + bend(y, x), "#dcb7aa", { ...wet, lines: ["y", 0.05, 0.22], tone: 0.14, bump: 0.2 });
+    layer("Sangue da mãe", () => -11, (x, y) => plate + bend(y, x), "#8f2028", { grain: 3, tone: 0.18, bump: 0.2, soft: 0.5, gloss: 0.5, pebble: [0.03, 0.7, 0.35] });
+    const tubes: Parameters<typeof vessels>[1] = [[-2.5, 0.2, 1], [-1.72, 0.13, 0], [-0.62, 0.21, 0], [0.12, 0.13, 1], [1.05, 0.12, 1], [1.62, 0.22, 0], [2.7, 0.14, 1]].map(([y, r, vein]) => { const z = -0.7 + 0.1 * Math.sin(y * 4); return { at: [y, z + bend(y, 0)], r, vein: !!vein, back: [[-4, y + 0.9, z + bend(y, -4)], [-1.6, y + 0.35, z + bend(y, -1.6)], [-0.5, y + 0.05, z + bend(y, 0)]] }; });
+    vessels(kit, tubes, 0.012, ["Veia do bebê", "Artéria do bebê"]);
+    wool(kit, "Colágeno", 420, () => { const y = kit.between(-3, 3), z = kit.between(plate + 0.06, low - 0.06); return tubes.some((t) => Math.hypot(t.at[0] - y, t.at[1] - bend(y, 0) - z) < t.r + 0.12) ? null : [y, z + bend(y, 0)]; }, { long: 0.13, thin: 0.005, color: "#f3dccf" });
+    flat("Vilosidade da placenta", Array.from({ length: 150 }, (_, i) => ({ g: sheet(round([kit.between(-4, 4), plate - 0.12 - 2.4 * rnd() ** 1.3], 0.045 + 0.08 * rnd() ** 2, 16, 0.06, i), 0.004 + 0.0001 * (i % 9)), c: vary("#ffffff", 0.12, rnd) })), "#e3a19b", { pebble: [0.02, 0.5, 0.16] });
+    kit.mark("Placa coriônica", 0.01, -0.28, -0.42 + bend(-0.28, 0));
+    kit.mark("Veia do bebê", 0.03, ...tubes[2].at);
   } else if (kind === "timpano") {
     // Uma película de um décimo de milímetro, com ar dos dois lados.
     const at = pile(0.052, [["Pele do tímpano", 0.034, "#ecd3c0", { ...wet, pebble: [0.012, 0.5, 0.2] }], ["Fibras em raio", 0.022, "#e9e0d0", along], ["Fibras em círculo", 0.022, "#d9cdb9", across], ["Mucosa do ouvido médio", 0.012, "#eeb1a0", wet]], 2.6), wave = (y: number, x: number) => bow(y, x, 2.6), z = (i: number) => (at[i][0] + at[i][1]) / 2;
+    // Do outro lado há ar e, logo adiante, a parede de dentro do ouvido médio: osso forrado pela mesma mucosa.
+    const wall: Depth = (x, y) => -1.9 + 0.1 * Math.sin(y * 1.3 + 0.6) + 0.14 * Math.sin(x * 1.1 + y * 0.5);
+    kit.back = "#8d5f52";
+    layer("Mucosa do ouvido médio", (x, y) => wall(x, y) - 0.05, wall, "#eeb1a0", { ...wet, pebble: [0.03, 0.4, 0.16] });
+    layer("Osso compacto", () => -9, (x, y) => wall(x, y) - 0.05, "#e6d3b1", { grain: 4, tone: 0.12, bump: 0.2, rough: 0.55, soft: 0.35 });
     dots("Núcleo da célula", Array.from({ length: 150 }, () => { const y = kit.between(-1.5, 1.5); return { p: [0.002, y, kit.between(at[0][0] + 0.004, at[0][1] - 0.006) + wave(y, 0)] as P3, s: [0.004, 0.005, 0.003] as P3 }; }), "#6a4aa6");
     const lanes = Array.from({ length: 9 }, (_, i): Parameters<typeof vessels>[1][number] => { const y = -3.7 + i * 0.93; const z0 = at[0][0] + 0.006; return { at: [y, z0 + wave(y, 0)], r: 0.007, vein: i % 2 > 0, back: [-0.6, -0.4, -0.2].map((x): P3 => [x, y, z0 + wave(y, x)]) }; });
     vessels(kit, lanes);
@@ -58,6 +74,18 @@ export function lamina(kind: Sheet = "fascia") {
     const upper = list.slice(0, first).reduce((a, l) => a + l[1], 0), at = pile(upper + list[first][1] * 0.5, list), end = at[at.length - 1];
     if (kind === "fascia") layer("Músculo", () => -9, (x, y) => end[0] + bow(y, x), "#a53d38", { grain: 4, tone: 0.12, pebble: [0.09, 1, 0.4], soft: 0.4 });
     if (kind === "esclera") { layer("Retina", (x, y) => end[0] - 0.24 + bow(y, x), (x, y) => end[0] + bow(y, x), "#ecc4a8", { lines: ["y", 0.035, 0.35], grain: 6, soft: 0.5 }); name("Retina", 0.25, end[0] - 0.12); }
+    // Lá dentro, o gel transparente que enche o olho.
+    if (kind === "esclera") { kit.back = "#93a9a8"; layer("Humor vítreo", () => -11, (x, y) => end[0] - 0.24 + bow(y, x), "#bcd3d2", { grain: 1.2, tone: 0.1, bump: 0.06, soft: 0.9, gloss: 0.7, rough: 0.14 }); wool(kit, "Fibra de colágeno", 220, () => { const y = kit.between(-4, 4); return [y, end[0] - 0.8 - 3.2 * rnd() + bow(y, 0)]; }, { long: 0.36, thin: 0.004, color: "#eef6f4", swirl: 6 }); name("Humor vítreo", 0.1, end[0] - 0.5); }
+    // Debaixo da dura-máter: o líquor, com fios finos que o atravessam, e o cérebro com a sua capa.
+    if (kind === "dura") {
+      kit.back = "#8f7c79";
+      const brain: Depth = (x, y) => end[0] - 0.62 + 0.1 * Math.sin(y * 1.4 + x * 0.6);
+      layer("Líquor", (x, y) => brain(x, y), (x, y) => end[0] + bow(y, x), "#a9c6cc", { grain: 1.4, tone: 0.08, bump: 0.06, soft: 0.9, gloss: 0.7, rough: 0.14 });
+      layer("Pia-máter", (x, y) => brain(x, y) - 0.03, brain, "#e9b7ab", wet);
+      layer("Substância cinzenta", () => -11, (x, y) => brain(x, y) - 0.03, "#c9a39c", { grain: 6, tone: 0.14, bump: 0.2, soft: 0.45, pebble: [0.03, 0.5, 0.2] });
+      wool(kit, "Colágeno", 260, () => { const y = kit.between(-4, 4); return [y, mix(brain(0, y), end[0], 0.2 + 0.6 * rnd())]; }, { long: 0.2, thin: 0.006, color: "#f3e6dc", swirl: 3 });
+      kit.mark("Líquor", 0.02, 0.3, end[0] - 0.3); kit.mark("Substância cinzenta", 0.02, -0.2, brain(0, -0.2) - 0.3);
+    }
     // Dos dois lados do folheto corre sangue.
     if (kind === "valva") layer("Sangue", () => -11, (x, y) => end[0] - 0.004 + bow(y, x), "#8f1d24", { grain: 5, tone: 0.16, bump: 0.2, soft: 0.5, gloss: 0.5, pebble: [0.05, 0.7, 0.35] });
     const z = (i: number) => (at[i][0] + at[i][1]) / 2;
@@ -234,13 +262,15 @@ export function lamina(kind: Sheet = "fascia") {
 
 /** Fios de cabelo: a capa em telhas e, no corte, o miolo. Unidade: 1 mm. */
 export function pelos() {
-  const kit = new Kit(677), rnd = kit.rnd, R = 0.042, hair = (y: number, z: number, x0: number, x1: number, r: number, tilt: number, c: T.Color) => ({ g: tube(Array.from({ length: 60 }, (_, i): P3 => { const x = mix(x0, x1, i / 59); return [x, y + tilt * (x - x1) + 0.03 * Math.sin(x * 1.1 + y * 3), z + 0.05 * Math.sin(x * 0.7 + y * 5)]; }), (k) => { const f = (k * 59 * 1.7) % 1; return r * (1 + 0.035 * f); }, 14, { cap: 0 }), c });
+  const kit = new Kit(677), rnd = kit.rnd, R = 0.042, hair = (y: number, z: number, x0: number, x1: number, r: number, tilt: number, c: T.Color, fine = true) => ({ g: tube(Array.from({ length: fine ? 60 : 22 }, (_, i): P3 => { const x = mix(x0, x1, i / (fine ? 59 : 21)); return [x, y + tilt * (x - x1) + 0.03 * Math.sin(x * 1.1 + y * 3), z + 0.05 * Math.sin(x * 0.7 + y * 5)]; }), (k) => { const f = (k * 59 * 1.7) % 1; return r * (1 + 0.035 * f); }, fine ? 14 : 8, { cap: 0 }), c });
   kit.unit = 1e-3;
   kit.haze = 5;
-  kit.back = "#120d0b";
+  kit.back = "#3a2418";
   const list: Part[] = [], ends: { at: P2; r: number; x: number }[] = [], lid = new T.Group(), lost: Part[] = [];
   kit.root.add(lid);
-  for (let i = 0; i < 120; i++) { const near = i < 6, y = near ? [0.17, -0.2, 0.36, -0.42, 0.6, -0.66][i] : kit.between(-4, 4), z = near ? [-0.1, -0.13, -0.18, -0.12, -0.2, -0.2][i] : -0.16 - rnd() * 1.6; list.push(hair(y, z, -7, kit.between(-0.5, near ? -0.03 : 0.0), R * (0.85 + rnd() * 0.3), (rnd() - 0.5) * 0.12, vary("#ffffff", 0.24, rnd))); }
+  for (let i = 0; i < 120; i++) { const near = i < 6, y = near ? [0.17, -0.2, 0.36, -0.42, 0.6, -0.66][i] : kit.between(-4, 4), z = near ? [-0.1, -0.13, -0.18, -0.12, -0.2, -0.2][i] : -0.16 - rnd() * 1.6; list.push(hair(y, z, -7, kit.between(-0.5, near ? -0.03 : 0.0), R * (0.85 + rnd() * 0.3), (rnd() - 0.5) * 0.12, vary("#ffffff", 0.24, rnd), i < 36)); }
+  // Atrás dos primeiros, a cabeleira continua, cada vez mais fechada e mais na sombra.
+  for (let i = 0; i < 460; i++) { const z = -0.7 - 5 * (i / 460) ** 1.2; list.push(hair(kit.between(-5, 5), z, -9, kit.between(-0.4, 0.5), R * (0.95 + rnd() * 0.5), (rnd() - 0.5) * 0.16, vary("#ffffff", 0.24, rnd).multiplyScalar(mix(0.85, 0.42, Math.min(1, -z / 4))), false)); }
   // O fio da chegada está cortado de topo.
   const main = hair(0, -R - 0.05 * 0, -7, 0, R, 0, new T.Color("#ffffff")), shift = main.g; shift.translate(0, 0, 0);
   list.push(main);
