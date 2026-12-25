@@ -44,18 +44,22 @@ export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected
     let best = Infinity,
       px = 0,
       py = 0;
-    for (const i of points) {
+    // Peça grande tem milhares de pontos: uma amostra basta para achar o miolo.
+    const skip = Math.max(1, Math.floor(points.length / 1500));
+    for (let n = 0; n < points.length; n += skip) {
+      const i = points[n];
       const u = i % w,
         v = Math.floor(i / w);
       // Prefer an interior patch over the edge of a tooth or a thin rim.
+      // Numa peça com furo no meio (a íris), o centro cai fora dela: vale mais ficar no miolo da faixa.
       let radius = 0;
-      for (let d = 1; d <= 4; d++) {
+      for (let d = 1; d <= 12; d++) {
         if (u < d || u + d >= w || v < d || v + d >= h) break;
         if ([i - d, i + d, i - d * w, i + d * w].some((k) => bytes[4 * k] + 256 * bytes[4 * k + 1] !== id + 1))
           break;
         radius = d;
       }
-      const score = (u - x) ** 2 + (v - y) ** 2 - 25 * radius;
+      const score = (u - x) ** 2 + (v - y) ** 2 - 25 * radius ** 2;
       if (score < best) {
         best = score;
         px = (u + 0.5) / w;
@@ -75,6 +79,14 @@ export function pinsFromPixels(bytes: Uint8Array, w: number, h: number, selected
     col.forEach((p, i) => (p.row = 0.19 + (0.54 * (i + 0.5)) / col.length));
   }
   return pins;
+}
+/** Altura de cada etiqueta de um lado, em pontos: perto da altura do que ela nomeia, na mesma ordem e sem encostar na vizinha. */
+export function spreadRows(wanted: number[], low: number, high: number, gap: number) {
+  const step = Math.min(gap, wanted.length > 1 ? (high - low) / (wanted.length - 1) : gap);
+  const rows = wanted.map((y) => Math.min(high, Math.max(low, y)));
+  for (let i = 1; i < rows.length; i++) rows[i] = Math.max(rows[i], rows[i - 1] + step);
+  for (let i = rows.length - 1; i >= 0; i--) rows[i] = Math.min(rows[i], high - (rows.length - 1 - i) * step);
+  return rows;
 }
 /** `behind`: quem se vê através da parede meio transparente; `front`: a parede. Fica o de trás só se `wanted`. */
 export function keepFront(behind: Uint8Array, front: Uint8Array, wanted: (id: number) => boolean) {
