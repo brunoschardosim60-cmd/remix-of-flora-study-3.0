@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, ExternalLink, Info, Maximize2, Move, Rotate3D, RotateCcw, Search, Volume2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Compass, ExternalLink, Info, Maximize2, Move, Rotate3D, RotateCcw, Search, Volume2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { hasPlace } from "./atlasPlaces";
+import { BodyDirectionsBanner, BodyDirectionsOverlay, BodyDirectionsPanel, useBodyDirections } from "./BodyDirections";
 import { atlasCoordinateAtReticle, fingerSpread, findAtlasSnapTarget, preserveAtlasSnapPan, zoomAroundPoint } from "@/lib/anatomyAtlasNavigation";
 import { preloadMedicalImages } from "@/lib/medicineMedia";
 import {
@@ -111,6 +112,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const [sheetOpen, setSheetOpen] = useState(false);
   const [loadedAtlasImage, setLoadedAtlasImage] = useState<string | null>(null);
   const [failedAtlasImage, setFailedAtlasImage] = useState<string | null>(null);
+  const directions = useBodyDirections();
   const layerListRef = useRef<HTMLDivElement | null>(null);
   const hasScrolledActiveLayerRef = useRef(false);
   const detailDragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
@@ -599,7 +601,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const sheetAtTop = Boolean(selectedPlace && selectedPlace.y > 56);
 
   return <>
-    <section className="med-atlas-shell" aria-label="Atlas anatômico visual interativo">
+    <section className={`med-atlas-shell${directions.open ? " is-directions-open" : ""}`} aria-label="Atlas anatômico visual interativo">
       <div className="med-atlas-topbar">
         <span className="med-eyebrow">Atlas em desenho</span>
         <span className="med-atlas-title-sep" aria-hidden="true">/</span>
@@ -638,6 +640,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
       </nav>
 
       <div className="med-atlas-body">
+        {directions.open && <BodyDirectionsBanner />}
         <div className="med-layer-rail" aria-label="Lista de partes do corpo">
           <label className="med-atlas-search">
             <Search />
@@ -684,6 +687,14 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
               <span className="med-atlas-zoom-badge" aria-live="polite">{Math.round(zoom * 100)}%</span>
               <button type="button" onClick={() => zoomAtlas(zoomRef.current - 0.25)} title="Diminuir zoom"><ZoomOut /><span>Afastar</span></button>
               <button type="button" className="wide" onClick={changeView}><RotateCcw /><span>Ver {viewLabel[otherView(view)]}</span></button>
+              <button
+                type="button"
+                className={`wide bd-toggle${directions.open ? " active" : ""}`}
+                aria-pressed={directions.open}
+                onClick={() => { setFocused(null); setSheetOpen(false); directions.toggle(); }}
+              >
+                <Compass /><span>Posições</span>
+              </button>
             </div>
             {activeLayer === "organs" && (
               <div className="med-atlas-profile-options" role="group" aria-label="Escolher anatomia masculina ou feminina">
@@ -732,7 +743,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
               onError={() => setFailedAtlasImage(atlasImage)}
               draggable={false}
             />
-            {canvasStructures.map((structure) => {
+            {!directions.open && canvasStructures.map((structure) => {
               const position = placeOf(structure, view);
               if (!position) return null;
               return <button
@@ -750,6 +761,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
                 data-label={structure.name}
               ><span /></button>;
             })}
+            {directions.open && <BodyDirectionsOverlay state={directions.state} view={view} />}
           </div>
           {activeLayer === "muscular" && <div className="med-atlas-halves" aria-hidden="true">{view === "anterior" ? <><span>Músculos de fora</span><span>Músculos de dentro</span></> : <><span>Músculos de dentro</span><span>Músculos de fora</span></>}</div>}
           <span className="med-atlas-image-note">{[
@@ -760,6 +772,16 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
           ].filter(Boolean).join(" · ") || "Desenho para estudo"}</span>
           <div className="med-orientation" title="Direita e esquerda são as da pessoa desenhada, não as suas."><span>{view === "anterior" ? "D" : "E"}</span><strong>{viewLabel[view].toUpperCase()}</strong><span>{view === "anterior" ? "E" : "D"}</span></div>
         </div>
+
+        {directions.open && (
+          <BodyDirectionsPanel
+            state={directions.state}
+            view={view}
+            onSelectTab={directions.setTab}
+            onSelectDirection={directions.setDirection}
+            onSelectPlane={directions.setPlane}
+          />
+        )}
 
         <aside className={`med-structure-panel${sheetOpen ? " is-sheet-open" : ""}${sheetAtTop ? " is-sheet-top" : ""}`} aria-label="Explicação da parte escolhida">
           {selectedInProfile ? <>

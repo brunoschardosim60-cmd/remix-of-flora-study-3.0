@@ -1,0 +1,452 @@
+/* Guia de posições, direções e planos de corte no Atlas em desenho */
+
+.med-atlas-shell {
+  --bd-axis-vertical: #0f766e;
+  --bd-axis-depth: #c2410c;
+  --bd-axis-midline: #1d4ed8;
+  --bd-axis-limb: #9d174d;
+  --bd-axis-surface: #b45309;
+  --bd-halo: rgba(255, 253, 248, 0.92);
+  --bd-pill-bg: rgba(255, 255, 255, 0.95);
+  --bd-pill-ink: #17332e;
+  --bd-pill-muted: #526862;
+  --bd-inset-bg: rgba(252, 253, 251, 0.93);
+  --bd-silhouette: #d5e3dd;
+  --bd-silhouette-edge: #6f8a81;
+  --bd-surface: #ffffff;
+  --bd-surface-soft: #f4f8f6;
+  --bd-border: rgba(39, 73, 65, 0.14);
+}
+
+:is(.dark, .black) .med-atlas-shell {
+  --bd-axis-vertical: #5eead4;
+  --bd-axis-depth: #fdba74;
+  --bd-axis-midline: #7dd3fc;
+  --bd-axis-limb: #f9a8d4;
+  --bd-axis-surface: #fcd34d;
+  --bd-halo: rgba(13, 24, 20, 0.92);
+  --bd-pill-bg: rgba(18, 30, 25, 0.95);
+  --bd-pill-ink: #e8f3ef;
+  --bd-pill-muted: #a6bdb5;
+  --bd-inset-bg: rgba(16, 27, 23, 0.93);
+  --bd-silhouette: #2b4139;
+  --bd-silhouette-edge: #7fa296;
+  --bd-surface: #18231e;
+  --bd-surface-soft: #121c18;
+  --bd-border: rgba(196, 224, 214, 0.16);
+}
+
+.black .med-atlas-shell {
+  --bd-surface: #0b100e;
+  --bd-surface-soft: #070b09;
+}
+
+/* Botão Posições ligado: especificidade acima de medicine-enhancements.css e legibility.css */
+.med-app .med-atlas-stage-controls .med-atlas-controls button.bd-toggle {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.med-app .med-atlas-stage-controls .med-atlas-controls button.bd-toggle.active {
+  border-color: #2f6959;
+  background: #2f6959;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(31, 86, 70, 0.24);
+}
+
+:is(.dark, .black) .med-app .med-atlas-stage-controls .med-atlas-controls button.bd-toggle.active {
+  border-color: #5ea08b;
+  background: #357462;
+  color: #ffffff;
+}
+
+/* Quando o guia está ligado: esconde a lista/ficha do atlas e organiza banner + boneco + guia */
+.med-app .med-atlas-shell.is-directions-open .med-layer-rail,
+.med-app .med-atlas-shell.is-directions-open .med-structure-panel,
+.med-app .med-atlas-shell.is-directions-open .med-atlas-image-note,
+.med-app .med-atlas-shell.is-directions-open .med-atlas-halves {
+  display: none;
+}
+
+.med-app .med-atlas-shell.is-directions-open .med-atlas-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 356px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "banner banner"
+    "stage panel";
+  height: clamp(520px, calc(100dvh - 280px), 700px);
+  min-height: 0;
+}
+
+.med-app .med-atlas-shell.is-directions-open .bd-banner {
+  grid-area: banner;
+}
+
+.med-app .med-atlas-shell.is-directions-open .med-body-stage {
+  grid-area: stage;
+  min-height: 0;
+}
+
+.med-app .med-atlas-shell.is-directions-open .bd-panel {
+  grid-area: panel;
+}
+
+/* Frase da posição anatômica no topo */
+.bd-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--bd-border);
+  background: var(--bd-surface-soft);
+}
+
+.bd-banner-tag {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #2f6959;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:is(.dark, .black) .bd-banner-tag {
+  background: #357462;
+  color: #ffffff;
+}
+
+.bd-banner p {
+  margin: 0;
+  color: var(--med-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* SVG sobre o boneco na mesma medida (400x700) */
+.med-body-viewport svg.bd-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: none;
+  overflow: visible;
+}
+
+.bd-svg text {
+  font-family: Inter, system-ui, sans-serif;
+}
+
+/* Painel lateral (tablet e computador) / abaixo do boneco (celular) */
+.bd-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  border-left: 1px solid var(--bd-border);
+  background: var(--bd-surface);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(78, 117, 105, 0.26) transparent;
+}
+
+.bd-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--bd-border);
+  border-radius: 13px;
+  background: var(--bd-surface-soft);
+}
+
+.bd-tabs button {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--med-muted);
+  font-size: 13.5px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.bd-tabs button:hover {
+  color: var(--med-ink);
+}
+
+.bd-tabs button.active {
+  border-color: #2f6959;
+  background: #2f6959;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(31, 86, 70, 0.2);
+}
+
+:is(.dark, .black) .bd-tabs button.active {
+  border-color: #5ea08b;
+  background: #357462;
+  color: #ffffff;
+}
+
+.bd-choices {
+  display: grid;
+  gap: 6px;
+}
+
+.bd-choices-directions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bd-choices-planes {
+  grid-template-columns: 1fr;
+}
+
+.bd-choice,
+.bd-card {
+  --bd-accent: var(--bd-axis-vertical);
+}
+
+.bd-choice[data-axis="vertical"],
+.bd-card[data-axis="vertical"] {
+  --bd-accent: var(--bd-axis-vertical);
+}
+
+.bd-choice[data-axis="depth"],
+.bd-card[data-axis="depth"] {
+  --bd-accent: var(--bd-axis-depth);
+}
+
+.bd-choice[data-axis="midline"],
+.bd-card[data-axis="midline"] {
+  --bd-accent: var(--bd-axis-midline);
+}
+
+.bd-choice[data-axis="limb"],
+.bd-card[data-axis="limb"] {
+  --bd-accent: var(--bd-axis-limb);
+}
+
+.bd-choice[data-axis="surface"],
+.bd-card[data-axis="surface"] {
+  --bd-accent: var(--bd-axis-surface);
+}
+
+.bd-choice {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--bd-border);
+  border-radius: 11px;
+  background: var(--bd-surface-soft);
+  color: var(--med-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bd-choice:hover {
+  border-color: var(--bd-accent);
+}
+
+.bd-choice.active {
+  border-color: var(--bd-accent);
+  background: color-mix(in srgb, var(--bd-accent) 13%, var(--bd-surface));
+  box-shadow: inset 3px 0 0 var(--bd-accent);
+}
+
+.bd-choice-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: var(--bd-accent);
+}
+
+.bd-choice-plane {
+  min-height: 48px;
+  padding: 8px 12px;
+}
+
+.bd-choice-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.bd-choice-copy strong {
+  color: var(--med-ink);
+  font-size: 13.5px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.bd-choice-copy small {
+  color: var(--med-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.bd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--bd-accent) 32%, var(--bd-border));
+  border-left: 4px solid var(--bd-accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bd-accent) 7%, var(--bd-surface));
+}
+
+.bd-card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.bd-card-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  align-self: center;
+  border-radius: 50%;
+  background: var(--bd-accent);
+}
+
+.bd-card-head h3 {
+  margin: 0;
+  color: var(--med-ink);
+  font-family: Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.bd-card-hint {
+  color: var(--bd-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.bd-card-sentence {
+  margin: 0;
+  color: var(--med-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.bd-card-example {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bd-surface);
+  border: 1px solid var(--bd-border);
+  color: var(--med-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.bd-card-example strong {
+  color: var(--bd-accent);
+  font-weight: 800;
+}
+
+.bd-sides-note {
+  margin: auto 0 0;
+  padding: 9px 11px;
+  border: 1px dashed var(--bd-border);
+  border-radius: 11px;
+  background: var(--bd-surface-soft);
+  color: var(--med-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.bd-sides-note strong {
+  color: var(--med-ink);
+  font-weight: 750;
+}
+
+/* Tablet em pé (820x1180) e telas médias: boneco grande à esquerda + guia inteiro à direita na 1ª tela */
+@media (min-width: 700px) and (max-width: 980px) {
+  .med-app .med-atlas-shell.is-directions-open .med-atlas-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 308px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "banner banner"
+      "stage panel";
+    height: auto;
+  }
+
+  .med-app .med-atlas-shell.is-directions-open .med-body-stage,
+  .med-app .med-atlas-shell.is-directions-open .bd-panel {
+    height: clamp(500px, calc(100dvh - 504px), 664px);
+  }
+
+  .bd-banner {
+    padding: 8px 14px;
+  }
+
+  .bd-panel {
+    gap: 10px;
+    padding: 12px 12px 14px;
+  }
+}
+
+/* Celular (390x844): empilha banner -> boneco -> guia, tudo dentro da largura sem estourar */
+@media (max-width: 699px) {
+  .med-app .med-atlas-shell.is-directions-open .med-atlas-body {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+
+  .med-app .med-atlas-shell.is-directions-open .bd-banner {
+    order: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px 12px;
+  }
+
+  .bd-banner p {
+    font-size: 12.5px;
+    line-height: 1.38;
+  }
+
+  .med-app .med-atlas-shell.is-directions-open .med-body-stage {
+    order: 1;
+    height: clamp(320px, calc(100dvh - 492px), 390px);
+  }
+
+  .med-app .med-atlas-shell.is-directions-open .bd-panel {
+    order: 2;
+    height: auto;
+    overflow: visible;
+    border-top: 1px solid var(--bd-border);
+    border-left: 0;
+    padding: 12px;
+  }
+}
