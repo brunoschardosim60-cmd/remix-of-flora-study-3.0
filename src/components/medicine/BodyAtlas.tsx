@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Compass, ExternalLink, Info, Maximize2, Move, Rotate3D, RotateCcw, Search, Volume2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { hasPlace } from "./atlasPlaces";
@@ -83,18 +83,44 @@ export function atlasPinLimitForZoom(baseLimit: number, total: number, zoom: num
   return Math.min(total, Math.max(baseLimit, Math.round(baseLimit + (total - baseLimit) * easedProgress)));
 }
 
+export const minAtlasPinGapPx = 26;
+
+export interface AtlasPinSpacing {
+  position: (structure: AnatomyStructure) => { x: number; y: number } | null;
+  width: number;
+  height: number;
+  minGap?: number;
+}
+
 export function atlasCanvasStructures(
   structures: AnatomyStructure[],
   pinLimit: number,
   revealAll: boolean,
   hidden: (structure: AnatomyStructure) => boolean = () => false,
+  spacing?: AtlasPinSpacing,
 ) {
-  if (revealAll || structures.length <= pinLimit) return structures;
-  return structures
+  if (revealAll) return structures;
+  const checkGap = Boolean(spacing && spacing.width > 0 && spacing.height > 0);
+  if (!checkGap && structures.length <= pinLimit) return structures;
+  const ranked = structures
     .map((structure, index) => ({ structure, index, priority: atlasStructureDisplayPriority(structure) + (hidden(structure) ? 3 : 0) }))
-    .sort((a, b) => a.priority - b.priority || a.index - b.index)
-    .slice(0, Math.max(pinLimit, 1))
-    .map(({ structure }) => structure);
+    .sort((a, b) => a.priority - b.priority || a.index - b.index);
+  const limit = Math.max(pinLimit, 1);
+  if (!checkGap || !spacing) return ranked.slice(0, limit).map(({ structure }) => structure);
+
+  // Separa pontos empilhados (rosto, pescoço…): só o mais importante aparece até aproximar.
+  const minGap = spacing.minGap ?? minAtlasPinGapPx;
+  const kept: Array<{ structure: AnatomyStructure; px: number; py: number }> = [];
+  for (const { structure } of ranked) {
+    if (kept.length >= limit) break;
+    const pos = spacing.position(structure);
+    if (!pos) continue;
+    const px = (pos.x / 100) * spacing.width;
+    const py = (pos.y / 100) * spacing.height;
+    if (kept.some((item) => Math.hypot(px - item.px, py - item.py) < minGap)) continue;
+    kept.push({ structure, px, py });
+  }
+  return kept.map(({ structure }) => structure);
 }
 
 export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelect, onOpen3D }: BodyAtlasProps) {
@@ -112,6 +138,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const [sheetOpen, setSheetOpen] = useState(false);
   const [loadedAtlasImage, setLoadedAtlasImage] = useState<string | null>(null);
   const [failedAtlasImage, setFailedAtlasImage] = useState<string | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const directions = useBodyDirections();
   const layerListRef = useRef<HTMLDivElement | null>(null);
   const hasScrolledActiveLayerRef = useRef(false);
@@ -157,6 +184,12 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const levelRank = levelOrder.indexOf(level);
   const activeCoverage = atlasCoverageByLayer[activeLayer];
   const canvasPinLimit = [18, 26, 36, 48, 60][Math.max(levelRank, 0)];
+  const pinSpacing = useMemo<AtlasPinSpacing | undefined>(
+    () => viewportSize.width > 0 && viewportSize.height > 0
+      ? { position: (structure) => placeOf(structure, view), width: viewportSize.width * zoom, height: viewportSize.height * zoom }
+      : undefined,
+    [placeOf, view, viewportSize.height, viewportSize.width, zoom],
+  );
   const layerStatistics = useMemo(() => new Map(bodyLayers.map((layer) => {
     const catalogued = anatomyStructures.filter((structure) => structure.layer === layer.id && structureMatchesBodyProfile(structure, bodyProfile));
     const inCurrentView = catalogued.filter((structure) => placeOf(structure, view));
@@ -166,13 +199,13 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     return [layer.id, {
       catalogued: catalogued.length,
       inCurrentView: inCurrentView.length,
-      displayed: atlasCanvasStructures(candidates, zoomPinLimit, revealAll).length,
+      displayed: atlasCanvasStructures(candidates, zoomPinLimit, revealAll, (structure) => !!placeOf(structure, view)?.hidden, pinSpacing).length,
     }];
-  })), [activeLayer, bodyProfile, canvasPinLimit, filteredStructures, placeOf, query, view, zoom]);
+  })), [activeLayer, bodyProfile, canvasPinLimit, filteredStructures, pinSpacing, placeOf, query, view, zoom]);
   const canvasStructures = useMemo(() => {
     const zoomPinLimit = atlasPinLimitForZoom(canvasPinLimit, filteredStructures.length, zoom);
-    return atlasCanvasStructures(filteredStructures, zoomPinLimit, Boolean(query.trim()), (structure) => !!placeOf(structure, view)?.hidden);
-  }, [canvasPinLimit, filteredStructures, placeOf, query, view, zoom]);
+    return atlasCanvasStructures(filteredStructures, zoomPinLimit, Boolean(query.trim()), (structure) => !!placeOf(structure, view)?.hidden, pinSpacing);
+  }, [canvasPinLimit, filteredStructures, pinSpacing, placeOf, query, view, zoom]);
   const selectedPlace = selectedInProfile && placeOf(selectedInProfile, view);
   const pinCounterScale = 1 / zoom;
   const pinVisualScale = Math.max(0.74, 1 - Math.max(0, zoom - 1) * 0.5);
@@ -215,6 +248,22 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     zoomRef.current = next;
     setZoom(next);
   }, [applyAtlasPan, atlasAnchor]);
+
+  // Mede o desenho na tela para afastar pontos que ficariam empilhados.
+  useLayoutEffect(() => {
+    const viewport = atlasViewportRef.current;
+    if (!viewport) return;
+    const measure = () => {
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+      setViewportSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const stage = atlasStageRef.current;
@@ -599,6 +648,8 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   };
 
   const sheetAtTop = Boolean(selectedPlace && selectedPlace.y > 56);
+  const leftSide = view === "anterior" ? { full: "Direita", short: "Dir." } : { full: "Esquerda", short: "Esq." };
+  const rightSide = view === "anterior" ? { full: "Esquerda", short: "Esq." } : { full: "Direita", short: "Dir." };
 
   return <>
     <section className={`med-atlas-shell${directions.open ? " is-directions-open" : ""}`} aria-label="Atlas anatômico visual interativo">
@@ -761,16 +812,16 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
                 data-label={structure.name}
               ><span /></button>;
             })}
-            {directions.open && <BodyDirectionsOverlay state={directions.state} view={view} />}
+            {directions.open && <BodyDirectionsOverlay state={directions.state} view={view} zoom={zoom} />}
           </div>
           {activeLayer === "muscular" && <div className="med-atlas-halves" aria-hidden="true">{view === "anterior" ? <><span>Músculos de fora</span><span>Músculos de dentro</span></> : <><span>Músculos de dentro</span><span>Músculos de fora</span></>}</div>}
           <span className="med-atlas-image-note">{[
             zoom > 1 && "Arraste para mover",
             canvasStructures.length < filteredStructures.length && `${canvasStructures.length} de ${filteredStructures.length} pontos`,
-            zoom === 1 && canvasStructures.length < filteredStructures.length && "aproxime para ver mais",
+            zoom < maxAtlasZoom && canvasStructures.length < filteredStructures.length && "aproxime para ver mais",
             activeLayer === "organs" && bodyProfile === "female" && "intestino transparente embaixo, para aparecerem o útero, as tubas e os ovários",
           ].filter(Boolean).join(" · ") || "Desenho para estudo"}</span>
-          <div className="med-orientation" title="Direita e esquerda são as da pessoa desenhada, não as suas."><span>{view === "anterior" ? "D" : "E"}</span><strong>{viewLabel[view].toUpperCase()}</strong><span>{view === "anterior" ? "E" : "D"}</span></div>
+          <div className="med-orientation" title="Direita e esquerda são as da pessoa desenhada, não as suas."><span className="med-orientation-side"><span className="full">{leftSide.full}</span><span className="short" aria-hidden="true">{leftSide.short}</span></span><strong>{viewLabel[view].toUpperCase()}</strong><span className="med-orientation-side"><span className="full">{rightSide.full}</span><span className="short" aria-hidden="true">{rightSide.short}</span></span></div>
         </div>
 
         {directions.open && (
