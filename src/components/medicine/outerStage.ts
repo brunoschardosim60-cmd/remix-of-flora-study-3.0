@@ -45,7 +45,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
   const skin = outerSkin(), mats = new Map<string, Material>(), roles = new Map<string, Role>(), coats = new Map<Mesh, Coat>();
   /** Nome do passeio em cada ponto da malha: um número por vértice e a lista dos nomes. */
   const who = new Map<Mesh, Uint8Array>(), said: string[] = [""];
-  const zones: { mesh: Mesh; own: number[]; near: Float32Array; pick: { value: number } }[] = [], zoneOn = { value: 0 };
+  const zones: { mesh: Mesh; own: number[]; near: Float32Array; pick: { value: number } }[] = [], zoneOn = { value: 0 }, seam = { value: 1 };
   let gone = false, heart: HeartFacts | undefined, pieces: (Piece & { layer: LayerId })[] = [], lungs = false, vessels = false;
   let step: Step = outerTours[organ].steps[0], filter: Filter = "tudo", chosen: Picked | undefined, feeder: Feeder | null = null, block: Block | null = null, fat = true;
   let names = true, area: Area = { left: 8, top: 8, right: 800, bottom: 600 }, covers: Box[] = [], touched: Anchor | undefined, blocked: Anchor | undefined;
@@ -164,13 +164,16 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
       readNames(mesh, () => lungName(raw));
       skin.put(coat);
     });
-    if (!lungs) for (const { piece, near } of facts.lobes) {
+    if (!lungs) for (const { piece, near, gap } of facts.lobes) {
       const { mesh, raw } = list[piece], own = segmentsOf(raw), pick = { value: -1 }, n = near.length / 5, four = new Float32Array(n * 4), fifth = new Float32Array(n);
       for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) four[i * 4 + k] = near[i * 5 + k]; fifth[i] = near[i * 5 + 4]; }
       mesh.geometry.setAttribute("outerNear", new BufferAttribute(four, 4));
       mesh.geometry.setAttribute("outerFifth", new BufferAttribute(fifth, 1));
       zones.push({ mesh, own, near, pick });
-      const set: Zones = { colors: Array.from({ length: 5 }, (_, k) => new Color(segments[own[k] ?? own[0]].color)), on: zoneOn, pick };
+      const coat = coats.get(mesh)!;
+      gap.forEach((d, v) => { coat.fixed[v * 3 + 2] = d; });
+      skin.put(coat);
+      const set: Zones = { colors: Array.from({ length: 5 }, (_, k) => new Color(segments[own[k] ?? own[0]].color)), on: zoneOn, pick, seam };
       mats.set("lobo:" + raw, skin.material(biologicalMaterial("#c08481", "lung", 7), 0, set));
     }
     if (!lungs) growStubs();
@@ -315,6 +318,8 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
     }
     if (!busy) return false;
     arrange();
+    // Com os lobos afastados, o corte já se vê, e a face de dentro não escurece.
+    seam.value = 1 - pose.lobos;
     for (const { mesh, rest, side, apart } of leaves.values()) {
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(rest).premultiply(shift.makeTranslation(apart.x * pose.lobos, apart.y * pose.lobos, apart.z * pose.lobos)).premultiply(book(side, pose.livro, swing));

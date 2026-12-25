@@ -17,8 +17,8 @@ export type Coat = {
 type Worn = Coat & { now: { mood: BufferAttribute; tint: BufferAttribute }; moving: boolean };
 /** Para que lado o sangue anda: +1 da raiz para a ponta (artéria), -1 da ponta para a raiz (veia), 0 sem fluxo. */
 export type Way = 1 | -1 | 0;
-/** Territórios de borda nítida: cada ponto traz a distância até cinco donos, e a cor é a do mais perto. */
-export type Zones = { colors: Color[]; on: { value: number }; pick: { value: number } };
+/** Territórios de borda nítida: cada ponto traz a distância até cinco donos, e a cor é a do mais perto. `seam` acende a sombra da fissura. */
+export type Zones = { colors: Color[]; on: { value: number }; pick: { value: number }; seam: { value: number } };
 
 export const coatOf = (mesh: Mesh, raw: string): Coat => {
   const n = mesh.geometry.attributes.position.count, mood = new Float32Array(n * 2);
@@ -37,12 +37,12 @@ export function outerSkin() {
     base.onBeforeCompile = (shader, renderer) => {
       compile.call(base, shader, renderer);
       Object.assign(shader.uniforms, { skinFat: shared.fat, skinFlow: shared.flow, skinTime: shared.time, skinWay: { value: way } });
-      if (zones) Object.assign(shader.uniforms, { zoneTone: { value: zones.colors }, zoneOn: zones.on, zonePick: zones.pick });
+      if (zones) Object.assign(shader.uniforms, { zoneTone: { value: zones.colors }, zoneOn: zones.on, zonePick: zones.pick, zoneSeam: zones.seam });
       const share = zones ? "varying vec4 vNear; varying float vFifth;\n" : "";
       const varyings = share + "varying vec3 vFixed; varying vec2 vMood; varying vec4 vOwn;\nuniform float skinFat; uniform float skinFlow; uniform float skinTime; uniform float skinWay;\n";
       shader.vertexShader = (zones ? "attribute vec4 outerNear; attribute float outerFifth;\n" : "") + "attribute vec3 outerFixed; attribute vec2 outerMood; attribute vec4 outerTint;\n" + varyings +
         shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvFixed=outerFixed; vMood=outerMood; vOwn=outerTint;\n" + (zones ? "vNear=outerNear; vFifth=outerFifth;\n" : "") + "transformed+=normal*outerFixed.y*skinFat;");
-      shader.fragmentShader = varyings + (zones ? "uniform vec3 zoneTone[5]; uniform float zoneOn; uniform float zonePick;\n" : "") + shader.fragmentShader
+      shader.fragmentShader = varyings + (zones ? "uniform vec3 zoneTone[5]; uniform float zoneOn; uniform float zonePick; uniform float zoneSeam;\n" : "") + shader.fragmentShader
         .replace("#include <roughnessmap_fragment>", `
       // Gordura amarela em gominhos, com a borda irregular.
       float fatEdge=vFixed.x+tissueA*.5+tissueB*.3;
@@ -60,7 +60,9 @@ export function outerSkin() {
       vec3 zone=zoneTone[who]*grainTone;
       if(zonePick>-.5&&float(who)!=zonePick) zone=mix(zone,vec3(dot(zone,vec3(.4,.4,.2))),.72)*.62;
       diffuseColor.rgb=mix(diffuseColor.rgb,zone,zoneOn*.8);
-      diffuseColor.rgb*=1.-zoneOn*.62*(1.-smoothstep(.0004,.0013,next-least));` : ""}
+      diffuseColor.rgb*=1.-zoneOn*.62*(1.-smoothstep(.0004,.0013,next-least));
+      // A fissura: onde um lobo encosta no outro, uma vala escura e fina.
+      diffuseColor.rgb*=1.-zoneSeam*.8*(1.-smoothstep(.0008,.0042,vFixed.z));` : ""}
       // Sem sangue: o músculo escurece e arroxeia; o vaso esvazia e fica pálido.
       vec3 starved=skinWay==0.?vec3(.052,.024,.047)*grainTone:vec3(.40,.27,.25);
       diffuseColor.rgb=mix(diffuseColor.rgb,starved,vMood.y*(skinWay==0.?.93:.9)*(1.-.45*fatCover));
