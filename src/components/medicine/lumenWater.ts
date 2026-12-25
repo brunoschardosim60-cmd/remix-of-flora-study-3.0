@@ -49,8 +49,8 @@ const absorbed: Piece = {
     { p: [-8.4, -34.0, 3.2], r: 0.3, region: "sinusoide" },
     { p: [-7.8, -32.0, 2.4], r: 0.34, region: "veia-hepatica" },
     { p: [-6.2, -30.4, 1.2], r: 0.5, region: "veia-hepatica" },
-    { p: [-4.0, -29.0, 0.8], r: 0.95, region: "vci" },
-    { p: [-2.9, -27.0, 1.4], r: 1.05, region: "vci" },
+    { p: [-4.0, -29.0, 0.5], r: 0.95, region: "vci" },
+    { p: [-3.68, -26.88, 0.35], r: 1.05, region: "vci" },
   ],
   stations: [
     {
@@ -71,7 +71,7 @@ const absorbed: Piece = {
 const heart: Piece = (() => {
   const whole = piece(circuit, circuit.regions.map((r) => r.id).filter((id) => id !== "vcs"));
   const atrium = whole.regions[0];
-  const features = (atrium.features ?? []).filter((f) => !(f.kind === "mound" && f.at === 0.55));
+  const features = (atrium.features ?? []).filter((f) => !(f.kind === "bore" && f.at === 0.55));
   const blood: Partial<Region> = { mode: "blood" };
   const here = dress({ ...whole, knots: whole.knots.filter((k) => k.region !== "atrio-direito") }, Object.fromEntries(whole.regions.map((r) => [r.id, blood])));
   return piece(
@@ -79,11 +79,13 @@ const heart: Piece = (() => {
       {
         ...here,
         knots: [
-          { p: [-2.75, 0.3, -0.7], r: 1.05, region: "atrio-direito" },
-          { p: [-3.0, 2.0, -0.2], r: 1.15, region: "atrio-direito" },
-          { p: [-2.9, 2.5, 0.8], r: 1.15, region: "atrio-direito" },
+          // Sobe por trás e dá a volta larga por cima até a valva: curva fechada dobraria a parede.
+          { p: [-3.66, 0.88, -2.28], r: 1.05, region: "atrio-direito" },
+          { p: [-3.54, 1.9, -1.27], r: 1.15, region: "atrio-direito" },
+          { p: [-3.22, 2.17, 0.07], r: 1.15, region: "atrio-direito" },
           ...here.knots,
         ],
+        stations: here.stations.map((st) => (st.at[0] === "atrio-direito" ? { ...st, observe: "Arraste para olhar em volta: a área clara é a fossa oval. No alto fica a chegada da veia cava superior e, perto da valva, a do seio coronário." } : st)),
         landmarks: here.landmarks.map((m) => (m.name === "Óstio da veia cava inferior" ? { ...m, name: "Óstio da veia cava superior", toward: { superior: 1, posterior: 0.3 } } : m)),
       },
       { "atrio-direito": { ...blood, features: [...features, { kind: "bore", at: 0.55, toward: { superior: 1, posterior: 0.3 }, radius: 0.6, length: 7, bend: { superior: 1 }, color: "#b5686a" }] } },

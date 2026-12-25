@@ -1,15 +1,16 @@
 import * as T from "three";
 import { nuclei } from "./deepCells";
 import { Kit, curve, honeycomb, mix, packed, slab, strand, tube, vary, type Item, type P2, type P3 } from "./deepKit";
-import { band, round, sheet, vessels, wool, type Depth } from "./deepSlice";
+import { band, layers, round, sheet, vessels, wool, type Depth } from "./deepSlice";
 import { bench, type Part } from "./deepSolid";
+import { beyond } from "./deepInside";
 import { vesselLane } from "./deepOrgans";
 
 /** Ovário em corte, com os folículos em várias fases. Uma unidade são 2 mm: a fatia inteira cabe na primeira parada. */
 export function ovario() {
   const hill = (x: number, y: number) => 0.5 * Math.exp(-(((y + 2.9) / 1.3) ** 2) - (x / 1.5) ** 2) + 0.3 * Math.exp(-(((y - 3.1) / 1.5) ** 2) - (x / 1.9) ** 2), zero = hill(0, 0);
   const roof: Depth = (x, y) => 0.42 + 0.07 * Math.sin(y * 0.8 + x * 0.5) + hill(x, y) - zero - 0.1 * (y / 5) ** 2;
-  const { kit, rnd, cap, skin, layer, top, flat, ring, dots, done } = bench({ cap: 0.03, shell: "Superfície do ovário", skin: "#ecd3c9", flesh: "#dba79d", look: {}, down: 0.42, coat: { pebble: [0.02, 0.35, 0.16] } }, 701, roof);
+  const { kit, rnd, lid, cap, skin, layer, top, flat, ring, dots, done } = bench({ cap: 0.03, shell: "Superfície do ovário", skin: "#ecd3c9", flesh: "#dba79d", look: {}, down: 0.42, back: "#95655a", coat: { pebble: [0.02, 0.35, 0.16] } }, 701, roof);
   kit.unit = 2e-3;
   const floor: Depth = (x, y) => -1.55 + 0.16 * Math.sin(y * 1.1 + x * 0.4) - 0.5 * Math.exp(-(((y + 2.9) / 1.4) ** 2)) - 1.1 * Math.exp(-(((y - 3.1) / 1.5) ** 2));
   // Do outro lado o córtex se repete, menos onde os vasos entram.
@@ -19,6 +20,12 @@ export function ovario() {
   layer("Medula do ovário", rind, floor, "#cf857c", { grain: 3, tone: 0.12, bump: 0.18, soft: 0.45, rough: 0.55 });
   layer("Córtex do ovário", (x, y) => far(x, y) + cap * door(y), rind, "#e2b0a4", stroma);
   layer("Superfície do ovário", far, (x, y) => far(x, y) + cap * door(y), "#ecd3c9", { grain: 3, gloss: 0.4 });
+  // Do lado por onde entram os vasos, o ovário se prende a uma dobra de tecido frouxo, com gordura. Ela segue para fora da tela.
+  const edge: Depth = (x, y) => far(x, Math.max(-9, Math.min(9, y))) - 0.02;
+  layers(kit, lid, 26, -13, 13, 120)("Tecido conjuntivo", () => -16, edge, "#e6bfa9", { grain: 2.4, tone: 0.14, bump: 0.3, soft: 0.5, rough: 0.55, lines: ["z", 0.09, 0.2] });
+  const fat: Part[] = [];
+  for (const [y, z, r] of [[-3.1, -11.4, 1.5], [4.6, -11.6, 1.45], [-6.9, -10.4, 1.7], [-1.6, -14.8, 1.4], [3.9, -15.4, 1.6], [-5.6, -14.6, 1.7], [-9.6, -13.8, 1.9], [-10.6, -10.2, 1.5], [-13.4, -13.2, 1.8], [7.8, -13.4, 1.7]] as P3[]) fat.push({ g: sheet(round([y, z], r * 0.93, 40, 0.07, y + z).map(([a, b]): P2 => [a, Math.max(-16, b)]), 0.012), c: vary("#ffffff", 0.1, rnd) });
+  flat("Gordura", fat, "#f3cf79", { pebble: [0.05, 0.9, 0.34], soft: 0.7, grain: 2, tone: 0.1 });
 
   const theca: Part[] = [], nest: Part[] = [], clear: Part[] = [], eggs: Item[] = [], germ: Item[] = [], cores: Item[] = [], egg = 0.036;
   /** Folículo ainda fechado: o óvulo no meio, as células em volta e uma capa por fora. */
@@ -93,6 +100,11 @@ export function ovario() {
     coils.push(spring([[0, mix(gate + s * 1.2, y0, 0.35), z0 - 0.5], [0, mix(gate + s * 1.2, y0, 0.85), mix(z0, z1, 0.45)], [0, y0, z1]], 0.07, 0.085, 5 + (i % 3)));
     if (i % 2) wideVeins.push({ g: tube(curve([[0, mix(gate + s * 1.6, y0, 0.4), z0 - 0.6], [0.02, y0 + 0.3, mix(z0, z1, 0.4)], [-0.06, y0 + 0.46, z1 - 0.1]], 24), (f) => 0.12 * (1 - 0.45 * f), 11) });
   }
+  // Antes de entrar no ovário, os vasos vêm por dentro dessa dobra.
+  for (const s of [-1, 1]) {
+    coils.push(spring([[0, gate + s * 0.16, -9.7], [0, gate + s * 0.3 - 0.4, -13], [0, gate + s * 0.25 - 0.7, -16]], 0.13, 0.12, 5, 0));
+    wideVeins.push({ g: tube(curve([[0, gate + s * 0.55, -9.7], [0, gate + s * 0.72 - 0.4, -13], [0, gate + s * 0.66 - 0.7, -16]], 24), 0.21, 13) });
+  }
   kit.joined("Artéria", coils, kit.matter("#d8463d", { gloss: 0.4, soft: 0.45 }));
   kit.joined("Veia", wideVeins, kit.matter("#6b4788", { gloss: 0.4, soft: 0.45 }));
 
@@ -107,6 +119,7 @@ export function ovario() {
   kit.mark("Medula do ovário", 0.01, 0.35, -2.45);
   const seat = rest.reduce((a, b) => (Math.abs(b.p[1] - 0.24) + Math.abs(b.p[2] - 0.2) < Math.abs(a.p[1] - 0.24) + Math.abs(a.p[2] - 0.2) ? b : a));
   kit.mark("Folículo primordial", 0.02, seat.p[1], seat.p[2]);
+  beyond(kit, -16, { span: 6.8, fall: 0.3, rise: 0.9, lid });
   kit.middle = [0, 0, -4.2];
   return done(0.9);
 }
@@ -116,9 +129,9 @@ export function foliculoOvario() {
   const kit = new Kit(719), rnd = kit.rnd, R = 6.5, zona = 7.55, wall = 13.1, outer = 16.6;
   kit.unit = 1e-5;
   kit.haze = 26;
-  kit.back = "#190f14";
-  kit.add("Córtex do ovário", slab((u, v, w) => [mix(-14, -0.05, u), mix(-19, 19, v), mix(-34, 34, w)], 1, 40, 60), kit.matter("#dfa99d", { grain: 1.2, tone: 0.18, bump: 0.35, soft: 0.5, lines: ["y", 0.5, 0.2] }));
-  wool(kit, "Colágeno", 420, () => { const p: P2 = [kit.between(-19, 19), kit.between(-32, 32)]; return Math.hypot(...p) > outer + 0.4 ? p : null; }, { long: 1.7, thin: 0.12, color: "#f2cdbf", swirl: 6, x: 0.02 });
+  kit.back = "#8a5a52";
+  kit.add("Córtex do ovário", slab((u, v, w) => [mix(-14, -0.05, u), mix(-46, 34, v), mix(-84, 34, w)], 1, 60, 80), kit.matter("#dfa99d", { grain: 1.2, tone: 0.18, bump: 0.35, soft: 0.5, lines: ["y", 0.5, 0.2] }));
+  wool(kit, "Colágeno", 850, () => { const z = kit.between(-66, 32), p: P2 = [kit.between(-21, 21) + Math.min(0, z * 0.24), z]; return Math.hypot(...p) > outer + 0.4 ? p : null; }, { long: 1.7, thin: 0.12, color: "#f2cdbf", swirl: 6, x: 0.02 });
 
   // Óvulo: uma célula enorme, com o núcleo grande e redondo.
   kit.add("Óvulo", sheet(round([0, 0], R, 120, 0.004, 2), 0), kit.matter("#f0cfae", { both: true, grain: 1.1, tone: 0.16, bump: 0.25, soft: 0.6 }));
@@ -173,13 +186,15 @@ export function foliculoOvario() {
 
 /** Lobo da mama em corte: cachos de células, ductos, tecido firme e gordura. Unidade: 1 mm. */
 export function mama() {
-  const { kit, rnd, body, inside, flat, ring, dots, done } = bench({ cap: 0.1, shell: "Tecido conjuntivo", skin: "#f0d6c5", flesh: "#efcfbd", look: { grain: 3, tone: 0.14, bump: 0.35, lines: ["y", 0.08, 0.2] }, down: 0.95 }, 727);
+  const { kit, rnd, low, lid, body, inside, flat, ring, dots, done } = bench({ cap: 0.1, shell: "Tecido conjuntivo", skin: "#f0d6c5", flesh: "#efcfbd", look: { grain: 3, tone: 0.14, bump: 0.35, lines: ["y", 0.08, 0.2] }, down: 0.95, back: "#94695a" }, 727);
   body("Tecido conjuntivo");
   // Gordura: ilhas de células amarelas no meio do tecido firme.
   const oil = kit.matter("#f6cf6c", { soft: 0.7, gloss: 0.5, rough: 0.28, tone: 0.04 }), drops: Item[] = [];
-  const isles: [number, number, number][] = [[-3.5, -0.35, 1.05], [3.5, -0.2, 0.95], [-1.75, -3.45, 1.35], [2.35, -3.5, 1.2], [5.7, -2.2, 1.2], [-5.6, -2.7, 1.3], [0.3, -5.6, 1.1]];
-  isles.forEach(([y, z, r], n) => { for (const [a, b] of honeycomb(r * 1.3, r, 0.1, 0.35, rnd)) if ((a / (r * 1.3)) ** 2 + (b / r) ** 2 < 0.92 + 0.12 * Math.sin(Math.atan2(b, a) * 3 + n) && inside([y + a, z + b], 0.05)) drops.push({ p: [-0.012, y + a, z + b], s: [0.044, 0.05 + rnd() * 0.006, 0.05 + rnd() * 0.006], c: vary("#ffffff", 0.14, rnd) }); });
-  kit.many("Célula de gordura", new T.SphereGeometry(1, 9, 6), oil, drops);
+  const isles: [number, number, number][] = [[-3.5, -0.35, 1.05], [3.5, -0.2, 0.95], [-1.75, -3.45, 1.35], [2.35, -3.5, 1.2], [5.7, -2.2, 1.2], [-5.6, -2.7, 1.3], [0.3, -5.9, 1.2], [-3.2, -7.2, 1.3], [3.6, -7, 1.3], [-6.8, -6.4, 1.1], [0.2, -8.6, 0.9]];
+  const far: Part[] = [];
+  isles.forEach(([y, z, r], n) => { if (z < -5) far.push({ g: sheet(round([y, z], r * 1.12, 40, 0.07, n), 0.006), c: vary("#ffffff", 0.08, rnd) }); else for (const [a, b] of honeycomb(r * 1.3, r, 0.1, 0.35, rnd)) if ((a / (r * 1.3)) ** 2 + (b / r) ** 2 < 0.92 + 0.12 * Math.sin(Math.atan2(b, a) * 3 + n) && inside([y + a, z + b], 0.05)) drops.push({ p: [-0.012, y + a, z + b], s: [0.044, 0.05 + rnd() * 0.006, 0.05 + rnd() * 0.006], c: vary("#ffffff", 0.14, rnd) }); });
+  kit.many("Célula de gordura", new T.SphereGeometry(1, 5, 4, Math.PI / 2, Math.PI), oil, drops);
+  flat("Célula de gordura", far, "#f6cf6c", { pebble: [0.1, 1, 0.36], soft: 0.7, gloss: 0.4, rough: 0.3 });
 
   // Lóbulos: cachos de ácinos num tecido mais frouxo, cada um com o seu ducto.
   const lobes: P2[] = [[0, 0], [1.95, -0.75], [-1.85, -1.15], [0.5, -2.15], [4.3, -3.1], [-3.9, -4.1], [-0.6, -4.3]], loose: Part[] = [], sacs: Item[] = [], holes: Item[] = [], size = 0.052, main: P3[] = curve([[0.0, -6.8, -1.9], [0.0, -3.4, -2.2], [0.0, -0.9, -1.75], [0.0, 1.4, -1.7], [0.0, 3.6, -1.75], [0.0, 6.8, -1.1]], 90), pipes: Part[] = [];
@@ -206,5 +221,6 @@ export function mama() {
   kit.mark("Célula de gordura", 0.04, 2.95, 0.05);
   kit.mark("Artéria", 0.05, -0.95, -0.35);
   kit.mark("Tecido conjuntivo", 0.01, -0.55, -0.95);
+  beyond(kit, low, { span: 5, lid });
   return done(-1.4);
 }

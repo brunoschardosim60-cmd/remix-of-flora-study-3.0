@@ -438,10 +438,10 @@ export default function Notebooks() {
   return <div className="notebooks-studio">
     <header className="notebooks-topbar">
       <button className="notebooks-back" onClick={() => navigate(fromMedicine?"/medicina":"/?inicio=geral")} title="Voltar" aria-label="Voltar"><ArrowLeft /></button>
-      <div className="notebooks-brand"><span><NotebookPen /></span><div><small>FLORA NOTES</small><strong>Meus cadernos</strong></div></div>
+      <div className="notebooks-brand"><span><NotebookPen /></span><div><small>CADERNOS FLORA</small><strong>Meus cadernos</strong></div></div>
       <div className="notebooks-top-actions"><FloraMenu compact/>
         <label className="notebooks-search">{searching ? <Loader2 className="animate-spin" /> : <Search />}<input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar nas suas notas…" /></label>
-        <button type="button" className="notebooks-new-button secondary" onClick={openBlankNotebook} title="Nova nota com nome, matéria, pasta e cor" aria-label="Nova nota com opções"><SlidersHorizontal /></button>
+        {notebooks.length > 0 && <button type="button" className="notebooks-new-button secondary" onClick={openBlankNotebook} title="Nova nota com nome, matéria, pasta e cor" aria-label="Nova nota com opções"><SlidersHorizontal /></button>}
         <button type="button" className="notebooks-new-button" onClick={() => void createQuickNote()} disabled={creating} aria-label="Nova nota" title="Nova nota"><Plus /><span>Nova nota</span></button>
       </div>
     </header>
@@ -471,7 +471,7 @@ export default function Notebooks() {
           <ChevronDown className="notebooks-templates-chevron" aria-hidden="true" />
         </summary>
       <section className="notebooks-medical-start">
-        <header><div><span className="notebooks-eyebrow">MODELOS MÉDICOS</span><h2>Comece com uma estrutura pronta</h2><p>Páginas editáveis com conteúdo visual, perguntas e espaço para anotações.</p></div><button type="button" onClick={() => void createQuickNote()}><Plus /> Em branco</button></header>
+        <header><div><span className="notebooks-eyebrow">MODELOS MÉDICOS</span><h2>Comece com uma estrutura pronta</h2><p>Páginas editáveis com conteúdo visual, perguntas e espaço para anotações.</p></div>{notebooks.length > 0 && <button type="button" onClick={() => void createQuickNote()}><Plus /> Em branco</button>}</header>
         <div className="notebooks-template-strip">
           {medicalNotebookTemplates.map((template, index) => {
             const Icon = TEMPLATE_ICONS[index] ?? Stethoscope;
@@ -519,7 +519,7 @@ export default function Notebooks() {
           </header>
 
           {filtered.length === 0 && !showNew ? <div className="notebooks-empty">
-            <span><BookOpen /></span><h3>{notebooks.length === 0 ? "Sua primeira nota começa aqui" : "Nada encontrado"}</h3><p>{notebooks.length === 0 ? "Crie uma página em branco ou escolha um dos modelos médicos acima." : "Tente outro termo ou volte para todas as notas."}</p>{notebooks.length === 0 && <Button className="min-h-[44px]" onClick={() => void createQuickNote()} disabled={creating}><Plus className="mr-2 h-4 w-4" />Nova nota</Button>}
+            <span><BookOpen /></span><h3>{notebooks.length === 0 ? "Sua primeira nota começa aqui" : "Nada encontrado"}</h3><p>{notebooks.length === 0 ? "Crie uma página em branco ou escolha um dos modelos médicos acima." : "Tente outro termo ou volte para todas as notas."}</p>
           </div> : <div className={`notebooks-grid ${viewMode === "list" ? "is-list" : ""}`}>
             {filtered.map((notebook) => {
               const preview = previews[notebook.id];

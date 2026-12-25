@@ -188,28 +188,28 @@ export function parede(kind: Wall = "estomago") {
     else put(spec.skin * (0.6 + rnd() * 0.18), [0.0046, 0.0024, 0.0024]);
   });
   kit.crowd("Núcleo da célula", (fine) => new T.SphereGeometry(1, fine ? 8 : 5, fine ? 5 : 3), kit.matter("#6a4aa6", { soft: 0.5, grain: 60 }), cores, 0.2 * k);
-  if (cups.length) kit.crowd("Célula caliciforme", (fine) => new T.SphereGeometry(1, fine ? 10 : 6, fine ? 8 : 5), kit.matter("#cfe3ee", { soft: 0.7, gloss: 0.3 }), cups, 0.2);
+  if (cups.length) kit.crowd("Célula caliciforme", (fine) => new T.SphereGeometry(1, fine ? 10 : 5, fine ? 8 : 4), kit.matter("#cfe3ee", { soft: 0.7, gloss: 0.3 }), cups, 0.2);
 
   if (spec.villi) {
     // Vilosidades inteiras atrás do corte.
     const [H, B] = spec.villi, body = (up: number, round: number) => surface(up, round, (u, v) => { const [f, q] = finger(u), a = v * Math.PI * 2; return [Math.cos(a) * q * 0.52, -Math.sin(a) * q * 0.43, f]; });
     const near: Item[] = [], mid: Item[] = [], stem = (x: number, y: number, wide: number): Item => ({ p: [x, y, top(x, y) - 0.03], spin: 0, s: [B * wide * (0.85 + rnd() * 0.35), B * wide * (0.85 + rnd() * 0.35), H * (0.75 + rnd() * 0.45)], c: vary("#ffffff", 0.14, rnd) });
     for (const [y, q] of honeycomb(5.6, 2.1, 0.235, 0.45, rnd)) if (q < 2.01) (q > 0.8 && Math.abs(y) < 2.4 ? near : mid).push(stem(q - 2.1, y, 1));
-    const far = honeycomb(9.5, 8.5, 0.48, 0.5, rnd).map(([y, q]) => stem(q - 12.7, y, 1.75));
+    const far = honeycomb(9.5, 8.5, 0.48, 0.5, rnd).filter(([, q]) => q > -5).map(([y, q]) => stem(q - 12.7, y, 1.75));
     const coat = kit.matter("#e79a93", { both: true, grain: 9, tone: 0.1, bump: 0.12, rough: 0.34, soft: 0.65, gloss: 0.45, pebble: [0.016, 0.3, 0.16] });
-    kit.many("Vilosidade", body(10, 11), coat, near);
+    kit.many("Vilosidade", body(10, 10), coat, near);
     kit.many("Vilosidade", body(4, 5), coat, mid);
     kit.many("Vilosidade", body(3, 4), coat, far);
-    kit.joined("Vilosidade", arms.map(({ y, h, w, z }) => ({ g: surface(14, 10, (u, v) => { const [f, q] = finger(u), a = v * Math.PI; return [-Math.sin(a) * q * w * 0.9, y + Math.cos(a) * q * w, z + f * h]; }) })), coat);
+    kit.joined("Vilosidade", arms.map(({ y, h, w, z }) => ({ g: surface(11, 8, (u, v) => { const [f, q] = finger(u), a = v * Math.PI; return [-Math.sin(a) * q * w * 0.9, y + Math.cos(a) * q * w, z + f * h]; }) })), coat);
     // Dentro de cada uma: capilares e, no meio, o vaso que recolhe a gordura.
     const red: { g: T.BufferGeometry }[] = [], blue: { g: T.BufferGeometry }[] = [], milk: { g: T.BufferGeometry }[] = [];
     for (const { y, h, w, z } of arms) {
       if (Math.abs(y) > 2.6) continue;
       const r = w - spec.skin - 0.012, at = (s: number, f: number): P3 => [0.009, y + s * r * (1 - 0.18 * f) * Math.sqrt(1 - Math.max(0, (f - 0.72) / 0.28) ** 2 * 0.9), z + f * h * 0.97 - 0.02 * f];
-      red.push({ g: tube(curve([[0.008, y - r, z - 0.32], at(-1, 0), at(-1, 0.4), at(-0.95, 0.75), at(-0.4, 0.93)], 16), 0.0055, 5) });
-      blue.push({ g: tube(curve([[0.008, y + r, z - 0.32], at(1, 0), at(1, 0.4), at(0.95, 0.75), at(0.4, 0.93)], 16), 0.0065, 5) });
-      for (let k = 1; k < 7; k++) red.push({ g: tube(curve([at(-1, k * 0.13), [0.013, y - r * 0.3, z + h * (k * 0.13 + 0.03)], [0.013, y + r * 0.3, z + h * (k * 0.13 + 0.01)], at(1, k * 0.13 + 0.03)], 10), 0.0028, 5) });
-      milk.push({ g: tube(curve([[0.004, y + 0.01, z - 0.3], [0.006, y, z], [0.006, y + 0.006, z + h * 0.45], [0.006, y, z + h * 0.84]], 18), 0.0125, 9) });
+      red.push({ g: tube(curve([[0.008, y - r, z - 0.32], at(-1, 0), at(-1, 0.4), at(-0.95, 0.75), at(-0.4, 0.93)], 12), 0.0055, 4) });
+      blue.push({ g: tube(curve([[0.008, y + r, z - 0.32], at(1, 0), at(1, 0.4), at(0.95, 0.75), at(0.4, 0.93)], 12), 0.0065, 4) });
+      for (let k = 1; k < 7; k++) red.push({ g: tube(curve([at(-1, k * 0.13), [0.013, y - r * 0.3, z + h * (k * 0.13 + 0.03)], [0.013, y + r * 0.3, z + h * (k * 0.13 + 0.01)], at(1, k * 0.13 + 0.03)], 8), 0.0028, 4) });
+      milk.push({ g: tube(curve([[0.004, y + 0.01, z - 0.3], [0.006, y, z], [0.006, y + 0.006, z + h * 0.45], [0.006, y, z + h * 0.84]], 12), 0.0125, 8) });
     }
     kit.joined("Capilar", red, kit.matter("#de463f", { gloss: 0.4, soft: 0.5 }));
     kit.joined("Capilar", blue, kit.matter("#7a4a90", { gloss: 0.4, soft: 0.5 }));
@@ -224,7 +224,7 @@ export function parede(kind: Wall = "estomago") {
   if (spec.thin) layer(fine, thin, under, "#b5554f", { grain: 9, tone: 0.12, soft: 0.35, lines: ["y", 0.03, 0.35] });
   if (spec.sub || (amp && !spec.leafy)) layer(inner, deep, thin, "#f2d3c4", { grain: 5, tone: 0.1, bump: 0.25, soft: 0.45, lines: ["y", 0.06, 0.16] });
   const at = (f: number, y: number): P2 => [y, mix(deep(0, y), thin(0, y), f)];
-  wool(kit, "Colágeno", 330, () => { const y = kit.between(-6, 6), f = rnd(), p = at(0.06 + f * 0.88, y); return [-0.16, 0, 0.16].every((q) => p[1] < under(0, y + q) - 0.05) ? p : null; }, { long: 0.24, thin: 0.008, color: "#fbe6da", swirl: 1.1 });
+  wool(kit, "Colágeno", spec.villi ? 215 : 330, () => { const y = kit.between(-6, 6), f = rnd(), p = at(0.06 + f * 0.88, y); return [-0.16, 0, 0.16].every((q) => p[1] < under(0, y + q) - 0.05) ? p : null; }, { long: 0.24, thin: 0.008, color: "#fbe6da", swirl: 1.1 });
   let z = 0;
   // As pregas são da mucosa: quanto mais para fora, mais lisa a parede.
   const whole = spec.coats.reduce((a, c) => a + c[1] + 0.025, 0) + (spec.bone ? 1.5 : 0) + 0.16;
@@ -338,7 +338,7 @@ export function parede(kind: Wall = "estomago") {
   }
   kit.joined("Colágeno", Array.from({ length: fat ? 130 : 210 }, () => {
     const y = kit.between(-W, W), a = (rnd() - 0.5) * 1.7, l = kit.between(0.5, 1.5) * Math.max(0.6, near), d = 0.25 + 9 * rnd() ** 1.5, q = roof(y) - d * 1.5, w = 0.12 * (rnd() - 0.5);
-    return { g: tube(curve([[0, y - Math.cos(a) * l, q - Math.sin(a) * l], [0.02, y, q + w], [0, y + Math.cos(a) * l, q + Math.sin(a) * l]].map(([x, u, v]): P3 => [x, u, Math.min(v, roof(u))]), 8), kit.between(0.008, 0.026) * Math.max(0.5, near), 4, { cap: 0 }), c: vary("#ffffff", 0.18, rnd) };
+    return { g: tube(curve([[0, y - Math.cos(a) * l, q - Math.sin(a) * l], [0.02, y, q + w], [0, y + Math.cos(a) * l, q + Math.sin(a) * l]].map(([x, u, v]): P3 => [x, u, Math.min(v, roof(u))]), 7), kit.between(0.008, 0.026) * Math.max(0.5, near), 4, { cap: 0 }), c: vary("#ffffff", 0.18, rnd) };
   }), kit.matter("#f7ddd0", { rough: 0.75, soft: 0.6, grain: 6 }), beside);
   const spot = -1.25 * near, rank = (name: string) => { const i = order.indexOf(name); return i < 0 ? order.length : i; };
   if (!fat && !spec.bone && spec.coat !== "Tecido conjuntivo") kit.mark("Tecido conjuntivo", 0.03, spot, edge(spot) - 1.1 * near);

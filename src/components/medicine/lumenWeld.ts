@@ -46,7 +46,8 @@ export function flip(part: Piece): Piece {
   return {
     regions: [...part.regions].reverse().map((r) => ({ ...r, features: r.features?.map(turned) })),
     knots,
-    stations: [...part.stations].reverse().map((s) => ({ ...s, at: [s.at[0], Math.max(0.05, Math.min(0.9, 1 - s.at[1] - 0.25))], title: s.back?.title ?? s.title, text: s.back?.text ?? s.text })),
+    // A primeira parada de cada trecho fica logo no começo dele, para o título não falar do lugar anterior.
+    stations: [...part.stations].reverse().map((s, i, all) => ({ ...s, at: [s.at[0], all[i - 1]?.at[0] === s.at[0] ? Math.max(0.15, Math.min(0.9, 1 - s.at[1] - 0.25)) : 0.1], title: s.back?.title ?? s.title, text: s.back?.text ?? s.text })),
     landmarks: part.landmarks.map((m) => ({ ...m, at: [m.at[0], 1 - m.at[1]] })),
   };
 }
