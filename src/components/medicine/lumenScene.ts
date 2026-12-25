@@ -1123,8 +1123,16 @@ float triBroad(sampler2D t) {
         #include <fog_pars_fragment>
         void main() {
           float d = length(vLocal / uRad);
-          float core = pow(1.0 - smoothstep(0.0, 0.96, d), 1.45);
-          gl_FragColor = vec4(mix(uRim, uCenter, core), 1.0);
+          ${
+            slit
+              ? "float core = pow(1.0 - smoothstep(0.0, 0.96, d), 1.45); vec3 skin = uRim;"
+              : `// Pele franzida em volta da saída, com a luz de fora só no meio.
+          float a = atan(vLocal.y, vLocal.x);
+          float pleat = 0.5 + 0.5 * cos(a * 13.0 + 0.9 * sin(a * 3.0));
+          float core = 1.0 - smoothstep(0.05, 0.3 + 0.16 * pleat, d);
+          vec3 skin = uRim * mix(1.0, 0.42 + 0.34 * pleat, smoothstep(1.0, 0.55, d));`
+          }
+          gl_FragColor = vec4(mix(skin, uCenter, core), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
@@ -1248,10 +1256,14 @@ float triBroad(sampler2D t) {
           rim = new T.Color("#c96d68");
         const p0 = new T.Vector3(),
           p1 = new T.Vector3();
+        const flange = { ...f, width: f.width * 1.1, spread: f.spread * 1.1 };
         const sleeve = sheet(
-          18,
+          19,
           96,
-          (v, w, out) => {
+          (row, w, out) => {
+            // A primeira volta é uma aba por trás da parede: sem ela sobra uma fresta preta fina na borda.
+            if (!row) return void openingRim(P, region.id, flange, w * Math.PI * 2, state, out).addScaledVector(outward, 0.05);
+            const v = (row * 19 - 1) / 18;
             openingRim(P, region.id, f, w * Math.PI * 2, state, p0);
             const theta = angleOf(first, p0.clone().sub(first.c));
             pointOn(first, theta, wallRadius(A, 0, theta, state), p1);
@@ -1262,7 +1274,7 @@ float triBroad(sampler2D t) {
               .addScaledVector(outward, reach * v * (1 - v) ** 2)
               .addScaledVector(first.t, -reach * v * v * (1 - v));
           },
-          (v, _w, out) => out.copy(rim).lerp(tube, v),
+          (v, _w, out) => out.copy(rim).lerp(tube, Math.max(0, (v * 19 - 1) / 18)),
         );
         keep(new T.Mesh(sleeve, material));
         if (annex.id === "nasofaringe") nose(A, region.id, f);
@@ -1295,14 +1307,18 @@ float triBroad(sampler2D t) {
       from.push(openingRim(P, region, f, -psi, rest, new T.Vector3()));
       to.push(openingRim(P, region, f, psi, rest, new T.Vector3()));
     }
+    const away = vectorOf(f.toward);
     const shelf = (fold: number) => (v: number, w: number, out: T.Vector3) => {
       const k = Math.round(w * cols),
         round = Math.sin(Math.PI * w);
-      // A borda livre avança no meio e é um pouco grossa.
-      const u = v < 0.86 ? v / 0.86 : 1 - (v - 0.86) * 0.5,
-        go = Math.min(1, fold * (0.75 + 0.35 * round));
+      // A borda livre avança no meio e é um pouco grossa. Fechada, ela encosta na parede de trás e entra nela, sem fresta.
+      const lip = Math.max(0, (v - 0.86) / 0.14),
+        shut = smooth((fold - 0.6) / 0.4),
+        u = v < 0.86 ? v / 0.86 : 1 + lip * mix(-0.07, 0.12, shut),
+        go = Math.min(1, fold * (0.75 + 0.35 * round) + 0.25 * shut);
       out.copy(from[k]).lerp(to[k], u * go);
-      out.y += fold * round * (0.42 * Math.sin(Math.PI * Math.min(1, u * 0.62)) + (v > 0.86 ? 0.16 : 0));
+      out.y += fold * round * (0.42 * Math.sin(Math.PI * Math.min(1, u * mix(0.62, 1, shut))) + (lip ? 0.16 * (1 - shut) : 0));
+      out.addScaledVector(away, shut * round * (lip ? mix(-0.05, 0.1, lip) : -0.05 * smooth((v - 0.55) / 0.31)));
     };
     const cover = painted(sheet(26, cols, shelf(0)), "#d98a85");
     keep(new T.Mesh(cover, material), "Palato mole");

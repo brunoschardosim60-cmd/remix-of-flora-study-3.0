@@ -774,7 +774,7 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       shapes.push((theta, rho) => {
         const d = wrap(theta - at);
         // Franjas (plexo corioide) dão textura de cacho ao relevo.
-        const ruffle = f.frill ? 0.55 + 0.45 * Math.sin(f.frill * d) * Math.cos(f.frill * 2.3 * u) : 1;
+        const ruffle = f.frill ? 0.74 + 0.16 * Math.sin(f.frill * 1.3 * d + 2.6 * Math.sin(5.1 * s)) + 0.1 * Math.sin(8.3 * s + 2.1 * Math.sin(f.frill * d)) : 1;
         return rho - g * Math.exp(-((d / f.spread) ** 2)) * ruffle;
       });
     } else if (f.kind === "chamber") {
@@ -890,7 +890,8 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
   if (region.tintTo && region.features?.some((f) => f.kind === "gas")) out.lerp(new T.Color("#e09a8c"), ring.u);
   if (region.id === "vestibulo") out.lerp(new T.Color(mucosa), smooth((ring.u - 0.4) / 0.6));
   const prev = P.route.regions[ring.region - 1];
-  if (prev && ring.u < 0.12) out.lerp(new T.Color(prev.color), 1 - ring.u / 0.12);
+  // O vestíbulo já termina na cor da mucosa: puxar de volta para a cor da pele riscava uma faixa amarelada.
+  if (prev && prev.id !== "vestibulo" && ring.u < 0.12) out.lerp(new T.Color(prev.color), 1 - ring.u / 0.12);
   for (const f of region.features ?? []) {
     if (f.kind === "rings") {
       const [s0, s1] = P.spans[region.id];
@@ -921,7 +922,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "alveoli") {
       const pit = cupAt(ring.s, theta, f.around, f.spacing);
       // Poros escuros nas paredes furadas; nos alvéolos, o fundo é rosado pelos capilares.
-      out.lerp(new T.Color(f.spacing < 0.4 ? "#4a1216" : "#b8484c"), (f.spacing < 0.4 ? 0.75 : 0.4) * pit * smooth(ring.u / 0.12));
+      out.lerp(new T.Color(f.spacing < 0.4 ? "#4a1216" : "#b8484c"), (f.spacing < 0.4 ? 0.75 : 0.4) * pit * smooth(ring.u / 0.12) * (f.spacing < 0.4 ? 1 : 1 - smooth((ring.u - 0.85) / 0.12)));
     } else if (f.kind === "mound" && f.height > 0) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color("#efc7bb"), 0.5 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
@@ -929,6 +930,11 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color("#5a1d22"), 0.9 * bump(ring.u, f.at, f.width * 0.7) * Math.exp(-((d / (f.spread * 0.6)) ** 2)));
     }
+  }
+  // Logo depois de uma sala larga, o tubo estreito some no escuro: sem isto a saída da bexiga parecia tampada.
+  if (prev?.room && ring.r < 0.6) {
+    const deep = ring.s - P.spans[region.id][0];
+    out.multiplyScalar(1 - 0.66 * smooth((deep + 0.08) / 0.18) * (1 - smooth((ring.u - 0.68) / 0.3)));
   }
   const shade = Math.min(1.05, Math.max(0.62, rho / Math.max(1e-3, ring.r * (ring.aspect > 1 ? 1.4 : 1))));
   return out.multiplyScalar(0.8 + 0.2 * shade);

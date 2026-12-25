@@ -24,7 +24,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         name: "Ventrículo lateral",
         color: ependyma,
         up: "superior",
-        features: [{ kind: "mound", at: 0.5, width: 0.35, toward: { inferior: 1, right: 0.5 }, height: 0.18, spread: 0.5, frill: 9, color: "#b84b4f" }],
+        features: [{ kind: "mound", at: 0.5, width: 0.35, toward: { inferior: 1, right: 0.5 }, height: 0.18, spread: 0.5, frill: 9, color: "#b86560" }],
       },
       { id: "forame", name: "Forame interventricular", color: ependyma, up: "superior" },
       {
@@ -32,7 +32,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         name: "Terceiro ventrículo",
         color: "#d8b3ab",
         up: "superior",
-        features: [{ kind: "mound", at: 0.4, width: 0.3, toward: { superior: 1 }, height: 0.12, spread: 0.45, frill: 12, color: "#b84b4f" }],
+        features: [{ kind: "mound", at: 0.4, width: 0.3, toward: { superior: 1 }, height: 0.12, spread: 0.45, frill: 12, color: "#b86560" }],
       },
       { id: "aqueduto", name: "Aqueduto cerebral", color: "#d7b9b0", up: "superior" },
       {
@@ -41,7 +41,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         color: "#d6b2aa",
         up: "superior",
         features: [
-          { kind: "mound", at: 0.45, width: 0.25, toward: { posterior: 1, superior: 0.4 }, height: 0.1, spread: 0.5, frill: 10, color: "#b84b4f" },
+          { kind: "mound", at: 0.45, width: 0.25, toward: { posterior: 1, superior: 0.4 }, height: 0.1, spread: 0.5, frill: 10, color: "#b86560" },
           { kind: "bore", at: 0.7, toward: { left: 1 }, radius: 0.1, length: 1.6, bend: { anterior: 1 } },
           { kind: "bore", at: 0.7, toward: { right: 1 }, radius: 0.1, length: 1.6, bend: { anterior: 1 } },
         ],
@@ -161,7 +161,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
           { kind: "sphincter", at: 0.6, width: 0.16, closed: 0.75 },
         ],
       },
-      { id: "duodeno", name: "Duodeno", color: "#d9a07e", up: "anterior", features: [{ kind: "plicae", count: 32, height: 0.14 }] },
+      { id: "duodeno", name: "Duodeno", color: "#e2a183", up: "anterior", features: [{ kind: "plicae", count: 17, height: 0.18 }, { kind: "villi", length: [0.05, 0.09], spacing: 0.05 }] },
     ],
     knots: [
       { p: [-5.2, 4.6, 0.6], r: 0.22, region: "hepatico-direito" },
