@@ -2,8 +2,10 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import "./styles/focus.css";
+import { installRandomUUID } from "./lib/randomId";
 import { initializeAppStorageVersion } from "./lib/storage";
 
+installRandomUUID();
 initializeAppStorageVersion();
 
 // Recarrega automaticamente quando um chunk dinâmico antigo falha (deploy novo
