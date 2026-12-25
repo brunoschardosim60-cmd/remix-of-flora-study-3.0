@@ -78,6 +78,8 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
   if (from + 50 > to) return [];
   const course = agenda.courses.find(c => c.id === exam.course);
   if (!course) return [];
+  // A agenda aceita títulos de até 90 letras.
+  const title = `Estudar para ${exam.title}`.slice(0, 90).trim();
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   const asTime = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
   // Só as três semanas antes da prova; com mais de 6 dias livres, os blocos ficam espalhados até a véspera.
@@ -85,7 +87,7 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
   const draft: Entry[] = [];
   for (let day = start > tomorrow ? start : tomorrow; day <= eve; day = toLocalDateStr(addDays(parseLocalDate(day), 1))) {
     if (agenda.entries.some(e => e.course === exam.course && e.type === "Estudo"
-      && e.title === `Estudar para ${exam.title}` && e.date === day)) continue;
+      && e.title === title && e.date === day)) continue;
     const busy = agenda.entries.filter(e => e.date === day)
       .map(e => ({ begin: minutes(e.time), end: minutes(e.time) + e.minutes }))
       .sort((a, b) => a.begin - b.begin);
@@ -95,7 +97,7 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
       if (!collision) {
         draft.push({
           id: crypto.randomUUID(), course: exam.course,
-          title: `Estudar para ${exam.title}`, module: "", type: "Estudo",
+          title, module: "", type: "Estudo",
           date: day, time: asTime(cursor), minutes: 50, done: false,
         });
         break;
