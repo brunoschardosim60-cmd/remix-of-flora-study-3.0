@@ -11,6 +11,7 @@ import { useMotionClock } from "./motionClock";
 import { InsideButton, NamesSwitch, PinLayer, Schematic, StepCaption, StepText, Timeline, type NamesMode } from "./MotionScenes";
 import { holdAt, insideOf, realPace, stepFocus } from "./motionSteps";
 import { covered } from "./sceneRoom";
+import { EcgStrip } from "./EcgStrip";
 import "./bodyMotion.css";
 
 type Engine = ReturnType<typeof createAtlas>;
@@ -205,11 +206,12 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     engine.current?.arrange({ female, growth, key: program.key, skin, slice, context, ids, targets, groups: groups.map((g) => g.map((p) => p.id)), view: view as BodyView, flow, labels }, program.layer, reset);
   }, [active, schematic, engine, engineId, female, program, growth, groups, view, selected, following, watch, context, skin, slice, flow, labels]);
   useEffect(() => {
-    if (!active) return;
+    // Com o esquema na frente, o corpo não aparece e não precisa ser desenhado.
+    if (!active || schematic) return;
     const tick = (t: number) => engine.current?.tick(t, level / 100);
     tick(clock.now());
     return clock.listen(tick);
-  }, [active, clock, engine, engineId, program, level, growth, catalog, view, female, flow, selected, watch, slice]);
+  }, [active, clock, engine, engineId, program, level, growth, catalog, view, schematic, female, flow, selected, watch, slice]);
 
   // Uma etiqueta por estrutura da lista, mesmo que ela tenha várias peças na tela.
   const shown = useMemo(() => {
@@ -419,6 +421,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
     selected: following ? -1 : selected,
     onLook: (i: number) => { look(i); if (!narrow()) openLeft("structures"); },
   };
+  const ecg = cardio ? <EcgStrip clock={clock} step={phase} /> : null;
   const inside = growth ? null : insideOf(program.key, female);
 
   const stepsPanel = (
@@ -439,6 +442,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
           </div>
         ))}
       </div>
+      {!narrow() && ecg}
       {specimen ? (
         <button className="ia-enter" onClick={() => route("ovary", false, true)}>Voltar ao ciclo do ovário <ChevronRight /></button>
       ) : (
@@ -537,7 +541,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
             </div>
           </>
         )}
-        {!growth && !testing && !schematic && <NamesSwitch mode={names} onMode={(mode) => { setNames(mode); if (mode === "quiz") run(false); }} />}
+        {!growth && !testing && <NamesSwitch mode={names} onMode={(mode) => { setNames(mode); if (mode === "quiz") run(false); }} />}
       </div>
       {bloodLegend("bar")}
     </>
@@ -561,12 +565,12 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
           {bloodInfo && <small>{legendNote}</small>}
         </button>
       )}
-      {schematic && <Schematic program={program} growth={growth} clock={clock} level={level} pause={() => run(false)} />}
+      {schematic && <Schematic program={program} growth={growth} clock={clock} level={level} pause={() => run(false)} names={names} layout={(left ?? "") + right} />}
       {labels && (
         <PinLayer key={program.key + names} hide={names === "quiz"} near={view === "Corpo"} layout={(left ?? "") + right} pins={shown} names={entries.map((e) => e.name)} selected={selected} onPick={look} />
       )}
       {hasCaption && (
-        <StepCaption box={captionBox} aside={view === "Corpo"} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} />
+        <StepCaption box={captionBox} aside={view === "Corpo"} order={phase + 1} name={steps[phase].name} {...told} inside={inside} onInside={navigate} open={open} onOpen={setOpen} extra={ecg} />
       )}
       {left && (
         <aside className="ia-panel mv-panel" aria-label={left === "structures" ? "Estruturas" : "Ajustes"} ref={leftBox}>

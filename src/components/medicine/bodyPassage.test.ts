@@ -1,7 +1,7 @@
 import * as T from "three";
 import { describe, expect, it } from "vitest";
 import { passClock } from "./anatomyMotion";
-import { bodyPassage, mealTimes, middle } from "./bodyPassage";
+import { behindWall, bodyPassage, mealTimes, middle } from "./bodyPassage";
 
 const box = (raw: string, [x, y, z]: number[], [w, h, d]: number[]) => {
   const mesh = new T.Mesh(new T.BoxGeometry(w, h, d, 6, 6, 6));
@@ -69,6 +69,19 @@ describe("o que passa pelo corpo em movimento", () => {
         expect(size.setFromMatrixScale(m).x).toBeLessThan(wall.getX(k));
       }
     }
+    passage.dispose();
+  });
+
+  it("mostra o alimento por trás da parede do órgão, com a borda desfeita", () => {
+    const passage = bodyPassage(), paint = (passage.root.children[1] as T.InstancedMesh).material as T.Material;
+    const lib = T.ShaderLib.standard, shader = { uniforms: {} as Record<string, unknown>, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+    paint.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.vertexShader).toContain("attribute float wall;");
+    expect(shader.vertexShader).toContain("vDeep = smoothstep");
+    expect(shader.fragmentShader).toContain("diffuseColor.a *= smoothstep");
+    expect(shader.uniforms.organ).toBeDefined();
+    expect(paint.transparent).toBe(true);
+    expect(behindWall(new T.MeshStandardMaterial())).toBeInstanceOf(T.MeshStandardMaterial);
     passage.dispose();
   });
 
