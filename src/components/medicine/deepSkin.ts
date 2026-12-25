@@ -1,9 +1,20 @@
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { deepSide } from "./deepBend";
 import { retreat } from "./deepFibre";
 import { Kit, blob, circle, curve, honeycomb, mix, packed, pillar, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
 
 export type Skin = "fina" | "grossa" | "cabeluda";
+
+/** Tubo que muda de cor pelo caminho: o sangue entra vermelho, da arteríola, e sai escuro, para a vênula. */
+function flow(path: P3[], r: (k: number) => number, sides: number, hue: (k: number) => T.Color) {
+  const g = tube(path, r, sides, { cap: 0.6 }), rings = path.length + 4, n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const c = hue(Math.min(1, Math.max(0, i < rings * sides ? (Math.floor(i / sides) - 2) / (path.length - 1) : i - rings * sides))); a.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute("color", new T.BufferAttribute(a, 3));
+  return g;
+}
+const arterial = new T.Color("#dd4038"), venous = new T.Color("#7a4a94");
+const turning = (k: number) => arterial.clone().lerp(venous, smooth((k - 0.3) / 0.35));
 
 /** Tecido: epiderme, derme e gordura, com pelo, glândulas, vasos e nervos. Unidade: 1 mm. */
 export function pele(kind: Skin = "fina") {
@@ -49,17 +60,24 @@ export function pele(kind: Skin = "fina") {
   kit.joined("Colágeno da derme", wool, kit.matter("#f4c4ba", { soft: 0.6, grain: 9 }));
   const vessel = (name: string, color: string, path: P3[], r: number | ((k: number) => number), n = 40) => kit.add(name, tube(curve(path, n), r, 9), kit.matter(color, { gloss: 0.5, soft: 0.45, grain: 9 }));
   // Rede de vasos no fundo da derme, com ramos até as papilas.
-  const red = "#d63f38", blue = "#5d3a78", loops: { g: T.BufferGeometry; c: string }[] = [], P = thick ? 0.23 : 0.17;
+  const red = "#d63f38", blue = "#5d3a78", P = thick ? 0.23 : 0.17;
+  // Dois vasos deitados logo abaixo da epiderme: a arteríola, vermelha, e a vênula, roxa, um pouco mais fundo.
+  const sway = (y: number) => (thick ? -0.22 : 0) + 0.02 * Math.sin((y + 4.8) * 6.7), zA = (y: number) => -0.36 + sway(y), zV = (y: number) => -0.425 + sway(y), bed: { g: T.BufferGeometry }[][] = [[], []];
   vessel("Vaso da pele", red, Array.from({ length: 13 }, (_, i): P3 => [0.03, -6 + i, -1.45 + 0.1 * Math.sin(i * 1.7)]), 0.036, 120);
   vessel("Vaso da pele", blue, Array.from({ length: 13 }, (_, i): P3 => [0.035, -6 + i, -1.57 + 0.1 * Math.sin(i * 1.7 + 0.4)]), 0.046, 120);
-  for (let i = 0; i < 9; i++) { const y = -4.6 + i * 1.12 + 0.2; for (const [c, o] of [[red, 0], [blue, 0.07]] as [string, number][]) loops.push({ g: tube(curve([[0.02, y + o, -1.48], [0.02, y + 0.1 + o, -1.0], [0.02, y - 0.05 + o, thick ? -0.72 : -0.55], [0.016, y + o, thick ? -0.58 : -0.34]], 20), 0.017, 6), c }); }
-  for (const [c, z] of [[red, -0.36], [blue, -0.41]] as [string, number][]) loops.push({ g: tube(Array.from({ length: 160 }, (_, i): P3 => [0.013, -4.8 + i * 0.06, z + (thick ? -0.22 : 0) + 0.02 * Math.sin(i * 0.4)]), 0.012, 6), c });
+  for (let i = 0; i < 9; i++) { const y = -4.6 + i * 1.12 + 0.2; [0, 0.07].forEach((o, b) => bed[b].push({ g: tube(curve([[0.02, y + o, -1.48], [0.02, y + 0.1 + o, -1.0], [0.02, y - 0.05 + o, thick ? -0.72 : -0.55], [0.014, y + o, (b ? zV : zA)(y + o)]], 24), 0.017, 10) })); }
+  [zA, zV].forEach((z, b) => bed[b].push({ g: tube(Array.from({ length: 200 }, (_, i): P3 => { const y = -4.8 + i * 0.048; return [0.013, y, z(y)]; }), b ? 0.0155 : 0.0125, 10) }));
+  kit.joined("Arteríola", bed[0], kit.matter(red, { gloss: 0.4, soft: 0.5, grain: 20 }));
+  kit.joined("Vênula", bed[1], kit.matter(blue, { gloss: 0.4, soft: 0.5, grain: 20 }));
+  const loops: T.BufferGeometry[] = [];
   for (let y = -26; y <= 26; y++) {
     // Cada papila tem uma alça de capilar: é assim que a epiderme, que não tem vaso, recebe alimento.
-    const c = y * P, tip = base(0, c) - 0.014, foot = (thick ? -0.58 : -0.36), w = 0.013;
-    loops.push({ g: tube(curve([[0.012, c - w, foot], [0.01, c - w, mix(foot, tip, 0.6)], [0.006, c - w * 0.5, tip - 0.004], [0.006, c + w * 0.5, tip - 0.004], [0.01, c + w, mix(foot, tip, 0.6)], [0.012, c + w, foot - 0.05]], 18), 0.0048, 5), c: "#d8483f" });
+    // Ela sai da arteríola, sobe, dá a volta, passa por cima da arteríola sem tocar nela e termina na vênula.
+    const c = y * P, tip = base(0, c) - 0.014, w = 0.021, a = zA(c - w), v = zV(c + w), over = zA(c + w);
+    loops.push(flow(curve([[0.013, c - w, a], [0.012, c - w, mix(a, tip, 0.55)], [0.008, c - w * 0.6, tip - 0.006], [0.008, c + w * 0.6, tip - 0.006], [0.013, c + w, mix(a, tip, 0.55)], [0.034, c + w, over + 0.02], [0.034, c + w, over - 0.02], [0.016, c + w, v]], 34), (k) => 0.0046 + 0.0014 * k, 8, turning));
   }
-  kit.joined("Capilar da papila", loops, kit.matter("#ffffff", { gloss: 0.4, soft: 0.5, grain: 20 }));
+  kit.add("Capilar da papila", mergeGeometries(loops), kit.matter("#ffffff", { gloss: 0.4, soft: 0.5, grain: 20 }));
+  loops.forEach((g) => g.dispose());
   // Glândula de suor: um novelo no fundo e um ducto que sobe até o poro.
   const sweat = (y: number) => {
     const coil: P3[] = Array.from({ length: 90 }, (_, i) => { const f = i / 89; return [0.06 + 0.06 * Math.sin(i * 0.9), y + 0.16 * Math.sin(i * 0.63) * Math.cos(i * 0.11), -2.15 + 0.15 * Math.cos(i * 0.63) + 0.1 * Math.sin(i * 0.23) + f * 0.12] as P3; });
@@ -110,9 +128,46 @@ export function pele(kind: Skin = "fina") {
   kit.mark("Hipoderme (gordura)", 0.05, -0.8, -3);
   kit.mark("Glândula de suor", 0.12, thick ? -1.15 : -2.9, -2.1);
   kit.mark("Vaso da pele", 0.06, -1.8, -1.45);
+  // Os nomes ficam em alças diferentes, para um não cobrir o outro.
+  const loopY = P * (thick ? -2 : 2), feedY = P * (thick ? 0.5 : -1.5);
+  kit.mark("Capilar da papila", 0.02, loopY + 0.021, mix(zA(loopY), base(0, loopY), 0.6));
+  kit.mark("Arteríola", 0.026, feedY, zA(feedY));
+  kit.mark("Vênula", 0.029, -P * (thick ? 2.5 : 3.5), zV(-P * (thick ? 2.5 : 3.5)));
   kit.mark("Nervo", 0.06, -3.6, -1.25);
   if (touch.length) kit.mark("Corpúsculo de Meissner", 0.03, touch[2 % touch.length].p[1], touch[2 % touch.length].p[2]);
   return kit;
+}
+
+/** Caminhos pelas frestas entre as células encaixadas em `seeds`, de `home` até perto de cada alvo. Alvos vizinhos dividem o começo, e o braço se ramifica. */
+function crevices(seeds: P2[], home: P2, aims: P2[]) {
+  const step = 0.11, half = 32, wide = half * 2 + 1, near = seeds.filter((s) => Math.hypot(s[0] - home[0], s[1] - home[1]) < 6), cost: number[] = [], best = Array(wide * wide).fill(Infinity), back = Array(wide * wide).fill(-1), open = new Set<number>();
+  const at = (i: number): P2 => [home[0] + ((i % wide) - half) * step, home[1] + (Math.floor(i / wide) - 6) * step];
+  for (let i = 0; i < wide * wide; i++) {
+    const [y, v] = at(i), d = near.map((s) => Math.hypot(s[0] - y, s[1] - v)).sort((a, b) => a - b);
+    cost.push(1 + 26 * Math.min(1, d[1] - d[0]) + (v < home[1] - 0.2 ? 40 : 0));
+  }
+  const start = 6 * wide + half;
+  best[start] = 0;
+  open.add(start);
+  while (open.size) {
+    let i = -1;
+    for (const o of open) if (i < 0 || best[o] < best[i]) i = o;
+    open.delete(i);
+    const c = i % wide, r = Math.floor(i / wide);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      if (c + a < 0 || c + a >= wide || r + b < 0 || r + b >= wide) continue;
+      const j = i + a + b * wide, d = best[i] + (Math.hypot(a, b) * (cost[i] + cost[j])) / 2;
+      if (d < best[j]) { best[j] = d; back[j] = i; open.add(j); }
+    }
+  }
+  return aims.map(([y, v]) => {
+    // O alvo é a fresta mais próxima do ponto pedido.
+    let end = start, far = Infinity;
+    cost.forEach((k, i) => { const p = at(i), d = Math.hypot(p[0] - home[0] - y, p[1] - home[1] - v) + k * 0.4; if (d < far) { far = d; end = i; } });
+    const path: P2[] = [];
+    for (let i = end; i >= 0; i = back[i]) path.unshift(at(i));
+    return path.filter((_, i) => i % 3 === 0 || i === path.length - 1);
+  });
 }
 
 /** Célula: da célula viva no fundo à pele morta que solta. Unidade: 10 µm. */
@@ -148,42 +203,63 @@ export function epiderme(kind: Skin | "unha" = "fina") {
   if (loose.length) kit.ticks.push((t) => loose.forEach((m, i) => { const f = (t * 0.045 + i / loose.length) % 1; m.position.set(-2.4 + 1.6 * Math.sin(i * 2.4), -5.5 + i * 2.9 + 1.2 * Math.sin(f * 5 + i), top + 0.15 + 5.5 * f ** 1.4); m.rotation.set(f * 2.6 + i, 0.6 * Math.sin(f * 4 + i), i); m.visible = f > 0.02; }));
   // Camadas vivas: granulosa (achatada), espinhosa e basal, com o núcleo no corte. Embaixo da unha não há granulosa.
   const seeds: P2[] = [], sort: number[] = [], add = (z: number, w: number, kind2: number, jitter = 0.25) => { for (let y = -W + rnd() * w; y < W; y += w * (0.9 + rnd() * 0.2)) { seeds.push([y, z + (rnd() - 0.5) * jitter]); sort.push(kind2); } };
-  const zs = [0, 1, 2].map((i) => floor - 0.2 - i * 0.42);
-  add(nail ? floor + 0.52 : zs[0] + 0.44, nail ? 1.7 : 2.1, 9, 0);
-  if (nail) for (let i = 0; i < 3; i++) add(floor - 0.62 - i * 1.08, 1.75 - i * 0.2, 1, 0.12);
-  else {
-    zs.forEach((z) => add(z, 2.1, 0, 0.08));
-    for (let i = 0; i < 6; i++) add(zs[2] - 0.72 - i * (0.78 + i * 0.04), 1.55 - i * 0.06, 1);
-  }
-  const zb = nail ? floor - 0.62 - 3 * 1.14 : zs[2] - 0.72 - 6 * 0.98;
-  add(zb, 0.86, 2, 0.1);
-  add(zb - 1.5, 1.2, 9, 0);
-  const shapes = packed(seeds, 1.7, { n: 16, gap: 0.035, soft: 1 }), kinds = ["Camada granulosa", nail ? "Leito da unha" : "Camada espinhosa", "Camada basal"], colors = ["#cc7f86", "#d98a92", "#b9647f"], lists: { g: T.BufferGeometry; c: T.Color }[][] = [[], [], []], cores: Item[] = [], grains: Item[] = [], pins: Item[] = [], ink: Item[] = [];
+  const zs = [0, 1, 2].map((i) => floor - 0.23 - i * 0.44);
+  // As células se encaixam num desenho em que todas têm a mesma altura e largura. Depois cada fila é esticada ou
+  // achatada até a altura certa: `real` leva do desenho para a pele. Assim a célula nasce alta e fina e termina deitada.
+  const from: number[] = [], to: number[] = [];
+  const spot = (z: number) => { let i = 0; while (i < to.length - 2 && z < from[i + 1]) i++; return { i, f: (to[i] - to[i + 1]) / (from[i] - from[i + 1]) }; };
+  const real = (z: number) => { if (nail) return z; const { i, f } = spot(z); return to[i] + (z - from[i]) * f; };
+  const press = (z: number) => (nail ? 1 : spot(z).f);
+  const rowsOf: [z: number, w: number, kind: number][] = nail ? [] : [[zs[0] + 0.44, 2.5, 9], ...zs.map((z): [number, number, number] => [z, 2.5, 0]), ...[0.56, 1.24, 2.06, 2.96, 3.92, 4.9].map((d, i): [number, number, number] => [zs[2] - d, 1.95 - i * 0.13, 1]), [zs[2] - 5.98, 0.94, 2], [zs[2] - 7.36, 1.0, 9]];
+  const zb = nail ? floor - 0.62 - 3 * 1.14 : zs[2] - 5.98, melano = [-3.1, 7.4, -13.2], homes: P2[] = [];
+  if (nail) {
+    add(floor + 0.52, 1.7, 9, 0);
+    for (let i = 0; i < 3; i++) add(floor - 0.62 - i * 1.08, 1.75 - i * 0.2, 1, 0.12);
+    add(zb, 0.86, 2, 0.1);
+    add(zb - 1.5, 1.2, 9, 0);
+  } else rowsOf.forEach(([z, w, k], i) => {
+    to.push(z);
+    from.push(i ? from[i - 1] - 0.43 * (w + rowsOf[i - 1][1]) : 0);
+    const first = seeds.length;
+    add(from[i], w, k, k > 2 ? 0 : 0.12 * w);
+    if (k !== 2) return;
+    // O melanócito mora na fila de baixo, encostado na membrana basal, no lugar de uma célula comum.
+    for (const y of melano) {
+      let near = first;
+      for (let j = first; j < seeds.length; j++) if (Math.abs(seeds[j][0] - y) < Math.abs(seeds[near][0] - y)) near = j;
+      seeds[near][1] = from[i] - 0.06;
+      sort[near] = 3;
+      homes.push(seeds[near]);
+    }
+  });
+  const shapes = packed(seeds, 1.7, { n: nail ? 16 : 22, gap: 0.035, soft: 1 }), kinds = ["Camada granulosa", nail ? "Leito da unha" : "Camada espinhosa", "Camada basal", "Melanócito"], colors = ["#cc7f86", "#d98a92", "#b9647f", "#94633f"], lists: { g: T.BufferGeometry; c: T.Color }[][] = [[], [], [], []], cores: Item[] = [], grains: Item[] = [], pins: Item[] = [], ink: Item[] = [];
   shapes.forEach((o, i) => {
     const k = sort[i];
-    if (k > 2) return;
-    const [y, z] = o.at, dz = wave(y, z), cut = kit.between(-0.16, 0.04), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
+    if (k > 3) return;
+    const y = o.at[0], z = real(o.at[1]), flat = press(o.at[1]), dz = wave(y, z), cut = k === 3 ? 0.06 : kit.between(-0.16, 0.04), mean = o.r.reduce((a, b) => a + b, 0) / o.r.length;
     const g = strand(o, X0, cut, { dome: 0.16, steps: 1 }), p = g.attributes.position;
-    for (let q = 0; q < p.count; q++) p.setZ(q, p.getZ(q) + wave(p.getY(q), z));
+    for (let q = 0; q < p.count; q++) p.setZ(q, real(p.getZ(q)) + wave(p.getY(q), z));
     g.computeVertexNormals();
     lists[k].push({ g, c: vary("#ffffff", 0.16, rnd) });
-    cores.push({ p: [cut + 0.03, y, z + dz], s: k === 0 ? [0.16, 0.42, 0.13] : k === 1 ? [0.24, 0.34, 0.27] : [0.24, 0.25, 0.4], c: vary("#ffffff", 0.2, rnd) });
-    if (k === 0) for (let q = 0; q < 20; q++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * mean * 0.85; grains.push({ p: [cut + 0.05, y + Math.cos(a) * r, z + dz + Math.sin(a) * r * 0.4], s: 0.03 + rnd() * 0.035 }); }
+    cores.push({ p: [k === 0 ? cut + 0.13 * mean : cut + 0.03, y, z + dz], s: nail ? (k === 1 ? [0.24, 0.34, 0.27] : [0.24, 0.25, 0.4]) : k === 0 ? [0.12, 0.46, 0.12] : k === 1 ? [0.24, mix(0.36, 0.28, smooth(flat)), Math.min(0.36, 0.1 + 0.24 * flat)] : k === 2 ? [0.22, 0.23, 0.38] : [0.24, 0.27, 0.3], c: vary("#ffffff", 0.2, rnd) });
+    if (k === 0) for (let q = 0; q < 20; q++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * mean * 0.85; grains.push({ p: [cut + 0.15 * mean + 0.02, y + Math.cos(a) * r, z + dz + Math.sin(a) * r * flat * 0.8], s: 0.026 + rnd() * 0.026 }); }
     // Desmossomos: os "rebites" que prendem uma célula na outra.
-    if (k > 0 && Math.abs(y) < 11) o.r.forEach((r, q) => { if (q % 2 === 0) { const a = (q / o.r.length) * Math.PI * 2; pins.push({ p: [cut + 0.02, y + Math.cos(a) * r, z + dz + Math.sin(a) * r], x: [0, Math.cos(a), Math.sin(a)], s: [0.1, 0.035, 0.035] }); } });
+    if ((k === 1 || k === 2) && Math.abs(y) < 11) o.r.forEach((r, q) => { if (q % (nail ? 2 : 3) === 0) { const a = (q / o.r.length) * Math.PI * 2; pins.push({ p: [cut + 0.02, y + Math.cos(a) * r, real(o.at[1] + Math.sin(a) * r) + dz], x: [0, Math.cos(a) * flat, Math.sin(a)], s: [0.1, 0.035, 0.035] }); } });
     if (k === 2 && !nail) for (let q = 0; q < 12; q++) { const a = rnd() * 3.14; ink.push({ p: [cut + 0.07, y + Math.cos(a) * 0.3, z + dz + 0.1 + Math.sin(a) * 0.4], s: 0.035 + rnd() * 0.02 }); }
   });
-  lists.forEach((l, k) => l.length && kit.joined(kinds[k], l, kit.matter(colors[k], { grain: 2.2, tone: 0.1, bump: 0.2, rough: 0.42, soft: 0.6, gloss: 0.2 })));
-  kit.many("Núcleo da célula", new T.SphereGeometry(1, 12, 8), kit.matter("#6a4aa6", { grain: 5, tone: 0.3, bump: 0.3, soft: 0.6 }), cores);
-  if (grains.length) kit.many("Grânulo de queratina", new T.SphereGeometry(1, 6, 4), kit.matter("#5b3a78", { soft: 0.5 }), grains);
+  lists.forEach((l, k) => l.length && k < 3 && kit.joined(kinds[k], l, kit.matter(colors[k], { grain: 2.2, tone: 0.1, bump: 0.2, rough: 0.42, soft: 0.6, gloss: 0.2 })));
+  kit.many("Núcleo da célula", new T.SphereGeometry(1, 18, 12), kit.matter("#6a4aa6", { grain: 5, tone: 0.3, bump: 0.3, soft: 0.6 }), cores);
+  if (grains.length) kit.many("Grânulo de queratina", new T.SphereGeometry(1, 8, 6), kit.matter("#5b3a78", { soft: 0.5 }), grains);
   kit.many("Desmossomo", new T.CylinderGeometry(1, 1, 2, 6).rotateZ(Math.PI / 2), kit.matter("#f6dfae", { soft: 0.6 }), pins);
   // Melanócito: fabrica o pigmento e passa para as vizinhas por braços compridos.
-  const my = nail ? 99 : -3.1, mz = zb + wave(-3.1, zb) - 0.25, arms = [[-1.6, 1.9], [-0.7, 2.7], [0.6, 2.8], [1.7, 1.8], [2.3, 0.5]].map(([dy, dz]) => ({ g: tube(curve([[0.05, my, mz + 0.3], [0.16, my + dy * 0.35, mz + dz * 0.5], [0.12, my + dy, mz + dz]], 16), (k) => 0.13 * (1 - 0.75 * k), 7) }));
-  if (!nail) kit.joined("Melanócito", [{ g: blob([0.5, 0.52, 0.55], 0.12, 4).translate(0.05, my, mz) }, ...arms], kit.matter("#8a5a3c", { soft: 0.6, grain: 5 }));
-  if (ink.length) kit.many("Melanina", new T.SphereGeometry(1, 6, 4), kit.matter("#3d2116", { gloss: 0.5 }), ink);
+  // Os braços seguem as frestas entre as células, que é por onde eles passam de verdade.
+  const [my, mv] = homes[0] ?? [99, 0], mz = real(mv) + wave(my, zb);
+  for (const [hy, hv] of homes) for (const path of crevices(seeds, [hy, hv], [[-2.3, 1.7], [-1.2, 3.3], [0.25, 3.7], [1.35, 2.9], [2.4, 1.5]])) lists[3].push({ g: tube(curve(path.map(([y, v], i): P3 => [i ? 0.07 : 0, y, real(v) + wave(y, real(v))]), path.length * 5), (k) => 0.115 * (1 - 0.68 * k), 10), c: vary("#ffffff", 0.05, rnd) });
+  if (!nail) kit.joined("Melanócito", lists[3], kit.matter(colors[3], { soft: 0.6, grain: 5, gloss: 0.2 }));
+  if (ink.length) kit.many("Melanina", new T.SphereGeometry(1, 8, 6), kit.matter("#3d2116", { gloss: 0.5 }), ink);
   // Embaixo, a membrana basal e a derme com a alça de capilar.
-  const line = (y: number) => zb - 0.62 + wave(y, zb);
-  kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, 0.02, u), y, line(y) - 0.1 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
+  const line = (y: number) => zb - (nail ? 0.62 : 0.66) + wave(y, zb);
+  kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, nail ? 0.02 : 0.1, u), y, line(y) - 0.1 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
   kit.add("Derme", slab((u, v, w) => { const y = mix(-W * 2.4, W * 2.4, v); return [mix(X0, -0.12, u), y, mix(-72, line(y) - 0.1, w)]; }, 1, 160, 1), kit.matter("#e2a49c", { grain: 1.6, tone: 0.16, bump: 0.3, soft: 0.5, lines: ["y", 0.4, 0.25] }));
   kit.joined("Colágeno da derme", Array.from({ length: 300 }, (_, i) => { const deep = i < 130 ? rnd() * 6 : 6 + rnd() ** 1.4 * 40, big = 1 + deep * 0.05, y = kit.between(-12, 12) * (1 + deep * 0.035), z = line(y) - 0.7 - deep, a = (rnd() - 0.5) * 1.6, l = 1.6 * big; return { g: tube(curve([[-0.1, y - Math.cos(a) * l, z - Math.sin(a) * l], [0.06, y, z], [-0.1, y + Math.cos(a) * l, z + Math.sin(a) * l]], i < 130 ? 10 : 7), (0.05 + rnd() * 0.09) * big, 5), c: vary("#ffffff", 0.2, rnd) }; }), kit.matter("#f3c7bb", { soft: 0.6, grain: 5 }));
   if (nail) {
@@ -200,13 +276,15 @@ export function epiderme(kind: Skin | "unha" = "fina") {
     return kit;
   }
   const lane = curve([[0.3, 4.1, zb - 9], [0.25, 4, zb - 4], [0.2, 4.4, zb - 1.75 + 0.5], [0.2, 5.4, zb - 1.55 + 0.5], [0.25, 5.9, zb - 4], [0.3, 5.9, zb - 9]], 60);
-  kit.add("Capilar da papila", tube(lane, 0.5, 14), kit.matter("#ee9a8e", { alpha: 0.42, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 24, 0.035, { spread: 0.08, loose: 0.12 });
+  // Sobe pelo lado da arteríola, vermelho, e desce pelo lado da vênula, mais escuro.
+  const warm = new T.Color("#f09a8c"), cool = new T.Color("#a985b4");
+  kit.add("Capilar da papila", flow(lane, () => 0.5, 24, (k) => warm.clone().lerp(cool, smooth((k - 0.35) / 0.4))), kit.matter("#ffffff", { alpha: 0.42, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
+  kit.stream("Hemácia", redCell(0.36, 24, 9), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 24, 0.035, { spread: 0.08, loose: 0.12 });
   kit.mark("Corneócito (célula morta)", 0, 0.6, 0.05);
   kit.mark("Camada granulosa", 0.1, -1.2, zs[1]);
-  kit.mark("Camada espinhosa", 0.1, 1.2, zs[2] - 2.4 + wave(1.2, -3));
+  kit.mark("Camada espinhosa", 0.1, 1.2, zs[2] - 2.1 + wave(1.2, -3));
   kit.mark("Camada basal", 0.1, 1.4, zb + wave(1.4, zb));
-  kit.mark("Melanócito", 0.4, my, mz + 0.3);
+  kit.mark("Melanócito", 0.3, my, mz);
   kit.mark("Capilar da papila", 0.6, 4.9, zb - 1.2);
   const d = pins.reduce((a, b) => (Math.hypot(b.p[1] - 2.6, b.p[2] - zs[2] + 3.2) < Math.hypot(a.p[1] - 2.6, a.p[2] - zs[2] + 3.2) ? b : a));
   kit.mark("Desmossomo", d.p[0] + 0.1, d.p[1], d.p[2]);

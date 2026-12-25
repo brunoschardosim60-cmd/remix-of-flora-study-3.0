@@ -130,7 +130,7 @@ export const organRecipes = {
 
   // ---- Respiração
   pulmao: lump("Pulmão", "pulmao", ["Pulmão em corte", "Uma esponja de bolsinhas de ar, os alvéolos, com paredes bem finas.", "Os tubos levam o ar, e os vasos correm ao lado deles.", "siuRespiratory"], [
-    scene(105e-6, "Alvéolo", "Uma bolsa de ar cercada de capilares, os vasos de sangue mais finos. Aqui o oxigênio entra no sangue e o gás carbônico sai.", "As células gordinhas soltam o surfactante, que não deixa as paredes grudarem.", "openstaxLungs", async () => (await organs()).alveolo()),
+    scene(105e-6, "Alvéolo", "Uma bolsa de ar cercada de capilares, os vasos de sangue mais finos. Aqui o oxigênio entra no sangue e o gás carbônico sai.", "A célula gordinha solta o surfactante. Essa película forra os dois lados da parede e não deixa o alvéolo murchar.", "openstaxLungs", async () => (await organs()).alveolo()),
     scene(2.2e-6, "Entre o ar e o sangue", "A parede tem meio milésimo de milímetro. O gás atravessa a célula do alvéolo e a do capilar.", "Nada empurra os gases: eles vão de onde há mais para onde há menos.", "openstaxLungs", async () => (await inner()).barreira()),
     ...sized(bright.slice(2), [46e-9, 2.3e-9]),
   ], 0.3),
@@ -192,7 +192,7 @@ export const organRecipes = {
 
   // ---- Urina
   rim: lump("Rim", "rim", ["Rim em corte", "Na casca do rim ficam os glomérulos, novelos de vasos de sangue bem finos, os capilares, que filtram o sangue.", "Em volta deles há muitos tubinhos. Neles o corpo pega de volta o que é útil.", "openstaxKidney"], [
-    scene(100e-6, "Glomérulo", "Um novelo de capilares dentro de uma cápsula. A pressão do sangue empurra água e coisas pequenas para fora.", "As células com braços, abraçadas nos capilares, são os podócitos.", "openstaxKidney", async () => (await organs()).glomerulo()),
+    scene(100e-6, "Glomérulo", "Um novelo de capilares dentro de uma cápsula. A pressão do sangue empurra água e coisas pequenas para fora.", "As células com braços são os podócitos. Os pés finos delas cobrem os capilares e se encaixam como dedos cruzados.", "openstaxKidney", async () => (await organs()).glomerulo()),
     scene(2.2e-6, "O filtro do rim", "São três camadas: a parede furada do capilar, a membrana basal e os pés dos podócitos.", "Células do sangue e proteínas grandes ficam. Água, sais e glicose passam.", "openstaxKidney", async () => (await inner()).filtro()),
     scene(46e-9, "Fenda do filtro", "Entre um pé e outro há uma fenda, fechada por uma rede bem fina.", "Só o que é muito pequeno atravessa. A albumina, uma proteína do sangue, fica para trás.", "histPodocytes", async () => (await giant()).fendaRim()),
     scene(1.3e-9, "Ureia", "O resto do uso das proteínas. O fígado fabrica, e o rim joga fora na urina.", "É pequena e se mistura bem com a água. Por isso passa fácil pelo filtro.", "siuLiver", async () => (await mol()).ureia()),
@@ -386,7 +386,7 @@ export const organRecipes = {
     ...factory("neuronio"),
   ]),
   branca: ({ name }) => leaf("Substância branca", "branca", /optic nerve/i.test(name) ? ["Nervo óptico em corte", "Leva para o cérebro o que o olho vê. É uma extensão do próprio cérebro, e por isso é feito como ele.", "Cada fio vem de um neurônio da retina.", "siuEye"] : ["Substância branca em corte", "Feixes de fios que levam recados de uma parte a outra do cérebro e da medula espinal. É branca por causa da mielina, que é gordura.", "Aqui não há corpos de neurônios, só os fios deles e as células de apoio.", "openstaxNervousTissue"], [
-    scene(110e-6, "Fios com mielina", "No cérebro e na medula espinal, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "Veja o sinal pular de um intervalo para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
+    scene(110e-6, "Fios com mielina", "No cérebro e na medula espinal, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "O sinal pula de um intervalo para o outro. No corpo os fios são bem mais finos, e os intervalos, mais distantes.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
     ...sized([{ ...signal[0], build: async () => (await nerve()).no(true) }, ...signal.slice(1)], [3.4e-6, 42e-9, 1.5e-9]),
   ]),
   ependima: () => leaf("Parede do ventrículo", "ependima", ["Parede do ventrículo", "Os ventrículos e os canais que os ligam são espaços dentro do cérebro e da medula espinal, cheios de líquor.", "Uma fila de células separa o líquor do tecido nervoso.", "openstaxCnsCirculation"], [
