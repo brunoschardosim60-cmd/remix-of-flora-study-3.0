@@ -14,9 +14,9 @@ export const stepFocus: Record<string, [string[], string[], string[], string[]]>
     ["Ventrículo direito", "Ventrículo esquerdo", "Folhetos valvares"],
   ],
   lung: [
-    ["Pulmão direito", "Pulmão esquerdo"],
+    ["Diafragma", "Pulmão direito", "Pulmão esquerdo"],
     ["Cavidade nasal", "Faringe", "Laringe", "Traqueia", "Brônquios"],
-    ["Pulmão direito", "Pulmão esquerdo"],
+    ["Diafragma", "Pulmão direito", "Pulmão esquerdo"],
     ["Pulmão direito", "Pulmão esquerdo"],
   ],
   kidney: [["Córtex renal"], ["Córtex renal"], ["Pirâmides renais"], ["Papilas renais", "Cálices menores", "Cálices maiores", "Pelves renais"]],

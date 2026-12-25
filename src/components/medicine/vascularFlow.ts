@@ -96,7 +96,7 @@ export function bloodStreams() {
       if (
         routes.has(id) ||
         !/vein|vena cava|arter(y|ies)|aorta|aortic arch|pulmonary trunk|(palmar|plantar|venous) (arch|network)/i.test(raw) ||
-        /coronary|portal|splenic|hepatic veins/i.test(raw)
+        /coronary|interventricular|circumflex artery of heart|portal|splenic|hepatic veins/i.test(raw)
       )
         continue;
       const vein = /vein|vena cava|venous/i.test(raw);

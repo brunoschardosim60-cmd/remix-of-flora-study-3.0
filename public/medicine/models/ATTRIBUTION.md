@@ -43,6 +43,10 @@ Três vasos que não vêm como peça no Z-Anatomy: o ramo interventricular poste
 
 Recorte de cinco peças do Z-Anatomy (Gauthier Kervyn e colaboradores, BodyParts3D/DBCLS) que vêm no pacote `vayu-human-internal-systems-v1.glb`: os dois rins, o baço e os dois lobos do timo. Adaptação sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). O script `scripts/buildExtraOrgans.mjs` copia os dados Draco e as posições originais, sem os materiais. As cores e os nomes em português são aplicados em tempo de execução.
 
+## `zanatomy-diaphragm-v1.glb`
+
+Recorte de uma peça, o diafragma, de `zanatomy-musculoskeletal-hd-v2.glb` (Z-Anatomy, Gauthier Kervyn e colaboradores; BodyParts3D/DBCLS), para o sistema respiratório do modo "Em movimento" não precisar baixar todos os músculos. Adaptação sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). O script `scripts/cutAtlasPiece.mjs` copia os dados Draco e a posição originais. O movimento da cúpula é ilustrativo.
+
 ## Imagens do mapa "Por dentro" (`public/medicine/mapa/*.webp`)
 
 Doze imagens feitas pela página `scripts/mapa-por-dentro` com as peças de `zanatomy-*-hd-v2.glb` (Z-Anatomy, CC BY-SA 4.0) e de `flora-hra-*.glb` (Human Reference Atlas, CC BY 4.0). Adaptação: cores, transparência e enquadramento próprios. As imagens são distribuídas sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -1,4 +1,5 @@
-import {fitProfile} from "./atlasFit";
+import {fitProfile,keepsShape} from "./atlasFit";
+import {soften,weldFacets} from "./atlasSmooth";
 import {repairAnatomyName} from "./anatomyNameRepair";
 import {bloodStreams} from "./vascularFlow";
 import {bodyPassage} from "./bodyPassage";
@@ -39,6 +40,8 @@ type Callbacks = {
   lost: () => void;
 };
 
+/** O que é transparente no olho: por aí se vê a íris. */
+const clearEye = /^(cornea|vitreous body|anterior chamber)/i;
 function pigment(layer: LayerId, name: string) {
   switch (layer) {
     case "surface": return "#c58968";
@@ -49,7 +52,14 @@ function pigment(layer: LayerId, name: string) {
       if (/pulmonary vein/i.test(name)) return "#c93136";
       if (/pulmonary (trunk|artery)/i.test(name)) return "#315886";
       return /vein|venous|sinus|vena/i.test(name) ? "#315886" : /atrium|ventricle/i.test(name) ? "#963137" : "#c93136";
-    case "nervous": return /gyrus|cortex|cereb|brain/i.test(name) ? "#d29b88" : "#f8bf54";
+    case "nervous":
+      // O olho: esclera branca, íris colorida e o que é transparente bem claro.
+      if (/^sclera/i.test(name)) return "#ece7df";
+      if (/^iris/i.test(name)) return "#8f5a2a";
+      if (clearEye.test(name)) return "#cfe6ee";
+      if (/^lens/i.test(name)) return "#e6e3cf";
+      if (/^retina/i.test(name)) return "#d8734f";
+      return /gyrus|cortex|cereb|brain/i.test(name) ? "#d29b88" : "#f8bf54";
     case "organs":
       if (/lung/i.test(name)) return "#b57575";
       if (/gallbladder/i.test(name)) return "#677342";
@@ -137,6 +147,16 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   // Alimento, ar e urina andando pelos tubos do corpo.
   let passage:ReturnType<typeof bodyPassage>|undefined;
   // Materiais do modo "em movimento" (o corpo se mexe pelo relógio `clock`), feitos só quando a peça aparece nele.
+  /** O tecido visto como janela, para o que está atrás aparecer. */
+  function clearOf(part:NativePart,selected:boolean,opacity=selected?.36:.13,color=part.tint){
+    const key=["clear",color,part.kind,selected,opacity].join(":");
+    if(!materials.has(key)){
+      const mat=movingMaterial(tissue(part.layer,color),part.kind,clock,selected);
+      mat.transparent=true;mat.opacity=opacity;mat.depthWrite=false;mat.roughness=.08;
+      materials.set(key,mat);
+    }
+    return materials.get(key)!;
+  }
   function livingOf(part:NativePart){
     const key="live:"+part.layer+part.tint+part.kind;
     if(!materials.has(key))materials.set(key,movingMaterial(tissue(part.layer,part.tint),part.kind,clock,false));
@@ -148,6 +168,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     return materials.get(key)!;
   }
   let pass:ReturnType<typeof labelPass>|undefined, pinTimer=0, pinKeys:string[]=[];
+  const groupAt=new Map<string,number>();
   function updatePins(){
     clearTimeout(pinTimer)
     if(!live?.labels||disposed||!callbacks.pins)return
@@ -156,13 +177,16 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(disposed||travelling||!live?.labels)return
       const shown=[...records.values()].filter(p=>p.mesh.visible&&subset?.has(p.id)&&(live?.view!=="Ampliar"||focusIds.has(p.id)))
       if(!shown.length)return
-      if(!pass||shown.length!==pinKeys.length||shown.some((p,i)=>pinKeys[i]!==p.id)){
-        pass?.dispose();pinKeys=shown.map(p=>p.id)
-        pass=labelPass(shown.map(({mesh},id)=>({id,mesh})),renderer,camera)
+      // Os vizinhos cheios (os ossos, no sistema muscular) não têm nome aqui, mas tapam o que está atrás deles.
+      const walls=[...records.values()].filter(p=>p.mesh.visible&&!subset?.has(p.id)&&p.layer!=="surface"&&!(p.mesh.material as MeshStandardMaterial).transparent)
+      const seen=[...shown,...walls]
+      if(!pass||seen.length!==pinKeys.length||seen.some((p,i)=>pinKeys[i]!==p.id)){
+        pass?.dispose();pinKeys=seen.map(p=>p.id)
+        pass=labelPass(seen.map(({mesh},id)=>({id:id<shown.length?id:-1,mesh})),renderer,camera)
       }
       const w=canvas.clientWidth||1,h=canvas.clientHeight||1,tall=camera.position.distanceTo(orbit.target)>2
       const free={left:padLeft/w,right:padRight/w,top:padTop/h,bottom:padBottom/h,gap:tall?.03:.05}
-      callbacks.pins?.(pass.read(pinKeys.findIndex(id=>focusIds.has(id)),free).map(p=>({...p,key:pinKeys[p.id]})))
+      callbacks.pins?.(pass.read(new Set(pinKeys.flatMap((id,i)=>focusIds.has(id)?[i]:[])),free,id=>groupAt.get(pinKeys[id])??-1-id).map(p=>({...p,key:pinKeys[p.id]})))
     },95)
   }
   // Enquanto a câmera anda, as linhas apontariam para o lugar antigo: os nomes saem e voltam quando ela para.
@@ -415,11 +439,14 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const {view,key}=live;
     const area=new Box3();
     const group=view==="Região"?live.ids:live.targets;
+    const cortical=live.targets.length>0&&live.targets.every(id=>/precentral gyrus/i.test(records.get(id)?.raw??""));
     for(const id of group){
       const p=records.get(id);if(!p)continue;
       if(view==="Região"&&key==="ovary"&&!/ovary|uterus|fallopian|uterine|cervix|Flora_/i.test(p.raw))continue;
       // O xixi é seguido até a bexiga; o corte frontal vale só para os rins.
       if(view==="Região"&&key==="kidney"&&!(cut?/kidney|renal_pyramid/:/kidney|renal_pyramid|_ureter$|urinary.bladder/i).test(p.raw))continue;
+      // O sistema nervoso vai da cabeça aos pés: com o córtex em estudo, a região é o encéfalo.
+      if(view==="Região"&&key==="nerve"&&cortical&&!/gyrus|^medulla|cerebell/i.test(p.raw))continue;
       if(view==="Região"&&key==="heart"&&!/ventricle|atrium|leaflet/i.test(p.raw))continue;
       area.expandByObject(p.mesh);
     }
@@ -442,6 +469,9 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     live=next;
     orbit.maxDistance=next.key==="placenta"?1.6:8;
     subset=new Set(next.ids);
+    groupAt.clear();
+    // Peça que está em duas estruturas fica com a menor, como na lista.
+    (next.groups??[]).map((ids,i)=>({ids,i})).sort((a,b)=>b.ids.length-a.ids.length).forEach(({ids,i})=>ids.forEach(id=>groupAt.set(id,i)));
     focusIds=new Set(next.targets);
     updatePins()
     if(streams){
@@ -472,6 +502,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(next.female || next.growth)void load("hra-female");
     else void load("surface");
     void load("hra-extras");
+    if(next.key==="lung"&&!next.growth)void load("hra-diaphragm");
     if(!next.growth){
       void load(layers.find(l=>l.id===layer)!.file);
       if(next.context||layer==="organs") {void load("organs");void load("supplement")}
@@ -481,6 +512,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     if(reset)positionView()
   }
 
+  const leaf=(id:string)=>/leaflet/i.test(records.get(id)?.raw??"");
   function livingPaint(part:NativePart){
     const {female,growth,key,view,context,skin}=live!;
     const {id,raw,layer,mesh}=part;
@@ -506,7 +538,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     }else if(!active&&context){
       visible=(contextOrgan.test(raw)&&(!female||raw!=="Urinary bladder"))||(female&&femaleContext.test(raw));
       // Os vizinhos aparecem só como vulto: cheios, eles tapariam o sistema em estudo (o intestino na frente dos rins).
-      mat=/^kidney[.]/i.test(raw)&&renalFocus()?own:contextMat;
+      // Os ossos são a exceção: ficam atrás dos músculos e, cheios, escondem de frente a batata da perna, que é de trás.
+      mat=/^kidney[.]/i.test(raw)&&renalFocus()||key==="muscle"&&layer==="skeletal"?own:contextMat;
     }
     if(!growth&&isHra&&!female)visible=false;
     if(!growth&&female&&/testis|^urethra|^prostate|penis|deferens|seminal gland|ejaculatory|epididymis/i.test(raw))visible=false;
@@ -523,6 +556,14 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(/^kidney[.]|^ureter[.]/i.test(raw))visible=false;
       if(view==="Região"&&/kidney_capsule|hilum_of_kidney/.test(raw))mat=contextMat;
     }
+    // Cortadas do fígado, estas veias viram dois tocos abertos embaixo do coração.
+    if(key==="heart"&&view==="Região"&&/^hepatic veins/i.test(raw)&&!selectedPart)visible=false;
+    // A córnea é uma janela: a íris aparece através dela.
+    if(key==="vision"&&visible&&mat!==contextMat&&mat!==outline&&/^cornea/i.test(raw))mat=clearOf(part,selectedPart);
+    // De frente, o cristalino aparece só pelo furo da íris: escuro, como é a pupila de quem olha.
+    if(key==="vision"&&visible&&!selectedPart&&/^lens/i.test(raw))mat=clearOf(part,false,.9,"#12161b");
+    // As valvas ficam dentro do coração: na etapa delas, a parede vira janela.
+    if(key==="heart"&&view==="Região"&&visible&&/ventricle|atrium/i.test(raw)&&layer==="vascular"&&live!.targets.some(leaf))mat=clearOf(part,selectedPart,.3);
     if(doubledGut.test(raw)&&(view==="Corpo"||view==="Região"))visible=false;
     if(key==="kidney"&&mat!==contextMat&&mat!==outline){
       const planes=slicePlane&&/kidney|renal_|calyx/.test(raw)?[slicePlane]:null;
@@ -606,6 +647,16 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   }
   // Conta cada vez que o que está à vista muda: quem mira uma peça confere de novo.
   let paints = 0;
+  const softened = new Set<Mesh>();
+  let roundedFaces = 0, rounding = 0;
+  // Peças tiradas da frente para o zoom chegar a uma escondida (os músculos do peito, na frente do diafragma).
+  let parted = new Set<string>();
+  function clearWay(away: Iterable<string> = []) {
+    const next = new Set(away);
+    if (!next.size && !parted.size) return;
+    parted = next;
+    paint();
+  }
   function paint() {
     base = undefined;
     paints++;
@@ -636,6 +687,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         if (stack.muscular>=1) part.mesh.visible=false;
         else if (part.mesh.visible && id!==current) { part.mesh.material=beneath(part.base,cutPosition(stack.muscular)); continue; }
       }
+      if (parted.has(id) && !isolated) part.mesh.visible=false;
       const mat = ghost ? outline : !isolated && id===current ? selected : part.base;
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
@@ -667,8 +719,10 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       // Rins, baço e timo: ficaram fora do arquivo das vísceras e vêm num recorte pequeno.
       const supplement=file==="supplement";
       const hra=file.startsWith("hra-");
-      const { scene:root } = await loader.loadAsync(hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
-      if(hra)root.position.set(.009,.846,.060);
+      // O diafragma do próprio boneco, num recorte pequeno, para a respiração não baixar os músculos todos.
+      const own=file==="hra-diaphragm";
+      const { scene:root } = await loader.loadAsync(own?"/medicine/models/zanatomy-diaphragm-v1.glb":hra?"/medicine/models/flora-"+file+".glb":supplement?"/medicine/models/zanatomy-organs-extra-v1.glb":"/medicine/models/zanatomy-"+file+"-hd-v2.glb");
+      if(hra&&!own)root.position.set(.009,.846,.060);
       // Ceco, íleo, sigmoide e reto: separados e com o nome certo.
       if(file==="organs")cutGut(root);
       // Vasos do coração que o modelo não traz.
@@ -684,15 +738,19 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
         if (disposed) { mesh.geometry.dispose(); return; }
         const raw = repairAnatomyName(String(mesh.userData.anatomyName || mesh.userData.structureId || mesh.name));
         if(hra&&!mesh.geometry.attributes.normal)mesh.geometry.computeVertexNormals();
-        const layer: LayerId = hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
+        const layer: LayerId = own?"muscular":hra?(raw==="VH_F_skin"?"surface":"organs"):supplement?"organs": ({bone:"skeletal",muscle:"muscular",organ:"organs"} as Record<string,LayerId>)[mesh.userData.anatomyType] ?? mesh.userData.anatomyType;
         if (!layers.some(l => l.id===layer)) { mesh.visible=false; return; }
+        if (layer === "muscular") weldFacets(mesh.geometry);
         const id = file + ":" + mesh.name;
         const cardiac = layer === "vascular" ? cardiacPart(raw) : undefined;
-        const color = hra||supplement?tissueTint(raw):cardiac?.vessel ? cardiac.color : pigment(layer,raw);
+        const color = own?pigment(layer,raw):hra||supplement?tissueTint(raw):cardiac?.vessel ? cardiac.color : pigment(layer,raw);
         const kind=activity(raw,layer);
         const key = layer+color;
         if (!materials.has(key)) materials.set(key,tissue(layer,color));
         const base = materials.get(key)!;
+        if (layer==="nervous" && clearEye.test(raw)) { base.transparent=true; base.opacity=.26; base.depthWrite=false; base.roughness=.08; }
+        // O cristalino fica escuro, como vidro: é ele que aparece no furo da íris, e a pupila é escura.
+        else if (layer==="nervous" && /^lens/i.test(raw)) { base.color.set("#262e35"); base.roughness=.12; }
         const title = hra?hraPart(raw)?.name ?? raw:cardiac?.name ?? callbacks.translate(raw,layer==="surface" ? "muscular" : layer,records.size);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.atlasId = id;
@@ -713,6 +771,62 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if (disposed && !pending.size) draco.dispose();
       if (!disposed) status();
     }
+  }
+
+  /** De que lado a câmera para diante de uma superfície: de frente para ela, sem olhar quase de cima nem de baixo. */
+  function facing(normal: Vector3) {
+    const side = normal.clone();
+    if (Math.hypot(side.x,side.z) < .25) side.add(camera.position.clone().sub(orbit.target).setY(0).setLength(.5));
+    side.y = MathUtils.clamp(side.y,-.75,.75);
+    return side.normalize();
+  }
+  /** O que pode tapar uma peça: tudo o que está à vista (no modo em movimento, só o sistema em estudo). */
+  const solid = () => [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id) && (!live || !!subset?.has(p.id) && p.mesh.material!==outline)).map(p=>p.mesh);
+  /** Onde o raio encosta na peça, se nada estiver na frente. Quem tapou por último é testado primeiro: em peça escondida, quase sempre é ele de novo. */
+  function openHit(mesh: Mesh, seen: Mesh[]) {
+    const whole = (item: { point: Vector3; object: unknown }) => !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0) && !((item.object as Mesh).material as MeshStandardMaterial).clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
+    const hit = ray.intersectObject(mesh,false).find(whole);
+    if (!hit) return;
+    for (let i = 0; i < seen.length; i++) {
+      const other = seen[i];
+      if (other === mesh || !ray.intersectObject(other,false).some(h=>h.distance<hit.distance && whole(h))) continue;
+      if (i) { seen.splice(i,1); seen.unshift(other); }
+      return;
+    }
+    return hit;
+  }
+  type Spot = { point: Vector3; normal: Vector3; score: number };
+  /** Peças entre a câmera e o ponto, olhando de `from`. */
+  function blockers(mesh: Mesh, point: Vector3, from: Vector3, seen: Mesh[]) {
+    ray.set(point.clone().addScaledVector(from,1.2),from.clone().negate());
+    const hits = ray.intersectObjects(seen,false), at = hits.findIndex(h=>h.object===mesh);
+    return new Set((at<0 ? hits.filter(h=>h.distance<1.198) : hits.slice(0,at)).map(h=>String(h.object.userData.atlasId)));
+  }
+  /** A peça está atrás de outras: escolhe por onde há menos coisa na frente e tira só o que tapa aquele pedaço. */
+  function opening(mesh: Mesh, spots: Vector3[], found: Spot[], now: Vector3) {
+    const seen = solid(), list = found.slice(0,8);
+    if (!list.length) for (const turn of [0,.8,-.8,Math.PI]) {
+      const from = now.clone().applyAxisAngle(new Vector3(0,1,0),turn);
+      for (const [i,spot] of spots.slice(0,10).entries()) {
+        ray.set(spot.clone().addScaledVector(from,1.2),from.clone().negate());
+        const hit = ray.intersectObject(mesh,false)[0];
+        if (!hit?.face) continue;
+        const normal = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
+        if (normal.dot(from)<0) normal.negate();
+        list.push({ point: hit.point.clone(), normal, score: normal.dot(from)*1.6-Math.abs(turn)*.25-i*.03 });
+      }
+    }
+    let best: Spot | undefined, least = Infinity;
+    for (const one of list.sort((a,b)=>b.score-a.score).slice(0,8)) {
+      const cost = blockers(mesh,one.point,facing(one.normal),seen).size*.3-one.score;
+      if (cost<least) { least = cost; best = one; }
+    }
+    if (!best) return null;
+    const from = facing(best.normal), right = new Vector3().crossVectors(new Vector3(0,1,0),from).normalize(), up = new Vector3().crossVectors(from,right), away = new Set<string>();
+    for (let x=-3;x<=3;x++) for (let y=-3;y<=3;y++) for (const id of blockers(mesh,best.point.clone().addScaledVector(right,x*.03).addScaledVector(up,y*.03),from,seen)) away.add(id);
+    away.delete(String(mesh.userData.atlasId));
+    clearWay(away);
+    return best;
   }
 
   let start: Vector2 | null = null;
@@ -848,6 +962,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     },
     /** Um ponto da peça com caminho livre até ela, para chegar sem apontar. Olha de vários lados e fica com o mais aberto. */
     reach(id: string) {
+      clearWay();
       const record = records.get(id);
       if (!record?.mesh.visible) return null;
       const { mesh, raw, title, layer } = record, pos = mesh.geometry.attributes.position, box = new Box3().setFromObject(mesh);
@@ -855,30 +970,65 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       // Pontos da própria peça, dos mais próximos do meio para os mais distantes.
       const spots = Array.from({ length: 36 }, (_, i) => new Vector3().fromBufferAttribute(pos,Math.floor((i+.5)/36*pos.count)).applyMatrix4(mesh.matrixWorld))
         .sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center));
-      let best: { point: Vector3; normal: Vector3; score: number } | undefined;
+      const found: Spot[] = [], seen = solid();
+      let best: Spot | undefined;
       for (const turn of [0,.8,-.8,1.6,-1.6,2.4,-2.4,Math.PI]) {
         const from = now.clone().applyAxisAngle(new Vector3(0,1,0),turn);
         spots.forEach((spot,i) => {
           if (best && best.score > 1.6-Math.abs(turn)*.25-i*.012) return;
           ray.set(spot.clone().addScaledVector(from,1.2),from.clone().negate());
-          const hit = firstHit();
-          if (hit?.object !== mesh || !hit.face) return;
+          const hit = openHit(mesh,seen);
+          if (!hit?.face) return;
           const normal = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
           if (normal.dot(from) < 0) normal.negate();
           // Vale mais a face virada para quem olha, perto do meio da peça e do lado em que o corpo já está.
           const score = normal.dot(from)*1.6-Math.abs(turn)*.25-i*.012;
-          if (!best || score > best.score) best = { point: hit.point.clone(), normal, score };
+          const one = { point: hit.point.clone(), normal, score };
+          found.push(one);
+          if (!best || score > best.score) best = one;
         });
       }
-      if (best) return { part, point: best.point, normal: best.normal, along: grainOf(mesh,best.point) };
-      const near = spots[0];
-      return { part, point: near, normal: now.clone(), along: grainOf(mesh,near) };
+      // A câmera para de frente para a superfície, e dali outra peça pode tapar o ponto (o fígado, na frente do pâncreas).
+      const open = found.sort((a,b)=>b.score-a.score).slice(0,24).find(({ point, normal }) => {
+        const from = facing(normal);
+        ray.set(point.clone().addScaledVector(from,1.2),from.clone().negate());
+        return !!openHit(mesh,seen);
+      });
+      best = open ?? opening(mesh,spots,found,now) ?? best ?? { point: spots[0], normal: now.clone(), score: 0 };
+      return { part, point: best.point, normal: best.normal, along: grainOf(mesh,best.point) };
     },
+    /** Arredonda os músculos pequenos em volta do ponto, um por vez, para o zoom não mostrar cacos. */
+    round(point: Vector3) {
+      clearTimeout(rounding);
+      const box = new Box3(), jobs = live ? [] : [...records.values()].filter(({ mesh, layer }) => {
+        const faces = (mesh.geometry.index?.count ?? 0)/3;
+        return layer==="muscular" && mesh.visible && faces>0 && faces<12000 && !softened.has(mesh) && !keepsShape(mesh) && box.setFromObject(mesh).distanceToPoint(point)<.03;
+      }).map(p=>p.mesh);
+      const next = () => {
+        const mesh = jobs.shift();
+        // Cada um pesa quatro vezes mais depois: há um teto para o tablet não encher.
+        if (!mesh || disposed || live || roundedFaces>4e5) return;
+        if (!softened.has(mesh) && !keepsShape(mesh)) {
+          softened.add(mesh);
+          const old = mesh.geometry;
+          weldFacets(old,true);
+          mesh.geometry = soften(old,old.index!.count<7500 ? 2 : 1);
+          roundedFaces += mesh.geometry.index!.count/3;
+          old.dispose();
+          renderer.shadowMap.needsUpdate = true;
+          draw();
+        }
+        rounding = window.setTimeout(next,30);
+      };
+      rounding = window.setTimeout(next,30);
+    },
+    /** Devolve ao lugar o que foi tirado da frente. */
+    close: () => clearWay(),
+    /** Quantas peças estão fora do lugar por causa disso. */
+    away: () => parted.size,
     /** Voa até a frente de um ponto, olhando a superfície de frente. */
     glide(point: Vector3, height: number, normal: Vector3) {
-      const side = normal.clone();
-      if (Math.hypot(side.x,side.z) < .25) side.add(camera.position.clone().sub(orbit.target).setY(0).setLength(.5));
-      side.y = MathUtils.clamp(side.y,-.75,.75);
+      const side = facing(normal);
       camera.near = .002; camera.updateProjectionMatrix();
       focus(point,height/2/Math.tan(MathUtils.degToRad(camera.fov/2)),side);
     },
@@ -965,6 +1115,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
 
     show(next:Stack, id:string, solo:boolean, removed:string[], membranes:boolean) {
       coverings=membranes;
+      // Trocou de camada: a parede volta. Só escolher outra peça não fecha o caminho aberto.
+      if (layers.some(l=>stack[l.id]!==next[l.id])) parted=new Set();
       stack=next; current=id; isolated=solo; hidden=removed;
       for (const l of layers) if (next[l.id]>0) void load(l.file);
       if (next.organs>0) void load("supplement");
