@@ -101,9 +101,11 @@
 .academic .ac-exam { display:flex; flex-direction:column; align-items:stretch }
 .academic .ac-exam-open { width:100%; justify-content:flex-start; border-radius:0; text-align:left; color:var(--ink) }
 .academic .ac-plan-exam { align-self:flex-end; min-height:44px; margin-top:4px }
-.academic-form .ac-exam-draft { display:flex; grid-template-columns:none; flex-direction:row; align-items:center; min-height:44px; padding:8px; border:1px solid var(--line); border-radius:8px }
-.ac-exam-draft input { width:20px; height:20px; accent-color:var(--accent) }
-.ac-exam-draft span { min-width:0 }
+.academic-form .ac-exam-draft { display:flex; grid-template-columns:none; flex-direction:row; align-items:center; gap:12px; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:8px }
+.academic-form .ac-exam-draft input { flex:0 0 22px; width:22px; min-width:0; height:22px; min-height:0; margin:0; accent-color:var(--accent) }
+.academic-form .ac-exam-draft span { flex:1; min-width:0 }
+.academic-form .ac-exam-draft strong,
+.academic-form .ac-exam-draft small { display:block }
 .ac-local,.ac-preference { padding-bottom:0; flex-wrap:wrap; font-size:12px; color:var(--soft) }
 .ac-preference { justify-content:start; margin-top:24px }
 .ac-sheet summary { cursor:pointer; font-weight:650 }
