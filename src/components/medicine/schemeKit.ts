@@ -341,7 +341,8 @@ export class Bench {
   }
   dispose() {
     this.root.removeFromParent();
-    for (const m of this.meshes) { m.geometry.dispose(); if (m instanceof T.InstancedMesh) m.dispose(); }
+    for (const g of new Set(this.meshes.map((m) => m.geometry))) g.dispose();
+    for (const m of this.meshes) { if (m instanceof T.InstancedMesh) m.dispose(); }
     for (const m of this.mats) m.dispose();
   }
 }

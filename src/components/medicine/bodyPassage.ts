@@ -218,9 +218,30 @@ function marks(geometry: T.BufferGeometry, material: T.Material, faint: T.Color,
   };
 }
 
+/**
+ * O alimento está dentro do órgão: quem olha de fora vê só um vulto por trás da parede. A borda se desfaz e a cor da parede
+ * entra na dele, mais no estômago, que é largo, e menos nos tubos finos.
+ */
+export function behindWall(material: T.Material, color = "#c56f63") {
+  const before = material.onBeforeCompile, tint = { value: new T.Color(color) };
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.uniforms.organ = tint;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vDeep;").replace("#include <project_vertex>", "#include <project_vertex>\nvDeep = smoothstep(0.012, 0.05, wall);");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vDeep;\nuniform vec3 organ;")
+      .replace("#include <opaque_fragment>", `float facing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+        outgoingLight = mix(outgoingLight, organ * (0.35 + 0.65 * facing), mix(0.12, 0.5, vDeep));
+        diffuseColor.a *= smoothstep(0.02, mix(0.5, 0.95, vDeep), facing) * mix(0.9, 0.55, vDeep);
+        #include <opaque_fragment>`);
+  };
+  return material;
+}
+
 export function bodyPassage() {
   const soft = { depthWrite: false, transparent: true };
   const bolus = marks(lump([1, 1, 1], 0.16, 22, 2), new T.MeshStandardMaterial({ roughness: 0.55, emissive: "#4a3312", emissiveIntensity: 0.5, ...soft }), new T.Color("#ffd694"), PIECES, "alimento");
+  behindWall(bolus.mesh.material as T.Material);
   const dots = marks(new T.SphereGeometry(1, 10, 8), new T.MeshBasicMaterial({ opacity: 0.92, ...soft }), new T.Color("#ffffff"), DOTS, "ar-e-urina");
   const root = new T.Group();
   root.add(bolus.ghost, bolus.mesh, dots.ghost, dots.mesh);
