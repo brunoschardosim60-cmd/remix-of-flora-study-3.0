@@ -36,4 +36,7 @@ export function tubes(list: Tube[], around = 9) {
   return geometry;
 }
 
-export const heartVessels = () => (traced as Traced[]).map(({ raw, tubes: list }) => ({ raw, geometry: tubes(list) }));
+/** A veia parva corre no sulco: um pouco mais para fora, ela aparece inteira em cima da gordura, e não aos pedaços. */
+const middle = [24, -14, 27];
+const lifted = ({ r, points, ...rest }: Tube, by: number): Tube => ({ ...rest, r: r.map((n) => n * 1.15), points: points.map((p) => { const d = p.map((n, i) => n - middle[i]), size = Math.hypot(...d); return p.map((n, i) => n + (d[i] / size) * by); }) });
+export const heartVessels = () => (traced as Traced[]).map(({ raw, tubes: list }) => ({ raw, geometry: tubes(/^small cardiac/i.test(raw) ? list.map((t) => lifted(t, 1.1)) : list) }));

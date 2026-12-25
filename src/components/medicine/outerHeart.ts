@@ -21,6 +21,8 @@ const frontVeins = /^anterior cardiac veins$/i;
 /** Os três ramos do arco da aorta. Aqui eles são só o começo, cortados na mesma altura, como numa peça de anatomia. */
 export const archBranch = /^(brachiocephalic trunk|left common carotid artery|left subclavian artery)$/i;
 export const archCut = 1.408;
+/** Onde a artéria pulmonar esquerda é cortada, logo depois da raiz: o normal do corte e a distância dele. */
+export const lungCut = { normal: [-0.6, 0.8, 0], constant: 0.0396 - 0.8 * 1.344 } as const;
 export const greatPart = /^(ascending aorta|aortic arch|brachiocephalic trunk|left common carotid artery|left subclavian artery|pulmonary trunk|bifurcation of pulmonary trunk|(left|right) pulmonary artery|(left|right) (superior|inferior) pulmonary vein|superior vena cava|inferior vena cava \(thoracic part\))$/i;
 export const coronaryPart = (raw: string) => rightTree.test(raw) || leftTree.test(raw);
 export const cardiacVein = (raw: string) => veinTree.test(raw) || frontVeins.test(raw);
@@ -211,6 +213,13 @@ export async function heartFacts(shapes: Shape[]): Promise<HeartFacts> {
       }
       fixed[piece][i * 3] = fat;
       fixed[piece][i * 3 + 1] = rise / size;
+    }
+    // A borda da gordura corre lisa de um ponto para o outro da malha, também onde a aurícula a cobre.
+    const { index } = shapes[piece];
+    if (index) for (let round = 0; round < 3; round++) {
+      const sum = new Float32Array(n), near = new Uint16Array(n);
+      for (let f = 0; f < index.length; f += 3) for (let k = 0; k < 3; k++) { const a = index[f + k], b = index[f + ((k + 1) % 3)]; sum[a] += fixed[piece][b * 3]; near[a]++; }
+      for (let i = 0; i < n; i++) if (near[i]) fixed[piece][i * 3] = (fixed[piece][i * 3] + sum[i] / near[i]) / 2;
     }
     walls.push({ piece, muscle: /ventricle/i.test(raw), weight, near });
     await pause();
