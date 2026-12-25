@@ -108,8 +108,11 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const [detailPan, setDetailPan] = useState({ x: 0, y: 0 });
   const [isDetailPanning, setIsDetailPanning] = useState(false);
   const [snapCandidate, setSnapCandidate] = useState<AnatomyStructure | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [loadedAtlasImage, setLoadedAtlasImage] = useState<string | null>(null);
   const [failedAtlasImage, setFailedAtlasImage] = useState<string | null>(null);
+  const layerListRef = useRef<HTMLDivElement | null>(null);
+  const hasScrolledActiveLayerRef = useRef(false);
   const detailDragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const detailPanRef = useRef({ x: 0, y: 0 });
   const detailImageRef = useRef<HTMLImageElement | null>(null);
@@ -230,7 +233,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   }, [zoomAtlas]);
 
   const beginAtlasPan = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button > 0 || (event.target as HTMLElement).closest("a, input")) return;
+    if (event.button > 0 || (event.target as HTMLElement).closest("a, input, .med-atlas-stage-controls")) return;
     const stage = event.currentTarget, here = { x: event.clientX, y: event.clientY };
     draggedRef.current = false;
     if (event.pointerType === "touch") {
@@ -334,6 +337,42 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     };
   }, [focused]);
 
+  // A camada ligada fica sempre inteira à vista na faixa que rola de lado.
+  useEffect(() => {
+    const list = layerListRef.current;
+    if (!list) return;
+    const reveal = (smooth: boolean) => {
+      const button = list.querySelector<HTMLButtonElement>("button.active");
+      if (!button) return;
+      const box = list.getBoundingClientRect(), pill = button.getBoundingClientRect(), pad = 8;
+      const move = pill.left < box.left + pad ? pill.left - box.left - pad : pill.right > box.right - pad ? pill.right - box.right + pad : 0;
+      if (Math.abs(move) < 1) return;
+      if (smooth && typeof list.scrollTo === "function") list.scrollTo({ left: list.scrollLeft + move, behavior: "smooth" });
+      else list.scrollLeft += move;
+    };
+    reveal(hasScrolledActiveLayerRef.current);
+    hasScrolledActiveLayerRef.current = true;
+    if (typeof ResizeObserver === "undefined") return;
+    // A letra do site chega depois e alarga as pílulas: sem isto a última ficava cortada no celular.
+    let settled = false;
+    const observer = new ResizeObserver(() => {
+      if (settled) reveal(false);
+      settled = true;
+    });
+    observer.observe(list);
+    for (const pill of Array.from(list.children)) observer.observe(pill);
+    return () => observer.disconnect();
+  }, [activeLayer]);
+
+  useEffect(() => {
+    if (focused || !sheetOpen) return;
+    const closeSheetOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSheetOpen(false);
+    };
+    window.addEventListener("keydown", closeSheetOnEscape);
+    return () => window.removeEventListener("keydown", closeSheetOnEscape);
+  }, [focused, sheetOpen]);
+
   /** Com o desenho ampliado, traz para o meio do quadro a parte escolhida na lista. */
   const centerOn = (structure: AnatomyStructure, atView: AtlasView) => {
     const position = placeOf(structure, atView), viewport = atlasViewportRef.current;
@@ -345,8 +384,14 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     });
   };
 
+  const selectStructure = (structure: AnatomyStructure) => {
+    onSelect(structure);
+    setSheetOpen(true);
+  };
+
   const selectLayer = (layer: BodyLayer) => {
     setFocused(null);
+    setSheetOpen(false);
     onLayerChange(layer);
     setQuery("");
     const structures = anatomyStructures.filter((item) => item.layer === layer && structureMatchesBodyProfile(item, bodyProfile));
@@ -356,6 +401,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
 
   const changeView = () => {
     setFocused(null);
+    setSheetOpen(false);
     // De costas, o lado troca: assim o mesmo braço continua no quadro.
     applyAtlasPan({ x: -atlasPanRef.current.x, y: atlasPanRef.current.y });
     const nextView = otherView(view);
@@ -374,7 +420,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     if (structure.layer !== activeLayer) onLayerChange(structure.layer);
     setView(nextView);
     setQuery("");
-    onSelect(structure);
+    selectStructure(structure);
     centerOn(structure, nextView);
   };
 
@@ -382,6 +428,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     setBodyProfile(profile);
     setQuery("");
     setFocused(null);
+    setSheetOpen(false);
     const next = anatomyStructures.find((structure) => structure.layer === activeLayer && structureMatchesBodyProfile(structure, profile) && anatomyPositionFor(structure, view, profile));
     if (next) onSelect(next);
   };
@@ -389,6 +436,7 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
   const openDetail = (structure: AnatomyStructure, requestedView: AtlasView = view) => {
     const detailView = placeOf(structure, requestedView) ? requestedView : preferredAnatomyView(structure, bodyProfile);
     onSelect(structure);
+    setSheetOpen(false);
     setDetailZoom(3);
     detailFingersRef.current.clear();
     detailPinchRef.current = null;
@@ -548,73 +596,72 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
     }));
   };
 
+  const sheetAtTop = Boolean(selectedPlace && selectedPlace.y > 56);
+
   return <>
     <section className="med-atlas-shell" aria-label="Atlas anatômico visual interativo">
       <div className="med-atlas-topbar">
-        <div>
-          <span className="med-eyebrow">Atlas em desenho</span>
-          <h2>O corpo, camada por camada</h2>
-          <p>Escolha uma camada e toque num ponto ou num nome para saber o que é.</p>
-          <div className="med-atlas-level-context" aria-live="polite"><span>{level}</span><strong>{levelProfile.title}</strong><small>{levelProfile.atlasDescription}</small></div>
-        </div>
-        <div className="med-atlas-controls">
-          <button onClick={() => zoomAtlas(zoomRef.current - 0.25)} aria-label="Diminuir zoom"><ZoomOut /></button>
-          <span>{Math.round(zoom * 100)}%</span>
-          <button onClick={() => zoomAtlas(zoomRef.current + 0.25)} aria-label="Aumentar zoom"><ZoomIn /></button>
-          <button className="wide" onClick={changeView}><RotateCcw /> Ver {viewLabel[otherView(view)]}</button>
-        </div>
+        <span className="med-eyebrow">Atlas em desenho</span>
+        <span className="med-atlas-title-sep" aria-hidden="true">/</span>
+        <h2>O corpo, camada por camada</h2>
       </div>
 
-      {activeLayer === "organs" && <div className="med-atlas-profile-strip" aria-label="Perfil reprodutivo da camada de órgãos">
-        <p><strong>Homem ou mulher</strong><span>{bodyProfile === "female" ? "O intestino fica transparente embaixo, para aparecerem o útero, as tubas e os ovários." : "Muda os órgãos genitais do desenho."}</span></p>
+      <details className="med-atlas-level-context" aria-live="polite" title={`${levelProfile.title} — ${levelProfile.atlasDescription}`}>
+        <summary>
+          <span>{level}</span>
+          <strong>{levelProfile.title}</strong>
+        </summary>
+        <small>{levelProfile.atlasDescription} Escolha uma camada e toque num ponto ou num nome para saber o que é.</small>
+      </details>
 
-        <div className="med-atlas-profile-options" role="group" aria-label="Escolher anatomia masculina ou feminina">
-          <button className={bodyProfile === "male" ? "active" : ""} onClick={() => changeBodyProfile("male")} aria-label="Homem" title="Homem" aria-pressed={bodyProfile === "male"}><span aria-hidden="true">♂</span></button>
-          <button className={bodyProfile === "female" ? "active" : ""} onClick={() => changeBodyProfile("female")} aria-label="Mulher" title="Mulher" aria-pressed={bodyProfile === "female"}><span aria-hidden="true">♀</span></button>
+      <nav className="med-layer-strip" aria-label="Camadas do corpo">
+        <div ref={layerListRef} className="med-layer-list">
+          {bodyLayers.map((layer) => {
+            const statistics = layerStatistics.get(layer.id)!;
+            return <button
+              key={layer.id}
+              type="button"
+              className={activeLayer === layer.id ? "active" : ""}
+              aria-pressed={activeLayer === layer.id}
+              title={`${layer.description} — ${statistics.inCurrentView} partes ${viewLabel[view]}, ${statistics.catalogued} no total`}
+              onClick={() => selectLayer(layer.id)}
+            >
+              <span className="dot" style={{ background: layer.color }} />
+              <span className="med-layer-name">{layer.label}</span>
+              <b aria-label={`${statistics.inCurrentView} partes ${viewLabel[view]}`}>
+                <strong>{statistics.inCurrentView}</strong>
+                <span className="sr-only" aria-label={`${statistics.displayed} estruturas visíveis na imagem`} />
+              </b>
+            </button>;
+          })}
         </div>
-      </div>}
+      </nav>
 
       <div className="med-atlas-body">
-        <nav className="med-layer-rail" aria-label="Camadas do corpo">
+        <div className="med-layer-rail" aria-label="Lista de partes do corpo">
           <label className="med-atlas-search">
             <Search />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar: joelho…" aria-label="Buscar uma parte do corpo" />
             {query && <button type="button" onClick={() => setQuery("")} aria-label="Limpar a busca"><X /></button>}
           </label>
-          {/* Durante a busca, o resultado ocupa o lugar das camadas: fica à vista logo abaixo do que se digita. */}
-          {!query.trim() && <div className="med-layer-list">
-            {bodyLayers.map((layer) => {
-              const statistics = layerStatistics.get(layer.id)!;
-              return <button key={layer.id} className={activeLayer === layer.id ? "active" : ""} onClick={() => selectLayer(layer.id)}>
-                <span className="dot" style={{ background: layer.color }} />
-                <span><strong>{layer.label}</strong><small>{layer.description}</small></span>
-                <b aria-label={`${statistics.inCurrentView} partes ${viewLabel[view]}`} title={`${statistics.inCurrentView} partes ${viewLabel[view]}, ${statistics.catalogued} no total`}><strong>{statistics.inCurrentView}</strong><span className="sr-only" aria-label={`${statistics.displayed} estruturas visíveis na imagem`} /></b>
-              </button>;
-            })}
-          </div>}
-          {!query.trim() && <details className="med-atlas-coverage-note">
-            <summary><Info /><strong>{canvasStructures.length} pontos na imagem, {visibleStructures.length} {viewLabel[view]}</strong></summary>
-            <span>{activeCoverage.humanReference} {activeCoverage.catalogNote}</span>
-            <div>{activeCoverage.sourceIds.map((sourceId, index) => <a key={sourceId} href={medicalSources[sourceId].url} target="_blank" rel="noreferrer">{activeCoverage.sourceIds.length === 1 ? "Fonte" : `Fonte ${index + 1}`} <ExternalLink /></a>)}</div>
-          </details>}
           <div className="med-atlas-index">
             <div className="med-atlas-index-meta" aria-live="polite"><strong>{filteredStructures.length}</strong><span>{query.trim() ? "nesta camada" : `partes ${viewLabel[view]}`}</span></div>
             <div className="med-atlas-structure-list">
               {filteredStructures.map((structure) => (
-                <button key={structure.id} className={selectedInProfile?.id === structure.id ? "active" : ""} onClick={() => { onSelect(structure); centerOn(structure, view); }}>
+                <button key={structure.id} type="button" className={selectedInProfile?.id === structure.id ? "active" : ""} onClick={() => { selectStructure(structure); centerOn(structure, view); }}>
                   <span>{structure.name}</span><small>{structure.region}</small>
                 </button>
               ))}
               {!!elsewhere.length && <p>Em outras camadas</p>}
               {elsewhere.map((structure) => (
-                <button key={structure.id} onClick={() => openElsewhere(structure)}>
+                <button key={structure.id} type="button" onClick={() => openElsewhere(structure)}>
                   <span>{structure.name}</span><small>{bodyLayers.find((layer) => layer.id === structure.layer)?.label}</small>
                 </button>
               ))}
               {!filteredStructures.length && !elsewhere.length && <p>Nada encontrado com esse nome.</p>}
             </div>
           </div>
-        </nav>
+        </div>
 
         <div
           ref={atlasStageRef}
@@ -631,6 +678,40 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
           aria-label="Imagem anatômica interativa; use a roda do mouse para controlar o zoom, ou dois dedos no celular, e arraste para navegar"
         >
           <div className="med-scan-grid" />
+          <div className="med-atlas-stage-controls">
+            <div className="med-atlas-controls" role="group" aria-label="Controles do desenho">
+              <button type="button" onClick={() => zoomAtlas(zoomRef.current + 0.25)} title="Aumentar zoom"><ZoomIn /><span>Aproximar</span></button>
+              <span className="med-atlas-zoom-badge" aria-live="polite">{Math.round(zoom * 100)}%</span>
+              <button type="button" onClick={() => zoomAtlas(zoomRef.current - 0.25)} title="Diminuir zoom"><ZoomOut /><span>Afastar</span></button>
+              <button type="button" className="wide" onClick={changeView}><RotateCcw /><span>Ver {viewLabel[otherView(view)]}</span></button>
+            </div>
+            {activeLayer === "organs" && (
+              <div className="med-atlas-profile-options" role="group" aria-label="Escolher anatomia masculina ou feminina">
+                <button
+                  type="button"
+                  className={bodyProfile === "male" ? "active" : ""}
+                  onClick={() => changeBodyProfile("male")}
+                  aria-label="Homem"
+                  title="Homem — Muda os órgãos genitais do desenho."
+                  aria-pressed={bodyProfile === "male"}
+                >
+                  <span aria-hidden="true">♂</span>
+                  <span>Homem</span>
+                </button>
+                <button
+                  type="button"
+                  className={bodyProfile === "female" ? "active" : ""}
+                  onClick={() => changeBodyProfile("female")}
+                  aria-label="Mulher"
+                  title="Mulher — O intestino fica transparente embaixo, para aparecerem o útero, as tubas e os ovários."
+                  aria-pressed={bodyProfile === "female"}
+                >
+                  <span aria-hidden="true">♀</span>
+                  <span>Mulher</span>
+                </button>
+              </div>
+            )}
+          </div>
           {atlasImageStatus !== "ready" && <div className={`med-atlas-image-status ${atlasImageStatus}`} role="status" aria-live="polite">
             {atlasImageStatus === "error" ? <><Info /><strong>Não foi possível carregar o desenho.</strong><span>Recarregue a página para tentar novamente.</span></> : <><span className="med-atlas-loader" /><strong>Carregando o desenho</strong></>}
           </div>}
@@ -656,14 +737,15 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
               if (!position) return null;
               return <button
                 key={structure.id}
-                className={`med-anatomy-pin${selectedInProfile?.id === structure.id ? " active" : ""}${position.hidden ? " behind" : ""}`}
+                type="button"
+                className={`med-anatomy-pin${selectedInProfile?.id === structure.id ? " active" : ""}${position.hidden ? " behind" : ""}${position.y < 10 ? " label-below" : ""}`}
                 style={{
                   left: `${position.x}%`,
                   top: `${position.y}%`,
                   "--atlas-pin-counter-scale": pinCounterScale,
                   "--atlas-pin-visual-scale": pinVisualScale,
                 } as CSSProperties}
-                onClick={() => onSelect(structure)}
+                onClick={() => selectStructure(structure)}
                 aria-label={`Selecionar ${structure.name}`}
                 data-label={structure.name}
               ><span /></button>;
@@ -674,13 +756,17 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
             zoom > 1 && "Arraste para mover",
             canvasStructures.length < filteredStructures.length && `${canvasStructures.length} de ${filteredStructures.length} pontos`,
             zoom === 1 && canvasStructures.length < filteredStructures.length && "aproxime para ver mais",
+            activeLayer === "organs" && bodyProfile === "female" && "intestino transparente embaixo, para aparecerem o útero, as tubas e os ovários",
           ].filter(Boolean).join(" · ") || "Desenho para estudo"}</span>
           <div className="med-orientation" title="Direita e esquerda são as da pessoa desenhada, não as suas."><span>{view === "anterior" ? "D" : "E"}</span><strong>{viewLabel[view].toUpperCase()}</strong><span>{view === "anterior" ? "E" : "D"}</span></div>
         </div>
 
-        <aside className="med-structure-panel">
+        <aside className={`med-structure-panel${sheetOpen ? " is-sheet-open" : ""}${sheetAtTop ? " is-sheet-top" : ""}`} aria-label="Explicação da parte escolhida">
           {selectedInProfile ? <>
-            <span className="med-eyebrow">{selectedInProfile.region}</span>
+            <div className="med-structure-panel-head">
+              <span className="med-eyebrow">{selectedInProfile.region}</span>
+              <button type="button" className="med-structure-close" onClick={() => setSheetOpen(false)} aria-label="Fechar explicação"><X /></button>
+            </div>
             <h3>{selectedInProfile.name}</h3>
             {selectedInProfile.latin && levelRank >= 1 && <em lang="la" title="Termo anatômico em latim"><span className="med-latin-tag">Latim</span>{selectedInProfile.latin}</em>}
             <p>{selectedInProfile.summary}</p>
@@ -690,10 +776,24 @@ export function BodyAtlas({ level, activeLayer, onLayerChange, selected, onSelec
               {levelRank >= 1 && selectedInProfile.relations && <div><dt>O que fica perto</dt><dd>{selectedInProfile.relations}</dd></div>}
               {levelRank >= 2 && !!selectedInProfile.nearby.length && <div><dt>Vizinhos</dt><dd>{selectedInProfile.nearby.join(" · ")}</dd></div>}
             </dl>
-            <div className="med-structure-actions"><button className="detail" onClick={() => openDetail(selectedInProfile)}><Maximize2 /> Abrir em detalhe</button><button onClick={() => speakStructure(selectedInProfile.name)}><Volume2 /> Ouvir nome</button><a href={medicalSourceUrl(selectedInProfile.sourceId)} target="_blank" rel="noreferrer">Ver a fonte <ExternalLink /></a></div>
+            <div className="med-structure-actions"><button type="button" className="detail" onClick={() => openDetail(selectedInProfile)}><Maximize2 /> Abrir em detalhe</button><button type="button" onClick={() => speakStructure(selectedInProfile.name)}><Volume2 /> Ouvir nome</button><a href={medicalSourceUrl(selectedInProfile.sourceId)} target="_blank" rel="noreferrer">Ver a fonte <ExternalLink /></a></div>
           </> : <div className="med-empty-selection"><Search /><h3>Escolha uma parte</h3><p>Toque num ponto do desenho ou num nome da lista.</p></div>}
         </aside>
       </div>
+
+      <footer className="med-atlas-footer">
+        <details className="med-atlas-coverage-note">
+          <summary><Info /><strong>{canvasStructures.length} pontos na imagem, {visibleStructures.length} {viewLabel[view]}</strong></summary>
+          <span>{activeCoverage.humanReference} {activeCoverage.catalogNote}</span>
+        </details>
+        <div className="med-atlas-sources" aria-label="Fontes desta camada">
+          {activeCoverage.sourceIds.map((sourceId, index) => (
+            <a key={sourceId} href={medicalSources[sourceId].url} target="_blank" rel="noreferrer">
+              {activeCoverage.sourceIds.length === 1 ? "Fonte" : `Fonte ${index + 1}`} <ExternalLink />
+            </a>
+          ))}
+        </div>
+      </footer>
     </section>
     {focused && focusedPosition && createPortal(
       <div className="med-anatomy-focus-root">
