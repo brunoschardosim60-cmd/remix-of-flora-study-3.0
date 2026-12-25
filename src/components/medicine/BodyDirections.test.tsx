@@ -8,6 +8,8 @@ import {
   ANATOMICAL_PLANES,
   ANATOMICAL_POSITION_TEXT,
   BODY_SIDES_NOTE,
+  BodyDirectionsOverlay,
+  computeSvgMetrics,
 } from "./BodyDirections";
 
 function DirectionsAtlasHarness() {
@@ -109,5 +111,45 @@ describe("BodyDirections guide in BodyAtlas", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     expect(container.querySelector("svg.bd-svg")).toBeNull();
+  });
+
+  it("mantém todos os textos do SVG com pelo menos 12 px na tela no tablet e no celular", () => {
+    const sizes = [
+      { label: "tablet", width: 370, height: 648 },
+      { label: "celular", width: 192, height: 336 },
+    ];
+    for (const { label, width, height } of sizes) {
+      const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+        width,
+        height,
+        top: 0,
+        left: 90,
+        right: 90 + width,
+        bottom: height,
+        x: 90,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      const pxPerUnit = Math.min(width / 400, height / 700);
+      expect(computeSvgMetrics({ width, height, left: 90 }).invScale).toBeCloseTo(1 / pxPerUnit, 4);
+
+      const practice = { practiceKind: "direction" as const, practiceAnswered: false };
+      const cases = [
+        { tab: "direcoes" as const, direction: "anterior" as const, plane: "sagital" as const },
+        { tab: "direcoes" as const, direction: "superficial" as const, plane: "sagital" as const },
+        { tab: "cortes" as const, direction: "superior" as const, plane: "coronal" as const },
+      ];
+      for (const state of cases) {
+        const { container, unmount } = render(<BodyDirectionsOverlay state={{ ...practice, ...state }} view="anterior" />);
+        const texts = Array.from(container.querySelectorAll("svg.bd-svg text"));
+        expect(texts.length, label).toBeGreaterThan(0);
+        for (const node of texts) {
+          const svgSize = Number(node.getAttribute("font-size"));
+          expect(svgSize * pxPerUnit, `${label}: ${node.textContent}`).toBeGreaterThanOrEqual(12);
+        }
+        unmount();
+      }
+      rectSpy.mockRestore();
+    }
   });
 });

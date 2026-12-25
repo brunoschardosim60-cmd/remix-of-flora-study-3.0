@@ -2,7 +2,7 @@ import { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { anatomyPositionFor, anatomyStructures, type AnatomyStructure } from "@/lib/medicineData";
-import { atlasCanvasStructures, atlasPinLimitForZoom, BodyAtlas } from "./BodyAtlas";
+import { atlasCanvasStructures, atlasPinLimitForZoom, BodyAtlas, minAtlasPinGapPx } from "./BodyAtlas";
 
 function AtlasHarness() {
   const initial = anatomyStructures.find((structure) => structure.id === "heart") as AnatomyStructure;
@@ -294,5 +294,39 @@ describe("BodyAtlas selection flow", () => {
     fireEvent.load(image);
     expect(screen.queryByText("Carregando o desenho")).not.toBeInTheDocument();
     expect(image).toHaveAttribute("src", "/medicine/atlas/organs-anterior-v4.webp");
+  });
+
+  it("esconde pontos a menos de 26 px no rosto e pescoço e revela ao aproximar sem tirar da lista", () => {
+    const frontOrgans = anatomyStructures.filter((structure) => structure.layer === "organs" && anatomyPositionFor(structure, "anterior"));
+    const pos = (structure: AnatomyStructure) => anatomyPositionFor(structure, "anterior");
+    const hidden = (structure: AnatomyStructure) => !!pos(structure)?.hidden;
+
+    const at100 = atlasCanvasStructures(frontOrgans, 26, false, hidden, { position: pos, width: 420, height: 735 });
+    for (let i = 0; i < at100.length; i++) {
+      const a = pos(at100[i])!;
+      for (let j = i + 1; j < at100.length; j++) {
+        const b = pos(at100[j])!;
+        const gap = Math.hypot(((a.x - b.x) / 100) * 420, ((a.y - b.y) / 100) * 735);
+        expect(gap).toBeGreaterThanOrEqual(minAtlasPinGapPx);
+      }
+    }
+
+    const at250 = atlasCanvasStructures(frontOrgans, 70, false, hidden, { position: pos, width: 420 * 2.5, height: 735 * 2.5 });
+    expect(at250.length).toBeGreaterThan(at100.length);
+    expect(atlasCanvasStructures(frontOrgans, 26, true, hidden, { position: pos, width: 420, height: 735 })).toHaveLength(frontOrgans.length);
+  });
+
+  it("mostra Direita e Esquerda (e Dir./Esq. no celular) ao lado de DE FRENTE e inverte de costas", () => {
+    const { container } = render(<AtlasHarness />);
+    const sides = () => Array.from(container.querySelectorAll(".med-orientation-side .full")).map((node) => node.textContent);
+    const shortSides = () => Array.from(container.querySelectorAll(".med-orientation-side .short")).map((node) => node.textContent);
+
+    expect(sides()).toEqual(["Direita", "Esquerda"]);
+    expect(shortSides()).toEqual(["Dir.", "Esq."]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver de costas" }));
+
+    expect(sides()).toEqual(["Esquerda", "Direita"]);
+    expect(shortSides()).toEqual(["Esq.", "Dir."]);
   });
 });

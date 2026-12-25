@@ -70,6 +70,27 @@ it("prioriza erros e abre o baralho com mais cartões vencidos", async () => {
   expect(go).not.toHaveBeenCalledWith("cards");
 });
 
+it("registra o tempo real inline e apaga ao reabrir o bloco", () => {
+  const course = crypto.randomUUID();
+  const today = toLocalDateStr(new Date());
+  localStorage.setItem(storageKey, JSON.stringify({
+    ...emptyAgenda,
+    courses: [{ id: course, name: "Anatomia", semester: 1, difficulty: "Média" }],
+    entries: [{
+      id: crypto.randomUUID(), course, title: "Estudo de hoje", module: "",
+      type: "Estudo", date: today, time: "09:00", minutes: 50, done: false,
+    }],
+  }));
+  renderHome();
+  fireEvent.click(screen.getByRole("button", { name: "Concluir Estudo de hoje" }));
+  expect(screen.getByText("Quanto tempo você estudou?")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Metade" }));
+  expect(JSON.parse(localStorage.getItem(storageKey)!).entries[0].actualMinutes).toBe(25);
+  expect(screen.getByText("25 min", { selector: ".ac-total strong" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Reabrir Estudo de hoje" }));
+  expect(JSON.parse(localStorage.getItem(storageKey)!).entries[0]).not.toHaveProperty("actualMinutes");
+});
+
 describe("montagem do primeiro semestre", () => {
   it("mostra a opção na agenda vazia e cria somente disciplinas marcadas", () => {
     renderHome();

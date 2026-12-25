@@ -109,7 +109,7 @@
   border-radius: 999px;
   background: #2f6959;
   color: #ffffff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -420,6 +420,22 @@
   font-size: 14px;
   font-weight: 650;
   line-height: 1.45;
+}
+
+.bd-quiz-prompt small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--med-muted);
+  font-size: 12px;
+}
+
+.bd-quiz-option[data-right] {
+  border-color: #2f8f63;
+  opacity: 1;
+}
+
+.bd-quiz-feedback span {
+  font-weight: 500;
 }
 
 .bd-quiz-options {

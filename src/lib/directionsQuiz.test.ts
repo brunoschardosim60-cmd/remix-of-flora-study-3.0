@@ -1,65 +1,45 @@
-import { describe, expect, it } from "vitest";
-import {
-  ANATOMICAL_DIRECTIONS,
-  ANATOMICAL_PLANES,
-} from "@/components/medicine/BodyDirections";
-import type { DirectionId, PlaneId } from "@/components/medicine/BodyDirections";
-import {
-  answerDirectionsQuiz,
-  createDirectionsQuiz,
-  nextDirectionsQuizQuestion,
-} from "./directionsQuiz";
+import { expect, it } from "vitest";
+import { ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES } from "@/components/medicine/BodyDirections";
+import { alsoTrue, answerDirectionsQuiz, createDirectionsQuiz, directionsQuizSize, mentions, nextDirectionsQuizQuestion } from "./directionsQuiz";
 
-const answerForms: Record<DirectionId | PlaneId, string[]> = {
-  superior: ["superior", "superiores"],
-  inferior: ["inferior", "inferiores"],
-  anterior: ["anterior", "anteriores"],
-  posterior: ["posterior", "posteriores"],
-  medial: ["medial", "mediais"],
-  lateral: ["lateral", "laterais"],
-  proximal: ["proximal", "proximais"],
-  distal: ["distal", "distais"],
-  superficial: ["superficial", "superficiais"],
-  profundo: ["profundo", "profunda", "profundos", "profundas"],
-  sagital: ["sagital", "sagitais"],
-  coronal: ["coronal", "coronais", "frontal", "frontais"],
-  transversal: ["transversal", "transversais", "axial", "axiais"],
-};
+/** Sorteio que se repete igual, para o teste não depender da sorte. */
+const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const round = (seed = 7) => createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES, dice(seed * 99991));
 
-function promptContainsForm(prompt: string, form: string) {
-  return new RegExp(`(^|[^a-z])${form}(?=$|[^a-z])`, "i").test(prompt);
-}
+it("tira cada pergunta das frases do guia, sem a resposta escrita nela", () => {
+  const prompts = new Set<string>();
+  for (let seed = 1; seed <= 300; seed += 1) for (const question of round(seed).questions) {
+    prompts.add(question.prompt);
+    const item = [...ANATOMICAL_DIRECTIONS, ...ANATOMICAL_PLANES].find(({ id }) => id === question.id)!;
+    expect(mentions(question.id, question.prompt), question.prompt).toBe(false);
+    const [before, after] = question.prompt.split("_____");
+    if (after === undefined) expect(question.prompt).toBe(item.sentence);
+    else expect(item.example.startsWith(before) && item.example.endsWith(after), question.prompt).toBe(true);
+  }
+  // Dez definições, dez lacunas e três cortes.
+  expect(prompts.size).toBe(23);
+});
 
-describe("directions quiz", () => {
-  it("uses only definitions, keeps the answer out of the prompt, and gives four unique choices", () => {
-    const quiz = createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES, () => 0.31);
-
-    expect(quiz.questions).toHaveLength(8);
-    expect(new Set(quiz.questions.map((question) => question.id)).size).toBe(8);
-    for (const question of quiz.questions) {
-      expect(question.prompt).toContain(
-        [...ANATOMICAL_DIRECTIONS, ...ANATOMICAL_PLANES].find((item) => item.id === question.id)!.sentence,
-      );
-      expect(answerForms[question.answerId].some((form) => promptContainsForm(question.prompt, form))).toBe(false);
-      expect(question.options).toHaveLength(4);
-      expect(new Set(question.options.map((option) => option.id)).size).toBe(4);
-      expect(question.options.filter((option) => option.id === question.answerId)).toHaveLength(1);
-      expect(
-        question.options.every((option) =>
-          answerForms[option.id].every((form) => !promptContainsForm(question.prompt, form)),
-        ),
-      ).toBe(true);
+it("dá opções diferentes com uma só certa, e nenhuma errada que também seria verdade", () => {
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const { questions } = round(seed);
+    expect(new Set(questions.map(({ id }) => id)).size).toBe(directionsQuizSize);
+    for (const { id, kind, options } of questions) {
+      const ids = options.map((option) => option.id);
+      expect(ids).toHaveLength(kind === "plane" ? 3 : 4);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toContain(id);
+      expect(ids.filter((other) => alsoTrue[id]?.includes(other))).toEqual([]);
     }
-  });
+  }
+});
 
-  it("puts a missed question at the end of the round", () => {
-    const quiz = createDirectionsQuiz(ANATOMICAL_DIRECTIONS, ANATOMICAL_PLANES, () => 0.31);
-    const missed = quiz.questions[0]!;
-    const wrongOption = missed.options.find((option) => option.id !== missed.answerId)!;
-
-    const answered = answerDirectionsQuiz(quiz, wrongOption.id);
-    expect(answered.answered).toBe(false);
-    expect(answered.questions[answered.questions.length - 1].id).toBe(missed.id);
-    expect(nextDirectionsQuizQuestion(answered).index).toBe(1);
-  });
+it("o que errou volta no fim e não conta como acerto", () => {
+  let quiz = round();
+  const missed = quiz.questions[0], wrong = missed.options.find(({ id }) => id !== missed.id)!;
+  quiz = nextDirectionsQuizQuestion(answerDirectionsQuiz(quiz, wrong.id));
+  while (quiz.questions[quiz.index]) quiz = nextDirectionsQuizQuestion(answerDirectionsQuiz(quiz, quiz.questions[quiz.index].id));
+  expect(quiz.questions.at(-1)).toBe(missed);
+  expect(quiz.questions).toHaveLength(directionsQuizSize + 1);
+  expect(quiz.firstPassCorrect).toBe(directionsQuizSize - 1);
 });

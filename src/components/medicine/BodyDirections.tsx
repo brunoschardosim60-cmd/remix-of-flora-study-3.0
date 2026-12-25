@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { AtlasView } from "@/lib/medicineData";
 import {
   answerDirectionsQuiz,
@@ -306,19 +306,22 @@ export function BodyDirectionsPanel({
             <p className="bd-quiz-count">
               Pergunta {quiz.index + 1}{quiz.index < 8 ? " de 8" : " (revisão)"}
             </p>
-            <p className="bd-quiz-prompt">{question.prompt}</p>
+            <p className="bd-quiz-prompt">
+              <small>{question.ask}</small>
+              {question.prompt}
+            </p>
             <div className="bd-quiz-options" role="group" aria-label="Opções de resposta">
               {question.options.map((option) => (
                 <button
                   key={option.id}
                   type="button"
                   className="bd-quiz-option"
-                  data-axis={question.axis}
+                  data-right={(quiz.answered !== null && option.id === question.id) || undefined}
                   disabled={quiz.answered !== null}
                   onClick={() => {
                     setQuiz((current) => answerDirectionsQuiz(current, option.id));
-                    if (question.kind === "direction") onSelectDirection(question.answerId);
-                    else onSelectPlane(question.answerId);
+                    if (question.kind === "direction") onSelectDirection(question.id);
+                    else onSelectPlane(question.id);
                   }}
                 >
                   {option.label}
@@ -327,7 +330,7 @@ export function BodyDirectionsPanel({
             </div>
             {quiz.answered !== null && (
               <p className={`bd-quiz-feedback ${quiz.answered ? "is-correct" : "is-incorrect"}`} role="status">
-                {quiz.answered ? "Certo" : "Errado"}: {question.answer}
+                {quiz.answered ? "Certo" : "Errado"}: {question.answer}. <span>{question.example}</span>
               </p>
             )}
             {quiz.answered !== null && (
@@ -412,11 +415,57 @@ export function BodyDirectionsPanel({
 interface BodyDirectionsOverlayProps {
   state: DirectionsState;
   view: AtlasView;
+  zoom?: number;
 }
 
-export function BodyDirectionsOverlay({ state, view }: BodyDirectionsOverlayProps) {
+export interface SvgMetrics {
+  invScale: number;
+  stageLeft: number;
+  stageRight: number;
+}
+
+/** Calcula o fator que compensa o encolhimento do SVG (400×700) para manter letras >= 12 px na tela. */
+export function computeSvgMetrics(
+  svgRect: { width: number; height: number; left: number },
+  stageRect?: { left: number; right: number } | null,
+): SvgMetrics {
+  if (!svgRect.height || !svgRect.width) return { invScale: 1, stageLeft: 0, stageRight: 400 };
+  const pxPerUnit = Math.min(svgRect.width / 400, svgRect.height / 700);
+  const invScale = pxPerUnit > 0 ? Math.max(1, 1 / pxPerUnit) : 1;
+  const viewLeft = svgRect.left + (svgRect.width - 400 * pxPerUnit) / 2;
+  const stageLeft = stageRect ? (stageRect.left - viewLeft) / pxPerUnit : 0;
+  const stageRight = stageRect ? (stageRect.right - viewLeft) / pxPerUnit : 400;
+  return { invScale, stageLeft, stageRight };
+}
+
+export function BodyDirectionsOverlay({ state, view, zoom = 1 }: BodyDirectionsOverlayProps) {
   const uid = useId().replace(/:/g, "");
-  if (state.tab === "praticar" && !state.practiceAnswered) return null;
+  const waiting = state.tab === "praticar" && !state.practiceAnswered;
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [metrics, setMetrics] = useState<SvgMetrics>({ invScale: 1, stageLeft: 0, stageRight: 400 });
+
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => {
+      const next = computeSvgMetrics(svg.getBoundingClientRect(), svg.closest(".med-body-stage")?.getBoundingClientRect());
+      setMetrics((prev) =>
+        Math.abs(prev.invScale - next.invScale) < 0.01 &&
+        Math.abs(prev.stageLeft - next.stageLeft) < 1 &&
+        Math.abs(prev.stageRight - next.stageRight) < 1
+          ? prev
+          : next,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    const stage = svg.closest(".med-body-stage");
+    if (stage) observer.observe(stage);
+    return () => observer.disconnect();
+  }, [zoom, waiting]);
+  if (waiting) return null;
 
   const activeDirection =
     ANATOMICAL_DIRECTIONS.find((item) => item.id === state.direction) ?? ANATOMICAL_DIRECTIONS[0];
@@ -431,6 +480,7 @@ export function BodyDirectionsOverlay({ state, view }: BodyDirectionsOverlayProp
 
   return (
     <svg
+      ref={svgRef}
       className="bd-svg"
       viewBox="0 0 400 700"
       preserveAspectRatio="xMidYMid meet"
@@ -456,9 +506,9 @@ export function BodyDirectionsOverlay({ state, view }: BodyDirectionsOverlayProp
       </defs>
 
       {showDirection ? (
-        <DirectionGraphic direction={state.direction} view={view} />
+        <DirectionGraphic direction={state.direction} view={view} metrics={metrics} />
       ) : (
-        <PlaneGraphic plane={state.plane} view={view} uid={uid} />
+        <PlaneGraphic plane={state.plane} view={view} uid={uid} metrics={metrics} />
       )}
     </svg>
   );
@@ -539,33 +589,41 @@ function SvgPill({
   y,
   text,
   accent,
+  metrics,
 }: {
   x: number;
   y: number;
   text: string;
   accent: string;
+  metrics: SvgMetrics;
 }) {
-  const width = Math.max(74, Math.round(text.length * 7.6 + 24));
-  const height = 26;
+  const k = metrics.invScale;
+  const fontSize = Number((12.5 * k).toFixed(2));
+  const width = Math.round(Math.max(82, text.length * 7.8 + 26) * k);
+  const height = Math.round(28 * k);
+  const pad = 8 * k;
+  const minX = metrics.stageLeft + width / 2 + pad;
+  const maxX = metrics.stageRight - width / 2 - pad;
+  const cx = minX <= maxX ? Math.min(maxX, Math.max(minX, x)) : x;
   return (
-    <g className="bd-svg-pill" transform={`translate(${x}, ${y})`}>
+    <g className="bd-svg-pill" transform={`translate(${cx}, ${y})`}>
       <rect
         x={-width / 2}
         y={-height / 2}
         width={width}
         height={height}
-        rx={13}
+        rx={height / 2}
         fill="var(--bd-pill-bg)"
         stroke={accent}
-        strokeWidth={1.6}
+        strokeWidth={Number((1.6 * k).toFixed(2))}
       />
       <text
         x={0}
-        y={0.5}
+        y={Number((0.5 * k).toFixed(2))}
         textAnchor="middle"
         dominantBaseline="central"
         fill="var(--bd-pill-ink)"
-        fontSize="12"
+        fontSize={fontSize}
         fontWeight="700"
       >
         {text}
@@ -593,66 +651,87 @@ function DepthMark({ toward, color }: { toward: boolean; color: string }) {
 function SideProfileInset({
   mode,
   color,
+  metrics,
 }: {
   mode: "anterior" | "posterior" | "coronal";
   color: string;
+  metrics: SvgMetrics;
 }) {
+  const k = metrics.invScale;
+  const boxW = 126 * k;
+  const boxH = 160 * k;
+  const bx = Math.max(metrics.stageLeft + 10 * k, Math.min(14, 136 - boxW));
+  const by = Math.max(120 * k, 612 - boxH);
+  const titleSize = Number((12.2 * k).toFixed(2));
+  const labelSize = Number((12.4 * k).toFixed(2));
+  const tx = (dx: number) => Number((bx + dx * k).toFixed(2));
+  const ty = (dy: number) => Number((by + dy * k).toFixed(2));
+
   return (
     <g className="bd-inset">
       <rect
-        x={14}
-        y={456}
-        width={106}
-        height={152}
-        rx={14}
+        x={bx}
+        y={by}
+        width={boxW}
+        height={boxH}
+        rx={14 * k}
         fill="var(--bd-inset-bg)"
         stroke={color}
         strokeOpacity="0.45"
-        strokeWidth={1.5}
+        strokeWidth={Number((1.5 * k).toFixed(2))}
       />
       <text
-        x={67}
-        y={474}
+        x={tx(63)}
+        y={ty(20)}
         textAnchor="middle"
         fill="var(--bd-pill-muted)"
-        fontSize="10"
+        fontSize={titleSize}
         fontWeight="700"
       >
         VISTA DE LADO
       </text>
       {/* Silhueta de perfil olhando para a direita (frente à direita, costas à esquerda) */}
-      <g fill="var(--bd-silhouette)" stroke="var(--bd-silhouette-edge)" strokeWidth={1.2}>
-        <circle cx={66} cy={499} r={11.5} />
-        <path d="M 76 497 L 80 500 L 76 503 Z" />
-        <path d="M 61 510 L 70 510 L 72 520 C 78 525 80 540 77 556 L 75 574 L 57 574 L 55 552 C 53 538 54 524 60 519 Z" />
+      <g transform={`translate(${bx}, ${by}) scale(${k})`}>
+        <g fill="var(--bd-silhouette)" stroke="var(--bd-silhouette-edge)" strokeWidth={1.2}>
+          <circle cx={63} cy={46} r={11.5} />
+          <path d="M 73 44 L 77 47 L 73 50 Z" />
+          <path d="M 58 57 L 67 57 L 69 67 C 75 72 77 87 74 103 L 72 121 L 54 121 L 52 99 C 50 85 51 71 57 66 Z" />
+        </g>
+
+        {mode === "anterior" && (
+          <SvgArrow x1={76} y1={87} x2={112} y2={87} color={color} width={3.6} head={11} />
+        )}
+
+        {mode === "posterior" && (
+          <SvgArrow x1={50} y1={87} x2={14} y2={87} color={color} width={3.6} head={11} />
+        )}
+
+        {mode === "coronal" && (
+          <>
+            <rect x={60} y={30} width={6} height={96} rx={3} fill={color} fillOpacity="0.32" />
+            <line x1={63} y1={30} x2={63} y2={126} stroke={color} strokeWidth={2.4} strokeDasharray="5 3" />
+          </>
+        )}
       </g>
 
       {mode === "anterior" && (
-        <>
-          <SvgArrow x1={79} y1={540} x2={112} y2={540} color={color} width={3.6} head={11} />
-          <text x={67} y={596} textAnchor="middle" fill={color} fontSize="11.5" fontWeight="800">
-            Para a frente
-          </text>
-        </>
+        <text x={tx(63)} y={ty(146)} textAnchor="middle" fill={color} fontSize={labelSize} fontWeight="800">
+          Para a frente
+        </text>
       )}
 
       {mode === "posterior" && (
-        <>
-          <SvgArrow x1={53} y1={540} x2={20} y2={540} color={color} width={3.6} head={11} />
-          <text x={67} y={596} textAnchor="middle" fill={color} fontSize="11.5" fontWeight="800">
-            Para trás
-          </text>
-        </>
+        <text x={tx(63)} y={ty(146)} textAnchor="middle" fill={color} fontSize={labelSize} fontWeight="800">
+          Para trás
+        </text>
       )}
 
       {mode === "coronal" && (
         <>
-          <rect x={63} y={482} width={6} height={96} rx={3} fill={color} fillOpacity="0.32" />
-          <line x1={66} y1={482} x2={66} y2={578} stroke={color} strokeWidth={2.4} strokeDasharray="5 3" />
-          <text x={41} y={596} textAnchor="middle" fill="var(--bd-pill-ink)" fontSize="10.5" fontWeight="700">
+          <text x={tx(34)} y={ty(146)} textAnchor="middle" fill="var(--bd-pill-ink)" fontSize={titleSize} fontWeight="700">
             Trás
           </text>
-          <text x={93} y={596} textAnchor="middle" fill="var(--bd-pill-ink)" fontSize="10.5" fontWeight="700">
+          <text x={tx(92)} y={ty(146)} textAnchor="middle" fill="var(--bd-pill-ink)" fontSize={titleSize} fontWeight="700">
             Frente
           </text>
         </>
@@ -664,79 +743,86 @@ function SideProfileInset({
 function DepthSectionInset({
   mode,
   color,
+  metrics,
 }: {
   mode: "superficial" | "profundo";
   color: string;
+  metrics: SvgMetrics;
 }) {
+  const k = metrics.invScale;
+  const boxW = 126 * k;
+  const boxH = 152 * k;
+  const bx = Math.max(metrics.stageLeft + 10 * k, Math.min(14, 136 - boxW));
+  const by = Math.max(120 * k, 612 - boxH);
+  const titleSize = Number((12.2 * k).toFixed(2));
+  const labelSize = Number((12.4 * k).toFixed(2));
+  const tx = (dx: number) => Number((bx + dx * k).toFixed(2));
+  const ty = (dy: number) => Number((by + dy * k).toFixed(2));
+
   return (
     <g className="bd-inset">
       <rect
-        x={14}
-        y={468}
-        width={106}
-        height={142}
-        rx={14}
+        x={bx}
+        y={by}
+        width={boxW}
+        height={boxH}
+        rx={14 * k}
         fill="var(--bd-inset-bg)"
         stroke={color}
         strokeOpacity="0.45"
-        strokeWidth={1.5}
+        strokeWidth={Number((1.5 * k).toFixed(2))}
       />
       <text
-        x={67}
-        y={486}
+        x={tx(63)}
+        y={ty(20)}
         textAnchor="middle"
         fill="var(--bd-pill-muted)"
-        fontSize="10"
+        fontSize={titleSize}
         fontWeight="700"
       >
         CAMADAS
       </text>
-      <circle
-        cx={67}
-        cy={536}
-        r={35}
-        fill={mode === "superficial" ? color : "var(--bd-silhouette)"}
-        fillOpacity={mode === "superficial" ? "0.22" : "0.7"}
-        stroke={mode === "superficial" ? color : "var(--bd-silhouette-edge)"}
-        strokeWidth={mode === "superficial" ? 3 : 1.4}
-      />
-      <circle
-        cx={67}
-        cy={536}
-        r={23}
-        fill="var(--bd-inset-bg)"
-        stroke="var(--bd-silhouette-edge)"
-        strokeWidth={1.2}
-      />
-      <circle
-        cx={67}
-        cy={536}
-        r={11}
-        fill={mode === "profundo" ? color : "var(--bd-silhouette)"}
-        fillOpacity={mode === "profundo" ? "0.42" : "0.9"}
-        stroke={mode === "profundo" ? color : "var(--bd-silhouette-edge)"}
-        strokeWidth={mode === "profundo" ? 2.4 : 1.2}
-      />
-      {mode === "superficial" ? (
-        <>
-          <SvgArrow x1={67} y1={536} x2={104} y2={536} color={color} width={3.4} head={10} />
-          <text x={67} y={596} textAnchor="middle" fill={color} fontSize="11" fontWeight="800">
-            Perto da pele
-          </text>
-        </>
-      ) : (
-        <>
-          <SvgArrow x1={105} y1={536} x2={71} y2={536} color={color} width={3.4} head={10} />
-          <text x={67} y={596} textAnchor="middle" fill={color} fontSize="11" fontWeight="800">
-            Para dentro
-          </text>
-        </>
-      )}
+      <g transform={`translate(${bx}, ${by}) scale(${k})`}>
+        <circle
+          cx={63}
+          cy={76}
+          r={35}
+          fill={mode === "superficial" ? color : "var(--bd-silhouette)"}
+          fillOpacity={mode === "superficial" ? "0.22" : "0.7"}
+          stroke={mode === "superficial" ? color : "var(--bd-silhouette-edge)"}
+          strokeWidth={mode === "superficial" ? 3 : 1.4}
+        />
+        <circle
+          cx={63}
+          cy={76}
+          r={23}
+          fill="var(--bd-inset-bg)"
+          stroke="var(--bd-silhouette-edge)"
+          strokeWidth={1.2}
+        />
+        <circle
+          cx={63}
+          cy={76}
+          r={11}
+          fill={mode === "profundo" ? color : "var(--bd-silhouette)"}
+          fillOpacity={mode === "profundo" ? "0.42" : "0.9"}
+          stroke={mode === "profundo" ? color : "var(--bd-silhouette-edge)"}
+          strokeWidth={mode === "profundo" ? 2.4 : 1.2}
+        />
+        {mode === "superficial" ? (
+          <SvgArrow x1={63} y1={76} x2={104} y2={76} color={color} width={3.4} head={10} />
+        ) : (
+          <SvgArrow x1={105} y1={76} x2={69} y2={76} color={color} width={3.4} head={10} />
+        )}
+      </g>
+      <text x={tx(63)} y={ty(138)} textAnchor="middle" fill={color} fontSize={labelSize} fontWeight="800">
+        {mode === "superficial" ? "Perto da pele" : "Para dentro"}
+      </text>
     </g>
   );
 }
 
-function DirectionGraphic({ direction, view }: { direction: DirectionId; view: AtlasView }) {
+function DirectionGraphic({ direction, view, metrics }: { direction: DirectionId; view: AtlasView; metrics: SvgMetrics }) {
   switch (direction) {
     case "superior": {
       const color = AXIS_COLOR.vertical;
@@ -764,7 +850,7 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           <SvgArrow x1={158} y1={318} x2={158} y2={180} color={color} width={3} head={11} dashed />
           <SvgArrow x1={242} y1={318} x2={242} y2={180} color={color} width={3} head={11} dashed />
           <SvgArrow x1={200} y1={388} x2={200} y2={22} color={color} width={5.2} head={17} />
-          <SvgPill x={200} y={418} text="Para a cabeça" accent={color} />
+          <SvgPill x={200} y={418} text="Para a cabeça" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -795,7 +881,7 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           <SvgArrow x1={162} y1={404} x2={162} y2={556} color={color} width={3} head={11} dashed />
           <SvgArrow x1={238} y1={404} x2={238} y2={556} color={color} width={3} head={11} dashed />
           <SvgArrow x1={200} y1={198} x2={200} y2={668} color={color} width={5.2} head={17} />
-          <SvgPill x={200} y={168} text="Para os pés" accent={color} />
+          <SvgPill x={200} y={168} text="Para os pés" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -813,8 +899,9 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
             y={280}
             text={`${front ? "Frente" : "Costas"} · ${toward ? "vem na sua direção" : "do outro lado"}`}
             accent={color}
+            metrics={metrics}
           />
-          <SideProfileInset mode={front ? "anterior" : "posterior"} color={color} />
+          <SideProfileInset mode={front ? "anterior" : "posterior"} color={color} metrics={metrics} />
         </g>
       );
     }
@@ -835,7 +922,7 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           <SvgArrow x1={126} y1={462} x2={190} y2={462} color={color} width={4.6} head={14} />
           <SvgArrow x1={274} y1={462} x2={210} y2={462} color={color} width={4.6} head={14} />
           <circle cx={200} cy={64} r={5.5} fill={color} stroke="var(--bd-halo)" strokeWidth={2.5} />
-          <SvgPill x={200} y={322} text="Linha média" accent={color} />
+          <SvgPill x={200} y={322} text="Linha média" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -855,7 +942,7 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           {/* Meio -> fora das coxas */}
           <SvgArrow x1={190} y1={462} x2={118} y2={462} color={color} width={4.6} head={14} />
           <SvgArrow x1={210} y1={462} x2={282} y2={462} color={color} width={4.6} head={14} />
-          <SvgPill x={200} y={322} text="Longe do meio" accent={color} />
+          <SvgPill x={200} y={322} text="Longe do meio" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -882,7 +969,7 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           {/* Marcação suave no cotovelo */}
           <circle cx={112} cy={248} r={5} fill={color} stroke="var(--bd-halo)" strokeWidth={2.5} />
           <circle cx={288} cy={248} r={5} fill={color} stroke="var(--bd-halo)" strokeWidth={2.5} />
-          <SvgPill x={200} y={266} text="Perto do tronco" accent={color} />
+          <SvgPill x={200} y={266} text="Perto do tronco" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -905,7 +992,7 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           {/* Pernas: quadril -> joelho -> pés */}
           <SvgArrow x1={159} y1={374} x2={172} y2={652} color={color} width={4.6} head={14} />
           <SvgArrow x1={241} y1={374} x2={228} y2={652} color={color} width={4.6} head={14} />
-          <SvgPill x={200} y={266} text="Longe do tronco" accent={color} />
+          <SvgPill x={200} y={266} text="Longe do tronco" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -924,8 +1011,8 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           <SvgArrow x1={218} y1={270} x2={260} y2={270} color={color} width={4.4} head={13} />
           <SvgArrow x1={164} y1={436} x2={126} y2={436} color={color} width={4.2} head={12} />
           <SvgArrow x1={236} y1={436} x2={274} y2={436} color={color} width={4.2} head={12} />
-          <SvgPill x={200} y={220} text="Para a pele" accent={color} />
-          <DepthSectionInset mode="superficial" color={color} />
+          <SvgPill x={200} y={220} text="Para a pele" accent={color} metrics={metrics} />
+          <DepthSectionInset mode="superficial" color={color} metrics={metrics} />
         </g>
       );
     }
@@ -942,15 +1029,15 @@ function DirectionGraphic({ direction, view }: { direction: DirectionId; view: A
           <SvgArrow x1={266} y1={270} x2={214} y2={270} color={color} width={4.4} head={13} />
           <SvgArrow x1={124} y1={436} x2={164} y2={436} color={color} width={4.2} head={12} />
           <SvgArrow x1={276} y1={436} x2={236} y2={436} color={color} width={4.2} head={12} />
-          <SvgPill x={200} y={220} text="Para dentro" accent={color} />
-          <DepthSectionInset mode="profundo" color={color} />
+          <SvgPill x={200} y={220} text="Para dentro" accent={color} metrics={metrics} />
+          <DepthSectionInset mode="profundo" color={color} metrics={metrics} />
         </g>
       );
     }
   }
 }
 
-function PlaneGraphic({ plane, view, uid }: { plane: PlaneId; view: AtlasView; uid: string }) {
+function PlaneGraphic({ plane, view, uid, metrics }: { plane: PlaneId; view: AtlasView; uid: string; metrics: SvgMetrics }) {
   const leftSideLabel = view === "anterior" ? "Direita" : "Esquerda";
   const rightSideLabel = view === "anterior" ? "Esquerda" : "Direita";
 
@@ -969,9 +1056,9 @@ function PlaneGraphic({ plane, view, uid }: { plane: PlaneId; view: AtlasView; u
           />
           <line x1={200} y1={16} x2={200} y2={684} stroke="var(--bd-halo)" strokeWidth={5.5} strokeLinecap="round" />
           <line x1={200} y1={16} x2={200} y2={684} stroke={color} strokeWidth={3} strokeLinecap="round" />
-          <SvgPill x={78} y={468} text={leftSideLabel} accent={color} />
-          <SvgPill x={322} y={468} text={rightSideLabel} accent={color} />
-          <SvgPill x={200} y={634} text="Mediano" accent={color} />
+          <SvgPill x={78} y={468} text={leftSideLabel} accent={color} metrics={metrics} />
+          <SvgPill x={322} y={468} text={rightSideLabel} accent={color} metrics={metrics} />
+          <SvgPill x={200} y={634} text="Mediano" accent={color} metrics={metrics} />
         </g>
       );
     }
@@ -1006,8 +1093,9 @@ function PlaneGraphic({ plane, view, uid }: { plane: PlaneId; view: AtlasView; u
             y={638}
             text={view === "anterior" ? "Frente · Anterior" : "Costas · Posterior"}
             accent={color}
+            metrics={metrics}
           />
-          <SideProfileInset mode="coronal" color={color} />
+          <SideProfileInset mode="coronal" color={color} metrics={metrics} />
         </g>
       );
     }
@@ -1055,8 +1143,8 @@ function PlaneGraphic({ plane, view, uid }: { plane: PlaneId; view: AtlasView; u
           />
           <SvgArrow x1={200} y1={250} x2={200} y2={212} color={color} width={3.8} head={12} />
           <SvgArrow x1={200} y1={320} x2={200} y2={358} color={color} width={3.8} head={12} />
-          <SvgPill x={200} y={190} text="Parte de cima" accent={color} />
-          <SvgPill x={200} y={380} text="Parte de baixo" accent={color} />
+          <SvgPill x={200} y={190} text="Parte de cima" accent={color} metrics={metrics} />
+          <SvgPill x={200} y={380} text="Parte de baixo" accent={color} metrics={metrics} />
         </g>
       );
     }
