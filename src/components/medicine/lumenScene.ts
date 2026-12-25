@@ -39,7 +39,7 @@ import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
 import { lookBehind, riseOf } from "./lumenLook";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
-import { lump, mix, painted, sheet, smooth } from "./lumenShapes";
+import { lump, mix, painted, sheet, smooth, tuftLoops } from "./lumenShapes";
 import {
   FUR_BUDGET,
   FUR_FAR,
@@ -594,17 +594,24 @@ vec4 tri(sampler2D t) {
       const swell = roomSwell(room, q, color);
       out.set(room.center[0] + q.x * room.radii[0] * swell, room.center[1] + q.y * room.radii[1] * swell, room.center[2] + q.z * room.radii[2] * swell);
       let gap = -9,
-        before = 0;
+        before = 0,
+        space: number | undefined;
       around.forEach(({ ring, i }, k) => {
         arm.copy(out).sub(ring.c);
         const along = arm.dot(ring.t);
         // O ponto fica entre este anel e o anterior: na curva os anéis se abrem em leque do lado de fora.
-        const between = k > 0 && around[k - 1].i === i - 1 && before * along <= 0;
+        const follows = k > 0 && around[k - 1].i === i - 1,
+          between = follows && before * along <= 0,
+          far = Math.sqrt(Math.max(0, arm.lengthSq() - along * along)),
+          near = far <= ring.r * 1.5 + 0.2,
+          last = before,
+          lastSpace = space;
         before = along;
-        if (!between && Math.abs(along) > P.step * 0.56) return;
-        const far = Math.sqrt(Math.max(0, arm.lengthSq() - along * along));
-        if (far > ring.r * 1.5 + 0.2) return;
-        gap = Math.max(gap, walls[k](angleOf(ring, arm)) - far);
+        space = near ? walls[k](angleOf(ring, arm)) - far : undefined;
+        if (space === undefined || (!between && Math.abs(along) > P.step * 0.56)) return;
+        // Entre dois anéis vale a média dos dois: de anel em anel a borda da porta sairia em dentes.
+        if (between && lastSpace !== undefined && last !== along) gap = Math.max(gap, mix(lastSpace, space, last / (last - along)));
+        else if (!follows || !around[k + 1] || around[k + 1].i !== i + 1) gap = Math.max(gap, space);
       });
       // O tubo acaba na parede da sala; a sala avança um pouco para dentro dele, para não abrir fresta.
       open[n] = Math.max(gap - 0.04, -0.6);
@@ -660,6 +667,8 @@ vec4 tri(sampler2D t) {
       const at = sleeve.mesh.geometry.attributes.position as T.BufferAttribute;
       for (let n = 0; n < at.count; n++) at.setXYZ(n, sleeve.loose[n * 3] + sleeve.pull.x * k, sleeve.loose[n * 3 + 1] + sleeve.pull.y * k, sleeve.loose[n * 3 + 2] + sleeve.pull.z * k);
       at.needsUpdate = true;
+      // O fundo escuro vai junto com o tubo.
+      for (const end of sleeve.mesh.children) end.position.copy(sleeve.pull).multiplyScalar(k);
     }
   }
 
@@ -773,31 +782,13 @@ vec4 tri(sampler2D t) {
 
   /** Glomérulo: novelo de alças de capilares em volta de um centro. */
   function tuft(f: Extract<Feature, { kind: "tuft" }>) {
-    let seed = 29;
-    const rand = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
     const center = new T.Vector3(...f.center),
       warm = new T.Color("#d2564f"),
-      deep = new T.Color("#8e2529");
-    for (let n = 0; n < 34; n++) {
-      const pole = new T.Vector3(rand() - 0.5, 1.5 + rand(), rand() - 0.5).normalize(),
-        way = new T.Vector3(rand() - 0.5, rand() - 0.62, rand() - 0.5).normalize(),
-        side = new T.Vector3().crossVectors(pole, way).normalize();
-      const loop: T.Vector3[] = [];
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2,
-          far = f.radius * (k % 9 === 0 ? 0.55 : 0.72 + 0.24 * rand());
-        loop.push(
-          pole
-            .clone()
-            .multiplyScalar(0.5 + 0.5 * Math.cos(a))
-            .addScaledVector(way, 0.5 - 0.5 * Math.cos(a))
-            .addScaledVector(side, 0.55 * Math.sin(a) + 0.18 * (rand() - 0.5))
-            .normalize()
-            .multiplyScalar(far)
-            .add(center),
-        );
-      }
-      const g = new T.TubeGeometry(new T.CatmullRomCurve3(loop, true), 90, f.radius * (0.1 + 0.03 * rand()), 10, true);
+      deep = new T.Color("#8e2529"),
+      thick = 0.078;
+    for (const loop of tuftLoops(24, thick)) {
+      const path = loop.map((p) => p.multiplyScalar(f.radius).add(center));
+      const g = new T.TubeGeometry(new T.CatmullRomCurve3(path, true), 110, f.radius * thick, 12, true);
       keep(new T.Mesh(painted(g, (p, out) => out.copy(deep).lerp(warm, smooth((p.distanceTo(center) / f.radius - 0.55) / 0.45))), material), "Glomérulo");
     }
   }
@@ -1188,7 +1179,8 @@ vec4 tri(sampler2D t) {
   route.regions.forEach((region, index) =>
     (region.features ?? []).forEach((f) => {
       if (f.kind !== "valve" || !f.papillary) return;
-      const valveRing = Math.round(P.sAt(region.id, f.at) / P.step);
+      // As cordas nascem na borda livre dos folhetos, do lado do ventrículo.
+      const valveRing = Math.round(P.sAt(region.id, f.at + f.width * 0.6) / P.step);
       const next = route.regions[index + 1];
       for (const combo of f.papillary) {
         const mound = next?.features?.find((m) => m.kind === "mound" && m.height > 0 && JSON.stringify(m.toward) === JSON.stringify(combo));
@@ -1241,7 +1233,8 @@ vec4 tri(sampler2D t) {
               b = base + i * CHORD_SIDES + ((j + 1) % CHORD_SIDES),
               a1 = a + CHORD_SIDES,
               b1 = b + CHORD_SIDES;
-            index.push(a, a1, b, b, a1, b1);
+            // Face para fora: ao contrário a luz não pega e o fio sai preto.
+            index.push(a, b, a1, b, b1, a1);
           }
       }
     }
@@ -1740,7 +1733,7 @@ vec4 tri(sampler2D t) {
           }
           cAxis.divideScalar(long);
           cMid.copy(cFrom).add(cTo).multiplyScalar(0.5);
-          // Curva discreta voltada para a parede do ventrículo.
+          // Curva discreta para o meio da câmara: para o outro lado ela furaria a parede em volta da valva.
           const midRing = P.rings[Math.round((c.valveRing + c.tipRing) / 2)];
           cOut.subVectors(cMid, midRing.c);
           cOut.addScaledVector(cAxis, -cOut.dot(cAxis));
@@ -1750,7 +1743,7 @@ vec4 tri(sampler2D t) {
           }
           cOut.normalize();
           cSide.crossVectors(cAxis, cOut).normalize();
-          cCtrl.copy(cMid).addScaledVector(cOut, long * 0.13).addScaledVector(cSide, long * c.fan * 0.06);
+          cCtrl.copy(cMid).addScaledVector(cOut, long * -0.05).addScaledVector(cSide, long * c.fan * 0.06);
 
           let dMin = Infinity;
           for (let i = 0; i <= CHORD_SEGS; i++) {

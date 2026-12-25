@@ -40,6 +40,12 @@ describe("Por dentro · cada viagem é um tubo só", () => {
     const at = route.stations.map((s) => P.sAt(...s.at));
     expect(at).toEqual([...at].sort((a, b) => a - b));
     for (const mark of route.landmarks) expect(Number.isFinite(landmarkPoint(P, mark, still).point.length()), mark.name).toBe(true);
+    // O contorno fecha a volta: a costura do tubo não vira rasgo.
+    const open = P.rings.filter((ring, i) => {
+      const wall = ringWall(P, i, still);
+      return Math.abs(wall(0) - wall(Math.PI * 2 - 1e-6)) > 0.01;
+    });
+    expect(open.map((ring) => route.regions[ring.region].id)).toEqual([]);
     let broken = 0;
     P.rings.forEach((_, i) => {
       const wall = ringWall(P, i, still);
@@ -100,7 +106,9 @@ describe("Por dentro · cada viagem é um tubo só", () => {
   it("endereço no fim do caminho abre antes do fim, para não recomeçar sozinho", () => {
     for (const id of routeIds) {
       const P = prepareRoute(lumenRoutes[id]), last = Object.keys(P.spans).at(-1)!;
-      expect(startAt(P, `${last}:0.99`), id).toBeLessThan(P.stop - 0.3);
+      expect(startAt(P, `${last}:0.99`), id).toBeLessThan(P.stop - 0.07);
+      // E continua dentro do trecho pedido, mesmo quando ele é curto.
+      expect(startAt(P, `${last}:0.99`), id).toBeGreaterThanOrEqual(P.spans[last][0]);
     }
   });
 
@@ -180,6 +188,24 @@ describe("Por dentro · medidas e movimento", () => {
       expect(mean("sangue", av, 0.5, systole)).toBeLessThan(0.5 * mean("sangue", av, 0.5, diastole));
       expect(mean("sangue", semi, 0.5, diastole)).toBeLessThan(0.5 * mean("sangue", semi, 0.5, systole));
     }
+  });
+
+  it("fecha a valva fechada: no meio dela não sobra vão", () => {
+    const P = prepared("sangue");
+    for (const [name, beat] of [["valva-pulmonar", 0.7], ["valva-aortica", 0.7], ["tricuspide", 0.3], ["mitral", 0.3]] as const) {
+      const i = ringAt("sangue", name, 0.5),
+        wall = ringWall(P, i, { breath: 0, voiding: 0, beat });
+      expect(Math.max(...Array.from({ length: 48 }, (_, k) => wall((k / 48) * Math.PI * 2))) / P.rings[i].r, name).toBeLessThan(0.04);
+    }
+  });
+
+  it("o título do cartão fala do trecho certo do coração", () => {
+    const P = prepared("sangue"),
+      { stations } = lumenRoutes.sangue;
+    const titleAt = (s: number) => stations.filter((st) => P.sAt(...st.at) <= s + (st.lead ?? 0.8)).at(-1)!.title;
+    for (const [name, title] of [["atrio-direito", "Átrio direito"], ["ventriculo-direito", "Ventrículo direito"], ["tronco-pulmonar", "Tronco pulmonar"], ["atrio-esquerdo", "Átrio esquerdo"], ["ventriculo-esquerdo", "Ventrículo esquerdo"], ["aorta-ascendente", "Aorta ascendente"], ["arco", "Arco da aorta"]])
+      for (const u of [0.05, 0.5]) expect(titleAt(P.sAt(name, u)), name).toBe(title);
+    expect(titleAt(P.stop)).toBe("Aorta descendente");
   });
 
   it("enche o pulmão em 2 s e esvazia em 3 s, 12 vezes por minuto", () => {

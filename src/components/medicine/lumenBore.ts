@@ -25,6 +25,8 @@ export type Bore = {
 const RADIAL = 96;
 /** Até onde, ao longo do caminho, o tubo de uma abertura fica à mostra. Além disso as curvas já o escondem. */
 export const SLEEVE_SIGHT = 14;
+/** A parede adiante aparece até 26 cm à frente: um tubo e uma parede separados por isto ainda podem ser vistos juntos. */
+export const SLEEVE_REACH = SLEEVE_SIGHT + 26;
 
 /** Parede sem as ondas, que a placa de vídeo aplica por conta própria. */
 const kept = new WeakMap<PreparedRoute, Map<number, (theta: number) => number>>();
@@ -68,16 +70,26 @@ export function boresOf(P: PreparedRoute, state: FlowState): Bore[] {
       const inside = (p: T.Vector3) => {
         let best = i,
           near = Infinity;
+        const usable = (k: number) => k >= 0 && k < P.rings.length && (P.rings[k].region === index || !P.route.regions[P.rings[k].region].room);
+        const along = (k: number) => arm.copy(p).sub(P.rings[k].c).dot(P.rings[k].t);
         for (let k = Math.max(0, i - window); k <= Math.min(P.rings.length - 1, i + window); k++) {
-          if (P.rings[k].region !== index && P.route.regions[P.rings[k].region].room) continue;
-          const d = Math.abs(arm.copy(p).sub(P.rings[k].c).dot(P.rings[k].t));
+          if (!usable(k)) continue;
+          const d = Math.abs(along(k));
           if (d < near) {
             near = d;
             best = k;
           }
         }
-        arm.copy(p).sub(P.rings[best].c);
-        return wallRadius(P, best, angleOf(P.rings[best], arm), state) - Math.sqrt(Math.max(0, arm.lengthSq() - arm.dot(P.rings[best].t) ** 2));
+        const gap = (k: number) => {
+          const d = along(k);
+          return wallRadius(P, k, angleOf(P.rings[k], arm), state) - Math.sqrt(Math.max(0, arm.lengthSq() - d * d));
+        };
+        // Entre dois anéis a parede é a reta que os liga: sem isto a borda sairia em degraus.
+        const here = along(best),
+          next = best + (here > 0 ? 1 : -1);
+        if (!usable(next)) return gap(best);
+        const there = along(next);
+        return here * there >= 0 ? gap(best) : mix(gap(best), gap(next), here / (here - there));
       };
       return [{ f, region, root: pointOn(ring, theta, rho), dir, cut, reach: rho, ring: i, inside, state }];
     }),
@@ -99,15 +111,21 @@ function clearance(P: PreparedRoute, { f, ring: from, reach, root, state }: Bore
   const home = P.rings[from].region,
     r = f.radius * 1.08,
     band = r + 0.1;
-  const near = P.rings.flatMap((ring, i) =>
-    i % 2 || P.route.regions[ring.region].room || Math.abs(i - from) * P.step > SLEEVE_SIGHT || (ring.region === home && Math.abs(i - from) * P.step < reach * 1.3) || ring.c.distanceTo(root) > f.length * 1.4 + ring.r * 2 + band
-      ? []
-      : [{ ring, wide: ring.r * 2 + band, wall: ringWall(P, i, state, true) }],
-  );
+  const near = P.rings.flatMap((ring, i) => {
+    if (i % 2 || P.route.regions[ring.region].room || Math.abs(i - from) * P.step > SLEEVE_REACH) return [];
+    /** A parede de onde o tubo sai: ele nasce nela e só depois tem de ficar do lado de fora. */
+    const own = ring.region === home && Math.abs(i - from) * P.step < reach * 1.3;
+    const far = ring.c.distanceTo(root) - f.length * 1.4 - band;
+    if (far > ring.r * 5) return [];
+    const wall = ringWall(P, i, state, true),
+      wide = Math.max(...Array.from({ length: 12 }, (_, k) => wall((k / 12) * Math.PI * 2))) * 1.08 + band;
+    return far > wide ? [] : [{ ring, wide, wall, own }];
+  });
   const arm = new T.Vector3();
-  return (p: T.Vector3) => {
+  return (p: T.Vector3, gone: number) => {
     let room = f.length;
-    for (const { ring, wide, wall } of near) {
+    for (const { ring, wide, wall, own } of near) {
+      if (own && gone < r * 3) continue;
       const along = arm.copy(p).sub(ring.c).dot(ring.t);
       if (Math.abs(along) > band) continue;
       const away = arm.addScaledVector(ring.t, -along).length();
@@ -121,7 +139,7 @@ function clearance(P: PreparedRoute, { f, ring: from, reach, root, state }: Bore
  * O caminho do tubo cresce aos poucos: segue a curva pedida, desvia da parede dos outros trechos
  * e para onde não cabe mais. Nunca fica menor que uma boca de túnel (umas duas larguras).
  */
-function growPath(bore: Bore, begin: T.Vector3, bend: T.Vector3, room: (p: T.Vector3) => number) {
+function growPath(bore: Bore, begin: T.Vector3, bend: T.Vector3, room: (p: T.Vector3, gone: number) => number) {
   const { f, dir } = bore,
     step = f.radius * 0.5,
     path = [begin.clone()],
@@ -130,9 +148,10 @@ function growPath(bore: Bore, begin: T.Vector3, bend: T.Vector3, room: (p: T.Vec
     probe = new T.Vector3();
   for (let gone = 0; gone < f.length; gone += step) {
     const at = path[path.length - 1],
-      side = new T.Vector3(way.y, way.z, -way.x).cross(way).normalize(),
+      side = new T.Vector3(0, Math.abs(way.y) < 0.9 ? 1 : 0, Math.abs(way.y) < 0.9 ? 0 : 1).cross(way).normalize(),
       other = new T.Vector3().crossVectors(way, side);
-    want.copy(dir).lerp(bend, smooth(gone / (f.length * 0.7))).normalize();
+    // Entra reto antes de virar: virando logo na boca, a parede do próprio tubo taparia a entrada.
+    want.copy(dir).lerp(bend, smooth((gone - f.radius * 2) / (f.length * 0.7))).normalize();
     let best = -Infinity,
       pick = way.clone(),
       free = 0;
@@ -140,8 +159,8 @@ function growPath(bore: Bore, begin: T.Vector3, bend: T.Vector3, room: (p: T.Vec
       for (let k = 0; k < (tilt ? 10 : 1); k++) {
         const a = (k / 10) * Math.PI * 2,
           turn = way.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(side, Math.sin(tilt) * Math.cos(a)).addScaledVector(other, Math.sin(tilt) * Math.sin(a));
-        const next = room(probe.copy(at).addScaledVector(turn, step)),
-          later = room(probe.copy(at).addScaledVector(turn, step * 4)),
+        const next = room(probe.copy(at).addScaledVector(turn, step), gone + step),
+          later = room(probe.copy(at).addScaledVector(turn, step * 4), gone + step * 4),
           score = Math.min(next, f.radius * 0.5) * 3 + Math.min(later, f.radius) * 2 + turn.dot(want) * f.radius * 0.8;
         if (score > best) [best, pick, free] = [score, turn, next];
       }
@@ -180,7 +199,8 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   };
   /** Além do recorte a borda passa por trás da parede: quem aparece ali é a parede, sem serrilhado. */
   const wide = cut * 1.22,
-    hide = 0.035 * cut;
+    // Câmara que bate muda de tamanho: ali a borda fica mais atrás, para não furar a parede.
+    hide = (region.features?.some((x) => x.kind === "chamber" && x.squeeze) ? 0.09 : 0.035) * cut;
   const begin = root.clone().addScaledVector(dir, fall);
   const bend = f.bend ? vectorOf(f.bend) : e1;
   const points = f.path ? [begin, ...f.path.map((q) => new T.Vector3(...q))] : growPath(bore, begin, bend, clearance(P, bore));
@@ -190,6 +210,7 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
     colors = new Float32Array(count * 3),
     depth = new Float32Array(count);
   const near = new T.Color(f.color ?? region.color),
+    around = new T.Color(region.color),
     rim = near.clone().lerp(new T.Color("#c96d68"), 0.28),
     dark = new T.Color("#160707"),
     tint = new T.Color();
@@ -224,8 +245,11 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
       } else p.copy(center).addScaledVector(n1, rho * Math.cos(w)).addScaledVector(n2, rho * Math.sin(w));
       position.set([p.x, p.y, p.z], n * 3);
       depth[n] = a <= funnel ? k * 0.5 : 0.5 + v;
-      tint.copy(near).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
-      if (a > funnel) tint.lerp(dark, (f.blind ? 0.55 : 0.97) * smooth((v - 0.04) / 0.62));
+      // Na borda vale a cor da parede em volta; a cor do ramo só entra no funil.
+      tint.copy(around).lerp(near, a > funnel ? 1 : smooth(sink * 1.6)).lerp(rim, Math.sin(Math.PI * sink) * 0.8 + (a > funnel ? 0.4 : 0));
+      if (a > funnel) tint.lerp(dark, f.blind ? 0.2 + 0.4 * smooth(v / 0.6) : 0.45 + 0.52 * smooth((v * long) / r / 2.4));
+      // A sombra já começa no funil: olhada de lado, a entrada é só o que se vê do ramo.
+      else tint.lerp(dark, (f.blind ? 0.2 : 0.45) * sink ** 2);
       colors.set([tint.r, tint.g, tint.b], n * 3);
     }
   }
@@ -261,5 +285,5 @@ export function boreSleeve(P: PreparedRoute, bore: Bore) {
   }
   g.setIndex(index);
   g.computeVertexNormals();
-  return { geometry: g, end: curve.getPointAt(1), radius: mix(r, r * 1.05, 1), at: P.rings[bore.ring].s };
+  return { geometry: g, end: curve.getPointAt(1), radius: r * 0.86, at: P.rings[bore.ring].s };
 }

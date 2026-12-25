@@ -69,3 +69,60 @@ export function lump(radii: [number, number, number], rough: number, detail = 40
   g.computeVertexNormals();
   return g;
 }
+
+/**
+ * Alças de um novelo de capilares (o glomérulo): todas saem do mesmo polo, dão a volta e se afastam
+ * umas das outras até sobrar espaço entre elas. `thick` é o raio do vasinho, em fração do raio do novelo.
+ */
+export function tuftLoops(count: number, thick: number, seed = 29) {
+  const rand = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  const steps = 26,
+    gap = thick * 2.25;
+  const loops = Array.from({ length: count }, (_, n) => {
+    // Direções espalhadas por igual em volta do novelo, menos em cima, onde está o polo.
+    const y = 0.72 - (1.68 * (n + 0.5)) / count,
+      a = n * 2.39996 + 0.4 * rand(),
+      way = new T.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y));
+    const pole = new T.Vector3(0, 1, 0),
+      side = new T.Vector3().crossVectors(pole, way).normalize(),
+      twist = 0.5 * (rand() - 0.5),
+      far = 0.62 + 0.3 * rand();
+    return Array.from({ length: steps }, (_, k) => {
+      const t = (k / steps) * Math.PI * 2;
+      return pole
+        .clone()
+        .multiplyScalar(0.5 + 0.5 * Math.cos(t))
+        .addScaledVector(way, 0.5 - 0.5 * Math.cos(t))
+        .addScaledVector(side, 0.42 * Math.sin(t) + twist * Math.sin(2 * t))
+        .normalize()
+        .multiplyScalar(far * (0.8 - 0.2 * Math.cos(t)));
+    });
+  });
+  const push = new T.Vector3();
+  for (let pass = 0; pass < 90; pass++) {
+    for (let a = 0; a < count; a++)
+      for (let b = a; b < count; b++)
+        for (let i = 0; i < steps; i++)
+          for (let j = 0; j < steps; j++) {
+            const turn = Math.abs(i - j);
+            if (a === b && (j <= i || Math.min(turn, steps - turn) < 5)) continue;
+            const p = loops[a][i],
+              q = loops[b][j],
+              d = push.subVectors(p, q).length();
+            if (d >= gap || d < 1e-6) continue;
+            // Perto do polo todas se encontram: é por ali que o sangue entra e sai.
+            push.multiplyScalar((0.5 * (gap - d)) / d);
+            if (i) p.add(push);
+            if (j) q.sub(push);
+          }
+    for (const loop of loops) {
+      const old = loop.map((p) => p.clone());
+      for (let i = 1; i < steps; i++) {
+        loop[i].lerp(push.addVectors(old[i - 1], old[(i + 1) % steps]).multiplyScalar(0.5), pass < 80 ? 0.22 : 0.06);
+        const l = loop[i].length();
+        if (l > 0.95) loop[i].multiplyScalar(0.95 / l);
+      }
+    }
+  }
+  return loops;
+}
