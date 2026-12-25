@@ -406,7 +406,7 @@ const INNER = 0.9;
  * Guarda em cada anel quanto o caminho dobra para cada lado. Os anéis vizinhos contam um pouco menos,
  * para a parede chegar à curva aos poucos.
  */
-function markBends(rings: Ring[], firsts: number[], step: number) {
+function markBends(rings: Ring[], firsts: number[], step: number, wide: (ring: Ring) => number) {
   const last = rings.length - 1,
     starts = new Set(firsts);
   const curl = rings.map((_, i) => {
@@ -415,7 +415,7 @@ function markBends(rings: Ring[], firsts: number[], step: number) {
     return b > a ? rings[b].t.clone().sub(rings[a].t).multiplyScalar(1 / ((b - a) * step)) : new T.Vector3();
   });
   rings.forEach((ring, i) => {
-    const reach = Math.min(14, Math.max(3, Math.round((0.9 * ring.r) / step)));
+    const reach = Math.min(28, Math.max(3, Math.round((0.9 * wide(ring)) / step)));
     // A curva do tubo seguinte não conta: numa divisão, ela só começa depois da emenda.
     let from = i,
       to = i;
@@ -525,7 +525,8 @@ export function prepareRoute(route: Pick<LumenRoute, "regions" | "knots" | "stop
       });
     }
   });
-  markBends(rings, starts, pace);
+  // Numa câmara a parede fica longe do caminho: ela precisa de mais espaço para contornar a curva sem formar aresta.
+  markBends(rings, starts, pace, (ring) => route.regions[ring.region].features?.reduce((most, f) => (f.kind === "chamber" ? Math.max(most, f.radius) : most), Math.min(ring.r, 14 * pace)) ?? Math.min(ring.r, 14 * pace));
   // Nas emendas a câmera passa do meio do tubo para a luz por onde o caminho segue, sem degrau.
   for (let k = 1; k < paths.length; k++) {
     const seam = starts[k];
@@ -555,7 +556,7 @@ export function startAt(P: Pick<PreparedRoute, "spans" | "sAt" | "stop">, start?
   if (typeof start === "number") return clamp(start);
   // Um endereço que cai no fim para um pouco antes: no fim exato, tocar recomeça a viagem.
   const [id, fraction] = (start ?? "").split(":");
-  return id && P.spans[id] ? clamp(fraction ? P.sAt(id, Number(fraction)) : P.spans[id][0] + 0.15, P.stop - 0.4) : 0.05;
+  return id && P.spans[id] ? clamp(fraction ? P.sAt(id, Number(fraction)) : P.spans[id][0] + 0.15, Math.max(P.stop - 0.4, Math.min(P.stop - 0.08, P.spans[id][0] + 0.02))) : 0.05;
 }
 
 /** Ponto do trajeto como "regiao:fração", para achar o mesmo lugar em outro trajeto que tenha a região. */
@@ -580,24 +581,16 @@ function glottisRadius(phi: number, r: number, open: number) {
     dy = Math.cos(phi);
   const L = r * 0.9,
     w = r * 0.85 * open;
-  const verts: [number, number][] = [
-    [0, L],
-    [w, -L],
-    [-w, -L],
-  ];
-  let best = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const [px, py] = verts[i],
-      [qx, qy] = verts[(i + 1) % 3];
-    const ex = qx - px,
-      ey = qy - py;
-    const den = dx * ey - dy * ex;
-    if (Math.abs(den) < 1e-9) continue;
-    const t = (px * ey - py * ex) / den,
-      lambda = (px * dy - py * dx) / den;
-    if (t > 0 && lambda >= 0 && lambda <= 1) best = Math.min(best, t);
-  }
-  return best;
+  // Distância até cada lado do triângulo; a soma com expoente alto arredonda os três cantos.
+  const slope = Math.hypot(2 * L, w),
+    sides: [number, number, number][] = [
+      [0, -1, L],
+      [(2 * L) / slope, w / slope, (w * L) / slope],
+      [(-2 * L) / slope, w / slope, (w * L) / slope],
+    ];
+  let sum = 0;
+  for (const [nx, ny, far] of sides) sum += Math.max(0, (dx * nx + dy * ny) / far) ** 7;
+  return sum ** (-1 / 7);
 }
 
 type Opening = Extract<Feature, { kind: "opening" }>;
@@ -746,7 +739,8 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
         edge = f.depth * smooth(u / 0.12) * smooth((1 - u) / 0.12);
       shapes.push((theta, rho) => {
         const reach = f.toward ? Math.exp(-((wrap(theta - at) / (f.spread ?? 1.2)) ** 2)) : 1;
-        return rho - edge * Math.max(0, Math.sin(f.count * theta + sway)) ** 3 * reach * Math.min(1, rho / 0.6);
+        // Crista larga e redonda: uma ponta fina ficaria serrilhada entre um ponto e outro da malha.
+        return rho - edge * (0.5 + 0.5 * Math.sin(f.count * theta + sway)) ** 2 * reach * Math.min(1, rho / 0.6);
       });
     } else if (f.kind === "peristalsis" || f.kind === "segments") {
       if (calm) continue;

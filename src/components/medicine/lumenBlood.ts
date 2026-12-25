@@ -71,11 +71,11 @@ const rightHeart: Piece = {
     { id: "bifurcacao", name: "Bifurcação", color: "#c77d78", up: "anterior", features: [{ kind: "split", axis: "left", child: 0.85 }] },
   ],
   knots: [
-    { p: [-2.0, 9.0, -0.6], r: 0.95, region: "vcs" },
-    { p: [-2.2, 6.6, -0.4], r: 1.0, region: "vcs" },
-    { p: [-2.5, 4.6, -0.1], r: 1.1, region: "atrio-direito" },
-    { p: [-3.0, 3.0, 0.5], r: 1.2, region: "atrio-direito" },
-    { p: [-2.6, 1.6, 1.4], r: 1.15, region: "tricuspide" },
+    { p: [-2.4, 9.0, -0.9], r: 0.95, region: "vcs" },
+    { p: [-2.6, 6.6, -0.6], r: 1.0, region: "vcs" },
+    { p: [-2.75, 4.6, -0.15], r: 1.1, region: "atrio-direito" },
+    { p: [-2.75, 3.0, 0.55], r: 1.2, region: "atrio-direito" },
+    { p: [-2.5, 1.6, 1.4], r: 1.15, region: "tricuspide" },
     // A volta entre a entrada e a saída é larga: curva fechada viraria a parede da câmara do avesso.
     { p: [-1.8, -0.33, 2.35], r: 1.15, region: "ventriculo-direito" },
     { p: [-0.36, -1.09, 3.18], r: 1.1, region: "ventriculo-direito" },
@@ -161,8 +161,9 @@ const leftHeart: Piece = {
       features: [
         { kind: "chamber", radius: 1.8, squeeze: "atrial" },
         { kind: "bore", at: 0.35, toward: { right: 1, inferior: 0.6 }, radius: 0.42, length: 4.5, bend: { inferior: 1 }, color: "#c4605a" },
-        { kind: "bore", at: 0.38, toward: { posterior: 0.6, left: 1, superior: 0.75 }, radius: 0.4, length: 4.5, bend: { left: 1, superior: 0.6 }, color: "#c4605a" },
-        { kind: "bore", at: 0.5, toward: { posterior: 1, left: 0.8, inferior: 0.75 }, radius: 0.4, length: 4.5, bend: { left: 1, inferior: 0.6 }, color: "#c4605a" },
+        // As veias esquerdas passam pela frente da aorta descendente, sem encostar nela.
+        { kind: "bore", at: 0.38, toward: { posterior: 0.6, left: 1, superior: 0.75 }, radius: 0.4, length: 3.8, lean: 0.3, bend: { left: 1, anterior: 0.5, superior: 0.5 }, color: "#c4605a" },
+        { kind: "bore", at: 0.5, toward: { posterior: 1, left: 0.8, inferior: 0.75 }, radius: 0.4, length: 3.8, lean: 0.3, bend: { left: 1, anterior: 0.6, inferior: 0.4 }, color: "#c4605a" },
         { kind: "bore", at: 0.66, toward: { anterior: 1, left: 1, superior: 0.5 }, radius: 0.45, length: 2.2, blind: true, folds: 0.14, bend: { anterior: 1 } },
       ],
     },
@@ -217,11 +218,11 @@ const leftHeart: Piece = {
     { id: "aorta-descendente", name: "Aorta descendente", color: artery, up: "anterior" },
   ],
   knots: [
-    { p: [-3.4, 2.4, -3.4], r: 0.7, region: "veia-pulmonar" },
-    { p: [-1.8, 2.1, -2.9], r: 0.75, region: "veia-pulmonar" },
-    { p: [-0.6, 1.9, -2.4], r: 1.0, region: "atrio-esquerdo" },
-    { p: [0.6, 1.5, -1.6], r: 1.1, region: "atrio-esquerdo" },
-    { p: [1.42, 0.44, -0.84], r: 1.15, region: "mitral" },
+    { p: [-3.4, 2.6, -3.6], r: 0.7, region: "veia-pulmonar" },
+    { p: [-1.8, 2.35, -3.2], r: 0.75, region: "veia-pulmonar" },
+    { p: [-0.6, 2.0, -2.75], r: 1.0, region: "atrio-esquerdo" },
+    { p: [0.55, 1.4, -1.95], r: 1.1, region: "atrio-esquerdo" },
+    { p: [1.4, 0.4, -1.05], r: 1.15, region: "mitral" },
     { p: [2.23, -1.27, 0.06], r: 1.15, region: "ventriculo-esquerdo" },
     { p: [2.4, -1.78, 1.47], r: 1.1, region: "ventriculo-esquerdo" },
     { p: [2.09, -1.2, 2.8], r: 1.05, region: "ventriculo-esquerdo" },
@@ -231,9 +232,10 @@ const leftHeart: Piece = {
     { p: [0.2, 4.4, 1.1], r: 1.35, region: "aorta-ascendente" },
     { p: [0.4, 5.6, -0.4], r: 1.3, region: "arco" },
     { p: [1.2, 5.8, -1.9], r: 1.25, region: "arco" },
-    { p: [1.9, 5.0, -3.5], r: 1.15, region: "aorta-descendente" },
-    { p: [2.1, 2.4, -4.1], r: 1.1, region: "aorta-descendente" },
-    { p: [1.9, -1.0, -4.1], r: 1.05, region: "aorta-descendente" },
+    // Desce por trás do átrio esquerdo, com espaço para as veias pulmonares passarem na frente.
+    { p: [1.9, 5.0, -3.8], r: 1.15, region: "aorta-descendente" },
+    { p: [2.2, 2.4, -5.1], r: 1.1, region: "aorta-descendente" },
+    { p: [1.9, -1.0, -5.0], r: 1.05, region: "aorta-descendente" },
   ],
   stations: [
     {
@@ -406,6 +408,6 @@ export const blood: LumenRoute = {
   mode: "blood",
   ...circuit,
   // A aorta continua descendo além do ponto em que a câmera para.
-  knots: [...circuit.knots, { p: [1.8, -6, -4], r: 1, region: "aorta-descendente" }, { p: [1.7, -13, -3.8], r: 0.95, region: "aorta-descendente" }],
+  knots: [...circuit.knots, { p: [1.8, -6, -4.7], r: 1, region: "aorta-descendente" }, { p: [1.7, -13, -4.2], r: 0.95, region: "aorta-descendente" }],
   stop: ["aorta-descendente", 0.32],
 };

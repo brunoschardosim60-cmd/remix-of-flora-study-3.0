@@ -47,7 +47,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         ],
       },
       { id: "abertura", name: "Abertura mediana", color: ependyma, up: "superior" },
-      { id: "subaracnoide", name: "Espaço subaracnóideo", color: "#cfb5ae", up: "superior", features: [{ kind: "chamber", radius: 1.0 }] },
+      { id: "subaracnoide", name: "Espaço subaracnóideo", color: "#cfb5ae", up: "superior", features: [{ kind: "chamber", radius: 0.9 }] },
     ],
     knots: [
       { p: [1.6, 2.3, -1.6], r: 0.55, region: "corpo-lateral", aspect: 0.6 },
@@ -64,7 +64,12 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { p: [0, -1.8, -2.7], r: 0.14, region: "abertura" },
       { p: [0, -2.3, -3.0], r: 0.5, region: "subaracnoide" },
       { p: [0, -3.2, -3.3], r: 0.7, region: "subaracnoide" },
-      { p: [0, -4.0, -3.4], r: 0.7, region: "subaracnoide" },
+      { p: [0, -4.0, -3.4], r: 0.75, region: "subaracnoide" },
+      // O espaço continua descendo em volta da medula, em curva, além de onde a câmera para.
+      { p: [0, -5.2, -3.0], r: 0.75, region: "subaracnoide" },
+      { p: [0, -6.4, -1.9], r: 0.7, region: "subaracnoide" },
+      { p: [0, -8.0, -1.4], r: 0.65, region: "subaracnoide" },
+      { p: [0, -11.0, -1.6], r: 0.6, region: "subaracnoide" },
     ],
     stations: [
       {
@@ -103,7 +108,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
         sourceId: "openstaxCnsCirculation",
       },
       {
-        at: ["subaracnoide", 0.15],
+        at: ["subaracnoide", 0.04],
         title: "Espaço subaracnóideo",
         text: "Você saiu do cérebro. O líquor corre por fora dele e da medula espinal, protegendo contra pancadas. Depois passa por pequenas saliências da membrana em volta, as granulações aracnóideas, e volta para o sangue.",
         observe: "Fim do caminho: fabricado do sangue, o líquor volta para o sangue.",
@@ -117,7 +122,7 @@ export const bodyRoutes: Record<BodyId, LumenRoute> = {
       { name: "Abertura lateral esquerda", at: ["quarto", 0.7], toward: { left: 1 }, depth: 0.05 },
       { name: "Abertura lateral direita", at: ["quarto", 0.7], toward: { right: 1 }, depth: 0.05 },
     ],
-    stop: ["subaracnoide", 0.45],
+    stop: ["subaracnoide", 0.11],
   }, 2.6, "ampliado"),
 
   "vias-biliares": enlarge({
