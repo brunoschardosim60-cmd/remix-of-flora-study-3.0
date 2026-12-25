@@ -127,6 +127,29 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     if (update({...item, actualMinutes:minutes})) setMeasuringEntry(undefined);
   }
   const add = () => setEditor(courses.length ? { kind:"entry" } : { kind:"course" });
+  function schedulePause() {
+    const course = courses[0];
+    if (!course) return;
+    const yesterday = toLocalDateStr(addDays(parseLocalDate(selected), -1));
+    const busy = agenda.entries.filter(item => item.date === selected || item.date === yesterday).map(item => {
+      const begin = Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3)) - (item.date === yesterday ? 1440 : 0);
+      return { begin, end: begin + item.minutes };
+    });
+    const from = windowStart * 60, to = windowEnd * 60;
+    let start = from;
+    while (start + 60 <= to && busy.some(item => start < item.end && start + 60 > item.begin)) start += 5;
+    if (start + 60 > to) {
+      toast.info("Não há um horário livre de 60 minutos neste dia.");
+      return;
+    }
+    const pause: Entry = {
+      id: crypto.randomUUID(), course: course.id, title: "Descanso", module: "",
+      type: "Compromisso", date: selected,
+      time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`,
+      minutes: 60, done: false,
+    };
+    commit({ ...agenda, entries: [...agenda.entries, pause] });
+  }
   const firstSteps = !courses.length && !entries.length;
   // Só para quem ainda não tem disciplina nenhuma e está no primeiro semestre.
   const starter = !agenda.courses.length && agenda.semester === 1;
@@ -201,7 +224,10 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
           </div></div>
           <div className="ac-week">{days.map(d => <button key={d} aria-pressed={selected === d} aria-label={pretty(d,"EEEE dd/MM/yyyy")} onClick={() => setSelected(d)}>
             {pretty(d,"EEE").slice(0,3)}<b>{pretty(d,"dd")}</b><i className={entries.some(e => e.date === d && !e.done) ? "marked" : ""}/></button>)}</div>
-          <div className="ac-row"><span className="ac-caption">{pretty(selected,"d 'de' MMMM 'de' yyyy")}</span><button onClick={add}><Plus/>{courses.length ? "Agendar" : "Criar disciplina"}</button></div>
+          <div className="ac-row ac-schedule-actions"><span className="ac-caption">{pretty(selected,"d 'de' MMMM 'de' yyyy")}</span><div className="ac-controls">
+            <button onClick={add}><Plus/>{courses.length ? "Agendar" : "Criar disciplina"}</button>
+            {!!courses.length && <button className="ac-secondary" onClick={schedulePause}>Pausa ou descanso</button>}
+          </div></div>
           {!items.length && <p className="ac-empty">{courses.length ? "Dia livre. Agende uma aula, prova ou bloco de estudo." : "Adicione a primeira disciplina para organizar aulas, provas e estudos."}</p>}
           {items.map(e => <div className="ac-item-wrap" key={e.id}>
             <div className="ac-item">
