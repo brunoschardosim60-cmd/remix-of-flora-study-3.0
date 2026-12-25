@@ -292,7 +292,7 @@ const maleUrethra: Piece = {
       title: "Uretra prostática e colículo seminal",
       text: "Aqui a uretra passa por dentro da próstata. Na parede de trás há uma elevação, o colículo seminal. No alto dele se abre o utrículo prostático, e de cada lado, um ducto ejaculatório, por onde chega o sêmen.",
       observe: "O morrinho embaixo na tela é o colículo seminal. A fenda do meio é o utrículo; as duas dos lados são os ductos ejaculatórios. Nos sulcos ao lado abrem os ductos da próstata.",
-      sourceId: "statpearlsCystoscopy",
+      sourceId: "grayMaleUrethra",
     },
     {
       at: ["colo-vesical", 0.1],

@@ -1489,6 +1489,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     url: "https://www.ncbi.nlm.nih.gov/books/NBK553078/",
     reviewedAt: "2026-12-25",
   },
+  grayMaleUrethra: {
+    title: "Anatomia de Gray (1918) · Uretra masculina",
+    organization: "Theodora.com",
+    url: "https://www.theodora.com/anatomy/the_male_urethra.html",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsCystoscopy: {
     title: "StatPearls · Cistoscopia",
     organization: "National Center for Biotechnology Information",
