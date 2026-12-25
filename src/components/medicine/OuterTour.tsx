@@ -75,8 +75,10 @@ export function OuterTour({ atlas, canvas, organ, loaded, start, away, handle, o
       const w = canvas.clientWidth, h = canvas.clientHeight, box = canvas.getBoundingClientRect(), small = w < 760;
       const taken = [card.current, chips.current].flatMap((el) => { const r = el?.getBoundingClientRect(); return r?.width ? [{ x: r.left - box.left - 6, y: r.top - box.top - 6, w: r.width + 12, h: r.height + 12 }] : []; });
       const side = card.current?.getBoundingClientRect();
-      atlas.inset(0, small || !side ? 0 : box.right - side.left, small ? h * 0.4 : 0, small ? 48 : 0, returning.current ? 420 : 0);
-      returning.current = false;
+      // No tablet em pé o cartão fica embaixo, de lado a lado, e o órgão usa a largura toda em cima dele.
+      const below = !!side && side.width > w * 0.8, top = below && !small ? (chips.current?.getBoundingClientRect().bottom ?? box.top) - box.top : small ? 48 : 0;
+      atlas.inset(0, small || below || !side ? 0 : box.right - side.left, small ? h * 0.4 : below ? box.bottom - side.top : 0, top, returning.current ? 420 : 0);
+      returning.current = below;
       stage.current?.room({ left: 8, top: 8, right: w - 8, bottom: h - 8 }, taken);
     };
     fit();

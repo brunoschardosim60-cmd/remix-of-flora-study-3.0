@@ -5,7 +5,7 @@ import { deepLabels, type Area, type Spot } from "./deepLabels";
 import { biologicalMaterial } from "./labTissue";
 import { lookColors } from "./organLook";
 import { factsOf, type Piece } from "./outerFacts";
-import { archBranch, archCut, blockSpot, cardiacVein, coronaryPart, feeders, greatPart, heartName, mm, starve, wallPart, type Block, type Feeder, type HeartFacts } from "./outerHeart";
+import { archBranch, archCut, lungCut, blockSpot, cardiacVein, coronaryPart, feeders, greatPart, heartName, mm, starve, wallPart, type Block, type Feeder, type HeartFacts } from "./outerHeart";
 import { airPart, apartOf, hilum, lobePart, lungArtery, lungName, lungVein, segments, segmentsOf, type LungFacts } from "./outerLungs";
 import { coatOf, glass, outerSkin, type Coat, type Zones } from "./outerSkin";
 import { blockName, chamberTint, feederTint, feederView, lobeTint, outerTours, type Filter, type OuterOrgan, type Step, type View } from "./outerSteps";
@@ -77,7 +77,7 @@ export function outerStage(atlas: Atlas, canvas: HTMLCanvasElement, host: HTMLEl
         if (!all && !(filter !== "veias" && /aorta$/i.test(raw))) return null;
         if (archBranch.test(raw)) return { mat: keep("grande:ramo", () => cut(skin.material(biologicalMaterial(greatColor(raw), "vessel", 7)), [new Plane(new Vector3(0, -1, 0), archCut)])) };
         // A artéria pulmonar esquerda segue até dentro do pulmão: aqui ela é cortada logo depois da raiz.
-        if (/^left pulmonary artery$/i.test(raw)) return { mat: keep("grande:cortada", () => cut(skin.material(biologicalMaterial(greatColor(raw), "vessel", 7)), [new Plane(new Vector3(-0.6, 0.8, 0), 0.0396 - 0.8 * 1.344)])) };
+        if (/^left pulmonary artery$/i.test(raw)) return { mat: keep("grande:cortada", () => cut(skin.material(biologicalMaterial(greatColor(raw), "vessel", 7)), [new Plane(new Vector3(...lungCut.normal), lungCut.constant)])) };
         return { mat: tissue("grande" + greatColor(raw), greatColor(raw), "vessel") };
       }
       if (role === "arteria") return filter === "veias" ? null : { mat: tissue("arteria", "#d9382f", "vessel", 1) };

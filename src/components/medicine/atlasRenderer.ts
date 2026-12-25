@@ -15,6 +15,7 @@ import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
 import { joinKidneys } from "./renalParts";
+import { finishHeart } from "./heartFinish";
 import { cerebellum } from "./zoomPath";
 import { closeStomach } from "./stomachWall";
 import { archBranch, archCut } from "./outerHeart";
@@ -827,6 +828,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       if(file==="organs"){cutGut(root);closeStomach(root);}
       // Veias renais até o hilo e a pelve renal com nome próprio.
       if(file==="organs"||file==="cardiovascular")joinKidneys(root);
+      // Coração e grandes vasos sem quinas, com a espessura da parede nas pontas.
+      if(file==="cardiovascular")finishHeart(root);
       // Vasos do coração que o modelo não traz.
       if(file==="cardiovascular")for(const {raw,geometry} of heartVessels()){
         const mesh=new Mesh(geometry,new MeshStandardMaterial());
