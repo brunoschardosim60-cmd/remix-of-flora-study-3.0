@@ -12,6 +12,7 @@ import {
   atlasImageForStructure,
   preferredAnatomyView,
   anatomyPositionFor,
+  type BodyLayer,
 } from "@/lib/medicineData";
 import { medicalInstruments } from "@/lib/medicalInstruments";
 import { medicineStorage } from "@/lib/medicineStorage";
@@ -27,18 +28,43 @@ type Flash = {
   link?: string;
   spot?: { x: number; y: number };
 };
-const baseDecks: Record<string, Flash[]> = {
-  Anatomia: anatomyStructures
-    .filter((a) => a.layer === "organs" && !anatomyPositionFor(a, preferredAnatomyView(a))?.hidden)
-    .map((a) => ({
-      id: "atlas-" + a.id,
-      image: atlasImageForStructure(a),
+const anatomyLayers: { layer: BodyLayer; name: string }[] = [
+  { layer: "skeletal", name: "Ossos" },
+  { layer: "muscular", name: "Músculos" },
+  { layer: "vascular", name: "Vasos" },
+  { layer: "nervous", name: "Nervos" },
+  { layer: "surface", name: "Regiões do corpo" },
+];
+
+function anatomyCardsForLayer(layer: BodyLayer): Flash[] {
+  return anatomyStructures.flatMap((structure) => {
+    if (structure.layer !== layer) return [];
+    const view = preferredAnatomyView(structure);
+    const spot = anatomyPositionFor(structure, view);
+    if (!spot || spot.hidden) return [];
+    return [{
+      id: "atlas-" + structure.id,
+      image: atlasImageForStructure(structure, view),
       question: "Qual estrutura está coberta?",
-      answer: a.name,
-      explain: a.function,
-      link: medicalSources[a.sourceId]?.url,
-      spot: anatomyPositionFor(a, preferredAnatomyView(a)) ?? undefined,
-    })),
+      answer: structure.name,
+      explain: structure.function,
+      link: medicalSources[structure.sourceId]?.url,
+      spot,
+    }];
+  });
+}
+
+export function anatomyDecksForReview(): Record<string, Flash[]> {
+  const decks: Record<string, Flash[]> = { Anatomia: anatomyCardsForLayer("organs") };
+  for (const { layer, name } of anatomyLayers) {
+    const cards = anatomyCardsForLayer(layer);
+    if (cards.length >= 4) decks[name] = cards;
+  }
+  return decks;
+}
+
+const baseDecks: Record<string, Flash[]> = {
+  ...anatomyDecksForReview(),
   Patologia: medicalPathologies.flatMap((p) =>
     p.hotspots.map((h) => ({
       id: p.id + "-" + h.id,
@@ -64,6 +90,7 @@ const baseDecks: Record<string, Flash[]> = {
 
 const time = (v: CardInput) => new Date(v.due).getTime();
 const key = "fsrs-medical-v1";
+const deckLabel = (name: string) => (name === "Anatomia" ? "Órgãos" : name);
 export function MedicalCards({ userId, personal = false }: { userId: string; personal?: boolean }) {
   const store = medicineStorage(userId);
 
@@ -147,6 +174,7 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
           <select
             aria-label="Baralho"
             value={deck}
+            style={{ width: "100%" }}
             onChange={(e) => {
               setDeck(e.target.value);
               setRevealed(false);
@@ -155,7 +183,7 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
             }}
           >
             {Object.keys(decks).map((d) => (
-              <option key={d}>{d}</option>
+              <option key={d} value={d}>{deckLabel(d)}</option>
             ))}
           </select>
         </div>
@@ -229,7 +257,7 @@ export function MedicalCards({ userId, personal = false }: { userId: string; per
         </section>
         <aside className="ac-sheet ms-form">
           <span className="ac-caption">
-            <Layers /> {deck}
+            <Layers /> {deckLabel(deck)}
           </span>
           <h2>{queue.length} disponíveis</h2>
           <p>
