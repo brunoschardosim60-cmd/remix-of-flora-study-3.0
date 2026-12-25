@@ -12,7 +12,12 @@ export type Finish =
   | "cell"
   | "bone"
   | "skin"
-  | "vessel";
+  | "vessel"
+  // Coração por dentro: película lisa das câmaras, folhetos das valvas, forro dos vasos e gordura.
+  | "endocardium"
+  | "leaflet"
+  | "intima"
+  | "fat";
 const profiles: Record<Finish, number[]> = {
   muscle: [0.42, 0.2, 0.17, 0.8],
   valve: [0.36, 0.09, 0.09, 0.45],
@@ -24,6 +29,10 @@ const profiles: Record<Finish, number[]> = {
   bone: [0.68, 0.09, 0.15, 0.1],
   skin: [0.58, 0.11, 0.09, 0.03],
   vessel: [0.4, 0.1, 0.07, 0.12],
+  endocardium: [0.34, 0.12, 0.05, 0],
+  leaflet: [0.38, 0.05, 0.03, 0],
+  intima: [0.36, 0.07, 0.03, 0],
+  fat: [0.44, 0.12, 0.16, 0],
 };
 const noise = `
 varying vec3 samplePoint;
@@ -61,7 +70,7 @@ export function biologicalMaterial(
   const [roughness, variation, bump, fibres] = profiles[finish];
   const mat = new MeshStandardMaterial({ color, roughness, side: DoubleSide, clipShadows: true });
   mat.customProgramCacheKey = () => (windows ? "flora-tissue-cut" : "flora-tissue-v5");
-  const scatter = { bone: .025, muscle: .27, skin: .14, vessel: .28, valve: .24, lung: .25, brain: .17, viscera: .22, kidney: .21, cell: .15 }[finish];
+  const scatter = { bone: .025, muscle: .27, skin: .14, vessel: .28, valve: .24, lung: .25, brain: .17, viscera: .22, kidney: .21, cell: .15, endocardium: .3, leaflet: .42, intima: .26, fat: .3 }[finish];
   mat.onBeforeCompile = (shader) => {
     if (windows) {
       shader.uniforms.wetMargin = windows.wet;
