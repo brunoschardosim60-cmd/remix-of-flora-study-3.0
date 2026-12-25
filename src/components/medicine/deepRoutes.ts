@@ -84,7 +84,7 @@ export const recipes: Record<Kind, Recipe> = {
       tissue: "Nervo", grain: true, marks: nerveMarks(r), track: tubes,
       steps: [
         step("Nervo aberto", "Um cabo com feixes de fios. Cada fio é o axônio de um neurônio.", "São três capas: uma no nervo inteiro, uma em cada feixe e uma em cada fio.", "openstaxPns", async () => (await nerve()).nervo(r), 0.34),
-        step("Axônios com mielina", "A mielina é uma capa de gordura enrolada no axônio. Com ela o sinal corre mais rápido.", "Veja o sinal pular de um intervalo para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios()),
+        step("Axônios com mielina", "A mielina é uma capa de gordura enrolada no axônio. Com ela o sinal corre mais rápido.", "Só um intervalo da mielina cabe na tela: o próximo fica a cerca de 1 mm. O sinal pula de um para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios()),
         ...signal,
       ],
     };

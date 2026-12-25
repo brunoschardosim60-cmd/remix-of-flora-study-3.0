@@ -386,7 +386,7 @@ export const organRecipes = {
     ...factory("neuronio"),
   ]),
   branca: ({ name }) => leaf("Substância branca", "branca", /optic nerve/i.test(name) ? ["Nervo óptico em corte", "Leva para o cérebro o que o olho vê. É uma extensão do próprio cérebro, e por isso é feito como ele.", "Cada fio vem de um neurônio da retina.", "siuEye"] : ["Substância branca em corte", "Feixes de fios que levam recados de uma parte a outra do cérebro e da medula espinal. É branca por causa da mielina, que é gordura.", "Aqui não há corpos de neurônios, só os fios deles e as células de apoio.", "openstaxNervousTissue"], [
-    scene(110e-6, "Fios com mielina", "No cérebro e na medula espinal, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "Veja o sinal pular de um intervalo para o outro.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
+    scene(110e-6, "Fios com mielina", "No cérebro e na medula espinal, quem faz a mielina é o oligodendrócito. Uma célula só cuida de vários fios.", "O sinal pula de um intervalo para o outro. No corpo os fios são bem mais finos, e os intervalos, mais distantes.", "openstaxNervousTissue", async () => (await nerve()).axonios(true)),
     ...sized([{ ...signal[0], build: async () => (await nerve()).no(true) }, ...signal.slice(1)], [3.4e-6, 42e-9, 1.5e-9]),
   ]),
   ependima: () => leaf("Parede do ventrículo", "ependima", ["Parede do ventrículo", "Os ventrículos e os canais que os ligam são espaços dentro do cérebro e da medula espinal, cheios de líquor.", "Uma fila de células separa o líquor do tecido nervoso.", "openstaxCnsCirculation"], [
