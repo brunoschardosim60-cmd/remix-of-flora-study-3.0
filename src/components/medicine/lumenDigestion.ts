@@ -108,7 +108,8 @@ const stomach: Piece = {
       up: "anterior",
       features: [
         { kind: "folds", count: 7, depth: 0.1 },
-        { kind: "sphincter", at: 0.2, width: 0.16, closed: 0.55 },
+        // Fechado, a cartilagem cricóidea o achata contra a coluna: uma fenda de lado a lado.
+        { kind: "sphincter", at: 0.2, width: 0.16, closed: 0.55, flat: { long: 0.86, wide: 0.1 } },
       ],
     },
     {
@@ -198,9 +199,9 @@ const stomach: Piece = {
     {
       at: ["esfincter-superior", 0.2],
       title: "Esfíncter esofágico superior",
-      text: "O esôfago começa aqui, no fim da garganta. Este anel de músculo controla a passagem da comida: abre quando você engole e fecha em seguida.",
-      observe: "O tubo é estreito e cheio de pregas: quando você não está engolindo, o esôfago fica achatado.",
-      sourceId: "openstaxEsophagus",
+      text: "O esôfago começa aqui, no fim da garganta. Fechado, ele não é um círculo: a cartilagem cricóidea o aperta contra a coluna, e a abertura vira uma fenda de lado a lado. Ele abre quando você engole e fecha em seguida.",
+      observe: "De longe, veja a fenda fechada. Quando o bolo chega, a laringe sobe, o músculo relaxa e a passagem se arredonda.",
+      sourceId: "upperSphincterReview",
     },
     {
       at: ["esofago", 0.08],

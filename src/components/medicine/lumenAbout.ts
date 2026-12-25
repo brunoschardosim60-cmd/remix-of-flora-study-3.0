@@ -78,7 +78,7 @@ export const aboutName: Record<string, About> = {
   "Oxigênio e gás carbônico": a("openstaxRespiratory", "Azul-claro é oxigênio e lilás é gás carbônico. São cores do desenho: os gases não têm cor.", "O oxigênio passa do ar para o sangue, e o gás carbônico faz o caminho contrário."),
 
   // ───── Esôfago e estômago
-  "Esfíncter esofágico superior": a(mouth, "Um anel de músculo na entrada do esôfago.", "Abre quando você engole e fecha em seguida."),
+  "Esfíncter esofágico superior": a("upperSphincterReview", "A passagem de músculo na entrada do esôfago.", "Fica fechada, como uma fenda de lado a lado, e abre quando você engole.", "Impede que entre ar no esôfago a cada respiração."),
   "Esfíncter esofágico inferior": a(mouth, "O anel entre o esôfago e o estômago.", "Abre para a comida passar e fecha para o ácido não voltar.", "Quando não fecha bem, vem a azia."),
   "Fundo gástrico": a("openstaxStomach", "A parte alta e arredondada do estômago, acima da entrada.", "Guarda comida que ainda não foi misturada e o gás engolido ou formado na digestão."),
   "Pregas gástricas": a("openstaxStomach", "Dobras grandes da parede do estômago vazio, chamadas rugas.", "Elas se abrem quando o estômago enche, e ele cresce."),
@@ -215,7 +215,7 @@ export const aboutRegion: Record<string, About> = {
   labios: a(mouth, "A entrada da boca.", "Fecham a boca e seguram a comida lá dentro."),
   "cavidade-oral": a(mouth, "O espaço da boca, com dentes, língua e bochechas.", "A comida é cortada, moída e misturada com saliva."),
   istmo: a(mouth, "A passagem do fundo da boca para a garganta.", "Aqui a comida encosta, e o corpo começa a engolir sozinho."),
-  "esfincter-superior": a(mouth, "A entrada do esôfago, fechada por um anel de músculo.", "Só abre quando você engole."),
+  "esfincter-superior": a("upperSphincterReview", "A entrada do esôfago, mantida fechada por músculo e pela cartilagem cricóidea.", "Só abre quando você engole."),
   esofago: a(mouth, "Um tubo de músculo com cerca de 25 cm, atrás da traqueia.", "Empurra a comida com ondas até o estômago.", "Quando você não está engolindo, ele fica achatado e fechado."),
   "esfincter-inferior": a(mouth, "O fim do esôfago, onde ele atravessa o diafragma.", "Abre para a comida e fecha para o ácido não subir."),
   cardia: a("openstaxStomach", "A entrada do estômago.", "Recebe a comida que vem do esôfago."),

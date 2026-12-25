@@ -32,7 +32,8 @@ export type Feature =
   | { kind: "vestibular"; at: number; width: number }
   | { kind: "ventricle"; at: number; width: number }
   | { kind: "glottis"; at: number; width: number }
-  | { kind: "sphincter"; at: number; width: number; closed: number }
+  /** `flat`: fechado, ele é uma fenda de lado a lado, achatada de frente para trás, e não um anel. Meia largura e meia abertura em cm. */
+  | { kind: "sphincter"; at: number; width: number; closed: number; flat?: { long: number; wide: number } }
   | { kind: "mound"; at: number; width: number; toward: Combo; height: number; spread: number; color?: string; frill?: number; /** Placa lisa: ali as vilosidades somem. */ bald?: boolean }
   | { kind: "chamber"; radius: number; squeeze?: "atrial" | "ventricular" }
   | {
@@ -649,6 +650,20 @@ export function glottisRadius(phi: number, r: number, open: number) {
   }
   return lo;
 }
+/** Raio da fenda do esfíncter esofágico superior: de lado a lado, com as pontas viradas para a frente, porque a cartilagem cricóidea a empurra. */
+function slitRadius(phi: number, long: number, wide: number) {
+  const dx = Math.sin(phi),
+    dy = Math.cos(phi);
+  let lo = 0,
+    hi = long * 1.2;
+  for (let k = 0; k < 14; k++) {
+    const t = (lo + hi) / 2,
+      x = (t * dx) / long;
+    if (Math.abs(x) < 1 && Math.abs(t * dy - 0.22 * long * x * x) <= wide * Math.sqrt(1 - x * x)) lo = t;
+    else hi = t;
+  }
+  return lo;
+}
 /** Perfil arredondado de uma prega: no alto ela tem espessura, em vez de uma lâmina. */
 const lipped = (u: number, at: number, width: number) => Math.exp(-(Math.abs((u - at) / width) ** 3));
 
@@ -767,8 +782,14 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
           return rho + ((x ** 1.7 + y ** 1.7) ** (-1 / 1.7) - rho) * g;
         });
     } else if (f.kind === "sphincter") {
-      const k = 1 - f.closed * bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state));
-      shapes.push((_, rho) => rho * k);
+      const shut = bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state)),
+        k = 1 - f.closed * shut;
+      if (!f.flat) shapes.push((_, rho) => rho * k);
+      else if (shut > 1e-4) {
+        const { long, wide } = f.flat,
+          front = toward("anterior");
+        shapes.push((theta, rho) => rho + (slitRadius(theta - front, long, wide) - rho) * Math.min(1, shut * 1.15));
+      }
     } else if (f.kind === "mound") {
       const g = f.height * bump(u, f.at, f.width),
         at = angleOf(ring, vectorOf(f.toward));

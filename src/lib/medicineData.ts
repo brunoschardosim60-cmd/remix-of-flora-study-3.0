@@ -1471,6 +1471,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     url: "https://www.ncbi.nlm.nih.gov/books/NBK549913/",
     reviewedAt: "2026-12-25",
   },
+  upperSphincterReview: {
+    title: "Esfíncter esofágico superior: anatomia e função",
+    organization: "Annals of Esophagus",
+    url: "https://aoe.amegroups.org/article/view/6432/html",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsBronchi: {
     title: "StatPearls · Anatomia do tórax: brônquios",
     organization: "National Center for Biotechnology Information",
