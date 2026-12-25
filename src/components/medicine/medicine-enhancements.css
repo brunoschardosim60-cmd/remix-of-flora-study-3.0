@@ -810,8 +810,8 @@
   .med-layer-name { white-space: normal; }
   .med-layer-list > button > b,
   .med-layer-list > button > strong { margin-left: auto; }
-  /* A faixa das camadas tem duas linhas aqui: o desenho encolhe para os pés não irem para trás da barra de baixo. */
-  .med-atlas-shell .med-body-stage { height: clamp(410px, calc(100dvh - 445px), 730px); }
+  /* A faixa das camadas tem duas linhas aqui: o palco ocupa até a barra de baixo, sem cortar a ficha pela metade. */
+  .med-atlas-shell .med-body-stage { height: clamp(410px, calc(100dvh - 423px), 780px); }
 }
 
 /* Faixa que rola de lado: a beirada esmaece para mostrar que há mais, sem cobrir a última camada. */
@@ -1133,11 +1133,14 @@
   backdrop-filter: blur(10px);
 }
 
-/* De frente ou de costas: ao lado do D, fora dos pés do desenho. */
+/* De frente ou de costas: ao lado de Direita/Esquerda, fora dos pés do desenho. */
 .med-orientation {
   bottom: 8px;
+  align-items: center;
   pointer-events: none;
 }
+.med-orientation-side { letter-spacing: .03em; font-weight: 700; }
+.med-orientation-side .short { display: none; }
 .med-orientation strong { margin: 0 auto 0 10px; padding: 2px 9px; border-radius: 999px; background: rgba(248, 251, 249, .86); }
 .med-atlas-actions { flex-wrap: wrap; }
 
@@ -2074,7 +2077,7 @@
   }
   .med-body-stage {
     order: 1;
-    height: clamp(410px, calc(100dvh - 392px), 780px);
+    height: clamp(410px, calc(100dvh - 373px), 780px);
     min-height: 0;
   }
   .med-structure-panel {
@@ -2201,7 +2204,11 @@
   .med-atlas-topbar .med-eyebrow { font-size: 12px; letter-spacing: .03em; }
   .med-atlas-topbar h2 { font-size: 15.5px; }
   .med-layer-strip { padding: 5px 10px; }
-  .med-body-stage { height: clamp(380px, calc(100dvh - 396px), 520px); }
+  .med-body-stage { height: clamp(380px, calc(100dvh - 373px), 520px); }
+  .med-orientation { right: 12px; left: 12px; }
+  .med-orientation-side .full { display: none; }
+  .med-orientation-side .short { display: inline; }
+  .med-orientation strong { margin-left: 6px; padding: 2px 7px; letter-spacing: .05em; }
   .med-atlas-stage-controls {
     top: 8px;
     right: 8px;

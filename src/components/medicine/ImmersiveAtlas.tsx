@@ -40,6 +40,10 @@ const learned = "flora.atlas.zoom";
 const knows = () => { try { return localStorage.getItem(learned)==="1"; } catch { return false; } };
 /** Tela em que o painel cobriria o boneco: celular em pé ou deitado. */
 const cramped = () => window.innerWidth <= 820 || window.innerHeight <= 480;
+/** No celular em pé, o corpo inteiro abre sem cortar a cabeça no alto; no tablet segue no tronco. */
+export function openingRegion(params: URLSearchParams, width: number): Region {
+  return params.has("escala") || width <= 600 ? "Corpo" : "Tronco";
+}
 /** `?zoom=1` abre o zoom; `?zoom=vascular:Left ventricle&nivel=3` já vai até a peça e entra. */
 function deepFrom(params: URLSearchParams): DeepTarget | null {
   const zoom = params.get("zoom");
@@ -83,7 +87,7 @@ export function ImmersiveAtlas({ translate, onLearningEvent, onSendToNotebook, o
   const [part,setPart] = useState<Part|null>(null);
   const [solo,setSolo] = useState(false);
   const [spin,setSpin] = useState(false);
-  const initialRegion = useRef<Region>(params.has("escala") ? "Corpo" : "Tronco");
+  const initialRegion = useRef<Region>(openingRegion(params, window.innerWidth));
   const [region,setRegion] = useState<Region>(initialRegion.current);
   // Só a região escolhida, com as peças afastadas do centro (0 = juntas).
   const [only,setOnly] = useState(false);
