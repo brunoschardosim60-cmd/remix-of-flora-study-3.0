@@ -236,16 +236,20 @@ export function zoomHref(level: ZoomLevel, organ?: OrganKey) {
 
 // Órgão isolado no atlas: a camada que precisa estar carregada e o que entra junto ou sai do conjunto.
 export const organLayer: Record<OrganKey, "vascular" | "organs" | "nervous"> = { heart:"vascular", lungs:"organs", brain:"nervous", liver:"organs", kidneys:"organs" };
+/** Os lóbulos do cerebelo, que no modelo não trazem "cerebelo" no nome. */
+export const cerebellum = /semilunar lobule|quadrangular lobule|gracile lobule|biventral lobule|central lobule|of vermis|flocculus|^declive|^culmen/i;
 const organExtra: Partial<Record<OrganKey, RegExp>> = {
+  // Pedaços do córtex e do cerebelo com outro tipo de nome: sem eles o encéfalo isolado abria buracos, e o amarelo de dentro aparecia.
+  brain: new RegExp("\\bgyri\\b|orbital sulci|^lat_fis|temporal pole|occipital pole|cuneus|superior parietal lobule|temporal plane|^olive|colliculus|" + cerebellum.source, "i"),
   // O coração isolado leva junto os vasos que chegam e saem dele, como numa peça de anatomia: sem eles as
   // câmaras pareciam peças soltas (aorta cortada, átrios sem as veias cavas e pulmonares).
-  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,
+  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|brachiocephalic trunk|^left (common carotid|subclavian) artery$|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,
   lungs: /trachea|\bbronch/i,
-  // Rins com o que entra e sai pelo hilo (artérias, veias e pelve), a aorta e a veia cava de onde esses vasos
-  // saem e chegam, e as glândulas suprarrenais em cima.
-  kidneys: /\brenal (artery|vein)|branch of renal artery|suprarenal gland|renal pelvis|abdominal aorta|inferior vena cava \(abdominal/i,
+  // Rins com o que entra e sai pelo hilo (artérias, veias, pelve e o começo do ureter), a aorta e a veia cava de onde
+  // esses vasos saem e chegam, e as glândulas suprarrenais em cima. O desenho corta o ureter logo abaixo (`cutShort`).
+  kidneys: /\brenal (artery|vein)|branch of renal artery|suprarenal gland|renal pelvis|^ureter[.]|abdominal aorta|inferior vena cava \(abdominal/i,
 };
-const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i, kidneys: /ureter/i,
+const organSkip: Partial<Record<OrganKey, RegExp>> = { heart: /pericard/i, lungs: /pleura/i,
   // Os feixes que descem pela medula espinal não são o encéfalo: com eles, ele abria minúsculo.
   brain: /spino(thalamic|cerebellar) tract/i };
 export function inOrgan(key: OrganKey, raw: string) {

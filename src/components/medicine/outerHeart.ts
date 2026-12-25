@@ -18,7 +18,10 @@ const rightTree = /^(right coronary artery|branches of right coronary artery|rig
 const leftTree = /^(left coronary artery|anterior interventricular artery|circumflex artery of heart|septal branches of anterior interventricular artery)$/i;
 const veinTree = /^(great cardiac vein|middle cardiac vein|small cardiac vein|inferior vein of left ventricle.*|coronary sinus)$/i;
 const frontVeins = /^anterior cardiac veins$/i;
-export const greatPart = /^(ascending aorta|aortic arch|pulmonary trunk|bifurcation of pulmonary trunk|(left|right) pulmonary artery|(left|right) (superior|inferior) pulmonary vein|superior vena cava|inferior vena cava \(thoracic part\))$/i;
+/** Os três ramos do arco da aorta. Aqui eles são só o começo, cortados na mesma altura, como numa peça de anatomia. */
+export const archBranch = /^(brachiocephalic trunk|left common carotid artery|left subclavian artery)$/i;
+export const archCut = 1.408;
+export const greatPart = /^(ascending aorta|aortic arch|brachiocephalic trunk|left common carotid artery|left subclavian artery|pulmonary trunk|bifurcation of pulmonary trunk|(left|right) pulmonary artery|(left|right) (superior|inferior) pulmonary vein|superior vena cava|inferior vena cava \(thoracic part\))$/i;
 export const coronaryPart = (raw: string) => rightTree.test(raw) || leftTree.test(raw);
 export const cardiacVein = (raw: string) => veinTree.test(raw) || frontVeins.test(raw);
 
@@ -55,6 +58,9 @@ export function heartName(raw: string, at?: { x: number; y: number; z: number })
   if (/ventricle$/i.test(raw)) return at && at.x > 62 && at.y < -46 ? "Ápice" : /^right/i.test(raw) ? "Ventrículo direito" : /^left/i.test(raw) ? "Ventrículo esquerdo" : undefined;
   if (/^ascending aorta$/i.test(raw)) return "Aorta ascendente";
   if (/^aortic arch$/i.test(raw)) return "Arco da aorta";
+  if (/^brachiocephalic trunk$/i.test(raw)) return "Tronco braquiocefálico";
+  if (/^left common carotid artery$/i.test(raw)) return "Carótida comum esquerda";
+  if (/^left subclavian artery$/i.test(raw)) return "Subclávia esquerda";
   if (/pulmonary trunk/i.test(raw)) return "Tronco pulmonar";
   if (/pulmonary artery$/i.test(raw)) return "Artérias pulmonares";
   if (/pulmonary vein$/i.test(raw)) return "Veias pulmonares";

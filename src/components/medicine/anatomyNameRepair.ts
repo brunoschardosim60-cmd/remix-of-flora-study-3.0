@@ -22,5 +22,7 @@ export const gutNames: Record<string, string[]> = {
   "Descending colon": ["Descending colon", "Sigmoid colon"],
   "Sigmoid colon": ["Rectum and anal canal"],
 };
+/** No arquivo a pelve renal é o alto do ureter: ela vira peça própria (ver renalParts.ts). */
+export const pelvisNames: Record<string, string> = { "Ureter.l": "Renal pelvis.l", "Ureter.r": "Renal pelvis.r" };
 /** Os nomes com que uma peça do arquivo aparece no boneco. */
-export const pieceNames = (raw: string) => gutNames[raw] ?? [repairAnatomyName(raw)];
+export const pieceNames = (raw: string) => gutNames[raw] ?? (pelvisNames[raw] ? [raw, pelvisNames[raw]] : [repairAnatomyName(raw)]);
