@@ -16,7 +16,7 @@ type Words = [title: string, text: string, look: string, source: string];
 type Say = Words | ((name: string) => Words);
 const words = (say: Say, name: string) => (typeof say === "function" ? say(name) : say);
 /** Altura de tela, em milímetros, em que cabe a parede inteira de cada órgão oco. */
-const tall = { estomago: 8.6, delgado: 4.8, grosso: 3.5, vesicula: 2.4, esofago: 4.6, bexiga: 4.9, ureter: 2.7, uretra: 2.8, traqueia: 3.2, bronquio: 3, ducto: 1.6, ductoFirme: 1.6, deferente: 3, tuba: 2.9, utero: 13, coloUtero: 9.6, coloFora: 8.6, vagina: 3.7 } satisfies Partial<Record<Wall, number>>;
+const tall = { estomago: 8.6, delgado: 4.8, grosso: 3.5, vesicula: 2.4, esofago: 4.6, bexiga: 4.9, ureter: 2.7, uretra: 2.8, traqueia: 4, bronquio: 3, ducto: 1.6, ductoFirme: 1.6, deferente: 3, tuba: 2.9, utero: 13, coloUtero: 9.6, coloFora: 8.6, vagina: 3.7 } satisfies Partial<Record<Wall, number>>;
 /** Tubos e bolsas: vistos de fora, abrem e mostram as camadas até o lado de dentro. */
 const tube = (tissue: string, kind: keyof typeof tall, say: Say, rest: DeepStep[], at = 0.3): Recipe => ({ name }) => {
   const [title, text, look, source] = words(say, name);
