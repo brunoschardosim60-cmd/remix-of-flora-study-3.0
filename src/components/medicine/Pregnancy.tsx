@@ -121,16 +121,24 @@ export function Pregnancy() {
               </p>
             </div>
           )}
-          <button aria-pressed={g.motion} onClick={() => patch({ motion: !g.motion })}>
-            {g.motion ? "Pausar movimento" : "Animar movimento"}
+          <button
+            type="button"
+            className="pg-motion"
+            aria-pressed={g.motion}
+            onClick={() => patch({ motion: !g.motion })}
+          >
+            {g.motion ? <Pause /> : <Play />}
+            <span>{g.motion ? "Pausar movimento 3D" : "Animar movimento 3D"}</span>
           </button>
         </section>
         <section className="sx-main">
           <div className="sx-caption">
-            <b>
-              {s.trimester}º trimestre · {s.phase}
-            </b>
-            <h2>Semana {g.week}</h2>
+            <div className="pg-heading">
+              <b>
+                {s.trimester}º trimestre · {s.phase}
+              </b>
+              <h2>Semana {g.week}</h2>
+            </div>
             <div className="lv-tabs">
               {views.map((view) => (
                 <button
@@ -159,29 +167,36 @@ export function Pregnancy() {
           <div className="sx-space">
             <canvas aria-label="Gestação em três dimensões" ref={canvas} />
             <div className="lv-zoom">
-              <button aria-label="Recentrar" onClick={() => scene.current?.focus()}>
+              {/* Nome curto nos controles da câmera para ficar claro o que cada um faz. */}
+              <button type="button" onClick={() => scene.current?.focus()}>
                 <RotateCcw />
+                <span>Recentrar</span>
               </button>
-              <button onClick={() => patch({ side: !g.side })}>{g.side ? "Frente" : "Lado"}</button>
+              <button type="button" onClick={() => patch({ side: !g.side })}>
+                {g.side ? "Frente" : "Lado"}
+              </button>
             </div>
-            <span className="sx-name">{status || "Arraste para girar · aproxime com a roda ou pinça"}</span>
           </div>
+          {/* Aviso fora da janela 3D para não cobrir a base do útero. */}
+          <p className="sx-name">{status || "Arraste para girar · aproxime com a roda ou pinça"}</p>
           <div className="sx-controls">
             <div className="sx-transport">
-              <button aria-label="Semana anterior" disabled={g.week === 1} onClick={() => week(g.week - 1)}>
+              <button type="button" aria-label="Semana anterior" disabled={g.week === 1} onClick={() => week(g.week - 1)}>
                 <ChevronLeft />
               </button>
               <button
+                type="button"
                 className="sx-play"
-                aria-label={play ? "Pausar semanas" : "Reproduzir semanas"}
+                aria-label={play ? "Pausar semanas" : g.week === 40 ? "Recomeçar semanas" : "Passar semanas"}
                 onClick={() => {
                   if (g.week === 40) week(1);
                   auto(!play);
                 }}
               >
                 {play ? <Pause /> : <Play />}
+                <span>{play ? "Pausar semanas" : g.week === 40 ? "Recomeçar" : "Passar semanas"}</span>
               </button>
-              <button aria-label="Semana seguinte" disabled={g.week === 40} onClick={() => week(g.week + 1)}>
+              <button type="button" aria-label="Semana seguinte" disabled={g.week === 40} onClick={() => week(g.week + 1)}>
                 <ChevronRight />
               </button>
               <input

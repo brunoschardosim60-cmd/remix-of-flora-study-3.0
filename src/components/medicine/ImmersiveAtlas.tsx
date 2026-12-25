@@ -108,6 +108,9 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   const flight = useRef<DeepFlight>();
   const [strayed, setStrayed] = useState(false);
   const [taught, setTaught] = useState(knows);
+  // Lista recolhida dos passeios no tablet em pé e no celular.
+  const [toursOpen, setToursOpen] = useState(false);
+  const launchRef = useRef<HTMLDivElement>(null);
   /** Leva a câmera de volta ao passo do passeio por fora. */
   const tour = useRef<()=>void>();
   // Modo "Em movimento": o mesmo corpo, com os sistemas funcionando (`?sistema=`).
@@ -244,6 +247,29 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
   useEffect(()=>{ if (!system) api.current?.show(stack,marked,solo,hidden,coverings); },[system,stack,marked,solo,hidden,coverings]);
   useEffect(()=>{ if (!system) api.current?.region(only && !solo && !organView ? region : null, spread); },[system,only,region,spread,solo,organView]);
   useEffect(()=>{ api.current?.rotate(spin); },[spin]);
+  // Fecha o menu de passeios ao tocar fora, apertar Escape ou abrir outro modo/painel.
+  useEffect(()=>{
+    if (!toursOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (launchRef.current && !launchRef.current.contains(e.target as Node)) setToursOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setToursOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  },[toursOpen]);
+  useEffect(()=>{
+    if (system || task || part || organView || panel) setToursOpen(false);
+  },[system,task,part,organView,panel]);
+  function pickTour(go: () => void) {
+    setToursOpen(false);
+    go();
+  }
   // O corpo fica no espaço livre entre as barras de cima e de baixo (e o painel lateral, quando aberto).
   const ready = !lost && !pending && !failed.length;
   const framed = !system && !travelling && !diving && !touring && !pathology && engineId > 0;
@@ -558,10 +584,23 @@ export function ImmersiveAtlas({ translate }: { translate: Translate }) {
       {!system && pathology && <Suspense fallback={null}><AtlasPathology organ={pathology} choose={setPathology} close={()=>setPathology(null)}/></Suspense>}
       {system ? !motion.schematic && <div className="ia-hint"><MousePointer2/> {motion.hint}</div>
         : !task && !part && !organView && <>
-          <div className="ia-launch">
-            <button className="ia-tour ia-lead" title="Aproximar qualquer parte do corpo até o átomo" onClick={()=>enterDeep()}><Microscope/><span>Do corpo ao átomo</span><Play/></button>
-            <button className="ia-tour" title="Coração e pulmões por fora, passo a passo" onClick={()=>showOrgan("heart")}><Heart/><span>Coração e pulmões</span><Play/></button>
-            <button className="ia-tour ia-coronary" title="Viajar com o sangue pelas artérias do coração" onClick={()=>setTrip({organ:"heart",level:"orgao",coronary:true})}><HeartPulse/><span>Seguir o sangue</span><Play/></button>
+          <div className="ia-launch" data-open={toursOpen || undefined} ref={launchRef}>
+            <div id="ia-tours-menu" className="ia-launch-list">
+              <button type="button" className="ia-tour ia-lead" title="Aproximar qualquer parte do corpo até o átomo" onClick={()=>pickTour(()=>enterDeep())}><Microscope/><span>Do corpo ao átomo</span><Play/></button>
+              <button type="button" className="ia-tour" title="Coração e pulmões por fora, passo a passo" onClick={()=>pickTour(()=>showOrgan("heart"))}><Heart/><span>Coração e pulmões</span><Play/></button>
+              <button type="button" className="ia-tour ia-coronary" title="Viajar com o sangue pelas artérias do coração" onClick={()=>pickTour(()=>setTrip({organ:"heart",level:"orgao",coronary:true}))}><HeartPulse/><span>Seguir o sangue</span><Play/></button>
+            </div>
+            <button
+              type="button"
+              className="ia-tours-toggle"
+              aria-expanded={toursOpen}
+              aria-controls="ia-tours-menu"
+              onClick={()=>setToursOpen(open=>!open)}
+            >
+              <Compass/>
+              <span>Passeios</span>
+              {toursOpen ? <X/> : <ChevronRight className="ia-tours-chevron"/>}
+            </button>
           </div>
         </>}
       {showCoach && <div className="ia-coach" role="note"><Microscope/>{window.matchMedia?.("(pointer: coarse)").matches ? "Abra dois dedos e entre, até o átomo" : "Role a roda sobre qualquer parte e entre nela, até o átomo"}</div>}
