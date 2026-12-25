@@ -260,7 +260,7 @@
   border-radius: 999px;
   background: rgba(8, 12, 12, 0.86);
   color: #eef4f1;
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: none;
   backdrop-filter: blur(4px);
   white-space: nowrap;
@@ -926,6 +926,10 @@
 @media (max-width: 760px) {
   .lx-gas-legend {
     bottom: 176px;
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+    white-space: normal;
   }
   .lx-hint {
     display: none;

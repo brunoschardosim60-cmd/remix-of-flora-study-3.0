@@ -144,7 +144,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
     </nav>
     <section className="ac-tours" aria-labelledby="ac-tours-title">
       <div className="ac-row"><div><h2 id="ac-tours-title">O corpo em 3D</h2><p>Toque numa imagem para entrar.</p></div>
-        <button className={firstSteps ? "ac-secondary" : "ac-primary"} onClick={() => go("atlas3d")}>Abrir o corpo inteiro<ArrowRight/></button></div>
+        {!firstSteps && <button className="ac-primary" onClick={() => go("atlas3d")}>Abrir o corpo inteiro<ArrowRight/></button>}</div>
       <div className="ac-tour-grid">
         {bodyTours.map(t => <button key={t.id} className="ac-tour" onClick={() => open3D(t.href)}>
           <img src={tourImage(t.id)} alt="" width={640} height={400} decoding="async"/><strong>{t.title}</strong><small>{t.info}</small></button>)}
