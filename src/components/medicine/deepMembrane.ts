@@ -16,7 +16,7 @@ export function lamina(kind: Sheet = "fascia") {
   kit.haze = 13;
   kit.back = "#170d0f";
   kit.root.add(lid);
-  const wide = kind === "dente" || kind === "valva", layer = layers(kit, lid, W, -13, 13, 120, 0, wide ? 0.3 : 0), bow = (y: number, x: number, k = 1) => 0.09 * k * (Math.sin(y * 0.6 + 0.4) - Math.sin(0.4)) + 0.04 * k * Math.sin(x * 0.8 + y);
+  const wide = ["dente", "valva", "cristalino", "retina"].includes(kind), layer = layers(kit, lid, W, -13, 13, 120, 0, wide ? 0.3 : 0), bow = (y: number, x: number, k = 1) => 0.09 * k * (Math.sin(y * 0.6 + 0.4) - Math.sin(0.4)) + 0.04 * k * Math.sin(x * 0.8 + y);
   /** Camadas empilhadas a partir da altura `z`: cada uma com sua grossura. */
   const pile = (z: number, list: [name: string, thick: number, color: string, look: Look][], wave = 1) => {
     const at: [number, number][] = [];
@@ -139,6 +139,8 @@ export function lamina(kind: Sheet = "fascia") {
     const list: Parameters<typeof pile>[1] = [["Fibras do nervo óptico", 0.03, "#f0dcb4", { lines: ["y", 0.007, 0.4], grain: 9, soft: 0.6 }], ["Células ganglionares", 0.03, "#d9b3dc", { pebble: [0.02, 0.9, 0.35], soft: 0.5 }], ["Camada de contatos", 0.04, "#f0dcd2", { grain: 20, tone: 0.12, soft: 0.6 }], ["Neurônios do meio", 0.045, "#9a7fce", { pebble: [0.0095, 1, 0.4], soft: 0.5 }], ["Camada de contatos", 0.018, "#f0dcd2", { grain: 20, tone: 0.12, soft: 0.6 }], ["Núcleos dos fotorreceptores", 0.045, "#7d62bd", { pebble: [0.0078, 1, 0.4], soft: 0.5 }], ["Cones e bastonetes", 0.055, "#eebf8f", { lines: ["y", 0.0042, 0.5], soft: 0.6 }], ["Epitélio pigmentado", 0.015, "#3a241c", { pebble: [0.014, 0.8, 0.3], soft: 0.3 }], ["Coroide", 0.24, "#8a3a36", { grain: 5, tone: 0.2, bump: 0.35, soft: 0.45 }], ["Esclera", 0.8, "#efe6d8", along]], depth = list.slice(0, 6).reduce((a, l) => a + l[1], 0) + 0.02, at = pile(depth, list);
     layer("Humor vítreo", (x, y) => depth + bow(y, x), () => 3, "#bfe0ea", { alpha: 0.12, soft: 1, gloss: 0.9, rough: 0.05 });
     const mid = (i: number) => (at[i][0] + at[i][1]) / 2, lanes = Array.from({ length: 34 }, (_, i) => { const y = -4.2 + i * 0.25; return { at: [y, mid(8) + 0.05 * Math.sin(i * 2) + bow(y, 0)] as P2, r: 0.045 + 0.02 * (i % 3), vein: i % 3 > 0 }; });
+    // Atrás do branco do olho vem a gordura da órbita, que acolchoa o olho.
+    layer("Gordura", () => -13, (x, y) => at[at.length - 1][0] - 0.004 + bow(y, x), "#efc96a", { pebble: [0.075, 0.9, 0.3], soft: 0.5, gloss: 0.25, tone: 0.08, grain: 6 });
     vessels(kit, [...lanes, ...[-1.3, 0.55, 2.2].map((y, i) => ({ at: [y, mid(1) + 0.004 + bow(y, 0)] as P2, r: 0.02, vein: i === 1 }))]);
     for (const [i, y] of [[0, 0.12], [1, -0.11], [3, 0.1], [5, -0.13], [6, 0.05], [7, -0.07], [8, 0.2], [9, -0.15]]) name(list[i][0], y, mid(i));
     kit.mark("Humor vítreo", 0, 0.3, 0.75);
@@ -224,6 +226,8 @@ export function lamina(kind: Sheet = "fascia") {
   }
   if (kind === "dente") { kit.back = "#5a2a28"; shellUp(kit, 4.6, 13, 4.6); }
   if (kind === "valva") { kit.back = "#4a1014"; shellUp(kit, 1.6, 6, 2.2); }
+  if (kind === "cristalino") { kit.back = "#8f8458"; shellUp(kit, 1.2, 4.7, 2.6); }
+  if (kind === "retina") { kit.back = "#8a6c34"; shellUp(kit, 1.4, 6, 2.4); }
   if (lid.children.length) retreat(kit, lid);
   return kit;
 }
