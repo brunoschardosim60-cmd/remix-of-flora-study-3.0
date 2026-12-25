@@ -172,9 +172,11 @@ function dentition(jaw: "upper" | "lower") {
     const at = Math.min(400, (p / limit) * 400),
       k = Math.min(399, Math.floor(at)),
       length = mix(arc[k], arc[k + 1], at - k);
-    let near = 9;
-    for (const c of contacts) near = Math.min(near, Math.abs(c - length));
-    return Math.exp(-((near / 0.13) ** 2));
+    // 1 no encontro de dois dentes, 0 no meio de cada dente: a margem da gengiva faz um arco em volta do colo.
+    const n = contacts.findIndex((c) => c >= length);
+    if (n < 1) return n ? 0 : 1;
+    const wide = (contacts[n] - contacts[n - 1]) / 2;
+    return (1 - Math.min(length - contacts[n - 1], contacts[n] - length) / wide) ** 1.8;
   };
   const gum = sheet(
     260,
@@ -185,8 +187,8 @@ function dentition(jaw: "upper" | "lower") {
       const c = Math.cos(Math.PI * w),
         s = Math.sin(Math.PI * w);
       spot(phi, out).addScaledVector(facing(phi), thick * c * (1.08 - 0.12 * s));
-      const crest = neckAt(phi) - dir * (0.05 + 0.13 * papilla(phi)) * s ** 0.5;
-      out.y = crest + dir * 1.15 * (1 - s ** 0.42);
+      const crest = neckAt(phi) - dir * (0.13 + mix(0.36, 0.2, smooth(Math.abs(phi) / (55 * rad))) * papilla(phi)) * s ** 0.3;
+      out.y = crest + dir * 1.15 * (1 - s ** 0.2);
       // A raiz da gengiva de cima acaba no céu da boca: logo acima dele está o chão do nariz.
       if (jaw === "upper") out.y = Math.min(out.y, Math.max(crest, ceiling(out.x, out.z) + 0.1));
     },
