@@ -30,7 +30,7 @@ export const recipes: Record<Kind, Recipe> = {
   musculo: () => ({
     tissue: "Músculo esquelético", grain: true, marks: muscleMarks, track: side,
     steps: [
-      step("Feixes do músculo", "O músculo é feito de feixes, e cada feixe é feito de fibras. Uma fibra é uma célula só, comprida como um fio.", "As capas claras entre os feixes levam vasos e nervos para dentro.", "openstaxMuscle", async () => (await muscle()).fasciculo("musculo")),
+      step("Feixes do músculo", "O músculo é feito de feixes, e cada feixe é feito de fibras. Uma fibra é uma célula só, comprida como um fio.", "As capas claras entre os feixes levam vasos e nervos para dentro.", "openstaxMuscle", async () => (await muscle()).fasciculo("musculo"), 0.36),
       step("Fibra muscular", "Uma célula do músculo aberta. Ela é cheia de cordões, as miofibrilas, e são eles que encurtam.", "As listras são os sarcômeros, um atrás do outro. Os núcleos ficam na beirada.", "openstaxMuscle", async () => (await muscle()).fibra()),
       ...contract,
     ],

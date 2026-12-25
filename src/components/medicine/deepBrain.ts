@@ -137,7 +137,7 @@ export function neuronio(kind: Grey = "cortex") {
   for (const k of [22, 28, 34, 40]) { const p = lane[k]; rays.push(tube(curve([star, [mix(star[0], p[0], 0.5) + 0.3, mix(star[1], p[1], 0.5), mix(star[2], p[2], 0.5)], [p[0] + 0.3, p[1] - 0.35, p[2]]], 16), (f) => 0.15 + 0.22 * smooth((f - 0.75) / 0.25), 8)); }
   kit.joined("Astrócito", [{ g: blob([0.5, 0.5, 0.5], 0.14, 6, 18, 14).translate(...star) }, ...rays.map((g) => ({ g }))], green);
   kit.add("Capilar", tube(lane, 0.42, 14, { cap: 0 }), kit.matter("#ef9d92", { alpha: 0.42, soft: 1, both: true, gloss: 0.4 })).renderOrder = 2;
-  kit.stream("Hemácia", redCell(0.35, 14, 7), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), lane, 20, 0.035, { spread: 0.03 });
+  kit.stream("Hemácia", redCell(0.35, 14, 7), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), lane, 20, 0.035, { spread: 0.03, loose: 0.12 });
   // Micróglia: a faxineira, pequena e cheia de braços.
   const mg: P3 = [-1.6, -6.0, 1.6];
   kit.joined("Micróglia", [{ g: blob([0.24, 0.42, 0.24], 0.15, 9, 14, 10).translate(...mg) }, ...Array.from({ length: 9 }, (_, i) => { const a = i * 0.75, l = 0.8 + rnd() * 0.7; return { g: tube(curve([mg, [mg[0] + 0.1, mg[1] + Math.cos(a) * l * 0.6, mg[2] + Math.sin(a) * l * 0.6], [mg[0] + 0.3 * Math.sin(i * 3), mg[1] + Math.cos(a + 0.5) * l, mg[2] + Math.sin(a + 0.5) * l]], 10), (k) => 0.055 * (1 - 0.7 * k), 5) }; })], kit.matter("#e58aa0", { soft: 0.7 }));

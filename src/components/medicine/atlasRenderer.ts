@@ -100,6 +100,9 @@ function grainOf(mesh: Mesh, point: Vector3) {
   return { axis: new Vector3(0,1,0), radius: .004, clear: 0 };
 }
 
+/** O corte esconde o que fica do lado negativo do plano: ali nada aparece, não tapa e não recebe toque. */
+export const uncutAt = (point: Vector3, cuts: readonly Plane[]) => cuts.every(p=>p.distanceToPoint(point)>=0);
+
 export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const renderer = new WebGLRenderer({ canvas, alpha:true, antialias:true, powerPreference:"high-performance" });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -863,7 +866,8 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   const solid = () => [...records.values()].filter(p=>p.mesh.visible && !ghosts.has(p.id) && (!live || !!subset?.has(p.id) && p.mesh.material!==outline)).map(p=>p.mesh);
   /** Voltas em torno do corpo, em radianos, para achar de onde a peça aparece. */
   const turns = [0,.8,-.8,1.6,-1.6,2.4,-2.4,Math.PI];
-  const uncut = (item: { point: Vector3; object: unknown }) => !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0) && !((item.object as Mesh).material as MeshStandardMaterial).clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
+  const cutsOf = (object: unknown) => [...renderer.clippingPlanes, ...(((object as Mesh).material as MeshStandardMaterial).clippingPlanes ?? [])];
+  const uncut = (item: { point: Vector3; object: unknown }) => uncutAt(item.point,cutsOf(item.object));
   /**
    * Olha a peça de cada lado numa imagem pequena, ela em branco e o resto em preto. Devolve de onde sai o raio para cada ponto à vista,
    * do meio para fora. Com raios, a mesma busca passava por milhões de triângulos.
@@ -927,7 +931,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
   /** Peças entre a câmera e o ponto, olhando de `from`. */
   function blockers(mesh: Mesh, point: Vector3, from: Vector3, seen: Mesh[]) {
     ray.set(point.clone().addScaledVector(from,1.2),from.clone().negate());
-    const hits = ray.intersectObjects(seen,false), at = hits.findIndex(h=>h.object===mesh);
+    const hits = ray.intersectObjects(seen,false).filter(uncut), at = hits.findIndex(h=>h.object===mesh);
     return new Set((at<0 ? hits.filter(h=>h.distance<1.198) : hits.slice(0,at)).map(h=>String(h.object.userData.atlasId)));
   }
   /** A peça está atrás de outras: escolhe por onde há menos coisa na frente e tira só o que tapa aquele pedaço. */
@@ -937,7 +941,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       const from = now.clone().applyAxisAngle(new Vector3(0,1,0),turn);
       for (const [i,spot] of spots.slice(0,10).entries()) {
         ray.set(spot.clone().addScaledVector(from,1.2),from.clone().negate());
-        const hit = ray.intersectObject(mesh,false)[0];
+        const hit = ray.intersectObject(mesh,false).find(uncut);
         if (!hit?.face) continue;
         const normal = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
         if (normal.dot(from)<0) normal.negate();
@@ -962,13 +966,13 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     const depth: number[] = [], box = new Box3(), size = new Vector3(), v = new Vector3(), m = new Matrix4(), look = new Matrix4().makeBasis(right,up,from).setPosition(point).invert();
     for (let y=-3;y<=3;y++) for (let x=-3;x<=3;x++) {
       ray.set(point.clone().addScaledVector(right,x*cell).addScaledVector(up,y*cell).addScaledVector(from,1.2),from.clone().negate());
-      const hit = ray.intersectObject(mesh,false)[0];
+      const hit = ray.intersectObject(mesh,false).find(uncut);
       // Bem no meio, vale o plano do ponto mesmo onde a peça não chega; mais longe, o que não a tapa pode ficar.
       depth.push(hit ? 1.2-hit.distance : Math.max(Math.abs(x),Math.abs(y))<2 ? 0 : Infinity);
     }
     for (const other of seen) {
       if (other===mesh) continue;
-      const geometry = other.geometry, pos = geometry.attributes.position;
+      const geometry = other.geometry, pos = geometry.attributes.position, cuts = cutsOf(other);
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       box.copy(geometry.boundingBox!).applyMatrix4(m.multiplyMatrices(look,other.matrixWorld));
       if (box.isEmpty() || box.min.x>half || box.max.x<-half || box.min.y>half || box.max.y<-half || box.max.z<=.002) continue;
@@ -978,10 +982,12 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       for (let i=0;i<pos.count && !front;i++) {
         v.fromBufferAttribute(pos,i).applyMatrix4(m);
         if (Math.abs(v.x)<half && Math.abs(v.y)<half) front = v.z>depth[(Math.round(v.y/cell)+3)*7+Math.round(v.x/cell)+3]+.002;
+        // O pedaço que o corte já tirou não tapa nada.
+        if (front && cuts.length) front = uncutAt(v.fromBufferAttribute(pos,i).applyMatrix4(other.matrixWorld),cuts);
       }
       for (let y=-3;y<=3 && coarse && !front;y++) for (let x=-3;x<=3 && !front;x++) {
         ray.set(point.clone().addScaledVector(right,x*cell).addScaledVector(up,y*cell).addScaledVector(from,1.2),from.clone().negate());
-        const hit = ray.intersectObject(other,false)[0];
+        const hit = ray.intersectObject(other,false).find(uncut);
         front = !!hit && 1.2-hit.distance>depth[(y+3)*7+x+3]+.002;
       }
       if (front) away.add(String(other.userData.atlasId));
@@ -1005,10 +1011,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       : any ? [full, seen.filter(p=>p.mesh.material===contextMat), seen.filter(p=>p.mesh.material===outline)]
       : [seen.filter(p=>subset?.has(p.id) && (p.mesh.material!==outline || live?.key==="skin"))];
     for (const some of tries) {
-      const hit = ray.intersectObjects(some.map(p=>p.mesh),false).find(item => {
-        const material = (item.object as Mesh).material as MeshStandardMaterial;
-        return !renderer.clippingPlanes.some(p=>p.distanceToPoint(item.point)<0)&& !material.clippingPlanes?.some(p=>p.distanceToPoint(item.point)<0);
-      });
+      const hit = ray.intersectObjects(some.map(p=>p.mesh),false).find(uncut);
       if (hit) return hit;
     }
   }

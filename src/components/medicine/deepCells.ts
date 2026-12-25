@@ -59,7 +59,7 @@ export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 34,
   const lane = curve([[0.1, -W - 2, z + at - 0.5], [0.3, -4.5, z + at - 0.15], [0.32, -1, z + at], [0.34, 3, z + at - 0.12], [0.2, W, z + at - 0.7], [0, W + 4, z + at - 1.4]], 70);
   if (!dry) {
     kit.add("Capilar", tube(lane, 0.46, 14, { cap: 0 }), kit.matter("#f0a093", { alpha: 0.4, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-    kit.stream("Hemácia", redCell(0.37, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 34, 0.03, { spread: 0.05 });
+    kit.stream("Hemácia", redCell(0.37, 14, 7), kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 }), lane, 34, 0.03, { spread: 0.05, loose: 0.12 });
     kit.mark("Capilar", 0.75, 2.2, z + at);
   }
   // Fibroblasto: a célula que fabrica o colágeno.

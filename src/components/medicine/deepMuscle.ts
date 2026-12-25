@@ -96,7 +96,7 @@ export function strays(kit: Kit, count: number, spot: () => P2 | null, lay: (x: 
     const p = spot();
     if (!p) continue;
     const a = (rnd() - 0.5) * 2 * turn, l = long * (0.5 + rnd()), w = rnd() * TAU, b = l * (0.02 + 0.05 * rnd()), r = thin * (0.6 + 0.8 * rnd()), up = r * (0.4 + 1.4 * rnd());
-    out.push({ g: tube(Array.from({ length: steps + 1 }, (_, n): P3 => { const k = n / steps, q = (k - 0.5) * l, m = b * Math.sin(k * 8 + w), x = p[0] + q * Math.cos(a) - m * Math.sin(a), y = p[1] + q * Math.sin(a) + m * Math.cos(a); return [x, y, lay(x, y) + up]; }), r, 5, { cap: 0 }), c: vary("#ffffff", 0.16, rnd) });
+    out.push({ g: tube(Array.from({ length: steps + 1 }, (_, n): P3 => { const k = n / steps, q = (k - 0.5) * l, m = b * Math.sin(k * 8 + w), x = p[0] + q * Math.cos(a) - m * Math.sin(a), y = p[1] + q * Math.sin(a) + m * Math.cos(a); return [x, y, lay(x, y) + up]; }), (q) => r * Math.min(1, 0.15 + 3.4 * Math.sqrt(q * (1 - q))), 5, { cap: 0 }), c: vary("#ffffff", 0.16, rnd) });
   }
   return out;
 }
@@ -123,7 +123,7 @@ export function fasciculo(kind: "musculo" | "tendao" = "musculo") {
   const meat = cord ? kit.matter("#f0eadf", { grain: 14, tone: 0.05, bump: 0.2, rough: 0.4, soft: 0.5, gloss: 0.25, dots: [0.004, 0.2], lines: ["x", 0.012, 0.13] }) : kit.matter("#a9473e", { grain: 16, tone: 0.16, bump: 0.25, rough: 0.5, soft: 0.4, dots: [0.0052, 0.45], lines: ["x", 0.024, 0.22], bands: stripes(1000, 0.34) });
   kit.add(unit, threads(list.filter((w) => w.row >= 0).map((w): Thread => ({ at: (x) => [w.y * k, w.z * k + wave(x)], r: w.r * k, xs: grid(-1.2, 1.3, cord ? 100 : 12), sides: cord ? 12 : 18, arc: [-2.1, 2.1], c: w.row || w.side ? vary("#ffffff", 0.22, rnd) : undefined }))), meat);
   const tip = (w: Cable) => (cord ? -0.19 : -0.03) + w.row * 0.185 - 0.08 * toss(w.side, w.row, 5), above = list.filter((w) => w.row < 0);
-  kit.joined(unit, above.map((w) => ({ g: strand({ at: [w.y * k, w.z * k], r: Array.from({ length: 18 }, (_, i) => w.r * k * (1 + 0.05 * Math.cos((i * TAU) / 3 + w.side))) }, -1.2, tip(w), { dome: 0.05, steps: 3 }), c: vary("#ffffff", 0.22, rnd) })), meat);
+  kit.joined(unit, above.map((w) => ({ g: strand({ at: [w.y * k, w.z * k], r: Array.from({ length: 26 }, (_, i) => w.r * k * (1 + 0.035 * Math.cos((i / 26) * TAU * 3 + w.side) + 0.02 * Math.cos((i / 26) * TAU * 2 + w.row))) }, -1.2, tip(w), { dome: 0.16, steps: 3 }), c: vary("#ffffff", 0.22, rnd) })), meat);
   // Entre as fibras: capilares finos, ligados uns aos outros, e fiapos de colágeno.
   const seat = (LIFT - FIBRE) * k, top = (x: number, y: number) => { const q = y - Math.round(y / 0.1) * 0.1; return seat + Math.sqrt(Math.max(0, 0.047 ** 2 - q * q)); };
   const pipes: Thread[] = [];
@@ -132,7 +132,8 @@ export function fasciculo(kind: "musculo" | "tendao" = "musculo") {
   if (!cord) kit.joined("Capilar", Array.from({ length: 13 }, (_, i) => { const y = ((i * 3) % 7) - 3, x = mix(-0.2, 0.82, i / 12); return { g: tube(Array.from({ length: 15 }, (_, n): P3 => { const a = mix(-1.25, 1.25, n / 14); return [x + 0.045 * (n / 14) + 0.006 * Math.sin(n * 0.8 + i), y * 0.1 + Math.sin(a) * 0.0525, seat + Math.cos(a) * 0.0525]; }), 0.0036, 6) }; }).filter((_, i) => ((i * 3) % 7) - 3), kit.matter("#d8302c", { grain: 40, gloss: 0.4, soft: 0.5 }));
   const inside = (): P2 => [kit.between(-0.15, 0.86), kit.between(-0.43, 0.43)];
   // No tendão os fiapos correm quase todos com as fibras, finos e claros: grossos e cruzados, de perto pareciam riscos borrados.
-  kit.joined(cord ? wrap : "Endomísio", strays(kit, cord ? 110 : 150, inside, top, cord ? { long: 0.2, thin: 0.0006, turn: 0.16, steps: 14 } : { long: 0.22, thin: 0.0011, turn: 0.7, steps: 14 }), kit.matter(cord ? "#fffaf0" : "#f3dccf", { soft: cord ? 0.25 : 0.5 }));
+  const fibrils = strays(kit, cord ? 110 : 150, inside, top, cord ? { long: 0.2, thin: 0.0006, turn: 0.16, steps: 14 } : { long: 0.24, thin: 0.0009, turn: 0.45, steps: 14 }), sheath = fibrils.map(({ g }): P3 => { const p = g.attributes.position, i = Math.floor(p.count / 2); return [p.getX(i), p.getY(i), p.getZ(i)]; }), fat: P3[] = [];
+  kit.joined(cord ? wrap : "Endomísio", fibrils, kit.matter(cord ? "#fffaf0" : "#f3dccf", { soft: cord ? 0.25 : 0.5 }));
   if (cord) {
     // Fibroblastos achatados, em fila entre as cordas.
     kit.many("Fibroblasto", blob([0.02, 0.0036, 0.003], 0.1, 3, 10, 6), kit.matter("#7a5aa8", { soft: 0.6 }), tenders().map(([x, y, z]) => ({ p: [x * k, y * k, z * k] as P3 })));
@@ -144,20 +145,28 @@ export function fasciculo(kind: "musculo" | "tendao" = "musculo") {
   const lead = (name: string, y: number, z: number, r: number, color: string) => kit.add(name, threads([{ at: (x) => [y + 0.02 * Math.sin(x * 1.1 + y * 9), z + 0.012 * Math.sin(x * 1.7)], r, xs: grid(-14, 14, 120), sides: 16 }]), kit.matter(color, { grain: 9, gloss: 0.35, rough: 0.45, soft: 0.4 }));
   lead("Arteríola", 0.585, -0.02, 0.055, "#d2372f");
   lead("Vênula", 0.6, 0.115, 0.066, "#6d2a45");
-  lead("Nervo", 0.482, 0.182, 0.05, "#edc65c");
+  // O nervo é um feixe de fios: de perto se veem as linhas deles.
+  kit.add("Nervo", threads([0, 1, 2, 3, 4, 5, 6].map((i): Thread => { const a = (i / 6) * TAU, d = i ? 0.031 : 0; return { at: (x) => [0.49 + 0.02 * Math.sin(x * 1.1 + 4.3) + d * Math.cos(a + x * 0.25), 0.182 + 0.012 * Math.sin(x * 1.7) + d * Math.sin(a + x * 0.25)], r: 0.0185, xs: grid(-14, 14, 120), sides: 9, c: vary("#ffffff", 0.12, rnd) }; })), kit.matter("#e9cd83", { grain: 12, gloss: 0.25, rough: 0.5, soft: 0.5, tone: 0.1 }));
   const over = (x: number, y: number, z: number, r: number, from: number, to: number) => ({ g: tube(Array.from({ length: 24 }, (_, n): P3 => { const q = n / 23, a = mix(from, to, q); return [x + 0.22 * q + 0.03 * Math.sin(q * 7), y + Math.sin(a) * r, z + Math.cos(a) * r]; }), (q) => 0.013 * (1 - 0.6 * q), 7) });
   const [ly, lz, lr] = lanes.find(([y]) => Math.abs(y - 1.17) < 0.1)!;
   kit.joined("Arteríola", [over(-0.25, ly, lz, lr + 0.012, -1.15, 0.3), over(0.75, ly, lz, lr + 0.012, -1.15, 0.5), over(-1.35, ly, lz, lr + 0.012, -1.15, 0.2), over(-1.2, 0, axis, F + 0.012, 1.0, -0.6), over(1.0, 0, axis, F + 0.012, 1.0, -0.3), over(-2.3, 0, axis, F + 0.012, 1.0, -0.6)], kit.matter("#cf3a35", { gloss: 0.3, soft: 0.45 }));
-  kit.joined("Gordura", Array.from({ length: 26 }, (_, i) => { const s = kit.between(0.05, 0.085); return { g: blob([s * 1.5, s, s], 0.1, i, 16, 11).translate(mix(-5, 5, (i + rnd() * 0.8) / 26), -0.585 + 0.05 * (rnd() - 0.5), 0.0), c: vary("#ffffff", 0.12, rnd) }; }), kit.matter("#efc96a", { pebble: [0.055, 0.9, 0.3], soft: 0.5, gloss: 0.25, tone: 0.08, grain: 6 }));
+  kit.joined("Gordura", Array.from({ length: 26 }, (_, i) => { const s = kit.between(0.05, 0.085), p: P3 = [mix(-5, 5, (i + rnd() * 0.8) / 26), -0.585 + 0.05 * (rnd() - 0.5), 0]; fat.push([p[0], p[1] + s * 0.3, p[2] + s * 0.9]); return { g: blob([s * 1.5, s, s], 0.1, i, 16, 11).translate(...p), c: vary("#ffffff", 0.12, rnd) }; }), kit.matter("#efc96a", { pebble: [0.055, 0.9, 0.3], soft: 0.5, gloss: 0.25, tone: 0.08, grain: 6 }));
   const crest = (_: number, y: number) => Math.max(...lanes.map(([a, z, r]) => z + Math.sqrt(Math.max(0, r * r - (y - a) ** 2))), axis + Math.sqrt(Math.max(0, F * F - y * y)));
-  kit.joined("Perimísio", strays(kit, 260, () => { const x = kit.between(-4, 4), y = kit.between(-2.6, 2.6); return Math.abs(y) < 0.56 && x > -1.35 && x < 1.45 ? null : [x, y]; }, crest, { long: 0.9, thin: 0.0045, turn: 0.5 }), kit.matter(cord ? "#fbf4e8" : "#f0cdbf", { soft: 0.5, grain: 8 }));
+  kit.joined("Perimísio", strays(kit, 260, () => { const x = kit.between(-4, 4), y = kit.between(-2.6, 2.6); return Math.abs(y) < 0.56 && x > -1.35 && x < 1.45 ? null : [x, y]; }, crest, { long: 1.1, thin: 0.0032, turn: 0.4 }), kit.matter(cord ? "#fbf4e8" : "#f0cdbf", { soft: 0.5, grain: 8 }));
   const second = list.find((w) => !w.row && w.side === -2)!;
   kit.mark(unit, 0.3, second.y * k, second.z * k + second.r * k);
-  kit.mark(bundle, -0.35, 0.95, crest(0, 0.95));
-  kit.mark(wrap, -0.92, -0.16, axis + F * 0.96);
-  kit.mark("Capilar", 0.42, pipes[pipes.length - 1].at(0.42)[0], seat + 0.034);
-  kit.mark("Nervo", -0.5, 0.482, 0.23);
-  kit.mark("Arteríola", 0.62, 0.6, 0.03);
+  kit.mark(bundle, -0.25, 0.86, crest(0, 0.86));
+  // A capa e o vasinho dela, inteiros, logo ao lado da janela.
+  kit.mark(wrap, 1.0, Math.sin(-0.4) * F, axis + Math.cos(-0.4) * F);
+  const vein = pipes[cord ? pipes.length - 1 : 2]; kit.mark("Capilar", 0.42, vein.at(0.42)[0], seat + 0.034);
+  const nerve = -0.3; kit.mark("Nervo", nerve, 0.49 + 0.02 * Math.sin(nerve * 1.1 + 4.3), 0.182 + 0.05);
+  const bow = 1.0 + 0.11 + 0.03 * Math.sin(3.5), lift = F + 0.024; kit.mark("Arteríola", bow, Math.sin(0.35) * lift, axis + Math.cos(0.35) * lift);
+  if (!cord) {
+    const [film0] = [...sheath].sort((a, b) => Math.hypot(a[0] - 0.5, a[1] + 0.12) - Math.hypot(b[0] - 0.5, b[1] + 0.12));
+    kit.mark("Endomísio", ...film0);
+    const [lump] = [...fat].sort((a, b) => Math.abs(a[0] - 0.25) - Math.abs(b[0] - 0.25));
+    kit.mark("Gordura", ...lump);
+  }
   return kit;
 }
 /** Luva solta em volta de um contorno, aberta nas duas pontas. */
@@ -220,9 +229,9 @@ export function fibra() {
   const crest = (y: number, up = 0) => zc + Math.sqrt(Math.max(0, (R + up) ** 2 - y * y));
   const lanes = [[-4.5, -4.35, -4.0, -4.1, -4.5], [4.75, 4.6, 4.45, 4.6, 4.8]].map((ys) => curve(ys.map((y, i): P3 => [[-45, -12, 0, 11, 45][i], y, crest(y, 0.5)]), 110));
   kit.joined("Capilar", lanes.map((g) => ({ g: tube(g, 0.44, 16, { cap: 0 }) })), kit.matter("#f0a49a", { alpha: 0.36, soft: 1, both: true, rough: 0.3, gloss: 0.4, grain: 3 })).renderOrder = 4;
-  lanes.forEach((lane, i) => kit.stream("Hemácia", redCell(0.36, 13, 6), kit.matter("#c5222b", { grain: 3, soft: 0.5, gloss: 0.35 }), lane, 36, 0.011 + i * 0.002, { spread: 0.03 }));
+  lanes.forEach((lane, i) => kit.stream("Hemácia", redCell(0.36, 13, 6), kit.matter("#c5222b", { grain: 3, soft: 0.5, gloss: 0.35 }), lane, 36, 0.011 + i * 0.002, { spread: 0.03, loose: 0.1 }));
   // Endomísio: fios finos de colágeno por cima da membrana.
-  kit.joined("Endomísio", strays(kit, 170, () => { const x = kit.between(-16, 18), y = kit.between(-4.4, 4.4); return Math.abs(y) < 3.7 && x > -4.4 && x < 8 ? null : [x, y]; }, (_, y) => crest(y), { long: 3, thin: 0.018, turn: 0.55, steps: 15 }), kit.matter("#f1d6c9", { soft: 0.5, grain: 5 }));
+  kit.joined("Endomísio", strays(kit, 170, () => { const x = kit.between(-16, 18), y = kit.between(-3.2, 3.2); return x > -5.6 && x < 9.4 ? null : [x, y]; }, (_, y) => crest(y), { long: 3, thin: 0.018, turn: 0.55, steps: 15 }), kit.matter("#f1d6c9", { soft: 0.5, grain: 5 }));
   // Cada nome cai em cima da sua peça e dentro da primeira vista: a miofibrila longe das mitocôndrias, a membrana e o núcleo na beirada da janela.
   const away = (x: number) => Math.min(...pills.map(({ p }) => Math.hypot(p[0] - x, (p[1] - 0) * 3))), clear = Array.from({ length: 25 }, (_, i) => 0.6 + i * 0.1).sort((a, b) => away(b) - away(a))[0];
   const power = pills.map(({ p }) => p as P3).sort((a, b) => Math.hypot(a[0] - 2, a[1] + 1.7) - Math.hypot(b[0] - 2, b[1] + 1.7))[0];

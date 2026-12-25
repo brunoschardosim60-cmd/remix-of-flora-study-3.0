@@ -481,10 +481,10 @@ export class Kit {
   joined(name: string, parts: { g: T.BufferGeometry; c?: Paint }[], m: T.Material, parent?: T.Object3D) {
     return this.add(name, join(parts), m, parent);
   }
-  /** Peças que andam por um caminho sem parar. `spread` espalha em volta dele; `speed` são voltas por segundo. */
-  stream(name: string, g: T.BufferGeometry, m: T.Material, path: P3[], count: number, speed: number | ((t: number) => number), { spread = 0, tumble = 0.4, size = 1, parent, colors }: { spread?: number; tumble?: number; size?: number; parent?: T.Object3D; colors?: Paint[] } = {}) {
+  /** Peças que andam por um caminho sem parar. `spread` espalha em volta dele; `speed` são voltas por segundo; `loose`, quanto a distância entre elas varia (em fila apertada, pouco: senão uma entra na outra). */
+  stream(name: string, g: T.BufferGeometry, m: T.Material, path: P3[], count: number, speed: number | ((t: number) => number), { spread = 0, tumble = 0.4, size = 1, loose = 0.7, parent, colors }: { spread?: number; loose?: number; tumble?: number; size?: number; parent?: T.Object3D; colors?: Paint[] } = {}) {
     const items = Array.from({ length: count }, (_, i): Item => ({ p: [0, 0, 0], c: colors?.[i % colors.length] })), mesh = this.many(name, g, m, items, parent);
-    const seat = items.map((_, i) => ({ k: (i + this.rnd() * 0.7) / count, a: this.rnd() * TAU, r: spread * Math.sqrt(this.rnd()), w: this.rnd() * TAU }));
+    const seat = items.map((_, i) => ({ k: (i + this.rnd() * loose) / count, a: this.rnd() * TAU, r: spread * Math.sqrt(this.rnd()), w: this.rnd() * TAU }));
     const at = new T.Vector3(), dir = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(), q = new T.Quaternion(), tilt = new T.Quaternion(), one = new T.Vector3().setScalar(size), mat = new T.Matrix4(), y = new T.Vector3(0, 1, 0);
     this.ticks.push((t) => {
       const gone = typeof speed === "number" ? t * speed : speed(t);

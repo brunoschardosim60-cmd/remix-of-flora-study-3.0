@@ -258,10 +258,10 @@ export function cardiomiocito() {
   // Quase toda célula tem um capilar ao lado.
   const glass = () => kit.matter("#f0a49a", { alpha: 0.36, soft: 1, both: true, gloss: 0.4 }), blood = () => kit.matter("#cb2530", { soft: 0.5, gloss: 0.35 });
   const lanes = [0, -2, 2, -4, 4].map((g) => { const at = net.pipe(g); return Array.from({ length: 101 }, (_, i): P3 => { const x = mix(-250, 250, i / 100), [y, z] = at(x); return [x * k, y * k, z * k]; }); });
-  lanes.forEach((lane, i) => kit.stream("Hemácia", redCell(0.36, 13, 4), blood(), lane, 24, 0.012 + (i % 3) * 0.002, { spread: 0.03, parent: all }));
+  lanes.forEach((lane, i) => kit.stream("Hemácia", redCell(0.36, 13, 4), blood(), lane, 24, 0.012 + (i % 3) * 0.002, { spread: 0.03, loose: 0.12, parent: all }));
   // Um capilar liga o outro, passando por cima das células.
   const [ya, za] = net.pipe(-2)(12), [yb, zb] = net.pipe(-4)(74), tie = curve(Array.from({ length: 13 }, (_, i): P3 => { const q = i / 12, x = mix(12, 74, q), y = mix(ya, yb, q); return [x * k, y * k, (i && i < 12 ? Math.max(net.top(x, y), 1) + 3.4 : i ? zb : za) * k]; }), 50);
-  kit.stream("Hemácia", redCell(0.33, 13, 4), blood(), tie, 7, 0.04, { spread: 0.02, parent: all });
+  kit.stream("Hemácia", redCell(0.33, 13, 4), blood(), tie, 7, 0.04, { spread: 0.02, loose: 0.12, parent: all });
   kit.joined("Capilar", [...lanes.map((lane) => ({ g: tube(lane, 0.42, 11, { cap: 0 }) })), { g: tube(tie, 0.38, 11, { cap: 0 }) }], glass(), all).renderOrder = 3;
   // Fiapos de colágeno em volta das células.
   kit.joined("Endomísio", strays(kit, 70, () => { const x = kit.between(-15, 17), y = kit.between(-9, 9); return inside(x / k, y / k) ? null : [x, y]; }, (x, y) => Math.max(net.top(x / k, y / k), -3) * k, { long: 2.2, thin: 0.012, turn: 1.1, steps: 12 }), kit.matter("#e3b9ab", { soft: 0.5, grain: 5 }), all);
