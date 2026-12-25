@@ -75,6 +75,7 @@
   grid-template-areas:
     "banner banner"
     "stage panel";
+  height: clamp(520px, calc(100vh - 280px), 700px);
   height: clamp(520px, calc(100dvh - 280px), 700px);
   min-height: 0;
 }
@@ -269,6 +270,7 @@
 
 .bd-choice.active {
   border-color: var(--bd-accent);
+  background: var(--bd-surface);
   background: color-mix(in srgb, var(--bd-accent) 13%, var(--bd-surface));
   box-shadow: inset 3px 0 0 var(--bd-accent);
 }
@@ -311,9 +313,11 @@
   flex-direction: column;
   gap: 8px;
   padding: 13px 14px;
+  border: 1px solid var(--bd-accent);
   border: 1px solid color-mix(in srgb, var(--bd-accent) 32%, var(--bd-border));
   border-left: 4px solid var(--bd-accent);
   border-radius: 14px;
+  background: var(--bd-surface);
   background: color-mix(in srgb, var(--bd-accent) 7%, var(--bd-surface));
 }
 
@@ -402,6 +406,7 @@
 
   .med-app .med-atlas-shell.is-directions-open .med-body-stage,
   .med-app .med-atlas-shell.is-directions-open .bd-panel {
+    height: clamp(500px, calc(100vh - 504px), 664px);
     height: clamp(500px, calc(100dvh - 504px), 664px);
   }
 
@@ -438,6 +443,7 @@
 
   .med-app .med-atlas-shell.is-directions-open .med-body-stage {
     order: 1;
+    height: clamp(320px, calc(100vh - 492px), 390px);
     height: clamp(320px, calc(100dvh - 492px), 390px);
   }
 
