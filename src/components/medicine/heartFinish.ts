@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, Plane, Vector3, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Line3, Mesh, Plane, Vector3, type Object3D } from "three";
 import { soften, weldFacets } from "./atlasSmooth";
 import { archBranch, archCut, lungCut } from "./outerHeart";
 import { grow } from "./renalParts";
@@ -8,7 +8,7 @@ const wall = /^(left|right) (atrium|ventricle)$/i;
 /** Grandes vasos: no arquivo são canos de dez lados, e as pontas cortadas não têm espessura. */
 const pipe = /^(ascending aorta|aortic arch|brachiocephalic trunk|left common carotid artery|left subclavian artery|pulmonary trunk|bifurcation of pulmonary trunk|(left|right) pulmonary artery|(left|right) (superior|inferior) pulmonary vein|superior vena cava|inferior vena cava \((thoracic|abdominal) part\))$/i;
 
-type Mouth = { points: Vector3[]; normals: Vector3[]; into: Vector3; center: Vector3; radius: number };
+type Mouth = { ids: number[]; points: Vector3[]; normals: Vector3[]; into: Vector3; center: Vector3; radius: number };
 
 /** As bocas de um cano, no espaço do corpo: a volta de pontos, a luz de cada um e para que lado fica o resto do cano. */
 export function mouths(mesh: Mesh): Mouth[] {
@@ -33,7 +33,7 @@ export function mouths(mesh: Mesh): Mouth[] {
     if (ring.length < 6) continue;
     const points = ring.map(at), center = points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(ring.length);
     found.push({
-      points, center, into: into.normalize(), radius: points.reduce((sum, p) => sum + p.distanceTo(center), 0) / ring.length,
+      ids: ring, points, center, into: into.normalize(), radius: points.reduce((sum, p) => sum + p.distanceTo(center), 0) / ring.length,
       normals: ring.map((i) => new Vector3().fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld)),
     });
   }
@@ -76,7 +76,7 @@ export function sliceMouth(mesh: Mesh, plane: Plane): Mouth[] {
     const normals = ring.map((i) => spots.get(i)!.n), into = new Vector3(), turn = new Vector3();
     normals.forEach((n, i) => into.add(turn.crossVectors(n, normals[(i + 1) % normals.length])));
     if (into.normalize().dot(plane.normal) < 0) into.negate();
-    found.push({ points, normals, into, center, radius: points.reduce((sum, q) => sum + q.distanceTo(center), 0) / points.length });
+    found.push({ ids: ring, points, normals, into, center, radius: points.reduce((sum, q) => sum + q.distanceTo(center), 0) / points.length });
   }
   return found;
 }
@@ -104,32 +104,30 @@ export function lip({ points, normals, into, radius }: Mouth, flat?: Plane) {
   return geometry;
 }
 
-/** A bifurcação encaixa por fora do tronco pulmonar, e a borda dela aparecia como um degrau: aqui ela pousa no tronco. */
-function knit(mesh: Mesh, under: Mesh) {
-  const below = under.geometry.attributes, count = below.position.count, spot = new Vector3();
-  const floor = Array.from({ length: count }, (_, i) => new Vector3().fromBufferAttribute(below.position, i).applyMatrix4(under.matrixWorld));
-  const nearest = (p: Vector3) => floor.reduce((best, q, i) => { const d = q.distanceToSquared(p); return d < best.d ? { d, i } : best; }, { d: Infinity, i: 0 });
-  const ring = mouths(mesh).sort((a, b) => nearest(a.center).d - nearest(b.center).d)[0];
-  if (!ring) return;
-  const { position, normal } = mesh.geometry.attributes, back = mesh.matrixWorld.clone().invert(), n = new Vector3(), m = new Vector3(), reach = 0.009;
-  for (let i = 0; i < position.count; i++) {
-    spot.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-    const far = Math.sqrt(ring.points.reduce((least, p) => Math.min(least, p.distanceToSquared(spot)), Infinity));
-    if (far > reach) continue;
-    const near = nearest(spot), t = far / reach, hold = 1 - t * t * (3 - 2 * t);
-    m.fromBufferAttribute(below.normal, near.i).transformDirection(under.matrixWorld);
-    // Desce até a superfície do tronco, sem escorregar ao longo dela.
-    const drop = m.dot(n.copy(floor[near.i]).sub(spot)) + 0.0001;
-    n.fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld).lerp(m, hold).normalize().transformDirection(back);
-    spot.addScaledVector(m, drop * hold).applyMatrix4(back);
-    position.setXYZ(i, spot.x, spot.y, spot.z);
-    normal.setXYZ(i, n.x, n.y, n.z);
-  }
+/** Costura a boca de um cano na do seguinte: os pontos encostam e a luz passa de um para o outro sem risco. */
+function sew(a: { mesh: Mesh; mouth: Mouth }, b: { mesh: Mesh; mouth: Mouth }) {
+  const edge = new Line3(), foot = new Vector3(), { points, normals } = b.mouth, shared = new Vector3(), count = points.length;
+  const light = b.mouth.ids.map(() => new Vector3()), set = (mesh: Mesh, id: number, n: Vector3) => { n.normalize().transformDirection(mesh.matrixWorld.clone().invert()); mesh.geometry.attributes.normal.setXYZ(id, n.x, n.y, n.z); };
+  a.mouth.points.forEach((p, i) => {
+    let least = Infinity, at = 0, part = 0;
+    for (let k = 0; k < count; k++) {
+      const t = edge.set(points[k], points[(k + 1) % count]).closestPointToPointParameter(p, true), d = edge.at(t, foot).distanceToSquared(p);
+      if (d < least) { least = d; at = k; part = t; }
+    }
+    if (least > 0.003 ** 2) return;
+    const other = (at + 1) % count, id = a.mouth.ids[i];
+    foot.copy(points[at]).lerp(points[other], part).applyMatrix4(a.mesh.matrixWorld.clone().invert());
+    a.mesh.geometry.attributes.position.setXYZ(id, foot.x, foot.y, foot.z);
+    shared.copy(normals[at]).lerp(normals[other], part).add(a.mouth.normals[i]);
+    light[part < 0.5 ? at : other].add(shared);
+    set(a.mesh, id, shared.clone());
+  });
+  light.forEach((n, k) => { if (n.lengthSq()) set(b.mesh, b.mouth.ids[k], n); });
 }
 
 /** Arredonda o coração e os grandes vasos e dá espessura às pontas cortadas. O arquivo do modelo continua igual. */
 export function finishHeart(root: Object3D) {
-  const pipes: Mesh[] = [];
+  const pipes: Mesh[] = [], muscle: Vector3[] = [];
   root.updateMatrixWorld(true);
   root.traverse((object) => {
     const raw = String(object.userData.anatomyName);
@@ -140,12 +138,15 @@ export function finishHeart(root: Object3D) {
     object.geometry = soften(old, old.index!.count / 3 < 4000 ? 2 : 1);
     old.dispose();
     if (pipe.test(raw)) pipes.push(object);
+    else for (let i = 0, { position } = object.geometry.attributes; i < position.count; i++) muscle.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld));
   });
-  const named = (raw: RegExp) => pipes.find((mesh) => raw.test(String(mesh.userData.anatomyName))), fork = named(/^bifurcation/i), trunk = named(/^pulmonary trunk$/i);
-  if (fork && trunk) knit(fork, trunk);
   // Onde um cano continua no outro não há ponta: o lábio é só das bocas que ficam à vista.
   const open = pipes.map((mesh) => ({ mesh, list: mouths(mesh) }));
   const alone = (mouth: Mouth) => !open.some(({ list }) => list.some((other) => other !== mouth && other.center.distanceTo(mouth.center) < Math.max(0.004, mouth.radius * 0.5)));
-  for (const { mesh, list } of open.map(({ mesh, list }) => ({ mesh, list: list.filter(alone) }))) for (const mouth of list) grow(mesh, lip(mouth));
+  // A boca colada no coração também não aparece, e o forro dela furava a raiz do vaso, que estreita logo acima.
+  const planted = ({ points }: Mouth) => points.filter((p) => muscle.some((q) => q.distanceToSquared(p) < 0.0035 ** 2)).length > points.length * 0.6;
+  const ends = open.flatMap(({ mesh, list }) => list.map((mouth) => ({ mesh, mouth })));
+  ends.forEach((a, i) => { const b = ends.slice(i + 1).find((other) => other.mesh !== a.mesh && other.mouth.center.distanceTo(a.mouth.center) < 0.004 && Math.abs(other.mouth.radius - a.mouth.radius) < 0.003); if (b) sew(a, b); });
+  for (const { mesh, list } of open.map(({ mesh, list }) => ({ mesh, list: list.filter((mouth) => alone(mouth) && !planted(mouth)) }))) for (const mouth of list) grow(mesh, lip(mouth));
   for (const mesh of pipes) for (const [raw, plane] of cuts) if (raw.test(String(mesh.userData.anatomyName))) for (const mouth of sliceMouth(mesh, plane)) grow(mesh, lip(mouth, plane));
 }
