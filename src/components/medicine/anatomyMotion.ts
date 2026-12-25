@@ -71,6 +71,8 @@ export function activity(raw: string, layer: string) {
   if (/liver|spleen|gallbladder|pancreas/i.test(raw)) return 4;
   if (/oesophagus|jejunum|duodenum|colon|caecum|ileum|rectum|ureter\.|ductus deferens/i.test(raw)) return 5;
   if (cardiacPart(raw)?.vessel === "artery" || /aorta|pulmonary trunk|coronary artery/i.test(raw)) return 6;
+  // A pele é uma peça só, do tamanho do corpo: a onda das peças compridas viraria faixas atravessando a pessoa.
+  if (layer === "surface") return 20;
   if (layer === "muscular") return 7;
   if (/urinary.bladder/i.test(raw)) return 8;
   if (/lens\./i.test(raw)) return 9;
