@@ -18,7 +18,7 @@ const loading = <div className="med-3d-route-loading dark"><Rotate3D /><strong>C
  * (`?sistema=viagem|gestacao`), o percurso por dentro dos órgãos (`?lumen=`) e o laboratório (`?lab=`).
  * `?estrutura=` é uma estrutura vinda do atlas 2D, que o atlas 3D acha e seleciona.
  */
-export function Anatomy3DStudio() {
+export function Anatomy3DStudio({ onLearningEvent }: { onLearningEvent?: (event: { id: string; label: string; correct: boolean }) => void }) {
   const [params, setParams] = useSearchParams();
   const system = params.get("sistema");
   if (system === "viagem") return <Suspense fallback={loading}><BloodJourney /></Suspense>;
@@ -45,5 +45,5 @@ export function Anatomy3DStudio() {
         change={(next) => setParams(next ? { lab: next, ...keep } : keep, { replace: true })}
       /></Suspense>
     );
-  return <ImmersiveAtlas translate={translateAnatomyName} />;
+  return <ImmersiveAtlas translate={translateAnatomyName} onLearningEvent={onLearningEvent} />;
 }
