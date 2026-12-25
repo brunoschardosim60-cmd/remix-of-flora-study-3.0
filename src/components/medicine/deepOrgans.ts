@@ -489,12 +489,14 @@ export function gastrica() {
   kit.add("Lâmina própria", slab((u, v, q) => [mix(-6, -1.25, u), mix(-15, 15, v), mix(-10.6, 11, q)]), kit.matter("#eebfae", { grain: 1.6, tone: 0.14, bump: 0.3, soft: 0.5, lines: ["z", 0.4, 0.2] }));
   // O ácido sobe pela luz da glândula até o estômago.
   kit.stream("Ácido clorídrico", new T.SphereGeometry(0.055, 8, 6), kit.matter("#e8ff8a", { glow: 0.5, soft: 0.8 }), [[0.0, lum, -11], [0.02, lum, 0], [0.0, lum, 11]], 90, 0.05, { spread: 0.13 });
-  const juice = kit.stream("Ácido clorídrico", new T.SphereGeometry(0.04, 8, 6), kit.matter("#e8ff8a", { glow: 0.5, soft: 0.8 }), curve([[0.09, 0.28, 0.1], [0.1, -0.2, 0.25], [0.1, -0.7, 0.16], [0.1, -1.1, 0.04], [0.08, -1.6, 0.3], [0.04, lum, 1.6]] as P3[], 30), 16, 0.09, { spread: 0.03 });
+  kit.stream("Ácido clorídrico", new T.SphereGeometry(0.04, 8, 6), kit.matter("#e8ff8a", { glow: 0.5, soft: 0.8 }), curve([[0.09, 0.28, 0.1], [0.1, -0.2, 0.25], [0.1, -0.7, 0.16], [0.1, -1.1, 0.04], [0.08, -1.6, 0.3], [0.04, lum, 1.6]] as P3[], 30), 16, 0.09, { spread: 0.03 });
   vesselLane(kit, [[-0.7, 1.35, -14], [-0.6, 1.2, -4], [-0.6, 1.3, 1], [-0.65, 1.2, 6], [-0.7, 1.4, 14]], 0.4, { count: 34 });
   // Um nome por célula, espalhados: juntos na célula do meio, eles se cruzavam e um tapava o outro.
   const nearest = (list: Item[], y: number, z: number) => list.reduce((a, b) => (Math.hypot(b.p[1] - y, b.p[2] - z) < Math.hypot(a.p[1] - y, a.p[2] - z) ? b : a));
-  const grain = nearest(grains, -0.9, -4.4), chiefAt = nearest(grains, -2.4, -3.6), mito = nearest(power, 3.2, 2.2);
-  kit.mark("Célula parietal", 0.02, 0.6, 2.2); kit.mark("Canal do ácido", 0.1, 0, 0.64); kit.follow("Ácido clorídrico", juice, 0.1, -1.0, 0.1); kit.mark("Luz da glândula", 0, lum, -1.6);
+  /** Distância até o canal do ácido mais perto: o nome da mitocôndria não pode cair em cima dele. */
+  const spots = ways.flatMap(({ g }) => { const p = g.attributes.position; return Array.from({ length: p.count }, (_, i): P2 => [p.getY(i), p.getZ(i)]); }), clear = (p: P3) => spots.reduce((d, s) => Math.min(d, Math.hypot(s[0] - p[1], s[1] - p[2])), 9);
+  const grain = nearest(grains, -0.9, -4.4), chiefAt = nearest(grains, -2.4, -3.6), mito = nearest(power.filter((m) => m.p[1] > 2.6 && clear(m.p) > 0.24), 3.2, 1.9);
+  kit.mark("Célula parietal", 0.02, 0.6, 2.2); kit.mark("Canal do ácido", 0.1, 0, 0.64); kit.mark("Ácido clorídrico", 0.05, lum, 2.2); kit.mark("Luz da glândula", 0, lum, -1.6);
   kit.mark("Célula principal do estômago", 0.02, -3.5, chiefAt.p[2]); kit.mark("Grão de enzima", 0.1, grain.p[1], grain.p[2]);
   kit.mark("Mitocôndria", 0.06, mito.p[1], mito.p[2]); kit.mark("Capilar", -0.2, 1.25, -1.4);
   kit.back = "#7d5f78";
