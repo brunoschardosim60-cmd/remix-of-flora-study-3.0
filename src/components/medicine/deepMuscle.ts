@@ -328,7 +328,7 @@ export function actinaMiosina(smoothMuscle = false) {
   const kit = new Kit(41);
   kit.unit = 1e-9;
   kit.haze = 60;
-  kit.back = "#120e17";
+  kit.back = "#3b2b40";
   const rnd = kit.rnd, base = -17.5;
   const rope = new T.Group();
   kit.root.add(rope);
@@ -369,6 +369,26 @@ export function actinaMiosina(smoothMuscle = false) {
     tails.push({ g: tube(Array.from({ length: 70 }, (_, k): P3 => { const x = -100 + k * 2.9, a = a0 + x * 0.018; return [x, base - 5 + Math.cos(a) * 5.4, Math.sin(a) * 5.4]; }), 1.25, 7) });
   }
   kit.joined("Miosina", tails, purple);
+  // Em volta há muitos outros fios. Cortado de través, o conjunto é uma colmeia: cada fio fino fica entre três grossos.
+  const side = 22.5, far: { g: T.BufferGeometry; c: T.Color }[] = [], bold: { g: T.BufferGeometry; c: T.Color }[] = [], beans: Item[] = [], heads: Item[] = [];
+  for (let i = -5; i <= 5; i++) for (let j = -6; j <= 0; j++) for (const [shift, fat] of [[-side, true], [0, false], [side, false]] as [number, boolean][]) {
+    const odd = Math.abs(j) % 2, stir = smoothMuscle ? 7 : 0, y = shift + i * side * 3 + odd * side * 1.5 + (j ? stir * (rnd() - 0.5) : 0), z = j * side * 0.866 + (j ? stir * (rnd() - 0.5) : 0);
+    // Os dois da frente já estão desenhados; e nada fica no caminho deles.
+    if (!j && y > -30 && y < 3) continue;
+    if (y > 62 - z * 0.3 || y < -78 + z * 0.9) continue;
+    const dim = new T.Color("#ffffff").multiplyScalar(mix(0.8, 0.42, Math.min(1, -z / 100))), turn = rnd() * 6.283, x0 = -230, x1 = 110;
+    if (fat) {
+      const yy = y + (j ? 0 : base - 5 + side);
+      bold.push({ g: tube([[x0, yy, z], [-60, yy, z], [x1, yy, z]], 6.4, 14, { cap: 0 }), c: dim });
+      for (let x = -150; x < 100; x += 14.3) for (let k = 0; k < 3; k++) { const a = turn + x * 0.073 + k * 2.094; heads.push({ p: [x, yy + Math.cos(a) * 11, z + Math.sin(a) * 11], x: [1, Math.cos(a) * 0.5, Math.sin(a) * 0.5], c: dim }); }
+    } else if (z > -26) for (const b of actin(-100, 100, y, z, turn)) beans.push({ ...b, c: dim });
+    else for (const s of [0, Math.PI]) far.push({ g: tube(Array.from({ length: 60 }, (_, k): P3 => { const x = mix(x0, x1, k / 59), a = turn + s + (x / 38.5) * Math.PI; return [x, y + Math.cos(a) * 2.3, z + Math.sin(a) * 2.3]; }), 2.5, 5, { cap: 0 }), c: dim });
+  }
+  const round = (w: number, h: number) => blob([2.65, 2.75, 2.65], 0.13, 3, w, h);
+  kit.many("Actina", round(7, 5), orange, beans);
+  kit.joined("Actina", far, orange);
+  kit.joined("Miosina", bold, kit.matter("#7a4cb3", { grain: 0.6, tone: 0.2, bump: 0.35, soft: 0.5, lines: ["y", 1.6, 0.5] }));
+  kit.many("Cabeça da miosina", blob([4.6, 2.6, 2.4], 0.16, 6, 8, 6), kit.matter("#b487e6", { grain: 0.9, bump: 0.45, soft: 0.55 }), heads);
   // Cabeças: braço e domínio motor. Cada uma está num momento do ciclo.
   const motor = blob([4.9, 2.7, 2.5], 0.16, 6, 26, 18), arm = tube([[0, 0, 0], [0, 7.6, 0]], 0.95, 9);
   const lilac = kit.matter("#b487e6", { grain: 0.9, bump: 0.45, soft: 0.55 });

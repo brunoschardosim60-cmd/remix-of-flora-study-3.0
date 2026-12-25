@@ -97,6 +97,13 @@ describe("Por dentro · cada viagem é um tubo só", () => {
     expect(startAt(left, placeAt(right, s))).toBeCloseTo(s, 1);
   });
 
+  it("endereço no fim do caminho abre antes do fim, para não recomeçar sozinho", () => {
+    for (const id of routeIds) {
+      const P = prepareRoute(lumenRoutes[id]), last = Object.keys(P.spans).at(-1)!;
+      expect(startAt(P, `${last}:0.99`), id).toBeLessThan(P.stop - 0.3);
+    }
+  });
+
   it("aceita os endereços antigos e recusa os que não existem", () => {
     expect(resolveRoute("rim")).toEqual({ route: "urina", trecho: "calice-menor" });
     expect(resolveRoute("alveolos", "saco")).toEqual({ route: "via-aerea", trecho: "saco" });

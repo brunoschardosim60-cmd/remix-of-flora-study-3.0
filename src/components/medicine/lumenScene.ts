@@ -304,7 +304,7 @@ vec4 tri(sampler2D t) {
       `)
       .replace("#include <roughnessmap_fragment>", `
         #include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + pigment*.22 + (tissue.r-.5)*.17,.26,.56);
+        roughnessFactor = clamp(roughnessFactor + pigment*.22 + (tissue.r-.5)*.17,.26,.64);
       `);
   };
 
@@ -667,6 +667,14 @@ vec4 tri(sampler2D t) {
 
   /** Lugares claros perto da câmera: a lâmpada baixa quando ela chega neles. */
   const nearby: T.Vector3[] = [];
+  /** Valvas do trajeto: fechadas, entram na conta de `nearby` para a parede não estourar. */
+  const valves = route.regions.flatMap((region) =>
+    (region.features ?? []).flatMap((f) => {
+      if (f.kind !== "valve") return [];
+      const idx = Math.min(P.rings.length - 1, Math.max(0, Math.round(P.sAt(region.id, f.at) / P.step)));
+      return [{ point: P.rings[idx].c.clone(), type: f.type }];
+    }),
+  );
   /** Peças que se movem na deglutição: epiglote, palato mole e úvula. */
   const folding: { of: "palate" | "leaf"; shape: (fold: number) => void; built: number }[] = [];
   function foldable(of: "palate" | "leaf", geometry: T.BufferGeometry, rows: number, cols: number, at: (fold: number) => (v: number, w: number, out: T.Vector3) => void) {
@@ -810,10 +818,10 @@ vec4 tri(sampler2D t) {
       const bend = from.clone().addScaledVector(final.t, r * 0.9);
       const path = new T.CatmullRomCurve3([from, bend, bend.clone().addScaledVector(heading, branch.length * 0.5), bend.clone().addScaledVector(heading, branch.length).addScaledVector(final.t, -branch.length * 0.12)]);
       const tint = new T.Color(region.color),
-        dark = new T.Color("#1b0a0a"),
         far = path.getLength();
-      const tube = new T.TubeGeometry(path, 60, r * final.aspect ** (branch.light ? 0 : 0.5), 48, false);
       if (branch.light) {
+        const dark = new T.Color("#1b0a0a");
+        const tube = new T.TubeGeometry(path, 60, r, 48, false);
         // A cavidade nasal é alta e estreita: o tubo reto ganha a altura da coana.
         const at = tube.attributes.position;
         for (let k = 0; k < at.count; k++) {
@@ -821,15 +829,37 @@ vec4 tri(sampler2D t) {
           at.setY(k, axis + (at.getY(k) - axis) * final.aspect);
         }
         tube.computeVertexNormals();
-      }
-      keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.08) / 0.55))), material), branch.name || undefined);
-      if (branch.light) {
+        keep(new T.Mesh(painted(tube, (p, out) => out.copy(tint).lerp(dark, smooth((p.distanceTo(from) / far - 0.08) / 0.55))), material), branch.name || undefined);
         // No fundo, a narina: um ponto de luz do dia.
         daylight(path.getPoint(0.97), final.t, r * 0.5);
         continue;
       }
-      const cap = new T.SphereGeometry(r * 1.05, 24, 16).translate(...path.getPoint(1).toArray());
-      keep(new T.Mesh(cap, new T.MeshBasicMaterial({ color: "#050304" })));
+      // Escurece aos poucos até um vermelho bem escuro e fecha em cúpula suave, sem tampa preta dura.
+      const steps = 60,
+        sides = 48,
+        frames = path.computeFrenetFrames(steps, false),
+        centers = Array.from({ length: steps + 1 }, (_, i) => path.getPointAt(i / steps)),
+        rad = r * final.aspect ** 0.5,
+        deepRed = new T.Color("#32080c");
+      const tube = sheet(
+        steps,
+        sides,
+        (v, w, out) => {
+          const i = Math.round(v * steps),
+            ang = w * Math.PI * 2,
+            taper = v >= 1 ? 0 : v > 0.8 ? Math.max(0, Math.cos(((v - 0.8) / 0.2) * (Math.PI / 2))) : 1,
+            rho = rad * taper;
+          out
+            .copy(centers[i])
+            .addScaledVector(frames.normals[i], rho * Math.cos(ang))
+            .addScaledVector(frames.binormals[i], rho * Math.sin(ang));
+        },
+        (v, _w, out) => out.copy(tint).lerp(deepRed, smooth((v - 0.06) / 0.84)),
+      );
+      const normal = tube.attributes.normal as T.BufferAttribute,
+        tipDir = frames.tangents[steps];
+      for (let b = 0; b <= sides; b++) normal.setXYZ(steps * (sides + 1) + b, -tipDir.x, -tipDir.y, -tipDir.z);
+      keep(new T.Mesh(tube, material), branch.name || undefined);
     }
   }
 
@@ -1152,8 +1182,8 @@ vec4 tri(sampler2D t) {
     };
   })();
 
-  // Cordas tendíneas: fios dos folhetos das valvas atrioventriculares até a ponta dos músculos papilares.
-  type Chord = { valveRing: number; tipRing: number; theta: number; tipTheta: number };
+  // Cordas tendíneas: fios finos e levemente curvos dos folhetos até a ponta dos músculos papilares.
+  type Chord = { valveRing: number; tipRing: number; theta: number; tipTheta: number; fan: number };
   const chords: Chord[] = [];
   route.regions.forEach((region, index) =>
     (region.features ?? []).forEach((f) => {
@@ -1166,12 +1196,71 @@ vec4 tri(sampler2D t) {
         const tipRing = Math.round(P.sAt(next.id, mound.at) / P.step);
         const tipTheta = angleOf(P.rings[tipRing], vectorOf(combo));
         const theta0 = angleOf(P.rings[valveRing], vectorOf(combo));
-        for (const d of [-0.42, -0.2, 0, 0.2, 0.42]) chords.push({ valveRing, tipRing, theta: theta0 + d, tipTheta: tipTheta + d * 0.15 });
+        for (const d of [-0.42, -0.2, 0, 0.2, 0.42]) chords.push({ valveRing, tipRing, theta: theta0 + d, tipTheta: tipTheta + d * 0.15, fan: d });
       }
     }),
   );
-  const tendons = chords.length ? keep(new T.InstancedMesh(new T.CylinderGeometry(0.014, 0.014, 1, 5, 1).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: "#f0dfd2", roughness: 0.35 }), chords.length), "Cordas tendíneas") : undefined;
-  if (tendons) tendons.frustumCulled = false;
+  const CHORD_SEGS = 10,
+    CHORD_SIDES = 6,
+    chordVerts = (CHORD_SEGS + 1) * CHORD_SIDES;
+  const chordCos = Array.from({ length: CHORD_SIDES }, (_, j) => Math.cos((j / CHORD_SIDES) * Math.PI * 2)),
+    chordSin = Array.from({ length: CHORD_SIDES }, (_, j) => Math.sin((j / CHORD_SIDES) * Math.PI * 2)),
+    chordPts = Array.from({ length: CHORD_SEGS + 1 }, () => new T.Vector3()),
+    chordDists = new Float32Array(CHORD_SEGS + 1);
+  const cFrom = new T.Vector3(),
+    cTo = new T.Vector3(),
+    cMid = new T.Vector3(),
+    cCtrl = new T.Vector3(),
+    cAxis = new T.Vector3(),
+    cOut = new T.Vector3(),
+    cSide = new T.Vector3(),
+    cTan = new T.Vector3(),
+    cN = new T.Vector3(),
+    cB = new T.Vector3();
+  const tendons = (() => {
+    if (!chords.length) return;
+    const count = chords.length * chordVerts;
+    const pos = new Float32Array(count * 3),
+      norm = new Float32Array(count * 3),
+      col = new Float32Array(count * 3),
+      fade = new Float32Array(count);
+    const leaflet = new T.Color("#cfa095"),
+      midTint = new T.Color("#d8aba0"),
+      muscle = new T.Color("#b86b65");
+    const index: number[] = [];
+    for (let c = 0; c < chords.length; c++) {
+      const base = c * chordVerts;
+      for (let i = 0; i <= CHORD_SEGS; i++) {
+        const t = i / CHORD_SEGS;
+        // Creme rosado acompanhando o tecido em volta, do folheto ao músculo papilar.
+        const tone = t < 0.5 ? probeColor.copy(leaflet).lerp(midTint, t * 2) : probeColor.copy(midTint).lerp(muscle, (t - 0.5) * 2);
+        for (let j = 0; j < CHORD_SIDES; j++) col.set([tone.r, tone.g, tone.b], (base + i * CHORD_SIDES + j) * 3);
+        if (i < CHORD_SEGS)
+          for (let j = 0; j < CHORD_SIDES; j++) {
+            const a = base + i * CHORD_SIDES + j,
+              b = base + i * CHORD_SIDES + ((j + 1) % CHORD_SIDES),
+              a1 = a + CHORD_SIDES,
+              b1 = b + CHORD_SIDES;
+            index.push(a, a1, b, b, a1, b1);
+          }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new T.BufferAttribute(norm, 3));
+    g.setAttribute("color", new T.BufferAttribute(col, 3));
+    g.setAttribute("aFade", new T.BufferAttribute(fade, 1));
+    g.setIndex(index);
+    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, transparent: true, depthWrite: false, side: T.DoubleSide });
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = "attribute float aFade;\nvarying float vFade;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vFade = aFade;");
+      shader.fragmentShader =
+        "varying float vFade;\n" + shader.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.a *= vFade;\n  if (diffuseColor.a < 0.01) discard;");
+    };
+    const mesh = keep(new T.Mesh(g, mat), "Cordas tendíneas");
+    mesh.frustumCulled = false;
+    return { mesh, pos, norm, fade };
+  })();
 
   // Troca de gases: no alvéolo o oxigênio vai do ar para a parede; no capilar ele vem da parede para o sangue.
   const trade = route.regions.find((r) => r.features?.some((f) => f.kind === "gas") || (r.features?.some((f) => f.kind === "alveoli") && r.features.some((f) => f.kind === "sphere")));
@@ -1628,17 +1717,96 @@ vec4 tri(sampler2D t) {
 
   function smallParts() {
     if (tendons) {
-      const from = new T.Vector3(),
-        to = new T.Vector3();
-      chords.forEach((c, n) => {
-        pointOn(P.rings[c.valveRing], c.theta, wallRadius(P, c.valveRing, c.theta, state) * 0.96, from);
-        pointOn(P.rings[c.tipRing], c.tipTheta, wallRadius(P, c.tipRing, c.tipTheta, state) * 0.97, to);
-        const d = to.sub(from),
-          long = d.length();
-        turned.setFromUnitVectors(up.superior, d.divideScalar(long));
-        tendons.setMatrixAt(n, m4.compose(from, turned, size3.set(1, long, 1)));
-      });
-      tendons.instanceMatrix.needsUpdate = true;
+      const nearAny = chords.some((c) => Math.abs(P.rings[c.valveRing].s - s) < 12 || Math.abs(P.rings[c.tipRing].s - s) < 12);
+      tendons.mesh.visible = nearAny;
+      if (nearAny) {
+        const { pos, norm, fade } = tendons;
+        chords.forEach((c, idx) => {
+          const base = idx * chordVerts;
+          if (Math.abs(P.rings[c.valveRing].s - s) > 12 && Math.abs(P.rings[c.tipRing].s - s) > 12) {
+            for (let k = 0; k < chordVerts; k++) {
+              fade[base + k] = 0;
+              pos[(base + k) * 3] = pos[(base + k) * 3 + 1] = pos[(base + k) * 3 + 2] = 0;
+            }
+            return;
+          }
+          pointOn(P.rings[c.valveRing], c.theta, wallRadius(P, c.valveRing, c.theta, state) * 0.96, cFrom);
+          pointOn(P.rings[c.tipRing], c.tipTheta, wallRadius(P, c.tipRing, c.tipTheta, state) * 0.97, cTo);
+          cAxis.subVectors(cTo, cFrom);
+          const long = cAxis.length();
+          if (long < 1e-4) {
+            for (let k = 0; k < chordVerts; k++) fade[base + k] = 0;
+            return;
+          }
+          cAxis.divideScalar(long);
+          cMid.copy(cFrom).add(cTo).multiplyScalar(0.5);
+          // Curva discreta voltada para a parede do ventrículo.
+          const midRing = P.rings[Math.round((c.valveRing + c.tipRing) / 2)];
+          cOut.subVectors(cMid, midRing.c);
+          cOut.addScaledVector(cAxis, -cOut.dot(cAxis));
+          if (cOut.lengthSq() < 1e-6) {
+            const ref = Math.abs(cAxis.y) < 0.9 ? up.superior : up.anterior;
+            cOut.copy(ref).addScaledVector(cAxis, -ref.dot(cAxis));
+          }
+          cOut.normalize();
+          cSide.crossVectors(cAxis, cOut).normalize();
+          cCtrl.copy(cMid).addScaledVector(cOut, long * 0.13).addScaledVector(cSide, long * c.fan * 0.06);
+
+          let dMin = Infinity;
+          for (let i = 0; i <= CHORD_SEGS; i++) {
+            const t = i / CHORD_SEGS,
+              u = 1 - t,
+              p = chordPts[i];
+            p.set(
+              u * u * cFrom.x + 2 * u * t * cCtrl.x + t * t * cTo.x,
+              u * u * cFrom.y + 2 * u * t * cCtrl.y + t * t * cTo.y,
+              u * u * cFrom.z + 2 * u * t * cCtrl.z + t * t * cTo.z,
+            );
+            const d = p.distanceTo(camera.position);
+            chordDists[i] = d;
+            if (d < dMin) dMin = d;
+          }
+          const chordFade = smooth((dMin - 0.25) / 0.65);
+          for (let i = 0; i <= CHORD_SEGS; i++) {
+            const t = i / CHORD_SEGS,
+              u = 1 - t;
+            cTan.set(
+              2 * u * (cCtrl.x - cFrom.x) + 2 * t * (cTo.x - cCtrl.x),
+              2 * u * (cCtrl.y - cFrom.y) + 2 * t * (cTo.y - cCtrl.y),
+              2 * u * (cCtrl.z - cFrom.z) + 2 * t * (cTo.z - cCtrl.z),
+            );
+            if (cTan.lengthSq() > 1e-8) cTan.normalize();
+            else cTan.copy(cAxis);
+            cN.copy(cOut).addScaledVector(cTan, -cOut.dot(cTan));
+            if (cN.lengthSq() < 1e-6) cN.copy(cSide).addScaledVector(cTan, -cSide.dot(cTan));
+            cN.normalize();
+            cB.crossVectors(cTan, cN).normalize();
+            const ptFade = smooth((chordDists[i] - 0.32) / 0.68),
+              alpha = ptFade * (0.3 + 0.7 * chordFade);
+            // Afina e some aos poucos quando passa muito perto da câmera.
+            const rad = alpha > 0.01 ? 0.006 * (1.2 - 0.32 * Math.sin(Math.PI * t)) * (0.12 + 0.88 * alpha) : 0;
+            const p = chordPts[i];
+            for (let j = 0; j < CHORD_SIDES; j++) {
+              const v = base + i * CHORD_SIDES + j,
+                nx = cN.x * chordCos[j] + cB.x * chordSin[j],
+                ny = cN.y * chordCos[j] + cB.y * chordSin[j],
+                nz = cN.z * chordCos[j] + cB.z * chordSin[j];
+              pos[v * 3] = p.x + nx * rad;
+              pos[v * 3 + 1] = p.y + ny * rad;
+              pos[v * 3 + 2] = p.z + nz * rad;
+              norm[v * 3] = nx;
+              norm[v * 3 + 1] = ny;
+              norm[v * 3 + 2] = nz;
+              fade[v] = alpha;
+            }
+          }
+        });
+        const g = tendons.mesh.geometry;
+        (g.attributes.position as T.BufferAttribute).needsUpdate = true;
+        (g.attributes.normal as T.BufferAttribute).needsUpdate = true;
+        (g.attributes.aFade as T.BufferAttribute).needsUpdate = true;
+        g.boundingSphere = null;
+      }
     }
     if (gas) {
       gasSeeds.forEach((g, n) => {
@@ -1920,6 +2088,7 @@ vec4 tri(sampler2D t) {
     tendFur(s, landed || !reported);
     flowMotes(dt);
     carryLoad(dt, landed || !reported);
+    place();
     smallParts();
     if (bladder) {
       filled += Math.sign(wanted - filled) * Math.min(Math.abs(wanted - filled), dt / 2.6);
@@ -1959,17 +2128,33 @@ vec4 tri(sampler2D t) {
     glow += (Math.min(1, Math.max(0, (open - 0.7) / 2)) - glow) * (landed || !reported ? 1 : Math.min(1, dt * 3));
     // No coração as câmaras são grandes, mas a valva fechada fica perto da lâmpada: luz de apoio mais fraca.
     const bloody = (region.mode ?? route.mode) === "blood";
-    // Em cavidade grande, a luz de apoio estouraria no brilho da mucosa molhada.
-    material.clearcoat = mix(vascular ? 0.55 : 0.44, 0.1, Math.min(1, glow * 1.6));
     (scene.fog as T.FogExp2).density = mix(0.12, 0.016, glow) + 0.075 * drowned;
-    place();
-    const closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);
+    const gaze = camera.getWorldDirection(probe);
+    let closest = nearby.reduce((d, p) => Math.min(d, p.distanceTo(camera.position)), 1);
+    let valveDim = 0;
+    for (const v of valves) {
+      const shut = 1 - valveOpen(state.beat ?? 0, v.type);
+      if (shut < 0.05) continue;
+      const d = v.point.distanceTo(camera.position);
+      if (d > 4.0) continue;
+      const aheadDot = d > 1e-4 ? ((v.point.x - camera.position.x) * gaze.x + (v.point.y - camera.position.y) * gaze.y + (v.point.z - camera.position.z) * gaze.z) / d : 1;
+      const surface = Math.max(0.12, d - 0.45);
+      // Valva fechada perto ou à vista entra na mesma conta de `nearby`.
+      if (aheadDot > -0.1 || d < 0.9) closest = Math.min(closest, mix(1, Math.min(1, surface * 0.5), shut));
+      const seen = smooth((aheadDot - 0.05) / 0.55) * smooth((4.0 - d) / 2.5) * shut;
+      valveDim = Math.max(valveDim, seen);
+    }
+    // Em cavidade grande ou diante de valva fechada, menos brilho preserva a cor rosada e o relevo.
+    material.clearcoat = mix(vascular ? 0.55 : 0.44, 0.1, Math.min(1, glow * 1.6)) * (1 - 0.85 * valveDim);
+    material.roughness = mix(vascular ? 0.32 : 0.38, 0.54, valveDim);
     // Num tubo fino a parede fica colada na lâmpada: a luz baixa na mesma medida em que ela se aproxima.
     const clearance = Math.min(near(s), closest * 1.6, 1.1);
-    lamp.intensity += (0.93 * clearance ** 1.65 - lamp.intensity) * Math.min(1, dt * 5);
+    const wantLamp = 0.93 * clearance ** 1.65 * (1 - 0.5 * valveDim);
+    lamp.intensity += (wantLamp - lamp.intensity) * (landed || !reported ? 1 : Math.min(1, dt * 8));
     lamp.position.set(-0.035, 0.04, 0.02).multiplyScalar(Math.min(1, near(s) / 0.3));
-    fill.intensity = 0.36 + (bloody ? 1.1 : 1.6) * glow;
-    beam.intensity = (bloody ? 2.5 : 2.1) + 1.7 * glow;
+    const beamNear = Math.min(1, 0.35 + 0.65 * (closest / 0.65));
+    fill.intensity = (0.36 + (bloody ? 1.1 : 1.6) * glow) * (1 - 0.58 * valveDim);
+    beam.intensity = ((bloody ? 2.5 : 2.1) + 1.7 * glow) * (1 - 0.68 * valveDim) * mix(1, beamNear, valveDim);
     beam.distance = 9 + 10 * glow;
     renderer.toneMappingExposure = 0.95 * (1 - smooth(veil));
     renderer.render(scene, camera);

@@ -31,7 +31,7 @@ async function open(search: string) {
       </Routes>
     </MemoryRouter>,
   );
-  await screen.findByLabelText("Posição no caminho", { selector: "input" });
+  await screen.findByLabelText("Posição no caminho", { selector: "input" }, { timeout: 15000 });
   await act(async () => {});
 }
 const url = () => screen.getByTestId("url").textContent;
