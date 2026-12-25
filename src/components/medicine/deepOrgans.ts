@@ -1,6 +1,7 @@
 import * as T from "three";
 import { ground, mitos, nuclei } from "./deepCells";
 import { Kit, blob, curve, honeycomb, mix, packed, redCell, slab, smooth, strand, surface, tube, vary, type Item, type P2, type P3 } from "./deepKit";
+import { cables, crimp, grid, opening, sleeve, strays, tenders, threads, toss, type Hatch, type Thread } from "./deepMuscle";
 import { shade } from "./deepInside";
 import { round, sheet, wool } from "./deepSlice";
 
@@ -489,25 +490,62 @@ export function gastrica() {
   return kit;
 }
 
-/** Tendão, fáscia e valvas: a célula que fabrica colágeno, espremida entre as cordas que ela fez. */
+/** Tendão, fáscia e valvas: a célula que fabrica colágeno, espremida entre as cordas que ela fez. Unidade: 10 µm. */
 export function tenocito(kind: "tendao" | "folha" = "tendao", cell = kind === "folha" ? "Fibroblasto" : "Tenócito") {
-  const kit = start(541 + kind.length, "#15130f"), rnd = kit.rnd, cords2: Part[] = [], cells: Part[] = [], cores: Item[] = [], sheetLike = kind === "folha";
-  const seeds = honeycomb(9, 8, 1.5, 0.3, rnd), h = seeds.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a));
-  h[0] = 0; h[1] = 0;
-  packed(seeds, 1.05, { n: 16, gap: 0.09, soft: 1 }).forEach((o) => {
-    const home = Math.hypot(...o.at) < 0.2, layer = Math.round(o.at[1] / 1.3), cross = sheetLike && Math.abs(layer) % 2 === 1;
-    if (cross) return;
-    cords2.push({ g: strand(o, -18, home ? 0 : kit.between(-1.6, 0.5), { dome: 0.05, steps: 14, sway: 0.09, seed: 1 }), c: vary("#ffffff", 0.1, rnd) });
-  });
-  if (sheetLike) for (const s of [-1, 1]) for (let i = 0; i < 11; i++) cords2.push({ g: strand({ at: [0.62 + i * 1.3, s * 1.36], r: Array(14).fill(0.6) }, -12, 12, { dome: 0.05, steps: 16, sway: 0.07 }).applyMatrix4(new T.Matrix4().makeRotationZ(Math.PI / 2)), c: vary("#ffffff", 0.1, rnd) });
-  kit.joined("Feixe de colágeno", cords2, kit.matter("#efe3cd", { grain: 4, tone: 0.08, bump: 0.25, rough: 0.4, soft: 0.5, gloss: 0.35, lines: ["x", 0.09, 0.3], dots: [0.055, 0.3] }));
-  // As células ficam em fila, achatadas, com abas finas que abraçam as cordas.
-  for (const [y, z, x] of (sheetLike ? [[1.5, 0.7, -0.2], [-2.1, -0.7, -0.25], [-3.4, 0.7, -1.4], [4.4, -0.7, -0.3]] as P3[] : []).concat([[0.86, 0.5, -1.1], [-0.72, 0.72, -5.2], [0.84, 0.52, -8.6], [2.3, -0.72, -0.8], [-2.2, -0.7, -2.6], [0.02, -1.0, -3.4], [-3.0, 0.62, -0.9], [3.6, 0.7, -3.2]] as P3[])) {
-    cells.push({ g: blob([1.9, 0.26, 0.3], 0.12, x + y, 24, 14).translate(x, y, z) }, ...[-1, 1].map((s) => ({ g: tube(curve([[x - 1.2, y, z], [x, y + s * 0.42, z + 0.18], [x + 1.3, y + s * 0.7, z + 0.05]], 14), (k: number) => 0.09 * (1 - 0.7 * k), 6) })));
-    cores.push({ p: [x, y, z + 0.16], x: [1, 0, 0], s: [0.85, 0.17, 0.2] });
+  const kit = start(541 + kind.length, "#5a4a3a"), rnd = kit.rnd, k = 0.1, crossed = kind === "folha", pitch = crossed ? 1.9 : 1.5, wave = (x: number) => (crossed ? 0.14 * (Math.cos(x * 0.42) - 1) : crimp(x / k) * k);
+  kit.haze = 26;
+  const pale = "#efe5d1", silk = { grain: 4, tone: 0.06, bump: 0.2, rough: 0.46, soft: 0.5, gloss: 0.2 }, white = (dark = 1) => vary("#ffffff", 0.1, rnd).multiplyScalar(dark);
+  // Cada corda é um maço de cordões finos, lado a lado. O cordão da frente da corda do meio é o da próxima parada.
+  const thin = 0.155, bent = (v: number) => Math.sign(v) * Math.abs(v) ** 0.77, front = [0, 0.485, -0.485, 1.23, -1.23, 1.95, -1.95], round = Array.from({ length: 11 }, (_, i) => (i * Math.PI * 2) / 11);
+  const rope = (at: (x: number) => P2, turns: number[], xs: number[], dark = 1): Thread[] => [
+    ...turns.map((a): Thread => ({ at: (x) => { const [y, z] = at(x); return [y + 0.565 * bent(Math.sin(a)), z + wave(x) + 0.445 * bent(Math.cos(a))]; }, r: thin, xs, sides: 7, c: white(dark * (0.95 + 0.08 * rnd())) })),
+    { at: (x) => { const [y, z] = at(x); return [y, z + wave(x) - 0.04]; }, r: 0.48, xs, sides: 12, c: new T.Color(0.42, 0.37, 0.32) },
+  ];
+  const strands: Thread[] = [], plain = kit.matter(pale, { ...silk, lines: ["x", thin * 2, 0.34] }), rows = [-1, 0, 1];
+  /** Altura da camada do meio: o lombo das cordas e o vão entre elas. */
+  const bed = (x: number, y: number) => { const d = Math.abs(y - Math.round(y / pitch) * pitch) / 0.72, top = d < 1 ? -0.6 + 0.6 * (1 - d ** 2.6) ** (1 / 2.6) : -0.6; return wave(x) + Math.log(Math.exp(12 * top) + Math.exp(12 * -0.3)) / 12; };
+  if (crossed) {
+    // Na fáscia e nas valvas, as camadas de cordas se cruzam. Todas seguem para fora da tela.
+    const layer = (turn: number, z: number, at: number[], dark: number) => { const m = kit.add("Feixe de colágeno", threads(at.map((y): Thread => ({ at: (x) => [y + 0.16 * Math.sin(x * 0.3 + y * 2), 0.1 * Math.sin(x * 0.42 + y)], r: 0.7, xs: grid(-26, 26, 34), sides: 14, arc: [-2, 2], c: white(dark) }))), plain); m.rotation.z = turn; m.position.z = z; };
+    const step = (n: number, s: number) => Array.from({ length: n * 2 + 1 }, (_, i) => (i - n) * s);
+    layer(0, -0.68, step(8, pitch).filter((y) => Math.abs(y) > 2), 1);
+    layer(1.38, -2.05, step(14, 1.55), 0.8);
+    layer(-0.6, -3.4, step(14, 1.5), 0.6);
+    layer(1.02, 0.78, [4.6, 6.2, 7.8, 9.4, 11, -6.9, -8.5, -10.1, -11.7], 1);
+    for (const i of rows) strands.push(...rope(() => [i * pitch, -0.6], front, grid(-26, 26, 56)));
+  } else {
+    const list = cables(0, 2, 3), own = list.find((w) => !w.row && !w.side)!, R = own.r * k, zc = own.z * k, thick = 0.12, lid = new T.Group(), hatch: Hatch = { mid: 1.8, half: 5.4, wide: 0.78, soft: 0.34 };
+    kit.root.add(lid);
+    // A fibra inteira, comprida, com a capa fina aberta de um lado.
+    const coat = { grain: 2, tone: 0.06, bump: 0.18, rough: 0.6, soft: 0.5, both: true, lines: ["x", 0.36, 0.17] as ["x", number, number] }, cream = "#f0eadf";
+    const { wall, lip, plug } = sleeve((x, a, out) => { const q = R + out + 0.05 * Math.sin(a * 3 + x * 0.5) + 0.03 * Math.sin(a * 7 - x * 0.3); return [x, Math.sin(a) * q, zc + Math.cos(a) * q + wave(x)]; }, -30, 30, hatch, thick, { around: 60, along: 66, ends: 30, lip: 0.06 });
+    kit.joined("Capa do feixe", [...wall.map((g) => ({ g })), { g: lip, c: "#fffaf0" }], kit.matter(cream, coat));
+    kit.add("Capa do feixe", plug, kit.matter(cream, coat), lid);
+    opening(kit, lid, hatch.mid + hatch.half + 0.1, hatch.mid - hatch.half - 0.6);
+    // Por dentro, as cordas correm de ponta a ponta. As de cima se afastam na janela, como uma cortina, e mostram as do meio.
+    const xs = grid(-5.8, 9.4, 40), part = (x: number) => smooth((x + 4.7) / 3.3) * smooth((8.3 - x) / 3.3);
+    for (const i of rows) strands.push(...rope(() => [i * pitch, -0.6], front, xs));
+    for (const s of [-1, 1]) for (const [y0, y1, dip] of [[0.76, 2.66, 0], [2.26, 3.5, 0.1]]) strands.push(...rope((x) => { const y = mix(y0, y1, part(x)); return [s * y, zc - dip + Math.sqrt(Math.max(0, (R - 0.86) ** 2 - y * y))]; }, round, xs, 0.98));
+    kit.add("Feixe de colágeno", threads([-2.25, -0.75, 0.75, 2.25].map((y): Thread => ({ at: (x) => [y, -1.95 + wave(x)], r: 0.7, xs, sides: 12, c: white(0.55) }))), plain);
+    // Fibras vizinhas, compridas como esta. Nos vãos entre elas passam um capilar e filas de células.
+    kit.add("Fibra de colágeno", threads(list.filter((w) => w.row || w.side).map((w): Thread => ({ at: (x) => [w.y * k, w.z * k + wave(x)], r: (x) => w.r * k + 0.05 * Math.sin(x * 0.5 + w.side), xs: grid(-30, 30, 46), sides: w.row ? 12 : 22, arc: [-1.9, 1.9], c: white(w.row ? 0.6 : 1) }))), kit.matter(cream, coat));
+    const vein = Array.from({ length: 90 }, (_, i): P3 => { const x = mix(-30, 30, i / 89); return [x, 5 + 0.5 * Math.sin(x * 0.09), -0.4 + 0.5 * Math.sin(x * 0.07)]; });
+    vesselLane(kit, vein, 0.42, { count: 26, speed: 0.014 });
+    kit.joined("Capa do feixe", strays(kit, 100, () => { const x = kit.between(-15, 17), y = kit.between(-9, 9); return Math.abs(y) < 3.7 && x > -4.4 && x < 8 ? null : [x, y]; }, (x, y) => { const q = y - Math.round(y / 10) * 10; return zc + wave(x) + Math.sqrt(Math.max(0, R * R - q * q)); }, { long: 5, thin: 0.026, turn: 0.55, steps: 11 }), kit.matter("#dfc9b2", { soft: 0.5, rough: 0.7 }));
+    kit.mark("Capa do feixe", -4.9, 1.7, zc + wave(-4.9) + Math.sqrt(R * R - 1.7 * 1.7)); kit.mark("Capilar", vein[49][0], vein[49][1] - 0.2, vein[49][2] + 0.38);
   }
-  kit.joined(cell, cells, kit.matter("#c98fae", { soft: 0.65, grain: 3 }));
+  kit.add("Feixe de colágeno", threads(strands), kit.matter(pale, { ...silk, lines: ["x", 0.05, 0.16] }));
+  // As células ficam em fila nos vãos, achatadas, com pontas compridas e abas finas que sobem nas cordas.
+  const cells: Part[] = [], cores: Item[] = [], body = (x0: number, y0: number, half: number, base: (x: number, y: number) => number, flaps: P3[], [nu, nv] = [54, 14]) => {
+    cells.push({ g: surface(nu, nv, (u, v) => { const q = u * 2 - 1, s = v * 2 - 1, w = 0.03 + (crossed ? 0.5 : 0.4) * (1 - Math.abs(q) ** 1.5) + flaps.reduce((m, [at, side, size]) => m + (side * s > 0 ? size * Math.exp(-(((q - at) / 0.085) ** 2)) : 0), 0), x = x0 + q * half, y = y0 + s * w; return [x, y, base(x, y) + 0.05 * (1 - s ** 4) + 0.08 * Math.exp(-((q / 0.4) ** 2) - (s / 0.55) ** 2) - 0.02 * s ** 8]; }), c: vary("#ffffff", 0.1, rnd) });
+    cores.push({ p: [x0, y0, base(x0, y0) + 0.11], x: [1, 0, base(x0 + 0.5, y0) - base(x0 - 0.5, y0)], s: [0.78, 0.19, 0.1] });
+  };
+  const spots: P3[] = crossed ? [[1.9, 0.95, 2.2], [-3.4, 0.95, 2.0], [-1.0, -0.95, 1.9], [4.7, -0.95, 2.1], [3.6, 2.85, 2.2], [-1.7, 2.85, 2.0], [1.3, -2.85, 2.2], [6.6, -2.85, 2.0], [-4.2, -2.85, 2.0]] : [[-2.9, 0.75, 2.0], [1.75, 0.75, 2.1], [6.2, 0.75, 2.0], [-1.15, -0.75, 1.9], [3.35, -0.75, 2.1], [7.6, -0.75, 2.0]];
+  spots.forEach(([x, y, half], i) => body(x, y, half, bed, [0, 1, 2, 3].map((n): P3 => { const at = (n < 2 ? -1 : 1) * (0.18 + 0.4 * toss(i, n, 41)), near = Math.abs(x + at * half) < 1.3, side = n % 2 ? 1 : -1; return [at, side, near && side * y < 0 ? 0 : 0.2 + 0.3 * toss(i, n, 42)]; })));
+  if (!crossed) for (const [x, y] of tenders()) if (Math.abs(x) < 260 && Math.abs(y) < 60) body(x * k, y * k, 1.9, (a) => -1.08 + wave(a), [], [20, 6]);
+  kit.joined(cell, cells, kit.matter("#c98fae", { soft: 0.55, grain: 5, tone: 0.18, bump: 0.28, both: true, rough: 0.5, lines: ["x", 0.07, 0.16] }));
   nuclei(kit, cores);
-  kit.mark("Feixe de colágeno", 0.04, 0.05, 0.1); kit.mark(cell, sheetLike ? 1.2 : 0.4, sheetLike ? 1.5 : 0.86, sheetLike ? 0.75 : 0.62); kit.mark("Núcleo da célula", sheetLike ? 0.1 : -1.1, sheetLike ? 1.5 : 0.86, 0.85);
+  const at = (i: number, x: number): P3 => [spots[i][0] + x, spots[i][1], bed(spots[i][0] + x, spots[i][1]) + 0.12], [a, b] = crossed ? [at(0, 1), at(3, 0)] : [at(1, 0.95), at(4, 0)];
+  kit.mark("Feixe de colágeno", 0.3, -pitch, bed(0.3, -pitch)); kit.mark(cell, ...a); kit.mark("Núcleo da célula", ...b);
   return kit;
 }
