@@ -94,7 +94,9 @@ export type Feature =
    */
   | { kind: "leaf"; at: number; length: number; width: number; toward?: Combo; swallow?: number; /** Quanto ela já se inclina para trás em repouso. */ lean?: number; color?: string }
   /** Entrada da laringe: um colar na parede da frente, com um recesso piriforme de cada lado. `rise`: quanto ela sobe ao engolir. */
-  | { kind: "larynx"; at: number; rise: number };
+  | { kind: "larynx"; at: number; rise: number }
+  /** Colículo seminal, na parede de trás, com as três aberturas e os ductos da próstata nos sulcos dos lados. */
+  | { kind: "colliculus"; at: number };
 
 export type Mode = "air" | "urine" | "blood" | "bile" | "csf" | "chyme";
 /** Cavidade larga (bexiga, ceco, cápsula): um elipsoide com portas onde os tubos chegam e saem. */

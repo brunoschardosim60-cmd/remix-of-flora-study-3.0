@@ -38,6 +38,7 @@ import { insideRoom, roomSwell, stretched, urineLevel } from "./lumenRoom";
 import { contentName, partAt, readName } from "./lumenNames";
 import { bounce, chewAt, plate, swallowLoop } from "./lumenLoad";
 import { lookBehind, riseOf } from "./lumenLook";
+import { colliculusShape } from "./lumenColliculus";
 import { larynxCollar } from "./lumenLarynx";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
@@ -1204,6 +1205,21 @@ float triBroad(sampler2D t) {
           built: 0,
           shape: (fold) => [collar, ...flap].forEach((o) => o.position.copy(ring.t).multiplyScalar(-f.rise * fold)),
         });
+      } else if (f.kind === "colliculus") {
+        const i = Math.round(P.sAt(region.id, f.at) / P.step),
+          ring = P.rings[i],
+          behind = angleOf(ring, up.posterior),
+          root = pointOn(ring, behind, wallRadius(P, i, behind, state) + 0.05),
+          inward = ring.c.clone().sub(root).normalize();
+        keep(new T.Mesh(colliculusShape(root, ring.t, inward, region.color), material), "Colículo seminal");
+        nearby.push(root.clone().addScaledVector(inward, 0.2));
+        // Ductos da próstata: pontinhos escuros no fundo dos sulcos.
+        const dots = keep(new T.InstancedMesh(new T.SphereGeometry(0.013, 10, 8), new T.MeshStandardMaterial({ color: "#4a1614", roughness: 0.6 }), 12), "Seio prostático");
+        for (let n = 0; n < 12; n++) {
+          const k = i + Math.round((((n >> 1) - 2.5) * 0.13) / P.step),
+            theta = behind + (n % 2 ? 1 : -1) * (0.78 + 0.09 * Math.sin(n * 2.4));
+          dots.setMatrixAt(n, new T.Matrix4().setPosition(pointOn(P.rings[k], theta, wallRadius(P, k, theta, state))));
+        }
       } else if (f.kind === "hairs") {
         // Pelos do vestíbulo: apontam para a narina, como um filtro na entrada.
         const index = route.regions.indexOf(region);

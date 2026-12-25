@@ -209,8 +209,11 @@ const maleUrethra: Piece = {
       color: urothelium,
       up: "anterior",
       features: [
-        { kind: "mound", at: 0.32, width: 0.17, toward: { posterior: 1 }, height: 0.17, spread: 0.55 },
-        { kind: "folds", count: 4, depth: 0.12 },
+        // Crista uretral, com um sulco de cada lado: os seios prostáticos.
+        { kind: "mound", at: 0.42, width: 0.26, toward: { posterior: 1 }, height: 0.1, spread: 0.3 },
+        { kind: "mound", at: 0.42, width: 0.24, toward: { posterior: 1, right: 0.95 }, height: -0.07, spread: 0.34 },
+        { kind: "mound", at: 0.42, width: 0.24, toward: { posterior: 1, left: 0.95 }, height: -0.07, spread: 0.34 },
+        { kind: "colliculus", at: 0.42 },
       ],
     },
     {
@@ -246,6 +249,8 @@ const maleUrethra: Piece = {
     { p: [0, -3.0, 2.65], r: 0.42, region: "bulbar" },
     { p: [0, -4, 1.3], r: 0.42, region: "membranosa" },
     { p: [0, -3.7, -0.3], r: 0.34, region: "prostatica" },
+    // A parte prostática é a mais larga da uretra.
+    { p: [0, -2.4, -0.85], r: 0.5, region: "prostatica" },
     { p: [0, -1, -1.2], r: 0.36, region: "colo-vesical" },
     { p: [0, 0, -1.3], r: 0.4, region: "bexiga" },
     { p: [0, 1.6, -1.15], r: 0.4, region: "bexiga" },
@@ -286,7 +291,7 @@ const maleUrethra: Piece = {
       at: ["prostatica", 0.08],
       title: "Uretra prostática e colículo seminal",
       text: "Aqui a uretra passa por dentro da próstata. Na parede de trás há uma elevação, o colículo seminal. No alto dele se abre o utrículo prostático, e de cada lado, um ducto ejaculatório, por onde chega o sêmen.",
-      observe: "A elevação embaixo na tela é o colículo seminal.",
+      observe: "O morrinho embaixo na tela é o colículo seminal. A fenda do meio é o utrículo; as duas dos lados são os ductos ejaculatórios. Nos sulcos ao lado abrem os ductos da próstata.",
       sourceId: "statpearlsCystoscopy",
     },
     {
@@ -308,9 +313,11 @@ const maleUrethra: Piece = {
     { name: "Óstio externo", at: ["meato", 0.15], toward: { anterior: 1 } },
     { name: "Pregas da uretra esponjosa", at: ["esponjosa", 0.12], toward: { right: 1 } },
     { name: "Esfíncter externo da uretra", at: ["membranosa", 0.5], toward: { anterior: 1 } },
-    { name: "Colículo seminal", at: ["prostatica", 0.32], toward: { posterior: 1 }, depth: 0.25 },
-    { name: "Utrículo prostático", at: ["prostatica", 0.36], toward: { posterior: 1 }, depth: 0.35 },
-    { name: "Ducto ejaculatório", at: ["prostatica", 0.3], toward: { posterior: 1, right: 0.5 }, depth: 0.25 },
+    { name: "Colículo seminal", at: ["prostatica", 0.5], toward: { posterior: 1 }, depth: 0.2 },
+    { name: "Utrículo prostático", at: ["prostatica", 0.42], toward: { posterior: 1 }, depth: 0.38, near: 1.3 },
+    { name: "Ducto ejaculatório direito", at: ["prostatica", 0.42], toward: { posterior: 1, right: 0.26 }, depth: 0.34, near: 1 },
+    { name: "Ducto ejaculatório esquerdo", at: ["prostatica", 0.42], toward: { posterior: 1, left: 0.26 }, depth: 0.34, near: 1 },
+    { name: "Seio prostático", at: ["prostatica", 0.36], toward: { posterior: 1, right: 1.1 }, near: 1.5 },
     { name: "Esfíncter interno", at: ["colo-vesical", 0.55], toward: { anterior: 1 } },
     { name: "Trígono", at: ["bexiga", 0.1], toward: { posterior: 1 } },
     { name: "Óstio ureteral direito", at: ["bexiga", 0.16], toward: { posterior: 1, right: 0.85 } },
@@ -617,7 +624,7 @@ const ureter: Piece = {
 function urethra(part: Piece, door: Vec, r: number): Piece {
   const inside = piece(part, part.regions.map((x) => x.id).filter((id) => id !== "bexiga"));
   const out = flip({ ...inside, knots: [...inside.knots, { p: door, r, region: "colo-vesical" }] });
-  const set = Object.fromEntries(out.regions.map((x) => [x.id, { speed: x.id === "esponjosa" ? 1.6 : 0.9 }]));
+  const set = Object.fromEntries(out.regions.map((x) => [x.id, { speed: x.id === "esponjosa" ? 1.6 : x.id === "prostatica" ? 0.5 : 0.9 }]));
   return dress(piece(out, undefined, [-door[0], -26.6 - door[1], 1.55 - door[2]]), set);
 }
 const male = urethra(maleUrethra, [0, 0, -1.3], 0.4),
@@ -637,9 +644,11 @@ const urine = (woman: boolean): LumenRoute => ({
   opensOut: true,
   ...urinary(woman),
   stop: ["meato", 0.95],
-  glances: [tuftGlance],
+  glances: [tuftGlance, ...(woman ? [] : [colliculusGlance])],
   switches: [{ ...bodySwitch("urina", "urina-feminina", woman), from: undefined }],
 });
+/** Na uretra prostática a câmera baixa o olhar para o colículo seminal, na parede de trás. */
+export const colliculusGlance = { at: ["prostatica", 0.14] as [string, number], toward: { posterior: 1, inferior: 1.1 }, turn: 0.55, width: 0.6 };
 /** No começo a câmera olha para o glomérulo. */
 export const tuftGlance = { at: ["capsula", 0.02] as [string, number], toward: { right: 1, posterior: 0.35, inferior: 0.1 }, turn: 1.2, width: 0.9 };
 export const bodySwitch = (man: LumenRoute["id"], woman: LumenRoute["id"], now: boolean): NonNullable<LumenRoute["switches"]>[number] => ({
