@@ -394,8 +394,52 @@ export type Ring = {
   u: number;
   r: number;
   aspect: number;
+  /** Curva do caminho em volta do anel (1/cm), em `TURNS` direções; ausente onde ele é quase reto. */
+  bend?: Float32Array;
 };
 export type PreparedRoute = ReturnType<typeof prepareRoute>;
+
+const TURNS = 48;
+/** Do raio da curva, até onde a parede de dentro pode chegar: além de 1 ela se viraria do avesso. */
+const INNER = 0.9;
+/**
+ * Guarda em cada anel quanto o caminho dobra para cada lado. Os anéis vizinhos contam um pouco menos,
+ * para a parede chegar à curva aos poucos.
+ */
+function markBends(rings: Ring[], firsts: number[], step: number) {
+  const last = rings.length - 1,
+    starts = new Set(firsts);
+  const curl = rings.map((_, i) => {
+    const a = starts.has(i) ? i : Math.max(0, i - 1),
+      b = i === last || starts.has(i + 1) ? i : i + 1;
+    return b > a ? rings[b].t.clone().sub(rings[a].t).multiplyScalar(1 / ((b - a) * step)) : new T.Vector3();
+  });
+  rings.forEach((ring, i) => {
+    const reach = Math.min(14, Math.max(3, Math.round((0.9 * ring.r) / step)));
+    // A curva do tubo seguinte não conta: numa divisão, ela só começa depois da emenda.
+    let from = i,
+      to = i;
+    while (from > Math.max(0, i - reach) && !starts.has(from)) from--;
+    while (to < Math.min(last, i + reach) && !starts.has(to + 1)) to++;
+    for (let j = from; j <= to; j++) {
+      const w = Math.cos(((j - i) / (reach + 1)) * (Math.PI / 2)) ** 2,
+        x = curl[j].dot(ring.n) * w,
+        y = curl[j].dot(ring.b) * w;
+      if (Math.hypot(x, y) * ring.r < 0.05) continue;
+      const out = (ring.bend ??= new Float32Array(TURNS));
+      for (let k = 0; k < TURNS; k++) out[k] = Math.max(out[k], x * Math.cos((k / TURNS) * Math.PI * 2) + y * Math.sin((k / TURNS) * Math.PI * 2));
+    }
+  });
+}
+/** Segura a parede do lado de dentro da curva. Longe do limite o raio não muda nada; o limite chega sem quina. */
+function heldIn(ring: Ring, theta: number, rho: number) {
+  if (!ring.bend) return rho;
+  const x = ((((theta / (Math.PI * 2)) % 1) + 1) % 1) * TURNS,
+    k = Math.floor(x) % TURNS,
+    bend = (ring.bend[k] + (ring.bend[(k + 1) % TURNS] - ring.bend[k]) * (x - Math.floor(x))) / INNER,
+    full = rho * bend;
+  return full <= 0.7 ? rho : (0.7 + 0.3 * (1 - Math.exp((0.7 - full) / 0.3))) / bend;
+}
 
 /** Quanto as duas luzes de uma divisão já se afastaram (0 a 1). */
 const parting = (u: number) => smooth(u) ** 1.1;
@@ -481,6 +525,7 @@ export function prepareRoute(route: Pick<LumenRoute, "regions" | "knots" | "stop
       });
     }
   });
+  markBends(rings, starts, pace);
   // Nas emendas a câmera passa do meio do tubo para a luz por onde o caminho segue, sem degrau.
   for (let k = 1; k < paths.length; k++) {
     const seam = starts[k];
@@ -681,8 +726,19 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       const g = bump(u, f.at, f.width),
         open = valveOpen(state.beat ?? 0.6, f.type),
         front = angleOf(ring, vectorOf(f.toward ?? ahead));
-      // Fechada, a valva vira uma cúpula com as linhas de contato entre os folhetos.
-      if (g > 1e-4) shapes.push((theta, rho) => rho + (rho * (0.88 * open + (1 - open) * (0.035 + 0.07 * Math.abs(Math.cos((f.cusps * (theta - front)) / 2)))) - rho) * g);
+      // Fechada, os folhetos se encostam: cada um abaula contra a corrente e as linhas de contato ficam no fundo.
+      const belly = 0.15,
+        shut = belly + 0.03;
+      if (g > 1e-4)
+        shapes.push((theta, rho) => {
+          const wide = 1 - 0.12 * g;
+          if (open >= 1) return rho * wide;
+          const half = Math.cos((f.cusps * (theta - front)) / 2),
+            bulge = Math.sqrt(half * half + 0.012),
+            far = Math.max(0, Math.abs(u - f.at + belly * (bulge - 0.5)) - (shut - belly / 2)),
+            shutTo = 1 - 0.99 * Math.exp(-((far / (f.width * 0.8)) ** 2));
+          return rho * (wide * open + shutTo * (1 - open));
+        });
     } else if (f.kind === "ridges") {
       const at = f.toward ? angleOf(ring, vectorOf(f.toward)) : 0,
         sway = 2.2 * Math.sin(1.7 * s),
@@ -757,7 +813,7 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
     const phi = theta - sup;
     let rho = aspect === 1 ? r : 1 / Math.sqrt(Math.cos(phi) ** 2 / (r * aspect) ** 2 + Math.sin(phi) ** 2 / r ** 2);
     for (const shape of shapes) rho = shape(theta, rho);
-    return Math.max(0, rho);
+    return heldIn(ring, theta, Math.max(0, rho));
   };
 }
 const turbinates: Combo[] = [

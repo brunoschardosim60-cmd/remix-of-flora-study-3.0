@@ -175,6 +175,24 @@ describe("Por dentro · medidas e movimento", () => {
     }
   });
 
+  it("fecha a valva fechada: no meio dela não sobra vão", () => {
+    const P = prepared("sangue");
+    for (const [name, beat] of [["valva-pulmonar", 0.7], ["valva-aortica", 0.7], ["tricuspide", 0.3], ["mitral", 0.3]] as const) {
+      const i = ringAt("sangue", name, 0.5),
+        wall = ringWall(P, i, { breath: 0, voiding: 0, beat });
+      expect(Math.max(...Array.from({ length: 48 }, (_, k) => wall((k / 48) * Math.PI * 2))) / P.rings[i].r, name).toBeLessThan(0.04);
+    }
+  });
+
+  it("o título do cartão fala do trecho certo do coração", () => {
+    const P = prepared("sangue"),
+      { stations } = lumenRoutes.sangue;
+    const titleAt = (s: number) => stations.filter((st) => P.sAt(...st.at) <= s + (st.lead ?? 0.8)).at(-1)!.title;
+    for (const [name, title] of [["atrio-direito", "Átrio direito"], ["ventriculo-direito", "Ventrículo direito"], ["tronco-pulmonar", "Tronco pulmonar"], ["atrio-esquerdo", "Átrio esquerdo"], ["ventriculo-esquerdo", "Ventrículo esquerdo"], ["aorta-ascendente", "Aorta ascendente"], ["arco", "Arco da aorta"]])
+      for (const u of [0.05, 0.5]) expect(titleAt(P.sAt(name, u)), name).toBe(title);
+    expect(titleAt(P.stop)).toBe("Aorta descendente");
+  });
+
   it("enche o pulmão em 2 s e esvazia em 3 s, 12 vezes por minuto", () => {
     expect(breathing(0)).toBe(0);
     expect(breathing(2)).toBe(1);

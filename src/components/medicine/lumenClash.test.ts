@@ -5,31 +5,11 @@ import { angleOf, lumenRoutes, prepareRoute, ringWall, type FlowState } from "./
 
 /**
  * Peça dentro de peça no "Por dentro". Estes números só podem diminuir: quem conserta um trecho baixa o dele.
- * `folds`: quanto a parede volta para trás do anel anterior, em cm; os trechos fora da lista não passam de 0,05.
+ * `FOLD`: quanto a parede pode voltar para trás do anel anterior, em cm.
  */
-const folds: Record<string, number> = {
-  duodeno: 0.13,
-  ampola: 0.12,
-  "alca-ascendente": 0.07,
-  "arteria-pulmonar": 0.07,
-  "atrio-direito": 0.50,
-  "flexura-esquerda": 0.08,
-  glomerulo: 0.19,
-  ileo: 0.06,
-  "ileo-distal": 0.06,
-  istmo: 0.08,
-  jejuno: 0.06,
-  orofaringe: 0.11,
-  proximal: 0.09,
-  "ventriculo-direito": 0.15,
-  "ventriculo-esquerdo": 0.28,
-};
+const FOLD = 0.03;
 /** Aberturas cujo tubo ainda atravessa a parede de outro trecho, e de quais. */
-const tubes: Record<string, string[]> = {
-  // Na água a câmera entra no átrio por baixo e o caminho dobra em cima destas duas aberturas.
-  "atrio-direito@0.30": ["tricuspide"],
-  "atrio-direito@0.78": ["atrio-direito"],
-};
+const tubes: Record<string, string[]> = {};
 
 const state = { breath: 0.4, voiding: 1, beat: 0.6, time: 0 } as FlowState;
 const around = 24;
@@ -52,9 +32,29 @@ describe.each(Object.keys(lumenRoutes).filter((id) => !id.startsWith("via-aerea-
       if (i && !region.room) for (let k = 0; k < around; k++) worst.set(region.id, Math.max(worst.get(region.id) ?? 0, -now[k].clone().sub(before[k]).dot(ring.t)));
       before = now;
     });
-    const over = [...worst].filter(([region, fold]) => fold > (folds[region] ?? 0.05)).map(([region, fold]) => `${region} ${fold.toFixed(2)}`);
+    const over = [...worst].filter(([region, fold]) => fold > FOLD).map(([region, fold]) => `${region} ${fold.toFixed(2)}`);
     expect(over).toEqual([]);
   });
+
+  it("a parede de um trecho não aparece dentro de outro", () => {
+    const found = new Set<string>(),
+      p = new T.Vector3();
+    P.rings.forEach((ring, i) => {
+      if (i % 3 || regionOf(i).room) return;
+      const wall = ringWall(P, i, state, true);
+      for (let j = Math.max(0, i - 100); j < Math.min(P.rings.length, i + 100); j++) {
+        const other = P.rings[j];
+        if (Math.abs(i - j) < 8 || regionOf(j).room || regionOf(j) === regionOf(i) || other.c.distanceTo(ring.c) > 5) continue;
+        const inside = ringWall(P, j, state, true);
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          p.copy(ring.c).addScaledVector(ring.n, Math.cos(a) * wall(a)).addScaledVector(ring.b, Math.sin(a) * wall(a)).sub(other.c);
+          if (Math.abs(p.dot(other.t)) < P.step * 0.6 && p.length() < inside(angleOf(other, p)) * 0.85) found.add(`${regionOf(i).id} dentro de ${regionOf(j).id}`);
+        }
+      }
+    });
+    expect([...found]).toEqual([]);
+  }, 40000);
 
   it("nenhum tubo de abertura atravessa outra parede", () => {
     const found: string[] = [];
