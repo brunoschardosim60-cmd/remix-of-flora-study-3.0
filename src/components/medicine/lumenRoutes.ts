@@ -506,10 +506,11 @@ export function prepareRoute(route: Pick<LumenRoute, "regions" | "knots" | "stop
 
 /** Onde a câmera começa: "regiao" (logo depois do começo dela), "regiao:0.6" (nessa fração) ou centímetros. */
 export function startAt(P: Pick<PreparedRoute, "spans" | "sAt" | "stop">, start?: string | number | null) {
-  const clamp = (value: number) => Math.min(P.stop, Math.max(0.05, value));
+  const clamp = (value: number, most = P.stop) => Math.min(most, Math.max(0.05, value));
   if (typeof start === "number") return clamp(start);
+  // Um endereço que cai no fim para um pouco antes: no fim exato, tocar recomeça a viagem.
   const [id, fraction] = (start ?? "").split(":");
-  return id && P.spans[id] ? clamp(fraction ? P.sAt(id, Number(fraction)) : P.spans[id][0] + 0.15) : 0.05;
+  return id && P.spans[id] ? clamp(fraction ? P.sAt(id, Number(fraction)) : P.spans[id][0] + 0.15, P.stop - 0.4) : 0.05;
 }
 
 /** Ponto do trajeto como "regiao:fração", para achar o mesmo lugar em outro trajeto que tenha a região. */
