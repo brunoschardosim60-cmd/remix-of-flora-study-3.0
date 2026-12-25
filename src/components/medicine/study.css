@@ -562,6 +562,14 @@
 :is(.dark,.black) .med-app .med-header-actions :is(.med-send-notebook,.med-flora-button){background:#213831;color:#c8e8de;border:1px solid #34524b}
 :is(.dark,.black) .med-app .med-header-actions .med-flora-button{color:#ffdce3;background:#422c37;border-color:#513641}
 :is(.dark,.black) .med-app .med-safety-mini{border-color:#354943}
+.med-app .med-level-chip {
+  height: 44px;
+  min-height: 44px;
+}
+.med-app .med-level-chip select {
+  min-height: 44px;
+  margin: -1px 0;
+}
 @media(max-width:350px){.med-app .med-header-actions{gap:5px}.med-app .med-header-actions .med-level-chip{max-width:108px}}
 
 .flora-shared{display:grid;gap:3px;border-top:1px solid var(--med-line);margin-top:14px;padding-top:12px}
@@ -741,7 +749,7 @@
   justify-content: flex-start;
   /* Com o PDF aberto a coluna é baixa: sem isto a barra encolhia e cortava os botões. */
   flex: none;
-  gap: 5px;
+  gap: 4px;
   padding: 8px 0;
   background: var(--paper);
   border-block: 1px solid var(--line);
@@ -750,20 +758,20 @@
   width: auto;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 7px;
-  gap: 5px;
+  padding: 0 6px;
+  gap: 4px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .med-study .ms-tools button svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 .med-study .ms-tools button:hover {
   background: var(--wash);
@@ -779,7 +787,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 0 auto;
-  min-height: 320px;
+  min-height: clamp(420px, calc(100dvh - 590px), 640px);
   border: 1.5px solid color-mix(in srgb, var(--accent) 26%, var(--line));
   border-radius: 12px;
   background: #fffdf8;
