@@ -20,13 +20,16 @@ export function EcgStrip({ clock, step }: { clock: MotionClock; step: number }) 
   const wave = waves.find((w) => w.step === step);
   return (
     <div className="mv-ecg" role="group" aria-label="Traçado didático do coração">
+      <div>
       <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
         {[1, 2, 3].map((k) => <line key={k} x1={(k * W) / 4} x2={(k * W) / 4} y1="0" y2={H} />)}
         <path d={whole} />
         {waves.map((w, k) => <path key={w.id} d={parts[k]} data-now={w === wave} />)}
-        {waves.map((w) => <text key={w.id} x={X((w.from + w.to) / 2) + (w.id === "QRS" ? 25 : 0)} y={w.id === "QRS" ? 14 : 58} data-now={w === wave}>{w.id}</text>)}
         <circle ref={dot} r="4" cx={X(clock.now())} cy={Y(clock.now())} />
       </svg>
+      {/* As letras ficam fora do desenho, que encolhe com a tela: assim continuam legíveis. */}
+      {waves.map((w) => <i key={w.id} aria-hidden="true" data-wave={w.id} data-now={w === wave} style={{ left: `${(((w.from + w.to) / 2) * 100).toFixed(1)}%` }}>{w.id}</i>)}
+      </div>
       <p>
         <span>{wave ? <><b>{wave.id === "QRS" ? "Complexo QRS" : "Onda " + wave.id}:</b> {wave.tells}.</> : <><b>Linha reta:</b> nenhuma onda nova até a próxima P.</>}</span>
         <small>Traçado didático, não serve para diagnóstico.</small>

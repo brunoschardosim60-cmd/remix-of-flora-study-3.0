@@ -105,19 +105,21 @@
 
 /* Traçado didático do coração, embaixo do texto da etapa. */
 .mv-ecg {display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
-.ia-lab .mv-ecg svg {flex:1 1 0;width:auto;min-width:0;height:56px;overflow:visible;stroke-width:1.8}
+.mv-ecg>div {position:relative;flex:1 1 0;min-width:0;padding-bottom:13px}
+.ia-lab .mv-ecg svg {display:block;width:100%;height:auto;overflow:visible;stroke-width:1.8}
 .mv-ecg line {stroke:#ffffff1c;stroke-width:1}
 .mv-ecg path {fill:none;stroke:#7fa5a4;stroke-width:1.8;stroke-linejoin:round}
 .mv-ecg path[data-now] {stroke:transparent}
 .mv-ecg path[data-now=true] {stroke:#ffd36a;stroke-width:3.4}
-.mv-ecg text {fill:#a9c2bf;font:600 11px system-ui,sans-serif;text-anchor:middle}
-.mv-ecg text[data-now=true] {fill:#ffd36a}
+.mv-ecg i {position:absolute;bottom:0;transform:translateX(-50%);font:600 12px/1 system-ui,sans-serif;color:#a9c2bf}
+.mv-ecg i[data-wave=QRS] {top:0;bottom:auto;transform:translateX(12px)}
+.mv-ecg i[data-now=true] {color:#ffd36a}
 .mv-ecg circle {fill:#fff;stroke:#0b232b;stroke-width:1.5}
 .ia-lab .mv-ecg p {flex:0 1 46%;margin:0;font-size:13px;line-height:1.4;color:#dce9e6}
 .mv-ecg b {color:#ffd36a;font-weight:650}
 .ia-lab .mv-ecg small {display:block;margin-top:2px;font:450 12px/1.35 system-ui,sans-serif;text-transform:none;letter-spacing:0;color:var(--sub)}
 .mv-steps .mv-ecg,.mv-caption[data-aside=true] .mv-ecg {flex-direction:column;align-items:stretch;gap:4px;margin:8px 0}
-.ia-lab .mv-steps .mv-ecg svg,.ia-lab .mv-caption[data-aside=true] .mv-ecg svg {flex:0 0 56px;width:100%}
+.mv-steps .mv-ecg>div,.mv-caption[data-aside=true] .mv-ecg>div {flex:none}
 
 /* Linha do tempo, no lugar da barra de camadas. */
 .ia-lab .ia-bottom.mv-bottom {gap:16px}
@@ -213,8 +215,6 @@
  .ia-lab[data-motion] .ia-views {bottom:6px;padding:2px}
  .ia-scene .mv-caption,.ia-scene[data-mv-left] .mv-caption,.ia-scene[data-mv-right] .mv-caption {padding:6px 12px 6px;bottom:58px}
  .ia-lab .ia-scene .mv-caption .mv-ecg {flex-direction:row;align-items:center;gap:8px;margin:0;padding-top:4px}
- .ia-lab .ia-scene .mv-caption .mv-ecg svg {flex:1 1 0;width:auto;height:40px}
- .mv-ecg text {font-size:27px;transform:translate(9px,16px)}
  .ia-lab .mv-ecg p {flex:0 1 52%;font-size:12px;line-height:1.3}
  .ia-lab .mv-told p {margin:2px 0 6px;font-size:12.5px;line-height:1.38}
  .mv-look {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;-webkit-overflow-scrolling:touch}

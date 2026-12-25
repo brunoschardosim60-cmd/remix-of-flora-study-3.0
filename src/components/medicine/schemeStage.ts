@@ -50,11 +50,13 @@ export function schemeStage(canvas: HTMLCanvasElement, onSelect: (name: string) 
     orbit.update();
   }
   /** O espaço livre da cena, em pontos da tela: sem a dica de cima, a legenda e os painéis abertos. */
-  const free = { l: 0, r: 0, t: 0, b: 0, w: 0 };
+  const free = { l: 0, r: 0, t: 0, b: 0, w: 0, open: "" };
   function measure() {
     const r = canvas.getBoundingClientRect(), scene = canvas.closest(".ia-scene");
     if (!r.width) return;
-    if (free.w !== r.width) Object.assign(free, { w: r.width, b: 0 });
+    const open = scene?.querySelector(".mv-caption")?.getAttribute("data-open") ?? "";
+    // Legenda recolhida devolve o espaço para a cena.
+    if (free.w !== r.width || free.open !== open) Object.assign(free, { w: r.width, b: 0, open });
     const of = (q: string) => scene?.querySelector(q)?.getBoundingClientRect();
     const caption = of(".mv-caption"), left = of(".mv-panel"), right = of(".mv-steps");
     // A dica some depois do primeiro toque, mas o lugar dela continua sendo o do nome tocado.

@@ -1,4 +1,4 @@
-import { completedStudyMinutes, examDraft, studyDurationSuggestion, weekBalance } from "./academicPlan";
+import { completedStudyMinutes, examDraft, redistribute, studyDurationSuggestion, weekBalance } from "./academicPlan";
 import { describe, it, expect } from "vitest";
 import { agendaSchema, dailyPlan, emptyAgenda, tutorModes, tutorPrompt, weekDates, weeklyMinutes, type Agenda } from "./academicPlan";
 const today = "2026-12-15";
@@ -97,7 +97,16 @@ describe("saldo da semana e rascunho de prova", () => {
     expect(draft.every(item => item.minutes === 50 && item.type === "Estudo")).toBe(true);
     expect(draft.every(item => item.date !== busy.date
       || Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3)) >= 9 * 60)).toBe(true);
-    expect(draft[0].title).toBe("Estudar para Avaliação final");
+    expect(draft.map(item => [item.title, item.module])).toEqual(
+      Array.from({ length: 4 }, () => ["Estudar para Avaliação final", ""]),
+    );
+    const subjects = examDraft(plan, exam, today, 8, 20, ["Anatomia", "Histologia", "Fisiologia", "Patologia"]);
+    expect(subjects.map(item => item.title)).toEqual([
+      "Estudar Anatomia", "Estudar Histologia", "Estudar Fisiologia, Patologia", "Revisar tudo",
+    ]);
+    expect(subjects.map(item => item.module)).toEqual(["Anatomia", "Histologia", "", ""]);
+    expect(examDraft(plan, exam, today, 8, 20, ["Anatomia", "Histologia"])
+      .map(item => item.title)).toEqual(["Estudar Anatomia", "Estudar Anatomia", "Estudar Histologia", "Revisar tudo"]);
     const distantExam = { ...exam, date: "2027-01-15" };
     const spread = examDraft({ ...plan, entries: [distantExam, busy] }, distantExam, today, 8, 20).map(item => item.date);
     expect(spread).toHaveLength(6);
@@ -114,5 +123,25 @@ describe("saldo da semana e rascunho de prova", () => {
     const existing = { ...entry, id: crypto.randomUUID(), course: a, date: "2026-12-16", type: "Estudo", title: "Estudar para Avaliação" } as const;
     const draft = examDraft({ ...agenda, entries: [tomorrowExam, existing] }, tomorrowExam, today, 8, 20);
     expect(draft.some(item => item.date === existing.date)).toBe(false);
+  });
+
+  it("não sugere estudo sobre um compromisso de descanso", () => {
+    const exam = { ...entry, id: crypto.randomUUID(), date: "2026-12-20", type: "Prova", title: "Avaliação" } as const;
+    const rest = { ...entry, id: crypto.randomUUID(), date: "2026-12-16", time: "08:00", minutes: 60,
+      type: "Compromisso", title: "Descanso" } as const;
+    const draft = examDraft({ ...agenda, entries: [exam, rest] }, exam, today, 8, 20);
+    expect(draft.find(item => item.date === rest.date)?.time).toBe("09:00");
+  });
+
+  it("reorganiza atrasos sem ocupar uma pausa protegida", () => {
+    const rest = { ...entry, id: crypto.randomUUID(), date: "2026-12-16", time: "08:00", minutes: 60,
+      type: "Compromisso", title: "Descanso" } as const;
+    const backlog = [0, 1].map(() => ({ ...entry, id: crypto.randomUUID(), minutes: 60 }));
+    const plan: Agenda = { ...agenda, entries: [...backlog, rest] };
+    const moves = redistribute(plan, new Date(2026, 11, 15, 7), 8 * 60, 20 * 60, 7, 0, 0);
+    const movedRestDay = moves.find(item => item.date === rest.date);
+    expect(movedRestDay && Number(movedRestDay.time.slice(0, 2)) * 60 + Number(movedRestDay.time.slice(3))
+      >= 9 * 60).toBe(true);
+    expect(plan.entries.find(item => item.id === rest.id)).toEqual(rest);
   });
 });

@@ -8,6 +8,7 @@ import { everyday, extensions, programs } from "./bodySystems";
 import { placenta } from "./placentalStudy";
 import { bodyGroups, eyePose, livingEntries, type BodyView } from "./livingAnatomy";
 import { useMotionClock } from "./motionClock";
+import { schemeScenes } from "./schemeScenes";
 import { InsideButton, NamesSwitch, PinLayer, Schematic, StepCaption, StepText, Timeline, type NamesMode } from "./MotionScenes";
 import { holdAt, insideOf, realPace, stepFocus } from "./motionSteps";
 import { covered } from "./sceneRoom";
@@ -541,7 +542,7 @@ export function useBodyMotion({ engine, engineId, catalog, loading, away, params
             </div>
           </>
         )}
-        {!growth && !testing && <NamesSwitch mode={names} onMode={(mode) => { setNames(mode); if (mode === "quiz") run(false); }} />}
+        {!growth && !testing && (view !== "Esquema" || program.key in schemeScenes) && <NamesSwitch mode={names} onMode={(mode) => { setNames(mode); if (mode === "quiz") run(false); }} />}
       </div>
       {bloodLegend("bar")}
     </>

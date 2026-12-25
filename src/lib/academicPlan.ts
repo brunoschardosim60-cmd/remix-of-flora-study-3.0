@@ -80,7 +80,7 @@ export function weekBalance(agenda: Agenda, today: string, hours: number, studie
   return { state, remainingMinutes: remaining, markedMinutes: marked, text };
 }
 
-export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStart = 8, windowEnd = 20) {
+export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStart = 8, windowEnd = 20, topics: string[] = []) {
   if (exam.type !== "Prova" || exam.date <= today) return [];
   const tomorrow = toLocalDateStr(addDays(parseLocalDate(today), 1));
   const eve = toLocalDateStr(addDays(parseLocalDate(exam.date), -1));
@@ -118,7 +118,26 @@ export function examDraft(agenda: Agenda, exam: Entry, today: string, windowStar
       cursor = next ? next.end : cursor + 5;
     }
   }
-  return draft.length > 6 ? Array.from({ length: 6 }, (_, i) => draft[Math.round((i * (draft.length - 1)) / 5)]) : draft;
+  const selected = draft.length > 6 ? Array.from({ length: 6 }, (_, i) => draft[Math.round((i * (draft.length - 1)) / 5)]) : draft;
+  const subjects = [...new Set(topics.map(topic => topic.trim()).filter(Boolean))];
+  if (!subjects.length) return selected;
+  const studySlots = Math.max(1, selected.length - (selected.length >= 2 ? 1 : 0));
+  return selected.map((item, index) => {
+    if (selected.length >= 2 && index === selected.length - 1)
+      return { ...item, title: "Revisar tudo", module: "" };
+    // Com blocos sobrando, cada assunto ganha mais de um; faltando blocos, um bloco junta assuntos.
+    const group = subjects.length <= studySlots
+      ? [subjects[Math.floor(index * subjects.length / studySlots)]]
+      : subjects.slice(
+        Math.floor(index * subjects.length / studySlots),
+        Math.floor((index + 1) * subjects.length / studySlots),
+      );
+    return {
+      ...item,
+      title: `Estudar ${group.join(", ")}`.slice(0, 90).trim(),
+      module: group.length === 1 ? group[0].slice(0, 80).trim() : "",
+    };
+  });
 }
 
 export function weeklyMinutes(days: string[], rows: { start_at: string; duration_ms: number }[]) {

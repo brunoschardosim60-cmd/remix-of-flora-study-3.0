@@ -209,11 +209,12 @@ export function Schematic({ program, growth, clock, level, pause, names, layout 
     return () => { stop(); end(); engine.current = undefined; };
   }, [program, growth, clock]);
   useEffect(() => { engine.current?.paint(clock.now(), level / 100); }, [level, name, clock]);
-  const quiz = names === "quiz";
+  // Sem etiquetas na cena não há o que testar: o toque continua dizendo o nome.
+  const quiz = names === "quiz" && pins.length > 0;
   // A dica de uso sai da frente da cena no primeiro toque ou depois de alguns segundos.
   const [hint, setHint] = useState(true);
   useEffect(() => { setHint(true); const id = window.setTimeout(() => setHint(false), 5000); return () => clearTimeout(id); }, [program, growth, quiz]);
-  const help = quiz && pins.length ? "Toque em cada ? para ver o nome" : "Esquema 3D · gire, amplie ou toque para identificar";
+  const help = quiz ? "Toque em cada ? para ver o nome" : "Esquema 3D · gire, amplie ou toque para identificar";
   return (
     <div className="mv-schematic" onPointerDown={() => setHint(false)}>
       <canvas key={program.key + growth} data-full={(!growth && !!schemeScenes[program.key]) || undefined} ref={canvas} aria-label={(growth ? program.emb : program.phys) + " em esquema 3D"} />

@@ -29,6 +29,7 @@
   display:flex; align-items:center; justify-content:space-between; gap:12px;
 }
 .ac-heading { margin-bottom:22px; flex-wrap:wrap }
+.ac-schedule-actions { flex-wrap:wrap }
 .ac-heading>div:first-child { min-width:0 }
 .ac-heading select,.academic-form :is(input,select) {
   background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:8px;
@@ -114,6 +115,12 @@
 .academic-form .ac-exam-draft span { flex:1; min-width:0 }
 .academic-form .ac-exam-draft strong,
 .academic-form .ac-exam-draft small { display:block }
+.academic-form .ac-exam-topics { display:grid; gap:10px; min-width:0; margin:0; padding:12px; border:1px solid var(--line); border-radius:8px }
+.academic-form .ac-exam-topics legend { padding:0 4px; font-size:13px; font-weight:650 }
+.academic-form .ac-exam-topics>div { display:flex; flex-wrap:wrap; gap:8px }
+.academic-form .ac-exam-topics button { min-height:44px; padding:0 12px; border:1px solid var(--line); background:var(--paper); color:var(--ink) }
+.academic-form .ac-exam-topics button[aria-pressed=true] { border-color:var(--accent); background:var(--wash); color:var(--accent) }
+.academic-form .ac-exam-topics label { margin-top:4px }
 .ac-local,.ac-preference { padding-bottom:0; flex-wrap:wrap; font-size:12px; color:var(--soft) }
 .ac-preference { justify-content:start; margin-top:24px }
 .ac-sheet summary { cursor:pointer; font-weight:650 }

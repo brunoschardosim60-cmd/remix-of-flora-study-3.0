@@ -17,20 +17,31 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
 }) {
   const [error, setError] = useState("");
   const [restore, setRestore] = useState<Agenda>();
+  const [selectedModules, setSelectedModules] = useState<Set<string>>(() => new Set());
+  const [otherSubject, setOtherSubject] = useState("");
+  const examCourse = editor.kind === "exam" ? editor.item.course : undefined;
+  const modules = useMemo(() => examCourse
+    ? [...new Set(agenda.entries.filter(item => item.course === examCourse)
+      .map(item => item.module.trim()).filter(Boolean))]
+    : [], [agenda.entries, examCourse]);
+  const subjects = useMemo(() => [
+    ...modules.filter(module => selectedModules.has(module)),
+    otherSubject.trim(),
+  ].filter(Boolean), [modules, selectedModules, otherSubject]);
   const draft = useMemo(() => editor.kind === "exam"
-    ? examDraft(agenda, editor.item, toLocalDateStr(new Date()), windowStart, windowEnd)
-    : [], [agenda, editor, windowStart, windowEnd]);
-  const [selectedDraft, setSelectedDraft] = useState(() => new Set(draft.map(item => item.id)));
+    ? examDraft(agenda, editor.item, toLocalDateStr(new Date()), windowStart, windowEnd, subjects)
+    : [], [agenda, editor, windowStart, windowEnd, subjects]);
+  const [selectedDraft, setSelectedDraft] = useState(() => new Set(draft.map(item => item.date)));
   const courses = agenda.courses.filter(c => c.semester === agenda.semester);
   const entry = editor.kind === "entry" ? editor.item : undefined;
   const course = editor.kind === "course" ? editor.item : undefined;
-  const heading = { starter: "Montar meu 1º semestre", course: course ? "Editar disciplina" : "Nova disciplina", entry: entry ? "Editar atividade" : "Nova atividade",
+  const heading = { starter: "Montar meu 1º semestre", course: course ? "Editar disciplina" : "Nova disciplina", entry: agenda.entries.some(e => e.id === entry?.id) ? "Editar atividade" : "Nova atividade",
     tutor: "Estudar com a Flora", exam: "Planejar estudo para a prova", backup: "Cópia da agenda" }[editor.kind];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editor.kind === "exam") {
-      const next = { ...agenda, entries: [...agenda.entries, ...draft.filter(item => selectedDraft.has(item.id))] };
+      const next = { ...agenda, entries: [...agenda.entries, ...draft.filter(item => selectedDraft.has(item.date))] };
       if (commit(next)) close();
       return;
     }
@@ -112,10 +123,20 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
           <label>Duração em minutos<input name="minutes" type="number" min="5" max="720" required defaultValue={entry?.minutes ?? 30}/></label></div>
         </>}
         {editor.kind === "exam" && <>
+          <fieldset className="ac-exam-topics">
+            <legend>O que cai na prova?</legend>
+            <div>{modules.map(module => <button key={module} type="button" aria-pressed={selectedModules.has(module)}
+              onClick={() => setSelectedModules(previous => {
+                const next = new Set(previous);
+                if (next.has(module)) next.delete(module); else next.add(module);
+                return next;
+              })}>{module}</button>)}</div>
+            <label>Outro assunto<input value={otherSubject} onChange={event => setOtherSubject(event.target.value)} maxLength={80}/></label>
+          </fieldset>
           {draft.map(item => <label key={item.id} className="ac-exam-draft">
-            <input type="checkbox" checked={selectedDraft.has(item.id)} onChange={event => setSelectedDraft(previous => {
+            <input type="checkbox" checked={selectedDraft.has(item.date)} onChange={event => setSelectedDraft(previous => {
               const next = new Set(previous);
-              if (event.target.checked) next.add(item.id); else next.delete(item.id);
+              if (event.target.checked) next.add(item.date); else next.delete(item.date);
               return next;
             })}/>
             <span><strong>{item.title}</strong><small>{item.date.split("-").reverse().join("/")} · {item.time} · 50 min</small></span>
@@ -140,7 +161,7 @@ export function AcademicDialogs({ editor, agenda, close, commit, date, tutor, le
           {restore && <p>Ao confirmar, você substituirá a grade e a agenda deste navegador por {restore.courses.length} disciplina(s) e {restore.entries.length} atividade(s). Baixe uma cópia antes de prosseguir.</p>}
         </>}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={(editor.kind === "backup" && !restore) || (editor.kind === "exam" && !selectedDraft.size)}>
+        <button type="submit" disabled={(editor.kind === "backup" && !restore) || (editor.kind === "exam" && !draft.some(item => selectedDraft.has(item.date)))}>
           {editor.kind === "backup" ? "Confirmar substituição" :
           editor.kind === "tutor" ? "Preparar pedido" :
           editor.kind === "exam" ? "Adicionar à agenda" :
