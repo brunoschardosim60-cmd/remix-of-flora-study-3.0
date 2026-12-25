@@ -15,6 +15,7 @@ import { cardiacPart } from "./cardiacVessels";
 import { heartVessels } from "./heartVessels";
 import { cutGut } from "./gutParts";
 import { joinKidneys } from "./renalParts";
+import { archBranch, archCut } from "./outerHeart";
 import { biologicalMaterial } from "./labTissue";
 import {
   Group,Vector4,SphereGeometry, AmbientLight, MeshBasicMaterial, Box3, DirectionalLight, DoubleSide, HemisphereLight,
@@ -723,16 +724,18 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
     mat.clippingPlanes![0].constant = -cut;
     return mat;
   }
-  // No órgão isolado o ureter é só o começo: acaba na altura em que a aorta da peça acaba, e não conta no enquadramento.
-  const cutShort = (raw: string) => !!group && !isolated && /^ureter[.]/i.test(raw);
-  const starts = new Map<MeshStandardMaterial, MeshStandardMaterial>();
-  function beginning(base: MeshStandardMaterial) {
-    let mat = starts.get(base);
+  // No órgão isolado, o ureter e os ramos do arco da aorta são só o começo, e não contam no enquadramento.
+  // O ureter acaba na altura em que a aorta da peça acaba.
+  const cutShort = (raw: string) => !!group && !isolated && (/^ureter[.]/i.test(raw) || archBranch.test(raw));
+  const starts = new Map<string, MeshStandardMaterial>();
+  function beginning(base: MeshStandardMaterial, raw: string) {
+    const up = archBranch.test(raw), key = base.uuid + up;
+    let mat = starts.get(key);
     if (!mat) {
       mat = base.clone();
       mat.side = DoubleSide;
-      mat.clippingPlanes = [new Plane(new Vector3(0, 1, 0), -1.03)];
-      starts.set(base, mat);
+      mat.clippingPlanes = [up ? new Plane(new Vector3(0, -1, 0), archCut) : new Plane(new Vector3(0, 1, 0), -1.03)];
+      starts.set(key, mat);
     }
     return mat;
   }
@@ -780,7 +783,7 @@ export function createAtlas(canvas: HTMLCanvasElement, callbacks: Callbacks) {
       }
       if (parted.has(id) && !isolated) part.mesh.visible=false;
       const mat = ghost ? outline : !isolated && id===current ? selected : part.base;
-      if (cutShort(part.raw)) { part.mesh.material = beginning(mat); continue; }
+      if (cutShort(part.raw)) { part.mesh.material = beginning(mat, part.raw); continue; }
       part.mesh.material = mat;
       if (updated.has(mat)) continue;
       updated.add(mat);

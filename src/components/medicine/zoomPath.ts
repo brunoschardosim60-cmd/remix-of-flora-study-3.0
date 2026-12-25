@@ -239,7 +239,7 @@ export const organLayer: Record<OrganKey, "vascular" | "organs" | "nervous"> = {
 const organExtra: Partial<Record<OrganKey, RegExp>> = {
   // O coração isolado leva junto os vasos que chegam e saem dele, como numa peça de anatomia: sem eles as
   // câmaras pareciam peças soltas (aorta cortada, átrios sem as veias cavas e pulmonares).
-  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,
+  heart: /coronary|cardiac vein|coronary sinus|ascending aorta|aortic arch|brachiocephalic trunk|^left (common carotid|subclavian) artery$|pulmonary trunk|interventricular artery|circumflex artery of heart|superior vena cava|pulmonary vein/i,
   lungs: /trachea|\bbronch/i,
   // Rins com o que entra e sai pelo hilo (artérias, veias, pelve e o começo do ureter), a aorta e a veia cava de onde
   // esses vasos saem e chegam, e as glândulas suprarrenais em cima. O desenho corta o ureter logo abaixo (`cutShort`).

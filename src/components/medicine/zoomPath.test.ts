@@ -81,9 +81,9 @@ describe("órgão isolado no atlas", () => {
   });
 
   it("o coração isolado vem com os vasos que entram e saem dele", () => {
-    for (const raw of ["Superior vena cava", "Aortic arch", "Ascending aorta", "Pulmonary trunk", "Left superior pulmonary vein", "Anterior interventricular artery", "Circumflex artery of heart"])
+    for (const raw of ["Superior vena cava", "Aortic arch", "Brachiocephalic trunk", "Left common carotid artery", "Left subclavian artery", "Ascending aorta", "Pulmonary trunk", "Left superior pulmonary vein", "Anterior interventricular artery", "Circumflex artery of heart"])
       expect(inOrgan("heart", raw)).toBe(true);
     for (const raw of ["Inferior vena cava (thoracic part)", "Left pulmonary artery", "Right pulmonary artery", "Inferior vein of left ventricle"]) expect(inOrgan("heart", raw)).toBe(true);
-    for (const raw of ["Inferior vena cava (abdominal part)", "Thoracic aorta", "Brachiocephalic trunk", "Pericardium"]) expect(inOrgan("heart", raw)).toBe(false);
+    for (const raw of ["Inferior vena cava (abdominal part)", "Thoracic aorta", "Right common carotid artery", "Right subclavian artery", "Pericardium"]) expect(inOrgan("heart", raw)).toBe(false);
   });
 });

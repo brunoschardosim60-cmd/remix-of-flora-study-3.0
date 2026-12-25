@@ -813,6 +813,14 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "Página aberta para consulta; texto do Flora",
     attribution: "Ministério da Saúde, folheto da campanha nacional do infarto.",
   },
+  statpearlsAorticArch: {
+    title: "Arco da aorta e seus ramos",
+    organization: "National Center for Biotechnology Information · StatPearls",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK499911/",
+    reviewedAt: "2026-12-25",
+    license: "Página aberta para consulta; texto do Flora",
+    attribution: "StatPearls, capítulo sobre o arco da aorta.",
+  },
   teachmeLungs: {
     title: "Pulmões: lobos, fissuras e raiz",
     organization: "TeachMeAnatomy",
