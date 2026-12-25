@@ -44,6 +44,36 @@ describe("nomes sobre a cena do Por dentro", () => {
     expect(cardNamesMatch("Átrio direito", "Ventículo direito")).toBe(false);
   });
 
+  it("trata · e : como a mesma separação", () => {
+    expect(cardNamesMatch("Alça de Henle · descida", "Alça de Henle: descida")).toBe(true);
+  });
+
+  it("um nome que virou de lado fica parado com a câmera parada", () => {
+    for (const x of [470, 485]) {
+      const memory: LabelMemory = new Map();
+      // Um painel à direita obriga o nome a virar; depois ele some e o nome não pode ficar pulando.
+      const panel: Box = { left: 520, top: 380, right: 800, bottom: 420 };
+      const spot = () => {
+        const p = placeLabels([{ name: "Ducto ejaculatório", x, y: 400 }], room([panel]), wide, memory)[0];
+        return [p.boxLeft, p.boxTop, p.flip].join();
+      };
+      const first = spot();
+      expect(first).toContain("true");
+      for (let n = 0; n < 6; n++) expect(spot(), String(x)).toBe(first);
+    }
+  });
+
+  it("as placas dos dois brônquios abrem para os lados, com linha até cada entrada", () => {
+    const [left, right] = placeLabels(
+      [{ name: "Brônquio principal direito", x: 370, y: 500, sign: "mais largo, curto e vertical" }, { name: "Brônquio principal esquerdo", x: 450, y: 505, sign: "mais estreito, longo e inclinado" }],
+      room(), wide, new Map(),
+    );
+    expect(left.boxLeft + left.boxW).toBeLessThan(370);
+    expect(right.boxLeft).toBeGreaterThan(450);
+    expect([left.moved, right.moved]).toEqual([true, true]);
+    expect(Math.abs(left.boxTop - right.boxTop)).toBeLessThan(12);
+  });
+
   it("nenhum nome encosta em outro, no cartão ou no mapa", () => {
     const card: Box = { left: 16, top: 16, right: 312, bottom: 110 }, map: Box = { left: 544, top: 16, right: 804, bottom: 306 };
     const placed = placeLabels([

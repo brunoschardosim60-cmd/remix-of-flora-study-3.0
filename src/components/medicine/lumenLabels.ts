@@ -1,8 +1,8 @@
 /** Arranjo dos nomes sobre a cena do Por dentro: nenhum encosta em outro nome, no cartão, no mapa ou nos botões. */
 export type Box = { left: number; top: number; right: number; bottom: number };
-type Label = { name: string; x: number; y: number; sign?: unknown };
+type Label = { name: string; x: number; y: number; sign?: string };
 export type PlacedLabel<L extends Label> = L & { anchorX: number; anchorY: number; boxLeft: number; boxTop: number; boxW: number; boxH: number; flip: boolean; moved: boolean };
-/** Onde cada nome ficou no quadro anterior, contado a partir do ponto dele. */
+/** Onde cada nome ficou no quadro anterior, contado a partir do lugar natural do lado (`flip`) em que ele está. */
 export type LabelMemory = Map<string, { dx: number; dy: number; flip: boolean }>;
 export const MAX_LABEL_DISTANCE = 90;
 
@@ -12,7 +12,7 @@ export function cardNamesMatch(regionName: string, title: string) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .replace(/\s+/g, " ")
+      .replace(/[\s·:]+/g, " ")
       .trim();
   return normal(regionName) === normal(title);
 }
@@ -79,17 +79,21 @@ export function placeLabels<L extends Label>(
       continue;
     }
     // Perto da divisa o nome continua do lado em que já estava.
-    const defaultFlip = !l.sign && l.x > W * (last ? (last.flip ? 0.56 : 0.64) : 0.6),
-      boxW = l.sign ? Math.min(220, Math.max(150, W * 0.44)) : Math.min(width(l.name) + 28, W - 20),
-      boxH = l.sign ? 54 : 28,
+    // Duas placas lado a lado (as entradas dos brônquios) abrem cada uma para o seu lado, com uma linha até a entrada.
+    const pair = l.sign ? labels.find((o) => o !== l && o.sign && Math.abs(o.x - l.x) > Math.abs(o.y - l.y)) : undefined,
+      nameW = width(l.name) * 1.18,
+      signW = width(l.sign ?? "") * 0.94;
+    const defaultFlip = l.sign ? !!pair && l.x < pair.x : l.x > W * (last ? (last.flip ? 0.56 : 0.64) : 0.6),
+      boxW = l.sign ? Math.min(220, Math.max(nameW, signW) + 32) : Math.min(width(l.name) + 28, W - 20),
+      boxH = l.sign ? 17 + 19 * Math.ceil(nameW / 188) + 15 * Math.ceil(signW / 188) : 28,
       maxLeft = Math.max(10, W - boxW - 10),
-      baseLeftFor = (f: boolean) => clamp(l.sign ? l.x - boxW / 2 : f ? l.x + 6 - boxW : l.x - 6, 10, maxLeft),
+      baseLeftFor = (f: boolean) => clamp(pair ? (f ? l.x - 16 - boxW : l.x + 16) : l.sign ? l.x - boxW / 2 : f ? l.x + 6 - boxW : l.x - 6, 10, maxLeft),
       baseLeft = baseLeftFor(defaultFlip),
       baseTop = clamp(l.y - boxH / 2, 10, Math.max(10, H - boxH - 10));
     let at: [number, number, boolean] | undefined;
     const attempt = (left: number, top: number, f: boolean, extra = 0, avoidCross = false) => {
       if (left < 10 || top < 10 || left + boxW > W - 10 || top + boxH > H - 10) return false;
-      const dotX = f ? left + boxW - 6 : left + 6;
+      const dotX = l.sign ? clamp(l.x, left, left + boxW) : f ? left + boxW - 6 : left + 6;
       const dotY = top + boxH / 2;
       if (Math.hypot(dotX - l.x, dotY - l.y) > MAX_LABEL_DISTANCE) return false;
       const box: Box = { left, top, right: left + boxW, bottom: top + boxH };
@@ -113,7 +117,7 @@ export function placeLabels<L extends Label>(
 
     // Quem já se afastou fica onde está e só volta quando sobra espaço: na divisa, ele pularia a cada quadro.
     const homeOk = shifted
-      ? attempt(baseLeft, baseTop, defaultFlip, 8, true) || attempt(clamp(baseLeft + last.dx, 10, maxLeft), baseTop + last.dy, last.flip, 0, true)
+      ? attempt(baseLeft, baseTop, defaultFlip, 8, true) || attempt(clamp(baseLeftFor(last.flip) + last.dx, 10, maxLeft), baseTop + last.dy, last.flip, 0, true)
       : attempt(baseLeft, baseTop, defaultFlip, 0, true);
 
     if (!homeOk) {
@@ -181,9 +185,9 @@ export function placeLabels<L extends Label>(
     }
     if (!at) continue;
     const [boxLeft, boxTop, flip] = at;
-    kept.set(key, { dx: boxLeft - baseLeft, dy: boxTop - baseTop, flip });
+    kept.set(key, { dx: boxLeft - baseLeftFor(flip), dy: boxTop - baseTop, flip });
     const dotX = flip ? boxLeft + boxW - 6 : boxLeft + 6,
-      moved = !l.sign && Math.hypot(dotX - l.x, boxTop + boxH / 2 - l.y) > 5;
+      moved = l.sign ? !inBox(l.x, l.y, { left: boxLeft, top: boxTop, right: boxLeft + boxW, bottom: boxTop + boxH }) : Math.hypot(dotX - l.x, boxTop + boxH / 2 - l.y) > 5;
     placed.push({ ...l, anchorX: l.x, anchorY: l.y, boxLeft, boxTop, boxW, boxH, flip, moved });
   }
   memory.clear();

@@ -77,6 +77,8 @@ export type Feature =
    */
   | { kind: "bore"; at: number; toward: Combo; radius: number; length: number; lean?: number; bend?: Combo; path?: Vec[]; blind?: boolean; folds?: number; lip?: number; color?: string; name?: string }
   | { kind: "sphere" }
+  /** Saída em fenda, com as pontas em `toward` e meia altura `long` por meia largura `wide`, em cm. */
+  | { kind: "slit"; at: number; width: number; toward: Dir; long: number; wide: number }
   | { kind: "rugae"; depth: number }
   | { kind: "hairs"; count: number }
   /**
@@ -377,8 +379,53 @@ function alveolusCup(s: number, theta: number, around: number, spacing: number) 
   const w = turn - col;
   const size = 0.78 + 0.22 * hash(row, col);
   const d = ((v - 0.5) / (0.5 * size)) ** 2 + ((w - 0.5) / (0.5 * size)) ** 2;
-  return d >= 1 ? 0 : Math.sqrt(1 - d) * (0.65 + 0.35 * hash(col, row));
+  // A borda desce em curva: com degrau, a parede saía rasgada em pétalas de papel.
+  return d >= 1 ? 0 : smooth((1 - d) * 1.35) * (0.65 + 0.35 * hash(col, row));
 }
+/** Centro (fora da grade) e fundura de cada alvéolo, guardados: a parede pergunta por eles milhares de vezes. */
+const cells = new Map<number, [number, number, number]>();
+function cellOf(a: number, k: number) {
+  const key = a * 64 + k;
+  let cell = cells.get(key);
+  if (!cell) cells.set(key, (cell = [0.5 + 0.24 * (hash(a, k) - 0.5), 0.5 + 0.24 * (hash(k, a) - 0.5), hash(a + 3, k)]));
+  return cell;
+}
+const cellFar = new Float64Array(9);
+/**
+ * Alvéolos encostados uns nos outros, como favos: fileiras alternadas, cada um um pouco fora do lugar, com septos
+ * finos e redondos entre eles. Devolve 0 no alto do septo e até 1 no fundo.
+ */
+function alveolusCell(s: number, theta: number, around: number, spacing: number) {
+  const x = s / spacing,
+    y = (theta / (2 * Math.PI)) * around,
+    row = Math.floor(x);
+  let near = Infinity,
+    own = 0,
+    n = 0;
+  for (let a = row - 1; a <= row + 1; a++) {
+    const shift = a & 1 ? 0.5 : 0,
+      col = Math.floor(y - shift);
+    for (let b = col - 1; b <= col + 1; b++) {
+      const cell = cellOf(a, ((b % around) + around) % around),
+        dx = x - a - cell[0],
+        dy = y - shift - b - cell[1],
+        d = Math.sqrt(dx * dx + dy * dy);
+      if (d < near) {
+        near = d;
+        own = cell[2];
+      }
+      cellFar[n++] = d;
+    }
+  }
+  // Distância até o vizinho, com a passagem de um para outro alisada.
+  let sum = -1;
+  for (let k = 0; k < 9; k++) if (cellFar[k] - near < 1.6) sum += Math.exp(-9 * (cellFar[k] - near));
+  const gap = Math.max(0, -Math.log(Math.max(1e-6, sum)) / 9),
+    edge = Math.sqrt(gap * gap + 0.02) - 0.14;
+  return (0.7 + 0.3 * own) * smooth(edge * 1.3);
+}
+/** Poros miúdos ficam soltos na parede; alvéolos ocupam a parede toda. */
+const cupAt = (s: number, theta: number, around: number, spacing: number) => (spacing < 0.4 ? alveolusCup : alveolusCell)(s, theta, around, spacing);
 const wrap = (x: number) => x - Math.PI * 2 * Math.floor((x + Math.PI) / (Math.PI * 2));
 const bump = (u: number, at: number, width: number) => Math.exp(-(((u - at) / width) ** 2));
 
@@ -575,23 +622,27 @@ export function pointOn(ring: Ring, theta: number, radius: number, out = new T.V
     .addScaledVector(ring.n, radius * Math.cos(theta))
     .addScaledVector(ring.b, radius * Math.sin(theta));
 }
-/** Raio da fenda glótica, um triângulo com o ápice anterior, na direção phi (0 = anterior). */
+/**
+ * Raio da fenda glótica na direção phi (0 = anterior): fina na frente, onde as pregas vocais se juntam, mais larga
+ * perto de trás e redonda no fim.
+ */
 function glottisRadius(phi: number, r: number, open: number) {
-  const dx = Math.sin(phi),
-    dy = Math.cos(phi);
-  const L = r * 0.9,
-    w = r * 0.85 * open;
-  // Distância até cada lado do triângulo; a soma com expoente alto arredonda os três cantos.
-  const slope = Math.hypot(2 * L, w),
-    sides: [number, number, number][] = [
-      [0, -1, L],
-      [(2 * L) / slope, w / slope, (w * L) / slope],
-      [(-2 * L) / slope, w / slope, (w * L) / slope],
-    ];
-  let sum = 0;
-  for (const [nx, ny, far] of sides) sum += Math.max(0, (dx * nx + dy * ny) / far) ** 7;
-  return sum ** (-1 / 7);
+  const dx = Math.abs(Math.sin(phi)),
+    dy = Math.cos(phi),
+    L = r * 0.92,
+    half = 1.5 * r * open;
+  let lo = 0,
+    hi = r * 1.4;
+  for (let k = 0; k < 16; k++) {
+    const t = (lo + hi) / 2,
+      p = (L - t * dy) / (2 * L);
+    if (p > 0 && p < 1 && t * dx <= half * p ** 0.85 * (1 - p) ** 0.4) lo = t;
+    else hi = t;
+  }
+  return lo;
 }
+/** Perfil arredondado de uma prega: no alto ela tem espessura, em vez de uma lâmina. */
+const lipped = (u: number, at: number, width: number) => Math.exp(-(Math.abs((u - at) / width) ** 3));
 
 type Opening = Extract<Feature, { kind: "opening" }>;
 /** Distância até o centro de uma abertura, em que 1 é a borda. */
@@ -694,10 +745,19 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
         front = toward("anterior");
       if (g > 1e-4) shapes.push((theta, rho) => rho + g * Math.abs(Math.sin(theta - front)) ** 4);
     } else if (f.kind === "glottis") {
-      const g = bump(u, f.at, f.width),
+      const g = lipped(u, f.at, f.width * 1.35),
         front = toward("anterior"),
         open = 0.32 + 0.5 * state.breath;
       if (g > 1e-4) shapes.push((theta, rho) => rho + (Math.min(rho, glottisRadius(theta - front, r, open)) - rho) * g);
+    } else if (f.kind === "slit") {
+      const g = smooth(1 - Math.abs(u - f.at) / f.width),
+        front = angleOf(ring, directions[f.toward]);
+      if (g > 1e-4)
+        shapes.push((theta, rho) => {
+          const x = Math.abs(Math.cos(theta - front)) / f.long,
+            y = Math.abs(Math.sin(theta - front)) / f.wide;
+          return rho + ((x ** 1.7 + y ** 1.7) ** (-1 / 1.7) - rho) * g;
+        });
     } else if (f.kind === "sphincter") {
       const k = 1 - f.closed * bump(u, f.at, f.width) * (1 - relaxAt(P.sAt(region.id, f.at), state));
       shapes.push((_, rho) => rho * k);
@@ -713,26 +773,18 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
       });
     } else if (f.kind === "chamber") {
       const squeeze = f.squeeze ? contraction(state.beat ?? 0.6, f.squeeze) : 0;
-      const swell = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) ** 0.6;
+      // Nasce e some em curva suave: um degrau na boca da câmara vira um anel preto ou branco.
+      const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, u))),
+        swell = arc ** 0.6 * smooth(arc / 0.28);
       const R = f.radius * (1 - 0.2 * squeeze);
       shapes.push((_, rho) => rho + (Math.max(rho, R) - rho) * swell);
     } else if (f.kind === "valve") {
+      // Os folhetos são peças à parte (`lumenValve`). Na parede fica só o anel e, nas semilunares, o seio atrás de cada bolsa.
       const g = bump(u, f.at, f.width),
-        open = valveOpen(state.beat ?? 0.6, f.type),
-        front = angleOf(ring, vectorOf(f.toward ?? ahead));
-      // Fechada, os folhetos se encostam: cada um abaula contra a corrente e as linhas de contato ficam no fundo.
-      const belly = 0.15,
-        shut = belly + 0.03;
-      if (g > 1e-4)
-        shapes.push((theta, rho) => {
-          const wide = 1 - 0.12 * g;
-          if (open >= 1) return rho * wide;
-          const half = Math.cos((f.cusps * (theta - front)) / 2),
-            bulge = Math.sqrt(half * half + 0.012),
-            far = Math.max(0, Math.abs(u - f.at + belly * (bulge - 0.5)) - (shut - belly / 2)),
-            shutTo = 1 - 0.99 * Math.exp(-((far / (f.width * 0.8)) ** 2));
-          return rho * (wide * open + shutTo * (1 - open));
-        });
+        front = angleOf(ring, vectorOf(f.toward ?? ahead)),
+        sinus = f.type === "semilunar" ? 0.24 * bump(u, f.at + 0.02, 0.26) : 0;
+      if (Math.max(g, sinus) > 1e-4)
+        shapes.push((theta, rho) => rho * (1 - 0.05 * g + sinus * (0.5 + 0.5 * Math.cos(f.cusps * (theta - front)))));
     } else if (f.kind === "ridges") {
       const at = f.toward ? angleOf(ring, vectorOf(f.toward)) : 0,
         sway = 2.2 * Math.sin(1.7 * s),
@@ -769,7 +821,7 @@ export function ringWall(P: PreparedRoute, i: number, state: FlowState, calm = f
     } else if (f.kind === "alveoli") {
       const g = f.depth * smooth(u / 0.12) * (1 - smooth((u - 0.85) / 0.12)),
         full = calm || !f.breath ? 1 : 1 + f.breath * state.breath;
-      shapes.push((theta, rho) => (rho + g * Math.min(1, rho / 0.5) * alveolusCup(s, theta, f.around, f.spacing)) * full);
+      shapes.push((theta, rho) => (rho + g * Math.min(1, rho / 0.5) * cupAt(s, theta, f.around, f.spacing)) * full);
     } else if (f.kind === "split") {
       const t = f.merge ? 1 - u : u,
         at = toward(f.axis),
@@ -836,7 +888,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
       const ridge = (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) ** 4 * smooth((post - 0.9) / 0.4);
       out.lerp(new T.Color("#f1dcd2"), 0.55 * ridge);
     } else if (f.kind === "glottis") {
-      out.lerp(new T.Color("#f4ece4"), 0.85 * bump(ring.u, f.at, f.width * 0.8));
+      out.lerp(new T.Color("#f0d6ca"), 0.8 * bump(ring.u, f.at, f.width * 0.62));
     } else if (f.kind === "mound" && f.color) {
       const d = wrap(theta - angleOf(ring, vectorOf(f.toward)));
       out.lerp(new T.Color(f.color), 0.85 * bump(ring.u, f.at, f.width) * Math.exp(-((d / f.spread) ** 2)));
@@ -852,7 +904,7 @@ export function wallColor(P: PreparedRoute, i: number, theta: number, rho: numbe
     } else if (f.kind === "valve") {
       out.lerp(new T.Color("#d29a8b"), 0.6 * bump(ring.u, f.at, f.width * 0.9));
     } else if (f.kind === "alveoli") {
-      const pit = alveolusCup(ring.s, theta, f.around, f.spacing);
+      const pit = cupAt(ring.s, theta, f.around, f.spacing);
       // Poros escuros nas paredes furadas; nos alvéolos, o fundo é rosado pelos capilares.
       out.lerp(new T.Color(f.spacing < 0.4 ? "#4a1216" : "#b8484c"), (f.spacing < 0.4 ? 0.75 : 0.4) * pit * smooth(ring.u / 0.12));
     } else if (f.kind === "mound" && f.height > 0) {
@@ -887,4 +939,19 @@ export function breathAt(time: number) {
 export function airflowAt(time: number) {
   const t = (time / 4) % 1;
   return t < 0.4 ? Math.sin((Math.PI * t) / 0.4) : -0.66 * Math.sin((Math.PI * (t - 0.4)) / 0.6);
+}
+
+/** Trecho e texto do cartão para onde a câmera está. Passada uma valva, tudo já fala do que vem depois dela. */
+export function placeNow(P: PreparedRoute, stations: Station[], s: number, back = false) {
+  const { regions } = P.route;
+  const valves = back ? [] : regions.flatMap((r, i) => (r.features ?? []).flatMap((f) => (f.kind === "valve" ? [{ i, s: P.sAt(r.id, f.at) + 0.12 }] : []))),
+    crossed = valves.find((v) => s >= v.s && s < P.spans[regions[v.i].id][1]);
+  const here = regions.findIndex((r) => P.spans[r.id] && s >= P.spans[r.id][0] && s < P.spans[r.id][1]),
+    region = regions[crossed ? Math.min(regions.length - 1, crossed.i + 1) : here] ?? regions[0];
+  let station = 0;
+  stations.forEach((st, i) => {
+    const shut = valves.some((v) => s < v.s && st.at[0] === regions[v.i + 1]?.id);
+    if ((P.sAt(...st.at) <= s + (back ? 0.2 : (st.lead ?? 0.8)) && !shut) || (crossed && st.at[0] === region.id)) station = i;
+  });
+  return { region, station };
 }

@@ -190,9 +190,9 @@ const ureterPart: Piece = {
 /** Do óstio externo à bexiga; a viagem o percorre ao contrário. */
 const maleUrethra: Piece = {
   regions: [
-    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 2, depth: 0.25 }] },
+    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "slit", at: 0, width: 0.9, toward: "anterior", long: 0.27, wide: 0.075 }] },
     { id: "esponjosa", name: "Uretra esponjosa", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 6, depth: 0.22 }] },
-    { id: "bulbar", name: "Porção bulbar", color: urothelium, up: "superior", features: [{ kind: "folds", count: 6, depth: 0.18 }] },
+    { id: "bulbar", name: "Porção bulbar", color: urothelium, up: "superior", features: [{ kind: "folds", count: 5, depth: 0.1 }] },
     {
       id: "membranosa",
       name: "Uretra membranosa",
@@ -269,6 +269,13 @@ const maleUrethra: Piece = {
       sourceId: "openstaxUrineTransport",
     },
     {
+      at: ["bulbar", 0.1],
+      title: "Porção bulbar da uretra",
+      text: "É o começo da uretra esponjosa, logo depois do esfíncter externo. Aqui o tubo é mais largo e faz uma curva para a frente, na raiz do pênis.",
+      observe: "Repare na curva: depois dela o tubo segue reto até a ponta.",
+      sourceId: "statpearlsCystoscopy",
+    },
+    {
       at: ["membranosa", 0.1],
       title: "Uretra membranosa e esfíncter externo",
       text: "É o trecho curto que atravessa o assoalho da pelve, os músculos do fundo da bacia. Aqui fica o esfíncter externo: é ele que você aperta para segurar o xixi.",
@@ -315,7 +322,7 @@ const maleUrethra: Piece = {
 /** Do óstio externo à bexiga; a viagem o percorre ao contrário. */
 const femaleUrethra: Piece = {
   regions: [
-    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 2, depth: 0.25 }] },
+    { id: "meato", name: "Óstio externo", color: urothelium, up: "anterior", features: [{ kind: "slit", at: 0, width: 0.9, toward: "anterior", long: 0.27, wide: 0.075 }] },
     {
       id: "uretra",
       name: "Uretra",
@@ -489,6 +496,8 @@ const nephron: Piece = {
     },
     {
       at: ["proximal", 0.05],
+      // Virando para o túbulo, o glomérulo já saiu da vista.
+      lead: 1.5,
       title: "Túbulo proximal",
       text: "Aqui a maior parte do que foi filtrado volta para o sangue: cerca de 67% da água e do sódio, e quase toda a glicose e os aminoácidos.",
       observe: "As dobrinhas na parede são as microvilosidades, a borda em escova.",

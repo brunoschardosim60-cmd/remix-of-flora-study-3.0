@@ -1,9 +1,11 @@
+import * as T from "three";
 import { describe, expect, it } from "vitest";
 import { medicalSources } from "@/lib/medicineData";
 import {
-  angleOf, breathing, contraction, landmarkPoint, listedIds, lumenForPart, lumenHref, lumenRoutes, placeAt, prepareRoute, resolveRoute,
+  angleOf, breathing, contraction, landmarkPoint, listedIds, lumenForPart, lumenHref, lumenRoutes, placeAt, placeNow, prepareRoute, resolveRoute,
   ringWall, routeIds, startAt, valveOpen, vectorOf, wallRadius, type FlowState, type PreparedRoute, type RouteId,
 } from "./lumenRoutes";
+import { leafPoint, valvesOf } from "./lumenValve";
 
 const still: FlowState = { breath: 0.5, voiding: 0, time: 0 };
 const made = new Map<RouteId, PreparedRoute>();
@@ -184,28 +186,50 @@ describe("Por dentro · medidas e movimento", () => {
     // Nunca as duas abertas ao mesmo tempo.
     for (let b = 0; b < 1; b += 0.005) expect(Math.min(valveOpen(b, "av"), valveOpen(b, "semilunar"))).toBeLessThan(0.2);
     const [diastole, systole] = [0.7, 0.3].map((beat) => ({ breath: 0, voiding: 0, beat }));
+    // Largura do vão no meio dos folhetos, em fração do raio.
+    const gap = (id: string, beat: number) => {
+      const v = valvesOf(prepared("sangue"), diastole).find((x) => x.region.id === id)!;
+      return leafPoint(v, 0, 0, 1, valveOpen(beat, v.f.type), new T.Vector3()).distanceTo(v.at(0.3 * v.r, 0, 0, new T.Vector3())) / v.r;
+    };
     for (const [av, semi] of [["tricuspide", "valva-pulmonar"], ["mitral", "valva-aortica"]]) {
-      expect(mean("sangue", av, 0.5, systole)).toBeLessThan(0.5 * mean("sangue", av, 0.5, diastole));
-      expect(mean("sangue", semi, 0.5, diastole)).toBeLessThan(0.5 * mean("sangue", semi, 0.5, systole));
+      expect(gap(av, systole.beat)).toBeLessThan(0.5 * gap(av, diastole.beat));
+      expect(gap(semi, diastole.beat)).toBeLessThan(0.5 * gap(semi, systole.beat));
     }
   });
 
-  it("fecha a valva fechada: no meio dela não sobra vão", () => {
-    const P = prepared("sangue");
-    for (const [name, beat] of [["valva-pulmonar", 0.7], ["valva-aortica", 0.7], ["tricuspide", 0.3], ["mitral", 0.3]] as const) {
-      const i = ringAt("sangue", name, 0.5),
-        wall = ringWall(P, i, { breath: 0, voiding: 0, beat });
-      expect(Math.max(...Array.from({ length: 48 }, (_, k) => wall((k / 48) * Math.PI * 2))) / P.rings[i].r, name).toBeLessThan(0.04);
-    }
+  it("fecha a valva fechada: a borda de cada folheto encosta na do vizinho", () => {
+    const [p, q] = [new T.Vector3(), new T.Vector3()];
+    for (const v of valvesOf(prepared("sangue"), { breath: 0, voiding: 0, beat: 0.6 }))
+      for (let cusp = 0; cusp < v.f.cusps; cusp++)
+        for (let a = 0; a <= 1; a += 0.1) {
+          leafPoint(v, cusp, a, 1, 0, p);
+          leafPoint(v, (cusp + 1) % v.f.cusps, -a, 1, 0, q);
+          expect(p.distanceTo(q) / v.r, `${v.region.id} ${a}`).toBeLessThan(0.04);
+        }
+  });
+
+  it("os folhetos ficam dentro da parede, abertos ou fechados", () => {
+    const p = new T.Vector3();
+    for (const v of valvesOf(prepared("sangue"), { breath: 0, voiding: 0, beat: 0.6 }))
+      for (const open of [0, 0.5, 1])
+        for (let a = -1; a <= 1; a += 0.25) for (let b = 0.2; b <= 1; b += 0.2) expect(leafPoint(v, 0, a, b, open, p).distanceTo(v.at(0, 0, 0, new T.Vector3())), v.region.id).toBeLessThan(1.45 * v.r);
   });
 
   it("o título do cartão fala do trecho certo do coração", () => {
     const P = prepared("sangue"),
       { stations } = lumenRoutes.sangue;
-    const titleAt = (s: number) => stations.filter((st) => P.sAt(...st.at) <= s + (st.lead ?? 0.8)).at(-1)!.title;
+    const titleAt = (s: number) => stations[placeNow(P, stations, s).station].title;
     for (const [name, title] of [["atrio-direito", "Átrio direito"], ["ventriculo-direito", "Ventrículo direito"], ["tronco-pulmonar", "Tronco pulmonar"], ["atrio-esquerdo", "Átrio esquerdo"], ["ventriculo-esquerdo", "Ventrículo esquerdo"], ["aorta-ascendente", "Aorta ascendente"], ["arco", "Arco da aorta"]])
       for (const u of [0.05, 0.5]) expect(titleAt(P.sAt(name, u)), name).toBe(title);
     expect(titleAt(P.stop)).toBe("Aorta descendente");
+    // Passou da valva: cartão e "Você está aqui" já falam do vaso que vem depois.
+    for (const [valve, title, next] of [["valva-aortica", "Aorta ascendente", "aorta-ascendente"], ["valva-pulmonar", "Tronco pulmonar", "tronco-pulmonar"]]) {
+      const at = valvesOf(P, still).find((v) => v.region.id === valve)!.s;
+      expect(titleAt(at + 0.25)).toBe(title);
+      expect(placeNow(P, stations, at + 0.25).region.id).toBe(next);
+      expect(titleAt(at)).not.toBe(title);
+      expect(placeNow(P, stations, at).region.id).toBe(valve);
+    }
   });
 
   it("enche o pulmão em 2 s e esvazia em 3 s, 12 vezes por minuto", () => {

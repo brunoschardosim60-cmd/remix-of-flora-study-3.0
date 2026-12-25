@@ -8,7 +8,7 @@ const src = (plate: PlateId) => `/medicine/mapa/${plate}.webp`;
 const path = (pts: readonly (readonly [number, number])[]) => pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
 
 /** Mapa do corpo: mostra em que parte da pessoa a câmera está. Um toque abre o mapa grande, que leva a qualquer trecho. */
-export function LumenMap({ id, route, prepared: P, s, go }: { id: RouteId; route: LumenRoute; prepared: PreparedRoute; s: number; go: (s: number) => void }) {
+export function LumenMap({ id, route, prepared: P, s, name: here, go }: { id: RouteId; route: LumenRoute; prepared: PreparedRoute; s: number; name?: string; go: (s: number) => void }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<PlateId>();
   const legs = useMemo(() => mapLegs(id, route, P), [id, route, P]);
@@ -23,7 +23,7 @@ export function LumenMap({ id, route, prepared: P, s, go }: { id: RouteId; route
   const clamp = (n: number, max: number) => Math.min(Math.max(0, max), Math.max(0, n));
   const x = clamp(spot.at[0] - wide / 2, w - wide),
     y = clamp(spot.at[1] - high * 0.5, h - high);
-  const name = route.regions.find((r) => r.id === spot.leg.region)?.name ?? "";
+  const name = here ?? route.regions.find((r) => r.id === spot.leg.region)?.name ?? "";
   const plates = [...new Set(legs.map((l) => l.plate))];
   const shown = chosen && plates.includes(chosen) ? chosen : plate;
 

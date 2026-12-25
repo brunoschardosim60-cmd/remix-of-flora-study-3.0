@@ -343,7 +343,7 @@ const lowerStations: Station[] = [
   {
     at: ["traqueia", 0.06],
     // Passadas as pregas vocais, o que se vê já é a traqueia.
-    lead: 1.6,
+    lead: 2.1,
     title: "Traqueia",
     text: "É o tubo principal do ar. De 16 a 20 anéis de cartilagem, em forma de C, mantêm a passagem aberta. Atrás não há anel: fica uma parede mole, com um músculo que aperta para o ar sair com força.",
     observe: "Os anéis aparecem como riscos atravessados. A parede de trás, embaixo na tela, é lisa e plana.",
