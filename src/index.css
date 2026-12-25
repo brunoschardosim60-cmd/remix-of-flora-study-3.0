@@ -576,3 +576,29 @@ html {
     scroll-behavior: auto !important;
   }
 }
+
+/* Páginas usadas com o dedo: tudo que se toca tem 44 px. No computador com mouse nada muda.
+   Chaves, caixas e bolinhas de marcar mantêm o desenho: nelas só a área de toque cresce. */
+@media (pointer: coarse) {
+  .touch-page :where(button, [role="tab"], select, summary):not([role="switch"], [role="checkbox"], [role="radio"], [role="slider"]) {
+    min-height: 44px;
+  }
+  /* Largura mínima só no botão de ícone, que tem nome próprio: no botão com texto ela deixaria as abas se espremerem. */
+  .touch-page button[aria-label]:not([role="switch"], [role="checkbox"], [role="radio"], [role="slider"]) {
+    min-width: 44px;
+  }
+  .touch-page :where(input):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"]) {
+    min-height: 44px;
+  }
+  .touch-page :where([role="switch"], [role="checkbox"], [role="radio"]) {
+    position: relative;
+  }
+  .touch-page :where([role="switch"], [role="checkbox"], [role="radio"])::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}

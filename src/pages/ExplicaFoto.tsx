@@ -4,6 +4,7 @@
  */
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { goBackOrHome } from "@/lib/goBackOrHome";
 import { ArrowLeft, Camera, Loader2, Sparkles, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -77,10 +78,10 @@ export default function ExplicaFoto() {
   };
 
   return (
-    <div className="min-h-dvh bg-background pb-20 md:pb-6">
+    <div className="touch-page min-h-dvh bg-background pb-20 md:pb-6">
       <header className="border-b border-border bg-card sticky top-0 z-10">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Voltar">
+          <Button variant="ghost" size="icon" onClick={() => goBackOrHome(navigate)} aria-label="Voltar">
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex-1 min-w-0">

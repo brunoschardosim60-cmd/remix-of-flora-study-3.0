@@ -247,7 +247,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="min-h-dvh bg-background pb-20 md:pb-6">
+    <div className="touch-page min-h-dvh bg-background pb-20 md:pb-6">
       <header className="border-b border-border bg-card sticky top-0 z-10">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-16 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" aria-label="Voltar para o início" className="h-9 w-9" onClick={() => navigate("/")}>
@@ -268,8 +268,8 @@ export default function Settings() {
               <p className="font-heading font-semibold text-base truncate">{displayName || "Sem nome"}</p>
               <p className="text-xs text-muted-foreground truncate">{user.email}</p>
               <div className="mt-1 flex items-center gap-2">
-                <Badge variant="secondary" className="text-[10px]">{TIER_LABEL[tier]}</Badge>
-                {isAdmin && <Badge className="text-[10px]">Admin</Badge>}
+                <Badge variant="secondary" className="text-xs">{TIER_LABEL[tier]}</Badge>
+                {isAdmin && <Badge className="text-xs">Admin</Badge>}
               </div>
             </div>
           </div>
@@ -299,7 +299,7 @@ export default function Settings() {
                   placeholder="Seu nome..."
                   className="flex-1"
                 />
-                <Button onClick={handleSaveProfile} disabled={savingProfile} size="sm">
+                <Button onClick={handleSaveProfile} disabled={savingProfile} size="sm" aria-label="Salvar nome de exibição">
                   {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 </Button>
               </div>
@@ -343,7 +343,7 @@ export default function Settings() {
               <h2 className="font-heading font-semibold text-base flex items-center gap-2">
                 <Globe className="w-4 h-4 text-primary" /> Perfil público
               </h2>
-              <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+              <Switch checked={isPublic} onCheckedChange={setIsPublic} aria-label="Deixar meu perfil público" />
             </div>
             <p className="text-xs text-muted-foreground">
               Quando ativo, qualquer pessoa pode ver seu nome, bio e estatísticas (nível, XP, sequência e horas).

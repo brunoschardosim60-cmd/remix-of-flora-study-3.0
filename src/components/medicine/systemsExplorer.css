@@ -110,7 +110,7 @@
   touch-action: none;
 }
 .sx-explorer b {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -287,7 +287,7 @@
     flex-wrap: wrap;
   }
   .sx-controls label {
-    font-size: 11px;
+    font-size: 12px;
   }
   .sx-transport {
     gap: 4px;

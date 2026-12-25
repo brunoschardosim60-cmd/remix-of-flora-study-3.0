@@ -157,7 +157,7 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
         <section className="ac-sheet">
           <div className="ac-row"><h2>Agenda</h2><div className="ac-controls">
             <button aria-label="Semana anterior" onClick={() => setSelected(toLocalDateStr(addDays(parseLocalDate(selected),-7)))}><ChevronLeft/></button>
-            <button onClick={() => setSelected(today)}>Hoje</button>
+            <button aria-label="Voltar para hoje" onClick={() => setSelected(today)}>Hoje</button>
             <button aria-label="Próxima semana" onClick={() => setSelected(toLocalDateStr(addDays(parseLocalDate(selected),7)))}><ChevronRight/></button>
           </div></div>
           <div className="ac-week">{days.map(d => <button key={d} aria-pressed={selected === d} aria-label={pretty(d,"EEEE dd/MM/yyyy")} onClick={() => setSelected(d)}>
