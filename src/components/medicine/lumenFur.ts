@@ -1,0 +1,255 @@
+import * as T from "three";
+import { pointOn, ringWall, waveEdge, type Feature, type FlowState, type PreparedRoute, type Region } from "./lumenRoutes";
+import { mix, painted, smooth } from "./lumenShapes";
+
+/** Vilosidades em duas malhas: perto (detalhada) e longe (simples, por dentro da detalhada). */
+
+export type VilliFeature = Extract<Feature, { kind: "villi" }>;
+export type FurWave = Extract<Feature, { kind: "peristalsis" | "segments" }>;
+export type FurKind = "near" | "far";
+
+export type FurLayer = {
+  mesh: T.InstancedMesh;
+  mid: T.InstancedBufferAttribute;
+  along: T.InstancedBufferAttribute;
+  move: T.InstancedBufferAttribute;
+  holds: Int32Array;
+  /** 1 nos anéis que têm vilosidades, 0 nos demais. */
+  filled: Uint8Array;
+  active: number;
+  half: number;
+  rings: number;
+};
+
+export type FurScratch = {
+  m: T.Matrix4;
+  q: T.Quaternion;
+  root: T.Vector3;
+  inward: T.Vector3;
+  size: T.Vector3;
+};
+
+/** Alcance simétrico (cm) para frente e para trás, e faixa onde a altura cai até zero. */
+export const FUR_NEAR = { reach: 1.6, fadeStart: 1.2, fadeEnd: 1.6 } as const;
+export const FUR_FAR = { reach: 9.2, fadeStart: 7.2, fadeEnd: 9.2 } as const;
+/** Limite de anéis distantes preenchidos por quadro, para não travar ao andar rápido. */
+export const FUR_BUDGET = 16;
+
+const EMPTY_HOLD = -2147483648;
+const UP = new T.Vector3(0, 1, 0);
+const ROOT_COLOR = new T.Color("#cf8069");
+const TIP_COLOR = new T.Color("#f7cbb6");
+
+/** Quantos anéis cabem em cada lado, com 1 anel de folga além do fim da faixa de saída. */
+export const furHalf = (reach: number, step: number) => Math.ceil(reach / step) + 1;
+
+/** Dedo detalhado de perto (112 triângulos): perfil arredondado de 7 lados. */
+export function detailedFinger() {
+  const finger: T.Vector2[] = [];
+  for (let k = 0; k <= 8; k++) finger.push(new T.Vector2(0.5 * (1 - (k / 8) ** 5) ** 0.5 + 0.001, k / 8));
+  return painted(new T.LatheGeometry(finger, 7), (p, out) => out.copy(ROOT_COLOR).lerp(TIP_COLOR, p.y));
+}
+
+/** Dedo simples de longe (16 triângulos): mesma cor, mais fino e um pouco mais baixo, por dentro do detalhado. */
+export function simpleFinger() {
+  const tipY = 0.97;
+  const profile = [new T.Vector2(0.42, 0), new T.Vector2(0.36, 0.74), new T.Vector2(0.001, tipY)];
+  return painted(new T.LatheGeometry(profile, 4), (p, out) => out.copy(ROOT_COLOR).lerp(TIP_COLOR, p.y / tipY));
+}
+
+/** Escala (largura e altura) da vilosidade à distância `dist` da câmera; mesma conta do shader. */
+export function furScale(dist: number, kind: FurKind) {
+  const { fadeStart, fadeEnd } = kind === "near" ? FUR_NEAR : FUR_FAR;
+  const keep = 1 - smooth((dist - fadeStart) / (fadeEnd - fadeStart));
+  if (kind === "near") {
+    // Encolhe primeiro até caber dentro do dedo simples e só então zera, sem salto visível.
+    const ease = smooth((1 - keep) / 0.85);
+    const drop = 1 - smooth((1 - keep - 0.85) / 0.15);
+    return { width: mix(1, 0.54, ease) * drop, height: mix(1, 0.86, ease) * drop };
+  }
+  return { width: smooth(keep / 0.2), height: keep };
+}
+
+/** Ordem simétrica de anéis em volta da câmera: mais perto primeiro, frente e trás juntos. */
+export function furRingOrder(here: number, half: number) {
+  const order = [here];
+  for (let d = 1; d <= half; d++) order.push(here + d, here - d);
+  return order;
+}
+
+/** Total de triângulos das duas malhas juntas para um dado `perRing` e passo. */
+export function furTriangleCount(perRing: number, step: number) {
+  const nearGeo = detailedFinger();
+  const farGeo = simpleFinger();
+  const near = (furHalf(FUR_NEAR.reach, step) * 2 + 1) * perRing * (nearGeo.index!.count / 3);
+  const far = (furHalf(FUR_FAR.reach, step) * 2 + 1) * perRing * (farGeo.index!.count / 3);
+  nearGeo.dispose();
+  farGeo.dispose();
+  return { near, far, total: near + far };
+}
+
+/** Material das vilosidades: acompanha a onda da parede e reduz a altura no fim do alcance. */
+export function furMaterial(
+  clock: { uTime: { value: number }; uBreath: { value: number } },
+  camS: { value: number },
+  kind: FurKind,
+  wavesGlsl: string,
+) {
+  const { fadeStart, fadeEnd } = kind === "near" ? FUR_NEAR : FUR_FAR;
+  const coat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 });
+  const uniforms = {
+    uCamS: camS,
+    uFadeStart: { value: fadeStart },
+    uFadeEnd: { value: fadeEnd },
+    uTuck: { value: kind === "near" ? 1 : 0 },
+  };
+  coat.customProgramCacheKey = () => "lumen-fur-" + kind;
+  coat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, clock, uniforms);
+    shader.vertexShader = (
+      `attribute vec3 iMid;
+attribute float iS;
+attribute vec4 iMove;
+uniform float uCamS;
+uniform float uFadeStart;
+uniform float uFadeEnd;
+uniform float uTuck;
+` +
+      wavesGlsl +
+      shader.vertexShader
+    )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+  {
+    float furDist = abs(iS - uCamS);
+    float furKeep = 1.0 - smoothstep(uFadeStart, uFadeEnd, furDist);
+    if (uTuck > 0.5) {
+      float furEase = smoothstep(0.0, 0.85, 1.0 - furKeep);
+      float furDrop = 1.0 - smoothstep(0.85, 1.0, 1.0 - furKeep);
+      transformed.xz *= mix(1.0, 0.54, furEase) * furDrop;
+      transformed.y *= mix(1.0, 0.86, furEase) * furDrop;
+    } else {
+      transformed.y *= furKeep;
+      transformed.xz *= smoothstep(0.0, 0.2, furKeep);
+    }
+  }`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
+  if (iMove.x != 0.0) mvPosition.xyz += (iMid - instanceMatrix[3].xyz) * squeeze(iS, iMove);
+  mvPosition = modelViewMatrix * mvPosition;
+  gl_Position = projectionMatrix * mvPosition;`,
+      );
+  };
+  return coat;
+}
+
+/** Cria uma camada (perto ou longe) com buffer circular de anéis. */
+export function createFurLayer(geometry: T.BufferGeometry, material: T.Material, half: number, perRing: number): FurLayer {
+  const rings = half * 2 + 1;
+  const count = rings * perRing;
+  const mid = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const along = new T.InstancedBufferAttribute(new Float32Array(count), 1);
+  const move = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  geometry.setAttribute("iMid", mid);
+  geometry.setAttribute("iS", along);
+  geometry.setAttribute("iMove", move);
+  const mesh = new T.InstancedMesh(geometry, material, count);
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    mid,
+    along,
+    move,
+    holds: new Int32Array(rings).fill(EMPTY_HOLD),
+    filled: new Uint8Array(rings),
+    active: 0,
+    half,
+    rings,
+  };
+}
+
+export const createFurScratch = (): FurScratch => ({
+  m: new T.Matrix4(),
+  q: new T.Quaternion(),
+  root: new T.Vector3(),
+  inward: new T.Vector3(),
+  size: new T.Vector3(),
+});
+
+/** Preenche o anel `i` no lugar `slot` da camada. Devolve 1 se o anel tem vilosidades. */
+export function fillFurRing(
+  layer: FurLayer,
+  slot: number,
+  i: number,
+  P: PreparedRoute,
+  villusOf: (VilliFeature | undefined)[],
+  waveOf: (region: Region) => FurWave | undefined,
+  state: FlowState,
+  perRing: number,
+  hashOf: (a: number, b: number) => number,
+  tmp: FurScratch,
+) {
+  const ring = P.rings[i];
+  const f = ring && villusOf[ring.region];
+  const first = slot * perRing;
+  if (!f) {
+    tmp.m.makeScale(0, 0, 0);
+    for (let k = 0; k < perRing; k++) {
+      layer.mesh.setMatrixAt(first + k, tmp.m);
+      layer.along.setX(first + k, -1e6);
+      layer.move.setXYZW(first + k, 0, 1, 1, 0);
+    }
+    return 0;
+  }
+  const around = Math.round((2 * Math.PI * ring.r) / f.spacing);
+  const wave = waveOf(P.route.regions[ring.region]);
+  const wall = ringWall(P, i, state, true);
+  const wide = f.spacing * 0.76;
+  for (let k = 0; k < perRing; k++) {
+    const h = hashOf(i, k);
+    if (k >= around || h > (f.density ?? 1)) {
+      layer.mesh.setMatrixAt(first + k, tmp.m.makeScale(0, 0, 0));
+      layer.along.setX(first + k, -1e6);
+      layer.move.setXYZW(first + k, 0, 1, 1, 0);
+      continue;
+    }
+    const theta = ((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2;
+    pointOn(ring, theta, wall(theta) * 0.996, tmp.root).addScaledVector(ring.t, (h - 0.5) * P.step);
+    tmp.inward.copy(ring.c).sub(tmp.root).normalize().addScaledVector(ring.t, (hashOf(i + 7, k) - 0.5) * 0.5).normalize();
+    tmp.q.setFromUnitVectors(UP, tmp.inward);
+    layer.mesh.setMatrixAt(first + k, tmp.m.compose(tmp.root, tmp.q, tmp.size.set(wide, mix(f.length[0], f.length[1], hashOf(k + 3, i)), wide)));
+    layer.mid.setXYZ(first + k, ring.c.x, ring.c.y, ring.c.z);
+    layer.along.setX(first + k, ring.s);
+    if (wave) layer.move.setXYZW(first + k, wave.depth * waveEdge(ring.u), wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed);
+    else layer.move.setXYZW(first + k, 0, 1, 1, 0);
+  }
+  return 1;
+}
+
+/** Atualiza os anéis novos em volta de `here`, até `budget` por quadro quando `all` é falso. */
+export function updateFurLayer(
+  layer: FurLayer,
+  here: number,
+  all: boolean,
+  budget: number,
+  fill: (slot: number, i: number) => number,
+) {
+  let left = all ? Infinity : budget;
+  let changed = 0;
+  for (const i of furRingOrder(here, layer.half)) {
+    const slot = ((i % layer.rings) + layer.rings) % layer.rings;
+    if (layer.holds[slot] === i) continue;
+    if (left-- <= 0) break;
+    layer.holds[slot] = i;
+    const has = fill(slot, i);
+    layer.active += has - layer.filled[slot];
+    layer.filled[slot] = has;
+    changed++;
+  }
+  layer.mesh.visible = layer.active > 0;
+  if (changed) for (const a of [layer.mesh.instanceMatrix, layer.mid, layer.along, layer.move]) a.needsUpdate = true;
+  return changed;
+}

@@ -40,6 +40,20 @@ import { lookBehind, riseOf } from "./lumenLook";
 import { hiddenInMouth, mouthPieces, withJaw, jawHinge } from "./lumenMouth";
 import { lumenSound } from "./lumenSound";
 import { lump, mix, painted, sheet, smooth } from "./lumenShapes";
+import {
+  FUR_BUDGET,
+  FUR_FAR,
+  FUR_NEAR,
+  createFurLayer,
+  createFurScratch,
+  detailedFinger,
+  fillFurRing,
+  furHalf,
+  furMaterial,
+  simpleFinger,
+  updateFurLayer,
+  type VilliFeature,
+} from "./lumenFur";
 
 /** `sign`: placa maior, com uma frase embaixo do nome. `soft`: nome do próprio trecho, mais discreto. */
 export type LumenLabel = { name: string; x: number; y: number; sign?: string; soft?: boolean };
@@ -185,6 +199,18 @@ const flowLook = {
 } as const;
 type Stream = keyof typeof flowLook;
 
+/** Espaço entre hemácias em fila no capilar (cm): sempre maior que 1,2× o comprimento de uma. */
+export const SINGLE_GAP = 0.62;
+const SINGLE_STRIDE = 11;
+const SINGLE_COUNT = Math.ceil(flowLook.blood.count / SINGLE_STRIDE);
+
+/** Posição ao longo do tubo de uma hemácia na fila do capilar. */
+export function singleFileS(slot: number, count: number, lo: number, offset: number, gap = SINGLE_GAP) {
+  const base = Math.floor((lo - offset) / gap);
+  const k = base + ((((slot - base) % count) + count) % count);
+  return offset + k * gap;
+}
+
 /** Velocidade natural da viagem: num tubo largo a câmera anda mais, para a parede passar no mesmo ritmo. */
 export const cruise = (region: Region, r: number) => region.speed ?? Math.min(2.2, Math.max(0.75, 0.5 + 0.75 * r));
 
@@ -315,6 +341,12 @@ vec4 tri(sampler2D t) {
       })
       .map((r) => r.room),
   );
+  // O capilar do glomérulo termina escondido dentro do novelo, sem ponta aberta na cápsula.
+  const tuftClip = route.regions.map((_, index) => {
+    const next = route.regions[index + 1];
+    const f = next?.room ? next.features?.find((x): x is Extract<Feature, { kind: "tuft" }> => x.kind === "tuft") : undefined;
+    return f ? { center: new T.Vector3(...f.center), radius: f.radius * 0.62 } : undefined;
+  });
 
   function buildWall(P: PreparedRoute, from: number, to: number, own: boolean, geo?: T.BufferGeometry) {
     const seam = seamsOf(P),
@@ -329,7 +361,8 @@ vec4 tri(sampler2D t) {
       const ring = P.rings[i],
         wall = ringWall(P, i, state, true);
       for (let j = 0; j < cols; j++) {
-        const rho = wall((j / RADIAL) * Math.PI * 2),
+        // Fecha a costura entre j = 0 e j = RADIAL mesmo se o relevo não repetir em 2π.
+        const rho = wall(((j % RADIAL) / RADIAL) * Math.PI * 2),
           k = (i - first) * cols + j,
           a = rho * cos[j],
           b = rho * sin[j];
@@ -400,13 +433,14 @@ vec4 tri(sampler2D t) {
         breath = region.features?.find((f): f is Extract<Feature, { kind: "alveoli" }> => f.kind === "alveoli")?.breath;
       const holes = !!region.features?.some((f) => f.kind === "opening"),
         inside = own ? clips[ring.region] : [],
+        hide = own ? tuftClip[ring.region] : undefined,
         ports = !region.room ? (portsOf.get(P) ?? []).filter((b) => b.region === region && Math.abs(P.rings[b.ring].s - ring.s) < b.cut * 2 + b.reach) : [],
         calm = ports.length ? ringWall(P, i, rest, true) : undefined;
       const edge = wave ? wave.depth * waveEdge(ring.u) : breath ? breath * smooth(ring.u / 0.3) : 0;
       if (edge) moving = true;
       for (let j = 0; j < cols; j++) {
         const k = (i - from) * cols + j,
-          theta = (j / RADIAL) * Math.PI * 2;
+          theta = ((j % RADIAL) / RADIAL) * Math.PI * 2;
         wallColor(P, i, theta, radius[(i - first) * cols + j], color);
         colors.set([color.r, color.g, color.b], k * 3);
         // Longe de qualquer abertura o valor é bem negativo, para a borda dos triângulos nunca passar de zero.
@@ -416,6 +450,7 @@ vec4 tri(sampler2D t) {
           for (const port of ports) open[k] = Math.max(open[k], insideBore(port, point));
         }
         for (const room of inside) open[k] = Math.max(open[k], insideRoom(room, point.fromArray(positions, k * 3)) + 0.004);
+        if (hide && ring.u > 0.5) open[k] = Math.max(open[k], point.fromArray(positions, k * 3).distanceTo(hide.center) - hide.radius);
         mid.set([ring.c.x, ring.c.y, ring.c.z], k * 3);
         tan.set([ring.t.x, ring.t.y, ring.t.z], k * 3);
         along[k] = ring.s;
@@ -799,16 +834,18 @@ vec4 tri(sampler2D t) {
   }
 
   /** Luz do dia na saída do corpo. */
-  function daylight(center: T.Vector3, facing: T.Vector3, radius: number) {
-    const disc = painted(new T.RingGeometry(0, radius, 40, 8), (p, out) => out.set("#eef3f1").lerp(probeColor.set("#8fa3a3"), smooth(Math.hypot(p.x, p.y) / radius)));
+  function daylight(center: T.Vector3, facing: T.Vector3, radius: number, edge = "#8fa3a3", fall = 1) {
+    const disc = painted(new T.RingGeometry(0, radius, 40, 12), (p, out) =>
+      out.set("#eef3f1").lerp(probeColor.set(edge), smooth(Math.hypot(p.x, p.y) / (radius * fall))),
+    );
     disc.applyQuaternion(new T.Quaternion().setFromUnitVectors(up.anterior, facing)).translate(center.x, center.y, center.z);
     keep(new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
   }
   if (route.outside) {
     const ring = P.rings[0],
       bare = !!route.regions[0].bare;
-    const at = ring.c.clone().addScaledVector(ring.t, bare ? -1.6 : -0.12);
-    daylight(at, ring.t, bare ? 9 : ring.r * 1.5);
+    const at = ring.c.clone().addScaledVector(ring.t, bare ? -2.6 : -0.12);
+    daylight(at, ring.t, bare ? 10 : ring.r * 1.5, bare ? "#4e6268" : "#8fa3a3", bare ? 0.7 : 1);
     if (route.regions[0].mirror) daylight(at.clone().setX(-at.x), ring.t.clone().setX(-ring.t.x), ring.r * 1.5);
   }
   if (route.opensOut) {
@@ -974,12 +1011,11 @@ vec4 tri(sampler2D t) {
 
   // ───────────── Vilosidades ─────────────
 
-  type Villi = Extract<Feature, { kind: "villi" }>;
-  const villusOf = route.regions.map((r) => r.features?.find((f): f is Villi => f.kind === "villi"));
-  /** Anéis com vilosidades à frente e atrás da câmera. Cada anel tem o seu lugar fixo na lista: ao andar, só os novos são feitos. */
-  const furBack = Math.round(0.9 / P.step),
-    furAhead = Math.round(5.8 / P.step),
-    furRings = furBack + furAhead + 1;
+  const villusOf = route.regions.map((r) => r.features?.find((f): f is VilliFeature => f.kind === "villi"));
+  /** Duas malhas simétricas em volta da câmera: perto (detalhada) e longe (simples, por dentro). */
+  const furNear = furHalf(FUR_NEAR.reach, P.step),
+    furBack = furHalf(FUR_FAR.reach, P.step),
+    furAhead = furBack;
   let perRing = 0;
   P.rings.forEach((ring) => {
     const f = villusOf[ring.region];
@@ -989,76 +1025,43 @@ vec4 tri(sampler2D t) {
     const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
+  const furScratch = createFurScratch();
   const fur = (() => {
     if (!perRing) return;
-    const finger: T.Vector2[] = [];
-    for (let k = 0; k <= 8; k++) finger.push(new T.Vector2(0.5 * (1 - (k / 8) ** 5) ** 0.5 + 0.001, k / 8));
-    const root = new T.Color("#cf8069"),
-      tip = new T.Color("#f7cbb6");
-    const geometry = painted(new T.LatheGeometry(finger, 7), (p, out) => out.copy(root).lerp(tip, p.y));
-    const count = furRings * perRing,
-      mid = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3),
-      along = new T.InstancedBufferAttribute(new Float32Array(count), 1),
-      move = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4);
-    geometry.setAttribute("iMid", mid);
-    geometry.setAttribute("iS", along);
-    geometry.setAttribute("iMove", move);
-    const coat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 });
-    // A onda que aperta a parede leva as vilosidades junto.
-    coat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, clock);
-      shader.vertexShader = ("attribute vec3 iMid;\nattribute float iS;\nattribute vec4 iMove;\n" + waves + shader.vertexShader).replace(
-        "#include <project_vertex>",
-        `vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
-  if (iMove.x != 0.0) mvPosition.xyz += (iMid - instanceMatrix[3].xyz) * squeeze(iS, iMove);
-  mvPosition = modelViewMatrix * mvPosition;
-  gl_Position = projectionMatrix * mvPosition;`,
-      );
-    };
-    const mesh = keep(new T.InstancedMesh(geometry, coat, count), "Vilosidades");
-    mesh.frustumCulled = false;
-    return { mesh, mid, along, move, holds: new Int32Array(furRings).fill(-1) };
+    const camS = { value: 0 };
+    const near = createFurLayer(detailedFinger(), furMaterial(clock, camS, "near", waves), furNear, perRing);
+    const far = createFurLayer(simpleFinger(), furMaterial(clock, camS, "far", waves), furAhead, perRing);
+    keep(near.mesh, "Vilosidades");
+    keep(far.mesh, "Vilosidades");
+    return { near, far, camS };
   })();
-  function tendFur(s: number) {
+  function tendFur(s: number, all = false) {
     if (!fur) return;
-    const here = Math.round(s / P.step),
-      m = new T.Matrix4(),
-      q = new T.Quaternion(),
-      root = new T.Vector3(),
-      inward = new T.Vector3(),
-      size = new T.Vector3();
-    let changed = false;
-    for (let i = here - furBack; i <= here + furAhead; i++) {
-      const slot = ((i % furRings) + furRings) % furRings;
-      if (fur.holds[slot] === i) continue;
-      fur.holds[slot] = i;
-      changed = true;
-      const ring = P.rings[i],
-        f = ring && villusOf[ring.region],
-        first = slot * perRing;
-      const around = f ? Math.round((2 * Math.PI * ring.r) / f.spacing) : 0,
-        wave = f && waveOf(route.regions[ring.region]),
-        wall = f && ringWall(P, i, state, true);
+    fur.camS.value = s;
+    const here = Math.round(s / P.step);
+    const fill = (layer: ReturnType<typeof createFurLayer>) => (slot: number, i: number) => {
+      const has = fillFurRing(layer, slot, i, P, villusOf, waveOf, state, perRing, hashOf, furScratch);
+      if (!has) return 0;
+      const ringRooms = clips[P.rings[i].region];
+      if (!ringRooms.length) return 1;
+      // Não planta microvilosidades onde a parede foi recortada por uma sala (ex.: cápsula de Bowman).
+      const first = slot * perRing;
+      let kept = 0;
       for (let k = 0; k < perRing; k++) {
-        const h = hashOf(i, k);
-        if (!f || !wall || k >= around || h > (f.density ?? 1)) {
-          fur.mesh.setMatrixAt(first + k, m.makeScale(0, 0, 0));
-          continue;
-        }
-        const theta = ((k + hashOf(k, i) * 0.8) / around) * Math.PI * 2;
-        pointOn(ring, theta, wall(theta) * 0.996, root).addScaledVector(ring.t, (h - 0.5) * P.step);
-        inward.copy(ring.c).sub(root).normalize().addScaledVector(ring.t, (hashOf(i + 7, k) - 0.5) * 0.5).normalize();
-        q.setFromUnitVectors(up.superior, inward);
-        const wide = f.spacing * 0.76;
-        fur.mesh.setMatrixAt(first + k, m.compose(root, q, size.set(wide, mix(f.length[0], f.length[1], hashOf(k + 3, i)), wide)));
-        fur.mid.setXYZ(first + k, ring.c.x, ring.c.y, ring.c.z);
-        fur.along.setX(first + k, ring.s);
-        if (wave) fur.move.setXYZW(first + k, wave.depth * waveEdge(ring.u), wave.width, wave.spacing, wave.kind === "segments" ? -wave.rate : wave.speed);
-        else fur.move.setXYZW(first + k, 0, 1, 1, 0);
+        const idx = first + k;
+        if (layer.along.getX(idx) < -1e5) continue;
+        layer.mesh.getMatrixAt(idx, furScratch.m);
+        furScratch.root.setFromMatrixPosition(furScratch.m);
+        if (ringRooms.some((room) => insideRoom(room, furScratch.root) > -0.004)) {
+          layer.mesh.setMatrixAt(idx, furScratch.m.makeScale(0, 0, 0));
+          layer.along.setX(idx, -1e6);
+          layer.move.setXYZW(idx, 0, 1, 1, 0);
+        } else kept = 1;
       }
-    }
-    if (!changed) return;
-    for (const a of [fur.mesh.instanceMatrix, fur.mid, fur.along, fur.move]) a.needsUpdate = true;
+      return kept;
+    };
+    updateFurLayer(fur.near, here, true, Infinity, fill(fur.near));
+    updateFurLayer(fur.far, here, all, FUR_BUDGET, fill(fur.far));
   }
 
   // ───────────── O que passa por dentro ─────────────
@@ -1074,11 +1077,11 @@ vec4 tri(sampler2D t) {
       const look = flowLook[mode];
       let geometry: T.BufferGeometry = new T.SphereGeometry(look.radius, 8, 6);
       if (mode === "blood") {
-        // Hemácia: disco bicôncavo, mais fino no centro. Fora de escala, para ser vista dentro do coração.
+        // Hemácia: disco bicôncavo de baixo para cima, mantendo as normais viradas para fora.
         const outline: T.Vector2[] = [];
         for (let k = 0; k <= 12; k++) {
           const x = k / 12;
-          outline.push(new T.Vector2(look.radius * x, look.radius * 0.3 * (0.35 + 1.4 * x * x) * Math.sqrt(1 - x * x) + 0.001));
+          outline.push(new T.Vector2(look.radius * x, -(look.radius * 0.3 * (0.35 + 1.4 * x * x) * Math.sqrt(1 - x * x) + 0.001)));
         }
         for (let k = 12; k >= 0; k--) outline.push(new T.Vector2(outline[k].x, -outline[k].y));
         geometry = new T.LatheGeometry(outline, 18);
@@ -1211,6 +1214,7 @@ vec4 tri(sampler2D t) {
     beatTime = 0.48,
     names = true,
     time = 0,
+    singleFlow = 0,
     veil = 0,
     leap: { to: number; back: boolean } | undefined,
     last = performance.now(),
@@ -1406,21 +1410,20 @@ vec4 tri(sampler2D t) {
     for (const { mode, mesh, motes } of streams) {
       mesh.visible = mode === near || mode === far;
       if (!mesh.visible) continue;
+      if (mode === "blood" && working) singleFlow += bloodPush(state.beat ?? 0) * (slow ? 1.2 : 4) * 0.53 * dt;
       motes.forEach((mote, n) => {
-        const { i, a: ring } = ringAt(mote.s);
-        const region = route.regions[ring.region],
+        const { a: prevRing } = ringAt(mote.s);
+        const region = route.regions[prevRing.region],
           wave = waveOf(region),
           push = wave?.kind === "peristalsis" ? wave : undefined;
-        // Hemácias num capilar vão em fila, quase da largura dele.
-        const single = mode === "blood" && ring.r < 0.32;
         let speed = 0;
         if (mode === "air") speed = air * 5;
-        else if (mode === "blood") speed = bloodPush(state.beat ?? 0) * (slow ? 1.2 : 4) * Math.min(1, 0.35 + ring.r * 0.7);
+        else if (mode === "blood") speed = bloodPush(state.beat ?? 0) * (slow ? 1.2 : 4) * Math.min(1, 0.35 + prevRing.r * 0.7);
         else if (mode === "bile") speed = 0.5 + 1.6 * state.voiding;
         else if (mode === "urine") speed = push ? push.speed : region.room ? 0.5 : 1.5;
         else speed = 0.6;
         if (!working && mode !== "bile") speed = 0;
-        let next = mote.s + speed * (push || single ? 1 : mote.speed) * dt;
+        let next = mote.s + speed * (push ? 1 : mote.speed) * dt;
         // Uma valva fechada ou o esfíncter em jejum seguram o que chega até eles.
         for (const gate of gates) if (mote.s < gate.s && next >= gate.s - 0.12 && gate.open() < 0.35) next = Math.min(next, Math.max(mote.s, gate.s - 0.12 - mote.f * 0.4));
         mote.s = next;
@@ -1437,11 +1440,28 @@ vec4 tri(sampler2D t) {
             if (mote.s < lo) mote.s += w.spacing;
           }
         }
-        let scale = Math.abs(mote.s - s) > 0.7 && mote.s <= hi && modeAt(i) === mode ? 1 : 0;
-        if (single) scale *= n % 11 === 0 && Math.abs(mote.s - s) > 1.1 ? (ring.r * 0.74) / flowLook.blood.radius : 0;
+        // Hemácias num capilar vão em fila, sem encostar uma na outra.
+        let pos = mote.s;
+        let queued = false;
+        if (mode === "blood" && n % SINGLE_STRIDE === 0) {
+          const qS = singleFileS(n / SINGLE_STRIDE, SINGLE_COUNT, lo, singleFlow, SINGLE_GAP);
+          if (qS >= lo && qS <= hi) {
+            const qHit = ringAt(qS);
+            if (qHit.a.r < 0.32 && modeAt(qHit.i) === "blood") {
+              pos = qS;
+              queued = true;
+            }
+          }
+        }
+        const { i, a: ring } = ringAt(pos);
+        const single = mode === "blood" && ring.r < 0.32;
+        let scale = Math.abs(pos - s) > 0.7 && pos >= lo && pos <= hi && modeAt(i) === mode ? 1 : 0;
+        if (single) scale *= queued && Math.abs(pos - s) > 1.1 ? (ring.r * 0.74) / flowLook.blood.radius : 0;
         if (mode === "urine") scale *= Math.min(1.4, 0.5 + ring.r);
         const f = single ? 0 : mote.f;
         pointOn(ring, mote.theta, f ? wallRadius(P, i, mote.theta, state) * f : 0, point);
+        const hide = tuftClip[ring.region];
+        if (hide && ring.u > 0.5 && point.distanceTo(hide.center) > hide.radius) scale = 0;
         mesh.setMatrixAt(n, m4.compose(point, mode === "blood" ? mote.spin : still, size3.setScalar(scale)));
         if (mode === "blood" && scale) mesh.setColorAt(n, color.copy(tints[ring.region][0]).lerp(tints[ring.region][1], ring.u));
       });
@@ -1761,8 +1781,11 @@ vec4 tri(sampler2D t) {
   }
 
   const ended = () => (route.roundTrip ? back && s <= floor + 0.06 : s >= P.stop - 0.06);
+  // Quem abre já perto do fim fica parado lá até apertar o botão.
+  let atEnd = ended();
   /** Vai para outro ponto: perto, a câmera anda até lá; longe, a imagem escurece e reabre no lugar novo. */
   function goTo(value: number, wantBack = back) {
+    atEnd = false;
     const to = Math.max(floor, Math.min(P.stop, value)),
       turn = !!route.roundTrip && wantBack;
     hold = 0;
@@ -1897,7 +1920,7 @@ vec4 tri(sampler2D t) {
 
     tendWalls(s, sense, landed || !reported, Math.cos(yaw) < 0.6);
     tendSleeves(s);
-    tendFur(s);
+    tendFur(s, landed || !reported);
     flowMotes(dt);
     carryLoad(dt, landed || !reported);
     smallParts();
@@ -1998,6 +2021,7 @@ vec4 tri(sampler2D t) {
   );
   canvas.addEventListener("pointercancel", release, on);
   const nudge = (delta: number) => {
+    atEnd = false;
     playing = false;
     drive = 0;
     target = Math.max(floor, Math.min(P.stop, target + delta * (back ? -1 : 1)));
@@ -2017,6 +2041,11 @@ vec4 tri(sampler2D t) {
     seek: goTo,
     step: nudge,
     play(on: boolean) {
+      if (on && atEnd) {
+        playing = false;
+        return;
+      }
+      atEnd = false;
       playing = on;
       if (on && ended()) goTo(floor, false);
     },
@@ -2056,6 +2085,8 @@ vec4 tri(sampler2D t) {
     },
     /** Vira a cabeça para trás, e de novo para a frente. */
     turn(behind: boolean) {
+      // Fora dos lábios não há caminho atrás: mantém o olhar na boca.
+      if (behind && regionAt(ringAt(s).i).bare) return;
       home = behind ? Math.PI : 0;
       homing = true;
     },
