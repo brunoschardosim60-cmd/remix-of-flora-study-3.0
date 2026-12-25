@@ -214,6 +214,7 @@
  .ia-scene .mv-caption,.ia-scene[data-mv-left] .mv-caption,.ia-scene[data-mv-right] .mv-caption {padding:6px 12px 6px;bottom:58px}
  .ia-lab .ia-scene .mv-caption .mv-ecg {flex-direction:row;align-items:center;gap:8px;margin:0;padding-top:4px}
  .ia-lab .ia-scene .mv-caption .mv-ecg svg {flex:1 1 0;width:auto;height:40px}
+ .mv-ecg text {font-size:27px;transform:translate(9px,16px)}
  .ia-lab .mv-ecg p {flex:0 1 52%;font-size:12px;line-height:1.3}
  .ia-lab .mv-told p {margin:2px 0 6px;font-size:12.5px;line-height:1.38}
  .mv-look {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;-webkit-overflow-scrolling:touch}
