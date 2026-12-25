@@ -79,7 +79,7 @@ export const deepWords: Record<string, Word> = {
   "Túnica externa": ["Capa de fora do vaso, de colágeno. Prende o vaso no lugar.", "openstaxVessels", "capa de fora"],
   "Túnica média": ["Camada de músculo liso. Aperta ou relaxa e muda a largura do vaso.", "openstaxVessels", "camada de músculo"],
   "Membrana elástica interna": ["Folha elástica entre a camada de dentro e o músculo. É bem visível nas artérias de tamanho médio.", "leedsArteries", "folha que estica"],
-  "Lâminas elásticas": ["Folhas elásticas da parede: a artéria estica com o batimento e volta.", "openstaxVessels", "folhas que esticam"],
+  "Lâminas elásticas": ["Folhas elásticas da parede: a artéria estica com o batimento e volta. Na aorta da barriga são umas trinta.", "aortaReview", "folhas que esticam"],
   "Músculo liso": ["Músculo sem listras, que trabalha sem a gente mandar.", "openstaxSmoothMuscle", "músculo sem listras"],
   "Colágeno": ["A proteína mais abundante do corpo. Dá resistência aos tecidos.", "pdbCollagen"],
   "Vasos da parede": ["Vasos fininhos que alimentam a parede dos vasos grandes.", "openstaxVessels", "vasos de sangue"],

@@ -9,10 +9,10 @@ import {
 
 export type { DeepRoute, DeepStep } from "./deepSteps";
 
-const vessel = (tissue: string, wall: string, look: string, rest: DeepStep[], build: (r: number) => Promise<Kit>): Recipe => ({ radius }) => {
+const vessel = (tissue: string, wall: string, look: string, rest: DeepStep[], build: (r: number) => Promise<Kit>, source = "openstaxVessels", at = 0.34): Recipe => ({ radius }) => {
   // O tamanho vem do próprio vaso do modelo, dentro do que existe no corpo.
   const r = Math.min(14e-3, Math.max(0.25e-3, radius));
-  return { tissue, grain: true, marks: vesselMarks(r), track: tubes, steps: [step(tissue + " por dentro", wall, look, "openstaxVessels", () => build(r), 0.34), ...rest] };
+  return { tissue, grain: true, marks: vesselMarks(r), track: tubes, steps: [step(tissue + " por dentro", wall, look, source, () => build(r), at), ...rest] };
 };
 const grey = (tissue: string, kind: "cortex" | "cerebelo" | "nucleo" | "medula", text: string, look: string, source: string): Recipe => () => ({
   tissue, marks: brainMarks, track: side,
@@ -69,12 +69,12 @@ export const recipes: Record<Kind, Recipe> = {
       ],
     };
   },
-  arteria: vessel("Artéria", "Três camadas. A do meio, de músculo, é grossa: aguenta a pressão e muda a largura do vaso.", "O sangue vem em pulsos. A parede estica um pouco a cada batimento e volta.", bright, async (r) => (await blood()).vaso("arteria", r)),
-  aorta: vessel("Artéria grande", "Perto do coração a parede é cheia de folhas elásticas. Ela estica quando o coração bate e volta, empurrando o sangue.", "O sangue vem em pulsos, com oxigênio e vermelho-vivo.", bright, async (r) => (await blood()).vaso("aorta", r)),
+  arteria: vessel("Artéria", "Três camadas. A do meio, de músculo, é a mais grossa: aguenta a pressão e muda a largura do vaso.", "O sangue vem em pulsos. A parede estica um pouco a cada batimento e volta.", bright, async (r) => (await blood()).vaso("arteria", r)),
+  aorta: vessel("Artéria grande", "A parede tem dezenas de folhas elásticas, uma sobre a outra. Ela estica quando o coração bate e volta, empurrando o sangue.", "O sangue vem em pulsos, com oxigênio e vermelho-vivo.", bright, async (r) => (await blood()).vaso("aorta", r), "aortaReview", 0.4),
   arteriaPulmonar: vessel("Artéria pulmonar", "É artéria porque sai do coração. Mas leva sangue com pouco oxigênio, a caminho do pulmão.", "O sangue é vermelho escuro. No pulmão ele pega oxigênio e clareia.", dark, async (r) => (await blood()).vaso("arteria", r, { poor: true })),
   veia: (o) => {
     const has = valved.test(o.name);
-    return vessel("Veia", "Parede fina e espaço grande. A pressão é baixa, e o sangue corre quase sem pulso.", has ? "A valva deixa o sangue ir para o coração e fecha se ele tentar voltar." : "O sangue é vermelho escuro. O azul que se vê na pele é efeito da luz.", dark, async (r) => (await blood()).vaso("veia", r, { valve: has }))(o);
+    return vessel("Veia", "Parede fina e espaço grande. A capa de fora é a camada mais larga. A pressão é baixa, e o sangue corre quase sem pulso.", has ? "As duas abas claras são a valva. Elas apontam para o coração: o sangue vai e não consegue voltar." : "O sangue é vermelho escuro. O azul que se vê na pele é efeito da luz.", dark, async (r) => (await blood()).vaso("veia", r, { valve: has }), "openstaxVessels", has ? 0.28 : 0.34)(o);
   },
   veiaPulmonar: vessel("Veia pulmonar", "É veia porque chega ao coração. Mas traz sangue rico em oxigênio, direto do pulmão.", "Compare com as outras veias: aqui o sangue é vermelho-vivo.", bright, async (r) => (await blood()).vaso("veia", r, { poor: false, valve: false })),
   seioVenoso: vessel("Seio venoso", "Um canal dentro da dura-máter, a capa dura do cérebro. Recolhe o sangue que já passou pelo cérebro.", "A parede é de colágeno, revestida pelas mesmas células achatadas dos vasos.", dark, async (r) => (await blood()).vaso("veia", r, { valve: false, sinus: true })),

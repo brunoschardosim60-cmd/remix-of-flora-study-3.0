@@ -1459,6 +1459,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     license: "CC BY-NC-SA 4.0",
     attribution: "Access for free at openstax.org.",
   },
+  aortaReview: {
+    title: "Mecânica da aorta abdominal humana e dos aneurismas",
+    organization: "National Library of Medicine, PubMed Central",
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3294195/",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsSwallowing: {
     title: "StatPearls · Anatomia da deglutição",
     organization: "National Center for Biotechnology Information",
