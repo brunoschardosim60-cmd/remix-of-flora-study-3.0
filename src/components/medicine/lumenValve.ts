@@ -1,5 +1,5 @@
 import * as T from "three";
-import { angleOf, ringWall, vectorOf, type Feature, type FlowState, type PreparedRoute, type Region } from "./lumenRoutes";
+import { angleOf, ringWall, vectorOf, wallColor, type Feature, type FlowState, type PreparedRoute, type Region } from "./lumenRoutes";
 import { mix, sheet, smooth } from "./lumenShapes";
 
 /**
@@ -16,6 +16,8 @@ export type Valve = {
   front: number;
   /** Ponto na altura `z` (cm depois da valva), no ângulo e na fração do raio pedidos. */
   at: (z: number, theta: number, part: number, out: T.Vector3) => T.Vector3;
+  /** Cor da parede na altura `z` e no ângulo pedidos: o folheto nasce dela. */
+  tint: (z: number, theta: number, out: T.Color) => T.Color;
   /** Tamanho da valva, em cm. */
   r: number;
 };
@@ -42,7 +44,11 @@ export function valvesOf(P: PreparedRoute, state: FlowState): Valve[] {
           k = Math.floor(x);
         return point(k, theta, part, out).lerp(point(k + 1, theta, part, next), x - k);
       };
-      return [{ f, region, s, half: Math.PI / f.cusps, front: angleOf(P.rings[i], vectorOf(f.toward ?? { anterior: 1 })), at, r: P.rings[i].r }];
+      const tint: Valve["tint"] = (z, theta, out) => {
+        const k = Math.min(P.rings.length - 1, Math.max(0, Math.round((s + z) / P.step)));
+        return wallColor(P, k, theta, P.rings[k].r, out);
+      };
+      return [{ f, region, s, tint, half: Math.PI / f.cusps, front: angleOf(P.rings[i], vectorOf(f.toward ?? { anterior: 1 })), at, r: P.rings[i].r }];
     }),
   );
 }
@@ -77,8 +83,10 @@ export function leafPoint(v: Valve, cusp: number, a: number, b: number, open: nu
   } else {
     // O véu abaula um pouco para o átrio e mergulha na linha em que se encosta no vizinho.
     shut.set(x, y, -0.2 * Math.sin(Math.PI * Math.min(1, b * 1.04)) * (1 - 0.6 * away ** 3) + 0.18 * b ** 5 * (1 - away ** 6));
-    const rho = 1.01 - 0.25 * b ** 1.3 * (1 - 0.35 * away ** 6);
-    wide.set(rho * Math.cos(phi), rho * Math.sin(phi), 0.62 * b * (1 - 0.4 * a * a));
+    // Aberta, a boca da valva é uma curva só: a borda chega à comissura sem inclinação, e os dois folhetos se emendam sem canto.
+    const edge = smooth(away),
+      rho = 1.01 - 0.25 * b ** 1.3 * (1 - 0.35 * edge);
+    wide.set(rho * Math.cos(phi), rho * Math.sin(phi), 0.62 * b * (1 - 0.4 * edge));
   }
   shut.lerp(wide, open);
   let gx = shut.x * Math.cos(turn) - shut.y * Math.sin(turn);
@@ -98,6 +106,7 @@ export function valveLeaves(v: Valve) {
     pale = new T.Color(pocket ? "#e6b3a2" : "#d99a8b"),
     root = new T.Color(v.region.color),
     deep = root.clone().multiplyScalar(pocket ? 0.34 : 0.5),
+    ground = new T.Color(),
     inner = new T.Vector3(),
     axis = v.at(0.4, 0, 0, new T.Vector3()).sub(v.at(-0.4, 0, 0, new T.Vector3())).normalize();
   const all = ROWS + ROLL;
@@ -124,6 +133,10 @@ export function valveLeaves(v: Valve) {
           wall = smooth((a - 0.72) / 0.28);
         tint.copy(root).lerp(deep, (pocket ? 0.75 : 0.3) * Math.sin(Math.PI * Math.min(1, b * 1.25 + 0.1)) ** 2 * (1 - wall));
         tint.lerp(pale, (pocket ? 0.6 : 0.45) * smooth((b - 0.45) / 0.55) * (1 - 0.8 * wall));
+        // Na raiz a cor é a mesma da parede naquele ponto e só muda aos poucos: sem beirada entre as duas.
+        const born = pocket ? (-0.4 + 0.75 * a ** 2.4) * v.r : 0;
+        v.tint(born, v.front + (cusp * 2 + w * 2 - 1) * v.half, ground);
+        tint.lerp(ground, 1 - smooth(b / 0.6));
       },
     );
   const leaves = Array.from({ length: v.f.cusps }, (_, cusp) => build(cusp, 0));
