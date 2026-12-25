@@ -67,6 +67,81 @@ function bed(kit: Kit, radius: number, oy: number, top: number, side: number, du
   }
 }
 
+/** Célula do forro (endotélio), em metros: comprimento, largura e meio núcleo. */
+const tile = { long: 42.9e-6, wide: 15.5e-6, core: [4.2e-6, 3e-6] };
+/** Forro do vaso: células achatadas, compridas na direção do sangue, com o núcleo no meio. É o mesmo desenho e o mesmo tamanho da cena de dentro, e só aparece quando cabe na tela. */
+function pave(kit: Kit, color: string, look: Look, radius: number, ring: number) {
+  const m = kit.matter(color, { ...look, pebble: undefined }), first = m.onBeforeCompile;
+  const own = { uTile: { value: new T.Vector4(tile.long / radius, tile.wide / radius, ring, 0) }, uCore: { value: new T.Vector2(tile.long / tile.core[0], tile.wide / tile.core[1]) }, uDye: { value: new T.Color("#8c5fb0") } };
+  m.onBeforeCompile = (s, r) => {
+    first.call(m, s, r);
+    Object.assign(s.uniforms, own);
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", "uniform vec4 uTile; uniform vec2 uCore; uniform vec3 uDye; vec3 tileLean=vec3(0.);\nvoid main() {")
+      .replace("#include <roughnessmap_fragment>", `{
+          float turn=atan(vRoot.y,vRoot.z), w=length(fwidth(vRoot))/uTile.y, seen=1.-smoothstep(.22,.6,w);
+          if(seen>0.){ vec2 q=vec2(vRoot.x/uTile.x,turn*uTile.z/uTile.y), b=floor(q), to=vec2(0.); float f1=9., f2=9., luck=0.;
+            for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 c=b+vec2(float(i),float(j)), jog=vec2(dHash(vec3(c,3.7)),dHash(vec3(c,8.1)))-.5;
+              vec2 o=q-(c+.5+vec2(mod(c.y,2.)*.5-.25,0.)+jog*vec2(.4,.32)); float d=dot(o,o); if(d<f1){ f2=f1; f1=d; to=o; luck=jog.x; } else if(d<f2) f2=d; }
+            float edge=1.-smoothstep(.02,.16+w*.4,sqrt(f2)-sqrt(f1)), core=1.-smoothstep(.75-w,1.05+w*1.5,length(to*uCore));
+            diffuseColor.rgb*=mix(1.,(1.05+luck*.2)*(1.-.42*edge),seen); diffuseColor.rgb=mix(diffuseColor.rgb,uDye,.62*core*seen);
+            tileLean=vec3(to.x,to.y*cos(turn),-to.y*sin(turn))*(.35+.8*core)*seen; } }
+        #include <roughnessmap_fragment>`)
+      .replace("#include <clearcoat_normal_fragment_begin>", "normal=normalize(normal+normalMatrix*tileLean);\n#include <clearcoat_normal_fragment_begin>");
+  };
+  m.customProgramCacheKey = () => "flora-lining";
+  return m;
+}
+
+/** Flor do sangue. De longe é um rio com riscos; chegando perto aparecem manchas, depois um grão cada vez mais nítido e por fim as próprias hemácias, sempre no tamanho real.
+ *  `cell` é o raio da hemácia; a distância entre elas dá uns 5 milhões por milímetro cúbico. `long` é o quanto a malha está esticada no comprimento.
+ *  Com a medida `aShore` (distância até a parede, em células), a beira do rio termina em células soltas, e não num corte reto. */
+function brew(kit: Kit, look: Look, tint: string, cell: number, long = 1, shore = false) {
+  const m = kit.matter(tint, look), first = m.onBeforeCompile, step = cell * 1.56;
+  m.specularIntensity = 0.6;
+  const own = { uCell: { value: new T.Vector4(step, long, 0, 0) } };
+  m.onBeforeCompile = (s, r) => {
+    first.call(m, s, r);
+    Object.assign(s.uniforms, own);
+    if (shore) s.vertexShader = s.vertexShader.replace("void main() {", "attribute float aShore; varying float vShore;\nvoid main() {").replace("#include <project_vertex>", "vShore=aShore;\n#include <project_vertex>");
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", `uniform vec4 uCell; vec3 bloodLean=vec3(0.); float bloodSeen=0.;
+        ${shore ? "varying float vShore;" : "const float vShore=99.;"}
+        // Um monte de discos, cada um virado para um lado: devolve o mais perto (1 = borda), para onde ele olha, a distância do meio dele e um número da sorte.
+        float discs(vec3 q,out vec3 lean,out float rim,out float luck){
+          vec3 b=floor(q-.5); float best=99.; lean=vec3(0.,0.,1.); rim=1.; luck=.5;
+          for(int i=0;i<8;i++){
+            vec3 c=b+vec3(float(i&1),float((i>>1)&1),float((i>>2)&1)), id=vec3(c.x-uCell.z,c.yz);
+            vec3 h=vec3(dHash(id),dHash(id+7.3),dHash(id+15.1)), o=q-(c+.5+(h-.5)*.6), n=normalize(fract(h.yzx*13.7)-.497);
+            float a=dot(o,n), d=dot(o,o)*2.44+a*a*18.;
+            if(d<best){ best=d; vec3 e=o-n*a; float l=length(e); rim=l*1.5625; luck=fract(h.x*31.3+h.y);
+              lean=n*(dot(n,vSide)<0.?-1.:1.)+e/max(l,1e-4)*(1.8*smoothstep(.55,1.,rim)-.6*smoothstep(0.,.25,rim)*(1.-smoothstep(.35,.6,rim))); } }
+          return sqrt(best); }
+        void main() {`)
+      .replace("#include <roughnessmap_fragment>", `{
+          vec3 q=vRoot*vec3(uCell.y,1.,1.)/uCell.x; float w=length(fwidth(q)); q.x-=uCell.w;
+          // Manchas: onde passam mais e menos células. Cada tamanho só aparece quando cabe na tela.
+          vec3 wide=vec3(q.x-uCell.z,q.yz); float f=0., s=1.-smoothstep(.3,1.,w/3.2);
+          if(s>0.) f+=s*(dNoise(wide/vec3(4.4,3.2,3.2))-.5)*.6;
+          s=1.-smoothstep(.3,1.,w/10.); if(s>0.) f+=s*(dNoise(wide/vec3(18.,10.,10.)+3.)-.5)*.5;
+          s=1.-smoothstep(.3,1.,w/32.); if(s>0.) f+=s*(dNoise(wide/vec3(80.,32.,32.)+9.)-.5)*.45;
+          diffuseColor.rgb*=1.+f;
+          bloodSeen=1.-smoothstep(.35,1.,w);
+          if(w<4.){ vec3 lean; float rim, luck, d=discs(q,lean,rim,luck);
+            if(vShore<14.){ float e=vShore+(dNoise(wide/vec3(12.,5.,5.)+21.)-.5)*5.; if(luck>smoothstep(-1.,5.,e)||d>mix(1.04,3.6,smoothstep(2.,11.,e))) discard; }
+            diffuseColor.rgb*=1.+(luck-.5)*.7*min(1.,.85/w);
+            diffuseColor.rgb*=mix(1.,mix(1.1+.25*(1.-smoothstep(.1,.5,rim)),.5,smoothstep(.85,1.35,d)),bloodSeen);
+            bloodLean=lean; }
+          else if(vShore<0.) discard; }
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.86,bloodSeen);`)
+      .replace("#include <clearcoat_normal_fragment_begin>", "if(bloodSeen>0.) normal=normalize(mix(normal,normalize(normalMatrix*(normalize(bloodLean)*vec3(uCell.y,1.,1.))),.7*bloodSeen));\n#include <clearcoat_normal_fragment_begin>");
+  };
+  m.customProgramCacheKey = () => "flora-blood-" + shore;
+  // O número é partido em inteiro e resto: assim o desenho não treme nem depois de horas correndo.
+  return { skin: m, pour: (gone: number) => { const n = Math.floor(gone / step); own.uCell.value.z = n % 65536; own.uCell.value.w = gone / step - n; } };
+}
+
 /** Tecido: o vaso inteiro, deitado no tecido em volta, com uma janela na frente. Uma unidade é o raio de fora do vaso. */
 export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind === "veia", valve = kind === "veia", sinus = false, lymph = false } = {}) {
   const kit = new Kit(17), rnd = kit.rnd, vein = kind === "veia";
@@ -101,10 +176,10 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
   if (lymph) { looks[0][1] = "#dcc6a2"; looks[0][3] = "#ecdcbf"; looks[1][1] = "#cd9f80"; looks[1][3] = "#d8b092"; looks[2][0] = "Endotélio do vaso da linfa"; looks[2][1] = "#ecd9b2"; looks[2][3] = "#f6ead0"; }
   const gold = kit.matter("#f0cf74", { grain: 9, soft: 0.7, lines: ["x", 0.03, 0.2], gloss: 0.3 });
   [[r1, r2], [r2, r3], [r3, r4]].forEach(([o, i], k) => {
-    const [name, color, look, edge] = looks[k], whole = [...range(-16, x0 - long[k], 8).slice(0, -1), ...open(k), ...range(x0 + long[k], 16, 8).slice(1)], skin = kit.matter(color, look);
+    const [name, color, look, edge] = looks[k], whole = [...range(-16, x0 - long[k], 8).slice(0, -1), ...open(k), ...range(x0 + long[k], 16, 8).slice(1)], skin = kit.matter(color, look), floor = k === 2 && !lymph ? pave(kit, color, look, radius, i) : skin;
     const { skins, rims, lid: cover } = coat(whole, open(k), k === 2 ? 98 : 72, gate(k), (a) => i * warp(a) + (k === 2 && !vein ? 0.006 * Math.sin(a * 14) : 0), (a) => o * warp(a));
     // Na artéria, o lado de fora da camada de dentro é a folha elástica.
-    if (k === 2 && !vein) { kit.add("Membrana elástica interna", skins[0], gold, body); kit.add(name, skins[1], skin, body); } else kit.joined(name, skins.map((g) => ({ g })), skin, body);
+    if (k === 2 && !vein) { kit.add("Membrana elástica interna", skins[0], gold, body); kit.add(name, skins[1], floor, body); } else if (floor !== skin) skins.forEach((g, j) => kit.add(name, g, j ? floor : skin, body)); else kit.joined(name, skins.map((g) => ({ g })), skin, body);
     kit.joined(name, rims.map((g) => ({ g })), kit.matter(edge, { lines: ["x", k === 1 ? 0.018 : 0.03, k === 1 ? 0.34 : 0.16], grain: 8, tone: 0.1, bump: 0.15, soft: 0.45 }), body);
     kit.add(name, cover, kit.matter(color, { ...look, both: true }), lid);
   });
@@ -142,22 +217,24 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
   let up = r4 * 0.8;
   for (let i = 0; i < 14; i++) up = Math.sqrt(Math.max(0.01, (r4 * warp(Math.atan2(up, wz - deep))) ** 2 - (wz - deep) ** 2));
   const bank = (y: number) => (y < 0 ? y / wy : y / up), level = (y: number) => mix(-sink, wz, smooth((bank(y) - 0.35) / 0.6)) - deep;
-  const river = (from: number, to: number, nu: number, thin: number, lift: number) => surface(nu, 28, (u, v) => {
-    const x = mix(from, to, u), y = mix(up + 0.03, wy - 0.03, v), swell = 0.5 + 0.28 * Math.sin((x / wave) * TAU + y * 4) + 0.22 * Math.sin((x / wave) * TAU * 2 - y * 7 + 1);
-    return [x / thin, y, level(y) + lift - 0.05 * swell * smooth((0.86 - bank(y)) / 0.5)];
-  });
-  const far = kit.add(lymph ? "Linfa" : "Sangue", river(-15, 15, 180, stretch, 0), lymph ? kit.matter("#e2d08a", { grain: 6, tone: 0.1, bump: 0.05, soft: 0.85, gloss: 0.5, rough: 0.3 }) : kit.matter(tint, { grain: 11, tone: 0.3, bump: 0.12, soft: 0.42, rough: 0.48, gloss: 0.22 }), site);
-  far.scale.x = stretch;
-  const near = lymph ? undefined : kit.add("Sangue", river(x0 - long[2] - wave - 0.2, x0 + long[2] + 0.2, 60, 1, 0.0015), kit.matter(tint, { alpha: 0.99, pebble: [cell * 2, 0.6, 0.55], grain: radius / 9e-5, tone: 0.26, soft: 0.45, rough: 0.85 }), site);
-  // Células soltas perto da chegada, onde a cena de dentro nasce.
+  const river = surface(180, 44, (u, v) => {
+    const x = mix(-15, 15, u), y = mix(up + 0.03, wy - 0.03, 1 - (1 - v) ** 1.8), swell = 0.5 + 0.28 * Math.sin((x / wave) * TAU + y * 4) + 0.22 * Math.sin((x / wave) * TAU * 2 - y * 7 + 1);
+    return [x / stretch, y, level(y) + 0.0015 - 0.05 * swell * smooth((0.86 - bank(y)) / 0.5)];
+  }), spots = river.attributes.position, shore = new Float32Array(spots.count);
+  for (let i = 0; i < shore.length; i++) { const y = spots.getY(i), z = spots.getZ(i); shore[i] = (r4 * warp(Math.atan2(y, z)) - Math.hypot(y, z)) / (cell * 1.56); }
+  river.setAttribute("aShore", new T.BufferAttribute(shore, 1));
+  const brim = lymph ? undefined : brew(kit, { grain: 11, tone: 0.3, bump: 0, soft: 0.42, rough: 0.48, gloss: 0.22 }, tint, cell, stretch, true);
+  const flow = kit.add(lymph ? "Linfa" : "Sangue", river, brim?.skin ?? kit.matter("#e2d08a", { grain: 6, tone: 0.1, bump: 0.05, soft: 0.85, gloss: 0.5, rough: 0.3 }), site), wet = flow.material as T.MeshPhysicalMaterial;
+  flow.scale.x = stretch;
+  // Células soltas entre nós e o forro, perto da chegada: tão juntas quanto na cena de dentro, que nasce ali.
   const box = 420e-6 / radius, tall = Math.min(340e-6 / radius, (up - wy) * 0.9), dots: Item[] = [], eye: P3 = [0.525, 0.286, 0.801];
   for (let i = 0; i < (lymph ? 90 : 800); i++) {
-    const p: P3 = [(rnd() - 0.5) * box, rnd() * tall - gap, -deep + cell * (i % 4 ? kit.between(-0.6, 2) : kit.between(2, 17))], s = p[0] * eye[0] + p[1] * eye[1] + p[2] * eye[2], d = Math.hypot(...p);
-    if (p[1] < cell * 1.4 - gap - 0.484 * p[2] || d < cell * 4 || (s > 0 && d * d - s * s < (cell * 2.6) ** 2)) continue;
+    const z = cell * kit.between(2, 23.5) - deep, over = rnd() * tall, p: P3 = [(rnd() - 0.5) * box, cell * 1.4 - gap - 0.484 * z + over, z], s = p[0] * eye[0] + p[1] * eye[1] + p[2] * eye[2], d = Math.hypot(...p);
+    if ((over < cell * 5 && rnd() < 0.5) || d < cell * 4 || (s > 0 && d * d - s * s < (cell * 2.6) ** 2)) continue;
     dots.push({ p, x: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], c: vary("#ffffff", 0.3, rnd) });
   }
   const drop = lymph ? "Linfócito" : "Hemácia", flesh = lymph ? "#9a80cc" : poor ? "#9b2036" : "#d3242b", coin = { soft: 0.55, gloss: 0.45, rough: 0.34, grain: 0.1, tone: 0 };
-  const crowd = kit.many(drop, lymph ? new T.SphereGeometry(cell * 1.1, 12, 9) : redCell(cell, 8, 3), kit.matter(flesh, coin), dots), seats = dots.map((i) => i.p[0]);
+  const crowd = kit.many(drop, lymph ? new T.SphereGeometry(cell * 1.1, 12, 9) : redCell(cell, 8, 3), kit.matter(flesh, coin), dots), seats = dots.map((i) => i.p[0]), turned = crowd.instanceMatrix.array.slice();
   const own = kit.add(drop, lymph ? new T.SphereGeometry(cell * 1.15, 24, 18) : redCell(cell, 32).rotateX(Math.PI / 2), kit.matter(flesh, coin));
   own.position.set(0, -2.62e-6 / radius, -1.164e-6 / radius);
   own.frustumCulled = false;
@@ -188,23 +265,26 @@ export function vaso(kind: Vessel = "arteria", radius = 1.3e-3, { poor = kind ==
     leaf(0.8);
   }
   // O sangue anda sempre a mesma parte da tela por segundo; na chegada quase para, porque se viaja junto com uma célula.
-  const seen = (k: number) => 14 * (150e-6 / (14 * radius)) ** k, turn = Math.log((14 * radius) / 1.4e-3) / Math.log((14 * radius) / 150e-6);
+  const seen = (k: number) => 14 * (150e-6 / (14 * radius)) ** k;
   let last = 0, gone = 0;
   kit.ticks.push((t, k) => {
     const now = travel(kind, t);
     gone += Math.min(0.12, Math.max(0, now - last)) * 0.34 * seen(k) * (vein ? 0.7 : 1) * (1 - 0.85 * smooth((k - 0.65) / 0.3));
     last = now;
     const hop = gone % wave;
-    far.position.x = hop;
-    (far.material as T.Material).userData.uniforms.uShift.value.x = (gone - hop) / stretch;
-    if (near) {
-      const m = near.material as T.MeshPhysicalMaterial, on = smooth((k - turn + 0.08) / 0.16);
-      near.position.x = hop; near.visible = on > 0.01; m.opacity = on; m.userData.uniforms.uShift.value.x = gone - hop;
-    }
+    flow.position.x = hop;
+    wet.userData.uniforms.uShift.value.x = (gone - hop) / stretch;
+    if (brim) { brim.pour(gone - hop); wet.clearcoat = 0.22 * (1 - smooth((k - 0.4) / 0.25)); }
+    crowd.count = Math.round(seats.length * smooth((k - 0.6) / 0.25));
     crowd.visible = own.visible = k > 0.4;
     if (crowd.visible) {
       const m = crowd.instanceMatrix.array;
-      for (let i = 0; i < seats.length; i++) m[i * 16 + 12] = ((((seats[i] + gone) / box + 0.5) % 1) + 1) % 1 * box - box / 2;
+      // Na ponta do grupo cada célula encolhe até sumir: nada aparece nem some de repente.
+      for (let i = 0; i < crowd.count; i++) {
+        const u = ((((seats[i] + gone) / box + 0.5) % 1) + 1) % 1, size = smooth((0.5 - Math.abs(u - 0.5)) / 0.16);
+        for (let j = i * 16; j < i * 16 + 11; j++) m[j] = turned[j] * size;
+        m[i * 16 + 12] = (u - 0.5) * box;
+      }
       crowd.instanceMatrix.needsUpdate = true;
     }
     // Na chegada a parede quase para: a batida de um vaso grande seria maior que a tela.
@@ -270,15 +350,16 @@ export function sangue(kind: Vessel = "arteria", flow = kind) {
   };
   spin("Hemácia", redCell(R, 16, 5), skin, fill(225, 0.66, () => [kit.between(-14, 14), kit.between(-8.5, 9.5), kit.between(-3.2, 2.8)]));
   const back = fill(1250, 0.54, () => [kit.between(-L / 2, L / 2), kit.between(-6, 15), kit.between(-6.7, -3)]), mass = kit.many("Hemácia", redCell(R, 10, 2), kit.matter(red, { soft: 0.5, gloss: 0.35, rough: 0.4, grain: 1, tone: 0.05, bump: 0 }), back);
-  const flood = kit.add("Sangue", surface(46, 46, (u, v) => { const x = mix(-46, 46, u), y = mix(38, -38, v); return [x, y, -7 + 0.3 * Math.sin(x * 0.5) * Math.cos(y * 0.6) + 0.016 * Math.max(0, Math.hypot(x, y) - 12) ** 2]; }), kit.matter(vein ? "#84203a" : "#bd2027", { pebble: [0.76, 1, 0.6], grain: 0.5, tone: 0.2, soft: 0.35, rough: 0.5 }));
+  const tide = brew(kit, { grain: 0.5, tone: 0.2, bump: 0, soft: 0.35, rough: 0.5 }, vein ? "#84203a" : "#bd2027", R);
+  kit.add("Sangue", surface(46, 46, (u, v) => { const x = mix(-46, 46, u), y = mix(38, -38, v); return [x, y, -7 + 0.3 * Math.sin(x * 0.5) * Math.cos(y * 0.6) + 0.016 * Math.max(0, Math.hypot(x, y) - 12) ** 2]; }), tide.skin);
   kit.ticks.push((t) => {
     const gone = travel(flow, t) * 0.5, m = mass.instanceMatrix.array;
     for (let i = 0; i < back.length; i++) m[i * 16 + 12] = ((((back[i].p[0] - gone) / L + 0.5) % 1) + 1) % 1 * L - L / 2;
     mass.instanceMatrix.needsUpdate = true;
-    (flood.material as T.Material).userData.uniforms.uShift.value.x = -gone;
+    tide.pour(-gone);
   });
   // Endotélio: uma camada só de células achatadas, compridas na direção do sangue, cada uma com o seu núcleo. O desenho se repete, e por isso pode correr sem fim.
-  const step = 1.65, long = 2.6, cols = 7, span = cols * step, seeds: [number, number][] = [], ground = new T.Group();
+  const long = 2.6, step = tile.long / kit.unit / long, cols = 7, span = cols * step, seeds: [number, number][] = [], ground = new T.Group();
   for (let r = -6; r <= 6; r++) {
     const jog = Array.from({ length: cols }, () => [(rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.35]);
     for (let c = -2; c <= cols + 1; c++) { const j = jog[(c + cols) % cols]; seeds.push([(c + (r % 2 ? 0.5 : 0) + j[0]) * step, (r + j[1]) * step * 0.94]); }
@@ -287,8 +368,8 @@ export function sangue(kind: Vessel = "arteria", flow = kind) {
   ground.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0.9, 0.436), new T.Vector3(1, 0, 0), new T.Vector3(0, 0.436, -0.9)));
   ground.scale.y = long;
   kit.root.add(ground);
-  const tile = kit.joined("Endotélio", plates.map((o) => ({ g: strand(o, -0.3, 0, { dome: 0.16 }), c: vary("#ffffff", 0.1, rnd) })), kit.matter("#eda59a", { grain: 5, tone: 0.1, bump: 0.12, soft: 0.7, gloss: 0.5, rough: 0.3 }), ground);
-  for (const c of [-1, 1]) kit.add("Endotélio", tile.geometry, tile.material as T.Material, ground).position.y = c * span;
+  const pane = kit.joined("Endotélio", plates.map((o) => ({ g: strand(o, -0.3, 0, { dome: 0.16 }), c: vary("#ffffff", 0.1, rnd) })), kit.matter("#eda59a", { grain: 5, tone: 0.1, bump: 0.12, soft: 0.7, gloss: 0.3, rough: 0.42 }), ground);
+  for (const c of [-1, 1]) kit.add("Endotélio", pane.geometry, pane.material as T.Material, ground).position.y = c * span;
   kit.many("Núcleo da célula", blob([0.1, 0.16, 0.3], 0.06, 7, 12, 8), kit.matter("#8c5fb0", { soft: 0.6, grain: 8, tone: 0.2 }), [-1, 0, 1].flatMap((c) => plates.map((o): Item => ({ p: [0.1, o.at[0] + c * span, o.at[1]] }))), ground);
   kit.ticks.push((t) => { ground.position.set(-((travel(flow, t) * 1.1) % (span * long)), -7, 0); });
   const bits = spin("Plaqueta", blob([0.13, 0.05, 0.12], 0.2, 3, 12, 8), kit.matter("#d8b9e4", { grain: 18, tone: 0.3, bump: 0.3, soft: 0.7 }), fill(60, 0.4, () => [kit.between(-9, 9), kit.between(-6, 6), kit.between(-2.6, 1.4)]));

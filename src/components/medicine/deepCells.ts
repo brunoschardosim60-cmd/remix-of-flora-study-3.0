@@ -36,12 +36,12 @@ export function nuclei(kit: Kit, items: Item[], color = "#6a4aa6") {
 /** Mitocôndrias no corte. */
 export const mitos = (kit: Kit, items: Item[]) => kit.crowd("Mitocôndria", (fine) => new T.CapsuleGeometry(0.5, 1.4, fine ? 4 : 1, fine ? 9 : 5).rotateZ(Math.PI / 2), kit.matter("#dc8f3c", { grain: 9, tone: 0.2, soft: 0.5, lines: ["y", 0.05, 0.4] }), items);
 /** Chão do epitélio: membrana basal, tecido frouxo e um capilar com sangue passando. */
-export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 14, flesh = "#e9b5a8", at = -1.35, wave = (_y: number): number => 0, brain = false, dry = false } = {}) {
+export function ground(kit: Kit, z: number, W: number, X0: number, { depth = 34, flesh = "#e9b5a8", at = -1.35, wave = (_y: number): number => 0, brain = false, dry = false } = {}) {
   // No cérebro o que fica embaixo é tecido nervoso: sem membrana basal nem colágeno, só os braços dos astrócitos.
   const top = brain ? 0 : 0.09;
   if (!brain) kit.add("Membrana basal", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, 0.03, u), y, z + wave(y) - 0.09 * w]; }, 1, 90, 1), kit.matter("#f3e3b8", { soft: 0.7 }));
   kit.add(brain ? "Tecido do cérebro" : "Tecido conjuntivo", slab((u, v, w) => { const y = mix(-W, W, v); return [mix(X0, -0.1, u), y, mix(z - depth, z + wave(y) - top, w)]; }, 1, 90, 1), kit.matter(flesh, { grain: 1.6, tone: 0.16, bump: 0.3, soft: 0.5, lines: ["y", 0.4, 0.22] }));
-  wool(kit, brain ? "Braço do astrócito" : "Colágeno", 130, () => { const y = kit.between(-W, W); return [y, z + wave(y) - 0.5 - kit.rnd() * 7]; }, { long: 1.7, thin: brain ? 0.09 : 0.11, color: brain ? "#a9c4d8" : "#f6d3c6", swirl: 1.5, x: 0.05 });
+  wool(kit, brain ? "Braço do astrócito" : "Colágeno", 260, () => { const y = kit.between(-W, W); return [y, z + wave(y) - 0.5 - kit.rnd() ** 1.4 * 20]; }, { long: 1.7, thin: brain ? 0.09 : 0.11, color: brain ? "#a9c4d8" : "#f6d3c6", swirl: 1.5, x: 0.05 });
   const lane = curve([[0.1, -W - 2, z + at - 0.5], [0.3, -4.5, z + at - 0.15], [0.32, -1, z + at], [0.34, 3, z + at - 0.12], [0.2, W, z + at - 0.7], [0, W + 4, z + at - 1.4]], 70);
   if (!dry) {
     kit.add("Capilar", tube(lane, 0.46, 14, { cap: 0 }), kit.matter("#f0a093", { alpha: 0.4, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
