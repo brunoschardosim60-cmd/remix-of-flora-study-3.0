@@ -12,7 +12,7 @@ const urothelium = "#e0a294";
 const kidney: Piece = {
   regions: [
     { id: "ureter-superior", name: "Ureter superior", color: urothelium, up: "anterior", features: [{ kind: "folds", count: 5, depth: 0.2 }] },
-    { id: "juncao", name: "Junção com a pelve", color: urothelium, up: "anterior" },
+    { id: "juncao", name: "Junção ureteropélvica", color: urothelium, up: "anterior" },
     {
       id: "pelve",
       name: "Pelve renal",
