@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ArrowUpRight, ChevronDown, RotateCcw } from "lucide-react";
-import type { Pin } from "./labLabels";
+import { spreadRows, type Pin } from "./labLabels";
 import type { BodyProgram } from "./bodySystems";
 import type { MotionClock } from "./motionClock";
 import { processScene } from "./processScene";
@@ -21,7 +21,7 @@ export function PinLayer({ pins, names, selected, onPick, layout, near, hide = f
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [told, tell] = useState<number[]>([]);
-  const [edge, setEdge] = useState({ w: 0, l: 0, r: 0, floor: 1 });
+  const [edge, setEdge] = useState({ w: 0, h: 0, l: 0, r: 0, floor: 1 });
   useLayoutEffect(() => {
     const el = box.current;
     const scene = el?.closest(".ia-scene") ?? el?.parentElement;
@@ -40,7 +40,7 @@ export function PinLayer({ pins, names, selected, onPick, layout, near, hide = f
       // As etiquetas param acima da legenda da etapa.
       const caption = scene.querySelector(".mv-caption")?.getBoundingClientRect();
       const floor = caption && area.height ? Math.max(0.4, (caption.top - area.top) / area.height) : 1;
-      setEdge((e) => (e.w === area.width && e.l === l && e.r === r && Math.abs(e.floor - floor) < 0.01 ? e : { w: area.width, l, r, floor }));
+      setEdge((e) => (e.w === area.width && e.h === area.height && e.l === l && e.r === r && Math.abs(e.floor - floor) < 0.01 ? e : { w: area.width, h: area.height, l, r, floor }));
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -48,12 +48,23 @@ export function PinLayer({ pins, names, selected, onPick, layout, near, hide = f
     for (const p of scene.querySelectorAll(".mv-panel, .mv-steps, .mv-caption")) watch.observe(p);
     return () => watch.disconnect();
   }, [layout, near]);
+  const rows = new Map<string, number>();
+  for (const left of [true, false]) {
+    const side = pins.filter((p) => p.left === left).sort((a, b) => a.y - b.y);
+    const wish = side.map((p, i) => {
+      // Etiqueta que cairia em cima do próprio ponto sai um pouco para cima ou para baixo.
+      const wide = 26 + 8 * names[p.index].length, x = p.x * edge.w;
+      const covers = left ? x < edge.l + wide + 12 : x > edge.w - edge.r - wide - 12;
+      return p.y * edge.h + (covers ? (i < side.length / 2 ? -46 : 46) : 0);
+    });
+    spreadRows(wish, 30, Math.max(60, edge.floor * edge.h - 30), 48).forEach((y, i) => rows.set(side[i].key, y));
+  }
   return (
     <div className="mv-pins" ref={box}>
       <svg aria-hidden="true">
         {edge.w > 0 && pins.map((p) => (
           <g key={p.key}>
-            <line x1={p.left ? edge.l + 40 : edge.w - edge.r - 30} y1={p.row * edge.floor * 100 + "%"} x2={p.x * 100 + "%"} y2={p.y * 100 + "%"} />
+            <line x1={p.left ? edge.l + 40 : edge.w - edge.r - 30} y1={rows.get(p.key)} x2={p.x * 100 + "%"} y2={p.y * 100 + "%"} />
             <circle cx={p.x * 100 + "%"} cy={p.y * 100 + "%"} r="3" />
           </g>
         ))}
@@ -64,7 +75,7 @@ export function PinLayer({ pins, names, selected, onPick, layout, near, hide = f
           <button key={p.key} aria-pressed={secret ? undefined : selected === p.index} data-secret={secret || undefined}
             aria-label={secret ? `Estrutura ${n + 1}, nome escondido. Toque para ver` : undefined}
             onClick={() => (secret ? tell([...told, p.index]) : hide ? tell(told.filter((i) => i !== p.index)) : onPick(p.index))}
-            style={{ top: p.row * edge.floor * 100 + "%", ...(p.left ? { left: edge.l } : { right: edge.r }) }}>
+            style={{ top: rows.get(p.key), ...(p.left ? { left: edge.l } : { right: edge.r }) }}>
             {secret ? "?" : names[p.index]}
           </button>
         );

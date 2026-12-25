@@ -1465,6 +1465,12 @@ export const medicalSources: Record<string, MedicalSource> = {
     url: "https://www.ncbi.nlm.nih.gov/books/NBK537353/",
     reviewedAt: "2026-12-21",
   },
+  statpearlsCardiacExam: {
+    title: "StatPearls · Exame do coração",
+    organization: "National Center for Biotechnology Information",
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK553078/",
+    reviewedAt: "2026-12-25",
+  },
   statpearlsCystoscopy: {
     title: "StatPearls · Cistoscopia",
     organization: "National Center for Biotechnology Information",
