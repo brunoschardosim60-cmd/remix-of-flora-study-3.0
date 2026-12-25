@@ -9,29 +9,30 @@ const line = (n: number, f: (k: number) => P3) => Array.from({ length: n + 1 }, 
 const spike = (t: number, period = 2.4) => (t % period) / (period * 0.62);
 
 // ---- Medidas da fibra com mielina, em µm. O nervo, os axônios e o nó usam as mesmas contas: a mesma peça tem o mesmo tamanho nas três cenas.
-/** Raio da fibra da chegada, metade do intervalo sem capa e distância entre dois intervalos (encurtada: no corpo é perto de 1 mm). */
-const OWN = 5.2, GAP = 0.52, STEP = 90;
+/** Raio da fibra da chegada, metade do intervalo sem capa e distância entre dois intervalos: perto de 1 mm num nervo do corpo, cem vezes a grossura da fibra.
+ *  Assim só um cabe na tela. No cérebro a distância é menor (`NEARBY`, encurtada para caberem dois). */
+const OWN = 5.2, GAP = 0.52, STEP = 1000, NEARBY = 90;
 /** Raio do axônio a `d` do meio do nó, numa fibra de raio `r`: ele afina no nó. */
 const axonR = (d: number, r: number) => r * (0.31 + 0.31 * smooth((d - 0.6) / (2.2 * r)));
 /** Raio por fora da mielina: perto do nó as voltas vão terminando, uma por uma. */
 const coatR = (d: number, r: number) => axonR(d, r) + 0.06 + r * (0.38 * smooth((d - 0.42) / (0.65 * r)) ** 0.8 + 0.05 * Math.exp(-(((d - 1.3 * r) / (0.45 * r)) ** 2)));
 /** Distância até o nó mais perto e os nós num trecho. */
-const off = (x: number, node: number) => Math.abs(((((x - node) % STEP) + STEP * 1.5) % STEP) - STEP / 2);
-const nodesOf = (node: number, from: number, to: number) => { const out: number[] = []; for (let n = node + Math.ceil((from - node) / STEP) * STEP; n <= to; n += STEP) out.push(n); return out; };
+const off = (x: number, node: number, step = STEP) => Math.abs(((((x - node) % step) + step * 1.5) % step) - step / 2);
+const nodesOf = (node: number, from: number, to: number, step = STEP) => { const out: number[] = []; for (let n = node + Math.ceil((from - node) / step) * step; n <= to; n += step) out.push(n); return out; };
 /** Os fios de um feixe fazem uma onda suave, todos juntos: é a sobra que deixa o nervo esticar. */
 const wave = (x: number) => 9 * (Math.cos((x * TAU) / 260) - 1);
 /** Lugar do capilar na fila da frente. */
 const PIPE = -3, PITCH = 11.6;
 type Wire = { y: number; z: number; r: number; node: number; row: number; side: number };
 /** Os axônios em volta da chegada: `wide` para cada lado e `rows` camadas para o fundo, num feixe de raio `bulge`. O sorteio é sempre o mesmo: a vizinhança se repete de uma cena para a outra. */
-function wires(wide: number, rows: number, bulge: number) {
+function wires(wide: number, rows: number, bulge: number, step = STEP) {
   const n = Math.ceil(wide / PITCH), list: Wire[] = [];
   for (let row = 0; row < rows; row++) for (let side = -n; side <= n; side++) {
     if (!row && side === PIPE) continue;
     const own = !row && !side, y = own ? 0 : (side + (row % 2) * 0.5 + (toss(side, row, 1) - 0.5) * 0.26) * PITCH;
     if (Math.abs(y) > Math.min(wide, bulge * 0.97)) continue;
     const z = -axonR(0, OWN) - row * 9.6 + (own ? 0 : (toss(side, row, 2) - 0.5) * 2.4) - (bulge - Math.sqrt(bulge * bulge - y * y));
-    list.push({ y, z, r: own ? OWN : 2.7 + 3.3 * toss(side, row, 4) ** 1.4, node: own ? 0 : !row && side === -1 ? -20 : (0.16 + 0.68 * toss(side, row, 3)) * STEP, row, side });
+    list.push({ y, z, r: own ? OWN : 2.7 + 3.3 * toss(side, row, 4) ** 1.4, node: own ? 0 : !row && side === -1 ? (step === STEP ? 488 : -20) : (0.16 + 0.68 * toss(side, row, 3)) * step, row, side });
   }
   // Nenhuma fibra entra na vizinha.
   for (const a of list) if (a.side || a.row) for (const b of list) {
@@ -88,8 +89,8 @@ export function nervo(radius = 1.5e-3, bare = false) {
   } else {
     const x0 = Math.max(-0.64 / k, -780), x1 = Math.min(0.94 / k, 1080), dive = (x: number) => 9 * Math.max(smooth((x - x1 + 70) / 70), smooth((x0 + 70 - x) / 70)), gold = new T.Color(amber), base = new T.Color(cream), naked = new T.Color(gold.r / base.r, gold.g / base.g, gold.b / base.b);
     kit.add("Axônio com mielina", threads(wires(Math.min(330, bulge * 0.93), 2, bulge).map((w): Thread => {
-      const c = vary("#ffffff", 0.1, rnd), spots = w.row ? [] : nodesOf(w.node, x0, x1).filter((n) => Math.abs(n) < 170);
-      return { at: (x) => [(w.y + wave(x / k)) * k, (w.z - dive(x / k)) * k], r: (x) => coatR(off(x / k, w.node), w.r) * k, xs: grid(x0, x1, 50, spots.flatMap((n) => [-12, -7, -3.4, -1.4, -0.6, -0.5, 0.5, 0.6, 1.4, 3.4, 7, 12].map((d) => n + d))).map((x) => x * k), sides: w.row ? 4 : 7, arc: [-2, 2], tint: (x) => (off(x / k, w.node) < 0.55 ? naked : c) };
+      const c = vary("#ffffff", 0.1, rnd), spots = w.row ? [] : nodesOf(w.node, x0, x1);
+      return { at: (x) => [(w.y + wave(x / k)) * k, (w.z - dive(x / k)) * k], r: (x) => coatR(off(x / k, w.node), w.r) * k, xs: grid(x0, x1, 80, spots.flatMap((n) => [-12, -7, -3.4, -1.4, -0.6, -0.5, 0.5, 0.6, 1.4, 3.4, 7, 12].map((d) => n + d))).map((x) => x * k), sides: w.row ? 6 : 12, arc: [-2, 2], tint: (x) => (off(x / k, w.node) < 0.55 ? naked : c) };
     })), kit.matter(cream, { ...myelin, grain: 0.14 / k }));
     kit.add("Capilar", threads([{ at: (x) => [(PIPE * PITCH + wave(x / k)) * k, (-1.5 - dive(x / k)) * k], r: 4.4 * k, xs: grid(x0 * k, x1 * k, 78), sides: 10 }]), kit.matter("#d5443f", { gloss: 0.4, soft: 0.6 }));
   }
@@ -104,27 +105,27 @@ export function nervo(radius = 1.5e-3, bare = false) {
 
 /** Célula: axônios embrulhados em mielina, com o impulso pulando de nó em nó. Unidade: 10 µm. */
 export function axonios(central = false) {
-  const kit = new Kit(109), rnd = kit.rnd, k = 0.1, far = 270;
+  const kit = new Kit(109), rnd = kit.rnd, k = 0.1, far = 270, step = central ? NEARBY : STEP, fine = central ? 14 : 24;
   kit.unit = 1e-5;
   kit.haze = 17;
   kit.back = "#2f2215";
   // A mesma lista da cena de fora: o axônio da chegada passa na frente, com o nó bem no centro.
-  const list = wires(158, 5, 360), put = (w: { y: number; z: number }) => (x: number): P2 => [(w.y + wave(x / k)) * k, w.z * k], cut = list.find((w) => !w.row && w.side === -1)!;
-  const coats: Thread[] = [], cores: Thread[] = [], cells: Item[] = [], glow: { m: T.Mesh; k: number; row: number; r: number; own: boolean }[] = [], bead = new T.SphereGeometry(1, 18, 10), spark = () => kit.matter("#8fe6ff", { glow: 1.1, alpha: 0.55, soft: 1, tone: 0, both: true });
+  const list = wires(158, 5, 360, step), put = (w: { y: number; z: number }) => (x: number): P2 => [(w.y + wave(x / k)) * k, w.z * k], cut = list.find((w) => !w.row && w.side === -1)!;
+  const coats: Thread[] = [], cores: Thread[] = [], cells: Item[] = [], glow: { m: T.Mesh; k: number; row: number; r: number; own: boolean }[] = [], bead = new T.SphereGeometry(1, 32, 18), spark = () => kit.matter("#8fe6ff", { glow: 1.1, alpha: 0.55, soft: 1, tone: 0, both: true });
   list.forEach((w, i) => {
-    const c = vary("#ffffff", 0.08, rnd), at = put(w), own = !w.row && !w.side, near = !w.row && Math.abs(w.y) < 66, ends = near ? [0.1, 0.35, 0.8, 1.4, 2.2, 3.2, 4.6, 6.5, 9, 13] : w.row < 2 ? [0.4, 3, 10] : [6], nodes = nodesOf(w.node, -far - STEP, far + STEP);
+    const c = vary("#ffffff", 0.08, rnd), at = put(w), own = !w.row && !w.side, near = !w.row && Math.abs(w.y) < 66, ends = near ? [0.1, 0.35, 0.8, 1.4, 2.2, 3.2, 4.6, 6.5, 9, 13] : w.row < 2 ? [0.4, 3, 10] : [6], nodes = nodesOf(w.node, -far - step, far + step, step);
     nodes.forEach((a, n) => {
-      const b = nodes[n + 1] ?? a + STEP, from = Math.max(-far, a + GAP), to = Math.min(far, b - GAP), x = ((a + b) / 2) * k, mine = w === cut && a === -20;
+      const b = nodes[n + 1] ?? a + step, from = Math.max(-far, a + GAP), to = Math.min(far, b - GAP), x = ((a + b) / 2) * k, mine = w === cut && a <= 3 / k && b >= 3 / k;
       // Cada trecho de mielina é uma célula de Schwann inteira.
-      if (to - from > 1 && !mine) coats.push({ at, r: (q) => coatR(off(q / k, w.node), w.r) * k, xs: grid(from, to, near ? 7 : 5, ends.flatMap((d) => [a + GAP + d, b - GAP - d])).map((q) => q * k), sides: near ? 14 : w.row < 2 ? 7 : 5, arc: w.row < 2 ? undefined : [-2, 2], c });
-      if (Math.abs(a) < far && (near || w.row < 2)) cores.push({ at, r: (q) => axonR(Math.abs(q / k - a), w.r) * k, xs: [-3, -1.5, -0.7, -0.3, 0.3, 0.7, 1.5, 3].map((d) => (a + d) * k), sides: near ? 14 : 6 });
-      if (!central && w.row < 2 && Math.abs(x) < 17 && !mine) { const q = own ? -0.45 : (rnd() - 0.5) * 2, [y, z] = at(x), r = w.r * k * 1.03; cells.push({ p: [x, y + Math.sin(q) * r, z + Math.cos(q) * r], spin: -q, s: [0.75, 0.3, 0.16] }); }
-      if (w.row < 2 && Math.abs(w.y) < 58 && Math.abs(a) < 170) { const m = kit.add("Nó de Ranvier", bead, spark()), [y, z] = at(a * k); m.position.set(a * k, y, z); m.renderOrder = 4; glow.push({ m, k: Math.round((a - w.node) / STEP) + 2, row: i, r: w.r * k * 1.2, own: own && !a }); }
+      if (to - from > 1 && !mine) coats.push({ at, r: (q) => coatR(off(q / k, w.node, step), w.r) * k, xs: grid(from, to, near ? Math.max(7, Math.round((to - from) / 9)) : Math.max(5, Math.round((to - from) / 18)), ends.flatMap((d) => [a + GAP + d, b - GAP - d])).map((q) => q * k), sides: near ? fine : w.row < 2 ? 12 : 7, arc: w.row < 2 ? undefined : [-2, 2], c });
+      if (Math.abs(a) < far && (near || w.row < 2)) cores.push({ at, r: (q) => axonR(Math.abs(q / k - a), w.r) * k, xs: [-3, -1.5, -0.7, -0.3, 0.3, 0.7, 1.5, 3].map((d) => (a + d) * k), sides: near ? fine : 8 });
+      if (!central && w.row < 2 && Math.abs(x) < 17) { const q = mine ? -0.5 : own ? -0.45 : (rnd() - 0.5) * 2, [y, z] = at(x), r = w.r * k * 1.03; cells.push({ p: [x, y + Math.sin(q) * r, z + Math.cos(q) * r], spin: -q, s: [0.75, 0.3, 0.16] }); }
+      if (w.row < 2 && Math.abs(w.y) < 58 && Math.abs(a) < 170) { const m = kit.add("Nó de Ranvier", bead, spark()), [y, z] = at(a * k); m.position.set(a * k, y, z); m.renderOrder = 4; glow.push({ m, k: Math.round((a - w.node) / step) + 2, row: i, r: w.r * k * 1.2, own: own && !a }); }
     });
   });
   // Uma das vizinhas tem a capa aberta: dá para ver as voltas da mielina e o axônio dentro dela.
-  const axis = put(cut), hatch = { mid: 3, half: 1.75, wide: 1.25, turn: 0.22 }, thick = (coatR(45, cut.r) - axonR(45, cut.r)) * k - 0.003, around = (x: number, a: number, out: number): P3 => { const [y, z] = axis(x), r = coatR(off(x / k, cut.node), cut.r) * k + out; return [x, y + Math.sin(a) * r, z + Math.cos(a) * r]; };
-  const { wall, plug, edge } = sleeve(around, (-20 + GAP) * k, (70 - GAP) * k, hatch, thick, { around: 36, along: 48, ends: 44 }), lid = new T.Group();
+  const axis = put(cut), hatch = { mid: 3, half: 1.75, wide: 1.25, turn: 0.22 }, thick = (coatR(45, cut.r) - axonR(45, cut.r)) * k - 0.003, around = (x: number, a: number, out: number): P3 => { const [y, z] = axis(x), r = coatR(off(x / k, cut.node, step), cut.r) * k + out; return [x, y + Math.sin(a) * r, z + Math.cos(a) * r]; };
+  const { wall, plug, edge } = sleeve(around, (central ? -20 + GAP : -far) * k, (central ? 70 - GAP : far) * k, hatch, thick, { around: 48, along: 64, ends: 60 }), lid = new T.Group();
   kit.root.add(lid);
   cores.push({ at: axis, r: axonR(45, cut.r) * k, xs: grid(0.6, 5.4, 16), sides: 20 });
   kit.add("Bainha de mielina", threads(coats), kit.matter(cream, myelin));
@@ -134,9 +135,9 @@ export function axonios(central = false) {
   kit.joined("Voltas da mielina", Array.from({ length: 10 }, (_, i): Part => ({ g: surface(96, 1, (u, v) => { const [x, a] = edge(u); return around(x, a, (-thick * (i + v)) / 10); }), c: i % 2 ? "#fff6d2" : "#b98d3c" })), kit.matter("#ffffff", { both: true, soft: 0.5, tone: 0.03 }));
   kit.add("Axônio", threads(cores), kit.matter(amber, { soft: 0.6, grain: 5, tone: 0.1 }));
   if (cells.length) {
-    kit.many("Célula de Schwann", new T.SphereGeometry(1.25, 14, 8), kit.matter("#e2b98a", { alpha: 0.7, soft: 0.9 }), cells).renderOrder = 2;
-    kit.many("Núcleo da célula", new T.SphereGeometry(0.8, 12, 7), kit.matter("#6a4aa6", { grain: 5, tone: 0.3, soft: 0.6 }), cells);
-    const c = cells.filter((q) => Math.abs(q.p[1]) < 0.8).reduce((a, b) => (Math.abs(b.p[0] - 4.5) < Math.abs(a.p[0] - 4.5) ? b : a));
+    kit.many("Célula de Schwann", new T.SphereGeometry(1.25, 40, 24), kit.matter("#e2b98a", { alpha: 0.7, soft: 0.9 }), cells).renderOrder = 2;
+    kit.many("Núcleo da célula", new T.SphereGeometry(0.8, 32, 20), kit.matter("#6a4aa6", { grain: 5, tone: 0.3, soft: 0.6 }), cells);
+    const c = cells.reduce((a, b) => (Math.hypot(b.p[0] + 1.2, b.p[1] + 1.2) < Math.hypot(a.p[0] + 1.2, a.p[1] + 1.2) ? b : a));
     kit.mark("Célula de Schwann", c.p[0], c.p[1], c.p[2] + 0.1);
   } else {
     // No cérebro quem faz a mielina é o oligodendrócito, que abraça vários axônios ao mesmo tempo.
@@ -158,8 +159,8 @@ export function axonios(central = false) {
   kit.add(rest, surface(30, 30, (u, v) => { const y = mix(17, -17, v); return [mix(-30, 30, u), y, -6.1 - dip(y) + 0.2 * Math.sin(y * 2 + u * 40)]; }), kit.matter("#a5845a", { grain: 0.8, tone: 0.2, bump: 0.3, soft: 0.4, both: true }));
   if (!central) kit.add(rest, threads(Array.from({ length: 240 }, (_, i): Thread => { const y = kit.between(-13, 13), z = kit.between(-3.2, 0) - dip(y), c = kit.between(-22, 22), l = kit.between(2, 5), slope = (rnd() - 0.5) * 0.16; return { at: (x) => [y + slope * (x - c) + wave(x / k) * k + 0.05 * Math.sin(x * 1.7 + i), z + 0.05 * Math.cos(x * 1.3 + i)], r: 0.026, xs: grid(c - l, c + l, 10), sides: 4 }; })), kit.matter("#f3dfcb", { soft: 0.6 }));
   const pipe = put({ y: PIPE * PITCH, z: -1.5 }), lane = line(80, (u) => { const x = mix(-27, 27, u); return [x, ...pipe(x)]; });
-  kit.add("Capilar", tube(lane, 0.44, 16, { cap: 0 }), kit.matter("#f0a49a", { alpha: 0.36, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
-  kit.stream("Hemácia", redCell(0.36, 14, 7), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), lane, 32, 0.017, { spread: 0.03, loose: 0.12 });
+  kit.add("Capilar", tube(lane, 0.44, 24, { cap: 0 }), kit.matter("#f0a49a", { alpha: 0.36, soft: 1, both: true, gloss: 0.4 })).renderOrder = 3;
+  kit.stream("Hemácia", redCell(0.36, 26, 10), kit.matter("#c5222b", { soft: 0.5, gloss: 0.35 }), lane, 32, 0.017, { spread: 0.03, loose: 0.12 });
   const own = put(list.find((w) => !w.row && !w.side)!), sheath = own(2.3), wire = axis(3.2);
   kit.mark("Bainha de mielina", 2.3, sheath[0] + 0.1, sheath[1] + 0.51);
   kit.mark("Nó de Ranvier", 0, 0, 0);

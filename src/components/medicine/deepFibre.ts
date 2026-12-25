@@ -262,11 +262,17 @@ export function osso() {
   const nodes: P3[] = [], cell = 0.62, bars: Part[] = [];
   for (let x = -1; x <= 0; x++) for (let y = -11; y <= 11; y++) for (let z = 0; z < 11; z++) nodes.push([x * cell - 0.08 + (rnd() - 0.5) * 0.32 * (x ? 1 : 0.1), y * cell + (rnd() - 0.5) * 0.34, low - 0.06 - z * cell + (z ? (rnd() - 0.5) * 0.34 : 0)]);
   nodes.forEach((a, i) => {
-    const near = Math.hypot(...a) < 2.6;
-    bars.push({ g: blob([0.12, 0.12, 0.12], 0.15, i, near ? 11 : 6, near ? 8 : 4).translate(...a), c: vary("#ffffff", 0.1, rnd) });
+    // O que cabe na tela é redondo; o que a medula tapa por inteiro não precisa existir.
+    const near = Math.abs(a[1]) < 2.5 && a[2] > -2.9, sunk = a[0] < -0.5, tone = vary("#ffffff", 0.1, rnd);
+    if (!sunk) bars.push({ g: blob([0.125, 0.125, 0.125], 0.05, i, near ? 22 : 11, near ? 15 : 8).translate(...a), c: tone });
     for (let j = i + 1; j < nodes.length; j++) {
       const b = nodes[j], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (d < cell * 1.24 && rnd() < (near ? 0.95 : 0.7)) bars.push({ g: tube(curve([a, [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 0.14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 0.14, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 0.14], b], near ? 9 : 4), (k) => 0.062 + 0.058 * Math.abs(k * 2 - 1) ** 2, near ? 10 : 5, { cap: 0 }), c: vary("#ffffff", 0.1, rnd) });
+      if (d >= cell * 1.24 || rnd() >= 0.95) continue;
+      const mid: P3 = [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 0.14, (a[1] + b[1]) / 2 + (rnd() - 0.5) * 0.14, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 0.14], shade = vary("#ffffff", 0.1, rnd);
+      if (sunk && b[0] < -0.5) continue;
+      // A ponta que mergulha na medula segue grossa: assim ela entra inteira, sem parecer um bico.
+      const dive = sunk ? 0 : b[0] < -0.5 ? 1 : 2;
+      bars.push({ g: tube(curve([a, mid, b], near ? 17 : 8), (k) => { const s = Math.abs(k * 2 - 1); return dive < 2 && (k > 0.5) === (dive === 1) ? 0.078 : dive < 2 ? 0.078 + 0.031 * s ** 2.2 : 0.06 + 0.049 * s ** 2.2; }, near ? 16 : 8, { cap: 0 }), c: shade });
     }
   });
   kit.joined("Osso esponjoso", bars, kit.matter("#ddc9a4", { grain: 5, tone: 0.16, bump: 0.25, rough: 0.6, soft: 0.35 }));
