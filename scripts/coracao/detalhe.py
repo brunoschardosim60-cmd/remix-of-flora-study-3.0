@@ -45,7 +45,7 @@ klv=lambda p: sm(lvfr(p),.30,.58)*(1-.75*(sample(rv,H,p)<20)*(1-sm(lvfr(p),.5,.7
 for c,r in rede(lv1,klv,6.2,1.0,1.7,Alv,lambda p:-.15-.5*sm(lvfr(p),.4,.9),.5,3,.16): chain(TRAB,c,r,1.0)
 for c,r in rede(lv1,lambda p: sm(lvfr(p),.62,.85),5.2,.7,1.15,Alv,lambda p:-1.6-.6*sm(lvfr(p),.6,.9),.6,2,.35): chain(TRAB,c,r,.8)
 Arv=un(V(80,402,-28)-t['C']); rvo=lambda p: sm(p[:,1],446,456)
-krv=lambda p: (1-rvo(p))*sm((p-t['C'])@Arv,4,20)*(np.linalg.norm(p-pu['C'],axis=1)>24)
+krv=lambda p: (1-rvo(p))*sm((p-t['C'])@Arv,13,29)*(np.linalg.norm(p-pu['C'],axis=1)>24)
 for c,r in rede(rv1,krv,7.6,1.3,2.2,Arv,lambda p:np.full(len(p),-.3),.55,3,.14): chain(TRAB,c,r,1.2)
 for c,r in rede(rv1,lambda p: krv(p)*sm((p-t['C'])@Arv,22,45),6.4,.9,1.4,Arv,lambda p:np.full(len(p),-1.7),.6,2,.3): chain(TRAB,c,r,.9)
 say('trabéculas')
@@ -78,7 +78,7 @@ for nm,sg,ek,dk in(('antlat',1,9.5,.95),('posmed',-1,7.,.24)):
 tp=t; At=t['A']
 an=V(33,425,-25); pap('ant',rv1,an,[an+V(-1.5,3,1),an+V(-2,-1.5,0),an+V(.5,1,2.4)],un(V(.95,-.42,.42)),4.6,2.6,[V(0,.5,0),V(0,-.4,.2)],rv1,.8)
 po=V(27,412,-33.5); pap('pos',rv1,po,[po+V(-1,1,-1),po+V(-.6,.6,1.6)],un(V(.72,-.7,.05)),3.3,2.,[V(.3,0,.4)],rv1)
-se=V(31,429,-37.5); pap('med',rv1,se,[se+V(-1,.6,.4),se+V(-.6,-1.2,.2)],un(V(.45,.12,-.9)),2.6,1.5,[V(.2,.5,0)],rv1)
+se=V(35,427,-37); pap('med',rv1,se,[se+V(-1,.6,.4),se+V(-.6,-1.2,.2)],un(V(.45,.12,-.9)),2.6,1.5,[V(.2,.5,0)],rv1)
 say('papilares',{k:(v['tip'].round(0).tolist(),v['base'].round(0).tolist()) for k,v in PAPS.items()})
 # banda moderadora: do septo à base do papilar anterior
 MODF=FAR(); ab=PAPS['ant']['base']; s0=ray(rv1,(ab+PAPS['ant']['tip'])/2+V(3,5,-2),V(.05,.35,-1),60)+V(0,.4,-1.2)

@@ -100,7 +100,7 @@ blood=np.minimum.reduce([lv1,rv2,la2,ra2,aoL,puL,svL,ivL,csL]); say('paredes')
 # pontas dos vasos cortadas retas
 def capend(F,c,over=0): 
     d=un(c[-1]-c[-4]); return (X-c[-1][0])*d[0]+(Y-c[-1][1])*d[1]+(Zz-c[-1][2])*d[2]
-ends=[(AOc,17),(SV,13),(IV,15),(RPA,12),(LPA,12)]+[(c,10) for c in PV.values()]+[(cs,7)]
+ends=[(AOc,17),(SV,13),(IV,15),(RPA,12),(LPA,12)]+[(c,10) for c in PV.values()]
 solid=smax(out,-blood,.5)
 exec(open('detalhe.py',encoding='utf8').read())
 for c,r in ends:

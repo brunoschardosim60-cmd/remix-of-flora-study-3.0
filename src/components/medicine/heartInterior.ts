@@ -62,6 +62,13 @@ export const interiorSpots: InteriorSpot[] = [
   { name: "Óstio do seio coronário", on: "VH_F_right_cardiac_atrium", at: place(1, 422.5, -70), source: teach, note: "Abertura por onde o sangue das veias do coração chega ao átrio direito, entre a cava inferior e a valva tricúspide." },
   { name: "Músculos pectíneos", on: "VH_F_right_cardiac_atrium", at: place(-25, 452, -45), source: teach, note: "Cristas de músculo que deixam áspera a parede da frente do átrio direito." },
 ];
+/** De onde o olho parte em cada câmara: do meio da cavidade, de frente para a valva. */
+export const interiorEye: Record<string, Vector3> = {
+  VH_F_left_ventricle: place(73, 425, -51),
+  VH_F_right_ventricle: place(50, 413, -25),
+  VH_F_left_cardiac_atrium: place(6, 466, -82),
+  VH_F_right_cardiac_atrium: place(-18, 440, -54),
+};
 export const spotBase = 1000;
 /** Os nomes que a tela mostra primeiro; os outros entram se sobrar lugar. */
 const firstNames = /atrium|ventric|valve|chordae|papillary/;
@@ -83,11 +90,15 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
   const material = biologicalMaterial(part.color, part.finish, 1, windows);
   const base = material.onBeforeCompile, eye = { value: new Vector3() };
   const meat = new MeshStandardMaterial({ color: part.meat }).color;
-  material.customProgramCacheKey = () => "flora-heart-inside-v1";
+  // Folhetos meio transparentes sem depender da ordem de desenho.
+  material.alphaToCoverage = part.finish === "leaflet";
+  material.customProgramCacheKey = () => "flora-heart-inside-v2" + (material.alphaToCoverage ? "-leaflet" : "");
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer);
     shader.uniforms.eyeLocal = eye;
     shader.uniforms.meatColor = { value: meat };
+    // Só o músculo tem a película de fora avermelhada; vasos e gordura ficam com a cor própria.
+    shader.uniforms.coat = { value: part.finish === "endocardium" ? 0.45 : 0 };
     shader.vertexShader = "attribute vec4 shade;\nvarying vec4 vShade;\nvarying vec3 vLocal;\n" + shader.vertexShader.replace(
       "#include <project_vertex>",
       `vLocal=transformed; vShade=shade;
@@ -97,7 +108,7 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         if(dot(transformedNormal,mvPosition.xyz)>0.) gl_Position.z-=.000006*gl_Position.w;
       #endif`,
     );
-    shader.fragmentShader = "varying vec4 vShade;\nvarying vec3 vLocal;\nuniform vec3 eyeLocal;\nuniform vec3 meatColor;\n" + shader.fragmentShader
+    shader.fragmentShader = "varying vec4 vShade;\nvarying vec3 vLocal;\nuniform vec3 eyeLocal;\nuniform vec3 meatColor;\nuniform float coat;\n" + shader.fragmentShader
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       // O corte não é um buraco: onde o olho entra na parede, pinta a carne no próprio plano.
       bool sliced=false; float below=0.; vec3 tissuePoint=samplePoint; vec3 sliceNormal=vec3(0.,0.,1.);
@@ -109,7 +120,8 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
       #endif`)
       .replace("vec3 p=samplePoint*tissueParams.x;", "vec3 p=tissuePoint*tissueParams.x;")
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-      if(sliced){
+      // Onde duas peças se encostam por dentro, a face também é carne.
+      if(sliced || (vShade.z>.9 && vShade.y<.1)){
         float swirl=grain3(p*5.);
         float grain=grain3(vec3(p.x*20.,p.y*52.,p.z*30.)+swirl*6.);
         float fleck=grain3(p*150.+grain*2.);
@@ -120,7 +132,7 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         float lining=vShade.y, outside=1.-vShade.w;
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,1.16,1.14)+vec3(.045,.018,.016),lining);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.56,.44),vShade.z*.62);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.17,.115)*(.86+.3*tissueA),outside*.45);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.17,.115)*(.86+.3*tissueA),outside*coat);
         float shut=clamp(vShade.x,0.,1.);
         vec3 open3=vec3(1.-.62*shut,1.-.76*shut,1.-.76*shut);
         diffuseColor.rgb*=open3;
@@ -128,7 +140,8 @@ function interiorMaterial(part: InteriorPart, windows: ReturnType<typeof cutting
         float deep=smoothstep(.02,.62,below)*lining;
         diffuseColor.rgb*=vec3(1.-.40*deep,1.-.56*deep,1.-.54*deep);
         roughnessFactor=clamp(roughnessFactor+.32*shut-.05*lining,.2,.95);
-      }`)
+      }
+      ${part.finish === "leaflet" ? "if(!sliced) diffuseColor.a*=mix(.72,1.,smoothstep(0.,.25,vShade.z));" : ""}`)
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       if(sliced) normal=sliceNormal;`);
   };

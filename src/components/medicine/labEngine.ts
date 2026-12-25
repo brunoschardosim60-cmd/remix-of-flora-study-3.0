@@ -1,7 +1,7 @@
 import { vesselInjury, isVessel, type VesselStatus } from "./labVessel";
 import { isBody } from "./labData";
 import { labelPass, spreadRows, type FreeArea, type Pin } from "./labLabels";
-import { fourChambers, spotBase } from "./heartInterior";
+import { fourChambers, interiorEye, spotBase } from "./heartInterior";
 import { tissueVolume } from "./labVolume";
 import { scalpel } from "./labScalpel";
 import { needle, type NeedleStage } from "./labNeedle";
@@ -678,7 +678,7 @@ export function labEngine(
       right: "VH_F_renal_column_R",
     };
     const part = id === null ? items.find((p) => p.raw === entry[s] && p.mesh.visible) : items[id];
-    camera.position.copy(part?.center ?? middle);
+    camera.position.copy((heart && part && interiorEye[part.raw]) ?? part?.center ?? middle);
     camera.near = 0.001;
     anchor = heart ? camera.position.clone() : undefined;
     drift.set(0, 0, 0);

@@ -97,7 +97,8 @@ def shade(v,n,name):
     for k in('mitral','tric'):
         q=v-VAL[k]['C']; al=q@VAL[k]['A']; r=np.sqrt(np.maximum(0,(q*q).sum(1)-al*al)); fib=np.maximum(fib,np.exp(-(al/2.3)**2)*np.clip(1-abs(r-VAL[k]['R']-1)/6,0,1))
     q=v-Q['FO']; al=q@Q['fn']; r=np.sqrt(np.maximum(0,(q*q).sum(1)-al*al)); fib=np.maximum(fib,.8*np.exp(-(r/7)**4)*(abs(al)<7))
-    return np.clip(np.stack([oc,inn,fib,1-epi],1)*255,0,255).round().astype(np.uint8)
+    fib=fib*inn; A=np.stack([oc,inn,fib,1-epi],1); joint=(sample(S,H,v)<-.2)&(name!='FLORA_fat'); A[joint]=[0,0,1,1]
+    return np.clip(A*255,0,255).round().astype(np.uint8)
 OUT={k:dict(v=p[0],n=p[1],f=p[2],s=shade(p[0],p[1],k)) for k,p in parts.items() if len(p[2])}
 exec(open('valvas.py',encoding='utf8').read())
 # --- grava
