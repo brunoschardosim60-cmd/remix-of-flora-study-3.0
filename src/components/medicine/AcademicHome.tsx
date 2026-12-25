@@ -67,7 +67,16 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const plan = dailyPlan(agenda,today,hours,total,pending);
   const { courses, entries, upcoming } = plan;
   const week = weekBalance(agenda, today, hours, total);
-  const dueCount=Object.values(store.loadMedicineState<Record<string,{due:string}>>("fsrs-medical-v1",{})).filter(c=>new Date(c.due).getTime()<=Date.now()).length;
+  // Um cartão apagado deixa o agendamento para trás: ele não conta como revisão a fazer.
+  const [orphans,setOrphans]=useState(0);
+  const dueRecords=Object.values(store.loadMedicineState<Record<string,{due:string}>>("fsrs-medical-v1",{})).filter(c=>new Date(c.due).getTime()<=Date.now()).length;
+  const dueCount=Math.max(0,dueRecords-orphans);
+  useEffect(()=>{
+    if(!dueRecords)return;
+    let alive=true;
+    void import("./MedicalCards").then(({overdueCardsForUser})=>{if(alive)setOrphans(dueRecords-overdueCardsForUser(userId).total);}).catch(()=>undefined);
+    return()=>{alive=false;};
+  },[dueRecords,userId]);
   const moves=plan.backlog.length?redistribute(agenda,new Date(),windowStart*60,windowEnd*60,hours,total,pending+dueCount):[];
   const items = entries.filter(e => e.date === selected);
   const course = (e: Entry) => courses.find(c => c.id === e.course)!.name;
@@ -77,8 +86,8 @@ export function AcademicHome({ userId, level, hours, competencies, pending, go, 
   const study = entries.find(e => e.date === today && !e.done && e.type === "Estudo");
   const action = pending ? { title: "Retome seus erros", description: pending + (pending === 1 ? " item para revisar" : " itens para revisar") + (weak ? " · Comece por " + weak.label : ""), label: "Abrir revisão", open: () => go("review") }
     : dueCount > 0 ? { title: dueCount === 1 ? "Revise 1 cartão de hoje" : `Revise ${dueCount} cartões de hoje`, description: dueCount === 1 ? "Um cartão vencido para revisar" : `${dueCount} cartões vencidos para revisar`, label: "Abrir cartões", open: () => {
-      void import("./MedicalCards").then(({ mostOverdueDeckForUser }) => {
-        const deck = mostOverdueDeckForUser(userId) ?? "Anatomia";
+      void import("./MedicalCards").then(({ overdueCardsForUser }) => {
+        const deck = overdueCardsForUser(userId).deck ?? "Anatomia";
         navigate(`/medicina/praticar/cartoes?deck=${encodeURIComponent(deck)}`);
       }).catch(() => toast.error("Não foi possível abrir os cartões vencidos."));
     } }
